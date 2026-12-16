@@ -6,7 +6,7 @@
 import {
   AlertTriangle, ArrowLeft, ArrowRight, ExternalLink, EyeOff, Globe, History, KeyRound, Plus, RefreshCw, Share2, ShieldAlert, X,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
   abortAgentBrowserAction, activeTabOfPane, closeBrowserPage, findBrowserTab, navigateBrowserPage,
@@ -21,13 +21,21 @@ import type { KasaFillCandidate } from "../lib/protocol.gen";
 import { isAnyOverlayOpen, useStore } from "../lib/store";
 import type { BrowserPageState } from "../lib/store";
 import { TR } from "../metin/tr";
-import { tarayiciDugme, tarayiciNeden, tarayiciText, WEBVIEW2_INDIRME_URL } from "../metin/tarayici";
+import { tarayiciDugme, tarayiciHataKarti, tarayiciNeden, tarayiciSayfaHatasi, tarayiciText, WEBVIEW2_INDIRME_URL } from "../metin/tarayici";
 import { invokeBrowser, isPageMounted, markPageMounted, tryInvokeBrowser } from "./bridge";
 import "./browserTabs.css";
 import type { BrowserBounds } from "./ipc";
 import { subscribeBrowserRelayout } from "./useBrowserBridge";
 
 const MIN_VIEWPORT_PX = 10;
+
+function hostOfUrl(url: string): string {
+  try {
+    return new URL(url).host || url;
+  } catch {
+    return url;
+  }
+}
 
 function tabLabel(tab: BrowserPageState): string {
   if (tab.title && tab.title.trim()) return tab.title.trim();
@@ -108,7 +116,8 @@ export function BrowserPane({
   const mountingRef = useRef(false);
 
   const tauriMode = insideTauri();
-  const activeNative = tauriMode && view === "terminals" && visible && !overlayOpen && Boolean(page?.url) && !page?.crashed;
+  const loadFailed = useMemo(() => Boolean(tarayiciSayfaHatasi(page?.error ?? "")), [page?.error]);
+  const activeNative = tauriMode && view === "terminals" && visible && !overlayOpen && Boolean(page?.url) && !page?.crashed && !loadFailed;
 
   // Dışarıdan sayfa URL'si değiştiğinde (odakta değilken) adres çubuğunu eşitle
   const pageUrl = page?.url ?? "";
@@ -129,12 +138,22 @@ export function BrowserPane({
   }, [focused, visible, pageUrl]);
 
   // Bounds + mount/visible senkronizasyonu (ResizeObserver + window.resize + relayout, rAF birleştirmeli)
+  const syncNativeLayoutRef = useRef<() => void>(() => {});
+  const scheduleSync = useCallback(() => {
+    if (!tauriMode) return;
+    if (rafRef.current !== null) return;
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      syncNativeLayoutRef.current();
+    });
+  }, [tauriMode]);
+
   const syncNativeLayout = useCallback(() => {
     if (!tauriMode || !page) return;
     const bounds = readLogicalBounds(viewportRef.current);
-    const shouldShow = view === "terminals" && visible && !overlayOpen && Boolean(page.url) && !page.crashed && bounds !== null;
+    const shouldShow = view === "terminals" && visible && !overlayOpen && Boolean(page.url) && !page.crashed && !loadFailed && bounds !== null;
 
-    if (!page.url || page.crashed) {
+    if (!page.url || page.crashed || loadFailed) {
       if (isPageMounted(activeTabId) && lastVisibleRef.current !== false) {
         lastVisibleRef.current = false;
         void tryInvokeBrowser("browser_set_visible", { pageId: activeTabId, visible: false });
@@ -159,8 +178,11 @@ export function BrowserPane({
       })
         .then(() => {
           // Mount sürerken sekme kapandıysa yetim WebView2 bırakma: hemen kapat.
-          if (findBrowserTab(useStore.getState().browserPages, activeTabId)) markPageMounted(activeTabId, true);
-          else void tryInvokeBrowser("browser_close", { pageId: activeTabId });
+          if (findBrowserTab(useStore.getState().browserPages, activeTabId)) {
+            markPageMounted(activeTabId, true);
+            // B4: mount sırasında gelen NavigationCompleted hatası kart görünürken WebView2'yi gizlesin.
+            scheduleSync();
+          } else void tryInvokeBrowser("browser_close", { pageId: activeTabId });
         })
         .catch((e: unknown) => {
           const msg = e instanceof Error ? e.message : String(e || "Tarayıcı başlatılamadı");
@@ -188,16 +210,11 @@ export function BrowserPane({
       lastVisibleRef.current = shouldShow;
       void tryInvokeBrowser("browser_set_visible", { pageId: activeTabId, visible: shouldShow });
     }
-  }, [tauriMode, page, activeTabId, view, visible, overlayOpen]);
+  }, [tauriMode, page, activeTabId, view, visible, overlayOpen, loadFailed, scheduleSync]);
 
-  const scheduleSync = useCallback(() => {
-    if (!tauriMode) return;
-    if (rafRef.current !== null) return;
-    rafRef.current = requestAnimationFrame(() => {
-      rafRef.current = null;
-      syncNativeLayout();
-    });
-  }, [tauriMode, syncNativeLayout]);
+  useEffect(() => {
+    syncNativeLayoutRef.current = syncNativeLayout;
+  }, [syncNativeLayout]);
 
   useEffect(() => {
     if (!tauriMode) return;
@@ -352,22 +369,21 @@ export function BrowserPane({
     patchActiveTab({ blocked: null });
   };
 
-  const shareDisabled = page.incognito || page.excluded || Boolean(page.hasKasaEntry) || Boolean(page.hasPasswordField) || !page.url || shareBusy;
+  const shareDisabled = page.incognito || page.excluded || !page.url || shareBusy;
   const shareTitle = page.incognito
     ? TR.tarayici.paylasYasakKayitsiz
     : page.excluded
       ? TR.tarayici.paylasYasakHaric
-      : page.hasKasaEntry
-        ? TR.tarayici.paylasYasakKasa
-        : page.hasPasswordField
-          ? TR.tarayici.paylasYasakSifre
-          : TR.tarayici.paylasIpucu;
+      : TR.tarayici.paylasIpucu;
   const isHttpsPage = page.url.toLowerCase().startsWith("https://");
   const safeExternal = isSafeHttpUrl(page.url);
-  const inlineError = formError || (page.error ? (tarayiciText(page.error) ?? page.error) : "");
+  const navError = page.error ? tarayiciSayfaHatasi(page.error) : null;
+  const navErrorHost = navError ? hostOfUrl(page.url) : "";
+  const inlineError = formError || (page.error && !navError ? (tarayiciText(page.error) ?? page.error) : "");
   // saha(e): sekme açılamadıysa (WebView2 eski/yok, ilk profil zaman aşımı) yönlendirme düğmeleri.
   const mountNeden = !formError && page.error ? tarayiciNeden(page.error) : null;
   const dugme = tarayiciDugme();
+  const hataKarti = tarayiciHataKarti();
 
   const blockedMessage = page.blocked
     ? page.blocked.kind === "download"
@@ -501,12 +517,12 @@ export function BrowserPane({
             </span>
           )}
           {!page.incognito && !page.excluded && page.hasKasaEntry && (
-            <span className="browser-badge" data-tone="excluded" title={TR.tarayici.kasaRozetIpucu}>
+            <span className="browser-badge" data-tone="info" data-testid="browser-kasa-badge" title={TR.tarayici.kasaRozetIpucu}>
               {TR.tarayici.kasaRozet}
             </span>
           )}
-          {!page.incognito && !page.excluded && !page.hasKasaEntry && page.hasPasswordField && (
-            <span className="browser-badge" data-tone="excluded" title={TR.tarayici.sifreAlaniIpucu}>
+          {!page.incognito && !page.excluded && page.hasPasswordField && (
+            <span className="browser-badge" data-tone="info" data-testid="browser-password-badge" title={TR.tarayici.sifreAlaniIpucu}>
               {TR.tarayici.sifreAlaniRozet}
             </span>
           )}
@@ -767,6 +783,36 @@ export function BrowserPane({
         ) : overlayOpen ? (
           <div className="browser-card browser-overlay-hold" data-testid="browser-overlay-hold">
             <span className="meta faint">{TR.tarayici.ustKatmanAcik}</span>
+          </div>
+        ) : navError ? (
+          <div className="browser-card browser-error-card" role="alert" data-testid="browser-error-card" data-error-kind={navError.tur}>
+            <Icon as={ShieldAlert} size={20} />
+            <h2 className="card-title">{hataKarti.baslik}</h2>
+            {navErrorHost && (
+              <p className="meta faint" data-testid="browser-error-host">
+                {hataKarti.adres}: <span className="mono">{navErrorHost}</span>
+              </p>
+            )}
+            <p className="meta" data-testid="browser-error-reason">{navError.neden}</p>
+            <p className="meta faint" data-testid="browser-error-hint">{navError.ipucu}</p>
+            <div className="browser-error-actions">
+              <button
+                type="button"
+                className="btn"
+                data-variant="primary"
+                data-testid="browser-error-retry"
+                onClick={() => { void navigateBrowserPage(activeTabId, page.url); }}
+              >
+                <Icon as={RefreshCw} size={14} />
+                {hataKarti.yenidenDene}
+              </button>
+              {safeExternal && (
+                <button type="button" className="btn" data-variant="ghost" onClick={() => void openExternalUrl(page.url)}>
+                  <Icon as={ExternalLink} size={14} />
+                  {hataKarti.disTarayicidaAc}
+                </button>
+              )}
+            </div>
           </div>
         ) : null}
       </div>

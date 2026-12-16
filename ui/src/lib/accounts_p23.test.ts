@@ -91,7 +91,7 @@ describe("P23 yardımcıları", () => {
     expect(loginStatus({ tool: "codex", logged_in: false })).toMatchObject({ text: "Giriş yok", canLogin: true, action: "Giriş yap" });
     expect(loginStatus({ tool: "claude", logged_in: null })).toMatchObject({ text: "Belirsiz", canLogin: true, action: "Girişi dene" });
     expect(loginStatus({ tool: "claude" })).toMatchObject({ state: "unknown" });
-    expect(loginStatus({ tool: "agy", logged_in: null })).toMatchObject({ canLogin: false });
+    expect(loginStatus({ tool: "agy", logged_in: null })).toMatchObject({ canLogin: true, state: "unknown" });
   });
 
   it("giriş profili daemon ile aynı: profil yoksa PowerShell", () => {
@@ -105,8 +105,8 @@ describe("P23 yardımcıları", () => {
     expect(loginProfileFor("claude", [])).toBe("claude");
   });
 
-  it("Antigravity hesap ekleme listesinde yok", () => {
-    expect(ADDABLE_TOOLS).toEqual(["claude", "codex"]);
+  it("Antigravity ve OpenCode hesap ekleme listesinde", () => {
+    expect(ADDABLE_TOOLS).toEqual(["claude", "agy", "codex", "opencode"]);
   });
 });
 
@@ -164,7 +164,7 @@ describe("P23 eylemleri", () => {
 });
 
 describe("P23 arayüzü", () => {
-  it("Ayarlar: giriş rozetleri, Giriş yap, Ana için Sil yok, agy ekleme seçeneği yok", () => {
+  it("Ayarlar: giriş rozetleri, Giriş yap, Ana için Sil yok, agy ekleme seçeneği var", () => {
     const html = renderToStaticMarkup(createElement(Settings, { tab: "hesaplar" as const }));
     expect(html).toContain(">Girişli<");
     expect(html).toContain("Girişi dene");
@@ -173,8 +173,8 @@ describe("P23 arayüzü", () => {
     expect((html.match(/>Sil</g) ?? []).length).toBe(1); // yalnız ayrı dizinli hesap2
     expect((html.match(/>Yeniden adlandır</g) ?? []).length).toBe(3); // Ana dahil
     expect(html).toContain("Varsayılan yap"); // claude-ana (claude'da iki hesap var)
-    expect(html).not.toContain('<option value="agy">');
-    expect(html).toContain("Antigravity çoklu hesap henüz desteklenmiyor");
+    expect(html).toContain('<option value="agy">');
+    expect(html).not.toContain("henüz desteklenmiyor");
   });
 
   it("LaunchPanel tek tık kalıcı varsayılan hesabı gösterir, çok hesapta yanında hesap oku var", () => {

@@ -22,7 +22,7 @@ from . import detect as det
 SCHEMA_VERSION = 1
 CAPABILITIES_REL = Path("kurulum") / "capabilities.json"
 
-AI_CLI_TOOLS: tuple[str, ...] = ("claude", "codex", "agy", "gemini")
+AI_CLI_TOOLS: tuple[str, ...] = ("claude", "codex", "agy", "opencode", "gemini")
 LOCAL_LLM_TOOLS: tuple[str, ...] = ("ollama",)
 VCS_TOOLS: tuple[str, ...] = ("git", "gh")
 ALL_TOOLS: tuple[str, ...] = (*AI_CLI_TOOLS, *LOCAL_LLM_TOOLS, *VCS_TOOLS)
@@ -31,11 +31,11 @@ ABSTRACT_ROLES: tuple[str, ...] = ("scout", "builder", "architect", "reviewer", 
 
 # Çoklu araç ortamında her soyut rol için tercih sırası (model adı değil, yerel CLI aracı)
 _ROLE_PREFS: dict[str, tuple[str, ...]] = {
-    "builder": ("claude", "codex", "agy", "gemini", "ollama"),
-    "architect": ("claude", "agy", "codex", "gemini", "ollama"),
-    "scout": ("agy", "gemini", "claude", "codex", "ollama"),
-    "reviewer": ("codex", "agy", "claude", "gemini", "ollama"),
-    "bulk-e0": ("ollama", "gemini", "agy", "claude", "codex"),
+    "builder": ("claude", "codex", "agy", "opencode", "gemini", "ollama"),
+    "architect": ("claude", "agy", "codex", "opencode", "gemini", "ollama"),
+    "scout": ("agy", "gemini", "claude", "codex", "opencode", "ollama"),
+    "reviewer": ("codex", "agy", "claude", "opencode", "gemini", "ollama"),
+    "bulk-e0": ("ollama", "gemini", "agy", "claude", "codex", "opencode"),
 }
 
 _ROLE_TIERS: dict[str, str] = {
@@ -73,7 +73,7 @@ def _tool_kind(name: str) -> str:
 
 def _known_candidates(target: str) -> list[Path]:
     """Bilinen güvenli ikili yolları (yalnız çalıştırılabilir dosya varlığı; sır dosyası yok)."""
-    if target in ("claude", "agy", "codex", "gemini"):
+    if target in ("claude", "agy", "codex", "opencode", "gemini"):
         return det.candidates(target)
     found = shutil.which(target)
     out = [Path(found)] if found else []

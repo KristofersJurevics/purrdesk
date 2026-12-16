@@ -30,7 +30,7 @@ LOG = logging.getLogger("masa.mcp")
 
 ROOT = Path(__file__).resolve().parent.parent
 SERVER_NAME = "masa"
-SERVER_VERSION = "0.4.2"
+SERVER_VERSION = "0.4.5"
 # MCP spesifikasyon sürümleri (modelcontextprotocol.io/specification); istemcininki desteklenirse aynısı döner
 SUPPORTED_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 MAX_TEXT = 20_000  # araç yanıtı üst sınırı (karakter)
@@ -555,8 +555,14 @@ def print_config() -> str:
     script = str(Path(__file__).resolve())
     cmd = f'claude mcp add --scope user {SERVER_NAME} -- "{py}" "{script}"'
     cfg = {"mcpServers": {SERVER_NAME: {"type": "stdio", "command": py, "args": [script]}}}
+    # OpenCode v2: `opencode mcp add <ad> --global -- <komut...>` global opencode.json'a mcp.servers.<ad> yazar
+    oc_cmd = f'opencode mcp add {SERVER_NAME} --global -- "{py}" "{script}"'
+    oc_cfg = {"mcp": {"servers": {SERVER_NAME: {"type": "local", "command": [py, script]}}}}
     return (f"# Claude Code'a eklemek için (elle çalıştırın):\n{cmd}\n\n"
-            f"# ya da .mcp.json içeriği:\n{json.dumps(cfg, ensure_ascii=False, indent=2)}\n")
+            f"# ya da .mcp.json içeriği:\n{json.dumps(cfg, ensure_ascii=False, indent=2)}\n\n"
+            f"# OpenCode'a eklemek için (elle çalıştırın):\n{oc_cmd}\n\n"
+            f"# ya da global opencode.json içindeki mcp.servers bölümü:\n"
+            f"{json.dumps(oc_cfg, ensure_ascii=False, indent=2)}\n")
 
 
 def main(argv: list[str]) -> int:
@@ -610,8 +616,133 @@ def _neutralize_untrusted_tags(text: str) -> str:
     )
 
 
+_PW_SNAPSHOT_RE = re.compile(
+    r'(\[ref=e[0-9]+\][ \t]+password)[ \t]+[^\r\n]*?(?=[ \t]*\(yazma yasak\)|\r?$)',
+    re.MULTILINE,
+)
+_INPUT_START_RE = re.compile(r"<input(?![A-Za-z0-9_-])", re.IGNORECASE | re.ASCII)
+
+
+def _parse_input_attrs(
+    text: str, start: int,
+) -> tuple[list[tuple[str, str | None, int, int]], int, bool, bool]:
+    """`<input` sonrası öznitelikleri HTML kuralıyla (tırnaklı/tırnaksız) ayrıştırır; tırnaksız `'` değeri bozmaz.
+    Dönüş: (attrs, end, truncated, unclosed_quote)."""
+    n = len(text)
+    i = start + 6
+    attrs: list[tuple[str, str | None, int, int]] = []
+    while i < n:
+        while i < n and (text[i].isspace() or text[i] == "/"):
+            i += 1
+        if i >= n:
+            return attrs, n, True, False
+        if text[i] == ">":
+            return attrs, i + 1, False, False
+        name_start = i
+        while i < n and not text[i].isspace() and text[i] not in "=/>":
+            i += 1
+        if i == name_start:  # beklenmeyen tek karakter: sonsuz döngüye girmeden atla
+            i += 1
+            continue
+        name = text[name_start:i].lower()
+        while i < n and text[i].isspace():
+            i += 1
+        value: str | None = None
+        vstart = vend = i
+        if i < n and text[i] == "=":
+            i += 1
+            while i < n and text[i].isspace():
+                i += 1
+            if i < n and text[i] in "\"'":
+                quote = text[i]
+                i += 1
+                vstart = i
+                while i < n and text[i] != quote:
+                    # Tırnak içinde yeni bir <input başlıyorsa önceki etiket bozuk/kapanmamış sayılır;
+                    # kuyruğu yutmadan içteki gerçek <input>'u ayrı işle.
+                    if text[i] == "<" and _INPUT_START_RE.match(text, i):
+                        attrs.append((name, text[vstart:i], vstart, i))
+                        return attrs, i, True, True
+                    i += 1
+                vend = i
+                value = text[vstart:vend]
+                if i < n and text[i] == quote:
+                    i += 1
+                else:
+                    attrs.append((name, value, vstart, vend))
+                    return attrs, n, True, True
+            else:
+                vstart = i
+                while i < n and not text[i].isspace() and text[i] != ">":
+                    i += 1
+                vend = i
+                if vend > vstart and text[vend - 1] == "/":  # type=password/> self-closing eki
+                    vend -= 1
+                value = text[vstart:vend]
+        attrs.append((name, value, vstart, vend))
+    return attrs, n, True, False
+
+
+def _mask_input_tag_at(text: str, start: int) -> tuple[str, int, bool, bool]:
+    attrs, end, truncated, unclosed = _parse_input_attrs(text, start)
+    pw_like = False
+    has_value = False
+    for name, value, _vs, _ve in attrs:
+        if value is None:
+            continue
+        v = value.strip().lower()
+        if name == "type" and v.rstrip("/") == "password":
+            pw_like = True
+        elif name == "autocomplete" and "password" in v:
+            pw_like = True
+        elif name == "value":
+            has_value = True
+    if not (pw_like or (truncated and not unclosed and has_value)):
+        return text[start:end], end, unclosed, pw_like
+    tag = text[start:end]
+    spans = sorted(
+        [(vs, ve) for name, value, vs, ve in attrs if name == "value" and value],
+        reverse=True,
+    )
+    for vs, ve in spans:
+        tag = tag[:vs - start] + "•••" + tag[ve - start:]
+    return tag, end, unclosed, pw_like
+
+
+def _mask_password_input_tags(text: str) -> str:
+    """`<input ...>` etiketlerini gerçek attribute tokenizer ile maskeler; kesik kuyrukları da kapsar."""
+    out: list[str] = []
+    i, n = 0, len(text)
+    while i < n:
+        m = _INPUT_START_RE.search(text, i)
+        if m is None:
+            out.append(text[i:])
+            break
+        j = m.start()
+        out.append(text[i:j])
+        masked, end, unclosed, pw_like = _mask_input_tag_at(text, j)
+        if unclosed and not pw_like:
+            # Kapanmamış tırnak başka <input>'u yutmasın: sonraki <input> veya metin sonundan sürdür.
+            nxt = _INPUT_START_RE.search(text, j + 6)
+            if nxt is None:
+                out.append(text[j:])
+                break
+            out.append(text[j:nxt.start()])
+            i = nxt.start()
+            continue
+        out.append(masked)
+        i = end
+    return "".join(out)
+
+
+def _mask_password_values(text: str) -> str:
+    """Savunma derinliği: password alanı değeri/etiketi ve ham password input value'su MCP çıktısına düşmesin."""
+    masked = _PW_SNAPSHOT_RE.sub(lambda m: f'{m.group(1)} "•••"', text)
+    return _mask_password_input_tags(masked)
+
+
 def format_untrusted_web_data(url: str, host: str, text: str) -> str:
-    clean_body = _neutralize_untrusted_tags(text)[:_BROWSER_TEXT_MAX]
+    clean_body = _mask_password_values(_neutralize_untrusted_tags(text))[:_BROWSER_TEXT_MAX]
     clean_body = _neutralize_untrusted_tags(clean_body)
     return (
         f'<untrusted-web-data source="masa-browser" url="{_xml_attr(url)}" host="{_xml_attr(host)}" '
@@ -900,7 +1031,7 @@ def _format_agent_result(data: dict[str, Any], *, include_image: bool = False) -
     url = str(data.get("url") or "")
     host = str(data.get("host") or "")
     title = str(data.get("title") or "")
-    snap = str(data.get("snapshot") or "")
+    snap = _mask_password_values(str(data.get("snapshot") or ""))
     if _BROWSER_E4_RE.search(url) or _BROWSER_E4_RE.search(title) or _BROWSER_E4_RE.search(snap):
         raise ToolError("forbidden_path: yerel veya özel/E4 yolu okunamaz.")
     out: dict[str, Any] = {
@@ -1045,6 +1176,52 @@ TOOLS.update({
         {"type": "object", "properties": {"sayfa_id": {"type": "string"}}},
     ),
 })
+
+
+# --- Başsız sayfa okuma (Obscura): Ayarlar > Araçlar'dan açık olmalı (varsayılan KAPALI) ---
+
+FETCH_TIMEOUT = 45.0  # daemon süreç üst sınırı (35 sn) + pay
+
+
+def _headless_scope() -> list[bool]:
+    """Kapı: Obscura kurulu ve izin açık. Daemon kapalıysa ya da hata olursa boş (fail-closed: araç görünmez)."""
+    try:
+        st = daemon_call("arac.obscura.status")
+    except ToolError:
+        return []
+    return [True] if st.get("available") is True and st.get("enabled") is True else []
+
+
+def tool_sayfa_oku(args: dict[str, Any]) -> str:
+    url = args.get("url")
+    if not isinstance(url, str) or not url.strip():
+        raise ToolError("'url' parametresi gerekli.")
+    fmt = args.get("bicim", "metin")
+    if fmt not in ("metin", "markdown"):
+        raise ToolError("'bicim' metin ya da markdown olmalı.")
+    if _BROWSER_E4_RE.search(url):
+        raise ToolError("forbidden_path: yerel veya özel/E4 yolu okunamaz.")
+    data = daemon_call("arac.obscura.fetch", {"url": url.strip()[:2048], "format": "text" if fmt == "metin" else "markdown"},
+                       timeout=FETCH_TIMEOUT)
+    text = str(data.get("text") or "")
+    # Gövdede E4/yerel yol süzgeci yok (bilinçli): metin herkese açık sayfadan gelir, yerel veri içermez; sayfada
+    # "C:\" geçmesi aracı kullanılamaz kılardı. Adres yukarıda süzülür, daemon SSRF süzgecini uygular.
+    out = {
+        "warning": _UNTRUSTED_WARNING,
+        "kesildi": bool(data.get("truncated")) or len(text) > _BROWSER_TEXT_MAX,
+        "untrusted_web_data": format_untrusted_web_data(str(data.get("url") or ""), str(data.get("host") or ""),
+                                                        text),
+    }
+    return truncate(json.dumps(out, ensure_ascii=False, indent=1))
+
+
+TOOLS["masa_sayfa_oku"] = (
+    tool_sayfa_oku,
+    "Herkese açık bir http(s) sayfasını başsız tarayıcıyla (Obscura) metin ya da markdown olarak okur "
+    "(<untrusted-web-data>; yerel/özel ağ adresleri reddedilir).",
+    {"type": "object", "properties": {"url": {"type": "string"}, "bicim": {"type": "string", "enum": ["metin", "markdown"]}},
+     "required": ["url"]})
+GATED_TOOLS["masa_sayfa_oku"] = _headless_scope
 
 
 TOOLS["masa_bilesenler"] = (

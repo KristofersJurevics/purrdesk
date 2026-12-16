@@ -25,9 +25,13 @@ _ARAC_ONEK: tuple[tuple[str, frozenset[str]], ...] = (
     ("OPENAI_", frozenset({"codex"})),
     ("GEMINI_", _GOOGLE_ARAC),
     ("GOOGLE_", _GOOGLE_ARAC),
+    ("ANTIGRAVITY_", frozenset({"agy"})),
+    ("JETSKI_", frozenset({"agy"})),
+    ("AGY_", frozenset({"agy"})),
+    ("OPENCODE_", frozenset({"opencode"})),
 )
 _ARAC_AD = {"CLAUDE_CODE_OAUTH_TOKEN": frozenset({"claude"}), "CODEX_API_KEY": frozenset({"codex"})}
-AJAN_ARACLARI = frozenset({"claude", "codex", "agy", "gemini"})
+AJAN_ARACLARI = frozenset({"claude", "codex", "agy", "opencode", "gemini"})
 
 
 def arac_sahibi(ad: str) -> frozenset[str] | None:

@@ -105,6 +105,7 @@
 }
 .agent-mark[data-provider="claude"] { color: var(--accent-text); background: var(--accent-soft); }
 .agent-mark[data-provider="codex"] { color: var(--ok-text); background: var(--ok-soft); }
+.agent-mark[data-provider="opencode"] { color: var(--accent-text); background: var(--accent-soft); }
 .agent-mark[data-provider="antigravity"] { color: var(--rose); background: var(--rose-soft); }
 .agent-id { display: grid; gap: 2px; min-width: 0; }
 .agent-id .agent-name { font-size: var(--fs-body); font-weight: var(--fw-semibold); }

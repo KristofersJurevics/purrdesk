@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import py_compile
 import sys
 import zipfile
@@ -607,6 +608,63 @@ def test_e4_not_izin_bayragi_olsa_da_her_zaman_engellenir(tmp_path: Path) -> Non
     eng = {b.dosya for b in r.engelleyici}
     assert "izinli/e4.md" in eng and "kurulum/vault-sablon/ozel/not.md" in eng
     assert "daemon/tests/fixtures/vault/e4.md" not in eng
+
+
+def test_araclar_yerel_yollari_kimlik_yolu_olur(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """#13: masa.local.toml [araclar] metin yolları (klasor, fastsh, obscura, pmd, pmd_stil) kimlik yoluna girer."""
+    monkeypatch.delenv("MASA_PAKET_KIMLIK", raising=False)
+    (tmp_path / "masa.local.toml").write_text(
+        '[paths]\nvault_root = "D:/Veri/kasa-vault"\n'
+        '[araclar]\nklasor = "D:\\\\ozel-araclar\\\\bin"\nfastsh = "D:\\\\ozel-araclar\\\\bin\\\\fastsh.exe"\n'
+        'obscura = "D:\\\\ozel-araclar\\\\bin\\\\obscura.exe"\npmd = "D:\\\\ozel-araclar\\\\bin\\\\pmd.exe"\n'
+        'pmd_stil = "D:\\\\ozel-araclar\\\\stil.css"\n', encoding="utf-8")
+    vault, yollar = ik._vault_turet(tmp_path)
+    assert vault == ["kasa-vault"]
+    for beklenen in ("D:\\ozel-araclar\\bin", "D:\\ozel-araclar\\bin\\fastsh.exe", "D:\\ozel-araclar\\bin\\obscura.exe",
+                     "D:\\ozel-araclar\\bin\\pmd.exe", "D:\\ozel-araclar\\stil.css"):
+        assert beklenen in yollar
+    k = ik.kimlik_yukle(tmp_path)
+    assert k.kaynak == "turetilmis" and "D:\\ozel-araclar\\bin" in k.yollar
+    _yaz(tmp_path, "izinli/x.txt", "arac yolu: D:\\ozel-araclar\\bin\\fastsh.exe\n")
+    r = ik.tara([tmp_path], kimlik=k, izin=IZIN)
+    assert any(b.desen == "kimlik-yol" and b.dosya == "izinli/x.txt" for b in r.engelleyici), r.metin()
+
+
+def test_araclar_genisleme_tirnak_goreli_ve_kaynak_dosyasi(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """B3/B7: [araclar] %VAR%/~ genişler, tırnaklar soyulur, göreli/çıplak adlar kimlik yolu olmaz,
+    paket-kimlik.local.toml varken de masa.local.toml [araclar] mutlak yolları k.yollar'a katılır."""
+    monkeypatch.delenv("MASA_PAKET_KIMLIK", raising=False)
+    monkeypatch.setenv("MASA_TEST_BIN", "D:\\gizli-araclar")
+    ev_kok = tmp_path / "env"
+    ev_kok.mkdir()
+    (ev_kok / "masa.local.toml").write_text(
+        '[araclar]\nklasor = "%MASA_TEST_BIN%\\\\tools"\n'
+        "fastsh = '\"D:\\gizli\\fastsh.exe\"'\npmd = \"~/gizli-araclar/pmd.exe\"\n", encoding="utf-8")
+    yollar = ik._vault_turet(ev_kok)[1]
+    assert "D:\\gizli-araclar\\tools" in yollar and "%MASA_TEST_BIN%\\tools" in yollar
+    assert "D:\\gizli\\fastsh.exe" in yollar and '"D:\\gizli\\fastsh.exe"' not in yollar
+    assert os.path.expanduser("~/gizli-araclar/pmd.exe") in yollar
+
+    goreli = tmp_path / "goreli"
+    goreli.mkdir()
+    (goreli / "masa.local.toml").write_text(
+        '[araclar]\nklasor = "araclar"\nfastsh = "fastsh.exe"\npmd = "obscura"\n', encoding="utf-8")
+    assert ik._vault_turet(goreli)[1] == []
+    _yaz(goreli, "izinli/x.txt", "docs mention fastsh.exe and araclar folder and obscura\n")
+    k_goreli = ik.Kimlik(adlar=("Ada Test",), vault_adlari=("kasa-vault",), yollar=(), kaynak="test")
+    r_goreli = ik.tara([goreli], kimlik=k_goreli, izin=None)
+    assert r_goreli.temiz and not any(b.desen == "kimlik-yol" for b in r_goreli.bulgular)
+
+    acik = tmp_path / "acik"
+    acik.mkdir()
+    (acik / "paket-kimlik.local.toml").write_text('[kimlik]\nadlar = ["Ada Test"]\n', encoding="utf-8")
+    (acik / "masa.local.toml").write_text(
+        "[araclar]\nfastsh = '\"D:\\gizli\\fastsh.exe\"'\n", encoding="utf-8")
+    k = ik.kimlik_yukle(acik)
+    assert k.kaynak == "dosya:paket-kimlik.local.toml" and "D:\\gizli\\fastsh.exe" in k.yollar
+    _yaz(acik, "izinli/y.txt", "arac: D:\\gizli\\fastsh.exe\n")
+    r = ik.tara([acik], kimlik=k, izin=None)
+    assert any(b.desen == "kimlik-yol" and b.dosya == "izinli/y.txt" for b in r.engelleyici), r.metin()
 
 
 def test_skill_lisans_private_ve_yasak_kok_engellenir(tmp_path: Path) -> None:

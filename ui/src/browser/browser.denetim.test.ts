@@ -22,6 +22,12 @@ vi.mock("../app/connection", () => ({
         return Promise.resolve({ recorded: !params.incognito, reason: "ok", visit: { id: 1, url: params.url, host: "x", title: "", visited_at: 0, duration_ms: 0 } });
       }
       if (method === "browser.exclusions.get") return Promise.resolve({ defaults: ["turkiye.gov.tr", "*bank*"], custom: [] });
+      if (method === "kasa.fill.candidates" && String(params.url ?? "").includes("kimlik.ege.edu.tr")) {
+        return Promise.resolve({
+          locked: false, https: true, has_entry: true, registrable_host: "ege.edu.tr",
+          candidates: [{ id: "k1", name: "Ege Kimlik", username: "ali", host: "www.kimlik.ege.edu.tr", site: "www.kimlik.ege.edu.tr", exact_host: false }],
+        });
+      }
       return Promise.resolve({});
     }),
   },
@@ -58,6 +64,7 @@ beforeEach(() => {
     terminals: [], browserPages: [], settings: {}, paletteOpen: false, launchOpen: false, setupOpen: false, noteOpen: false,
     historySession: null, termlogViewer: null, browserHistoryOpen: false, browserDomOverlay: false,
     browserExclusions: { defaults: ["turkiye.gov.tr", "*bank*"], custom: [] }, terminalId: null, notice: "", view: "terminals",
+    kasa: null,
   });
 });
 afterEach(() => {
@@ -192,15 +199,227 @@ describe("Ajanla paylaş zırhı", () => {
     expect(sent.filter((r) => r.method === "browser.page.share").at(-1)?.params).toMatchObject({ page_id: id, shared: false });
   });
 
-  it("şifre alanı bulunan sayfada ve kasada kaydı olan sitede paylaşım otomatik kapalıdır", async () => {
+  it("şifre alanlı SSO/giriş sayfasında paylaşım açık kalır, düğme ve ajan click çalışır, rozet nötr bilgidir", async () => {
     asTauri();
-    const id = actions.openBrowserPage("https://docs.example.com/login-form", { newTab: true })!;
+    useStore.setState({ settings: { [actions.BROWSER_AGENT_CONTROL_KEY]: true } as never });
+    const id = actions.openBrowserPage("https://kimlik.ege.edu.tr/giris?code=SECRET_CODE&state=1#frag", { newTab: true })!;
     bridge.markPageMounted(id, true);
-    invokeImpl = async (cmd) => (cmd === "browser_has_password_field" ? true : "metin");
+    invokeImpl = async (cmd) => {
+      if (cmd === "browser_has_password_field") return true;
+      if (cmd === "browser_extract_text") return "Kullanıcı adı\nParola\nGiriş yap";
+      if (cmd === "browser_agent_act") return "ok:clicked";
+      return null;
+    };
+    await actions.evaluateBrowserSharePolicy(id);
+    const page = useStore.getState().browserPages[0];
+    expect(page.hasPasswordField).toBe(true);
+    expect(page.shared).toBe(true);
+    const shareCall = sent.filter((r) => r.method === "browser.page.share" && r.params.shared === true).at(-1);
+    expect(shareCall?.params.has_password_field).toBe(true);
+    expect(shareCall?.params.url).toBe("https://kimlik.ege.edu.tr/giris");
+    expect(JSON.stringify(shareCall)).not.toContain("SECRET_CODE");
+    expect(JSON.stringify(shareCall)).not.toContain("frag");
+    expect(String(shareCall?.params.text)).toContain("Giriş yap");
+    expect(JSON.stringify(shareCall)).not.toContain("GizliParola");
+    // Ziyaret geçmişi kaydı auth_path'i hâlâ atlar
+    expect(sent.filter((r) => r.method === "browser.visit.record")).toEqual([]);
+
+    // Elle kapatıp açmak çalışır (password_field engeli yok)
+    expect((await actions.toggleBrowserShare(id)).ok).toBe(true);
+    expect(useStore.getState().browserPages[0].shared).toBe(false);
+    expect((await actions.toggleBrowserShare(id)).ok).toBe(true);
+    expect(useStore.getState().browserPages[0].shared).toBe(true);
+
+    // Ajan click/özet isteği şifre alanlı sayfada engellenmez
+    sent.length = 0;
+    await actions.executeAgentBrowserRequest({ request_id: "r-click", action: "click", page_id: id, ref: "e2" } as never);
+    const agentReply = sent.find((r) => r.method === "browser.agent.reply");
+    expect(agentReply?.params.ok).toBe(true);
+    expect(String(agentReply?.params.message)).not.toContain("yasak");
+
+    const pane = useStore.getState().browserPages[0];
+    const html = renderToStaticMarkup(createElement(BrowserPane, { pageId: id, visible: true, focused: true, pageOverride: pane }));
+    expect(html).toContain('data-testid="browser-password-badge"');
+    expect(html).toContain("Şifre alanı");
+    expect(html).toContain("şifre değeri ajanla paylaşılmaz");
+    expect(html).not.toContain("otomatik kapalıdır");
+    expect(html).not.toContain("Şifre alanı bulunan sayfalarda");
+    expect(html).toMatch(/class="btn browser-share-btn"[^>]*aria-pressed="true"/);
+    expect(html).not.toMatch(/class="btn browser-share-btn"[^>]*disabled=""/);
+  });
+
+  it("SSO /login gibi auth_path sayfası paylaşılır; sorgu/fragment daemon'a taşınmaz, geçmişe yazılmaz", async () => {
+    asTauri();
+    useStore.setState({ settings: { [actions.BROWSER_AGENT_CONTROL_KEY]: true } as never });
+    const id = actions.openBrowserPage("https://kimlik.ege.edu.tr/login?code=SECRET_CODE&state=1#access_token=JWT", { newTab: true })!;
+    bridge.markPageMounted(id, true);
+    invokeImpl = async (cmd) => {
+      if (cmd === "browser_has_password_field") return true;
+      if (cmd === "browser_extract_text") return "Kullanıcı adı\nParola\nGiriş yap";
+      if (cmd === "browser_agent_act") return "ok:clicked";
+      return null;
+    };
+    await actions.evaluateBrowserSharePolicy(id);
+    const page = useStore.getState().browserPages[0];
+    expect(page.hasPasswordField).toBe(true);
+    expect(page.shared).toBe(true);
+    const shareCall = sent.filter((r) => r.method === "browser.page.share" && r.params.shared === true).at(-1);
+    expect(shareCall?.params.url).toBe("https://kimlik.ege.edu.tr/login");
+    expect(JSON.stringify(shareCall)).not.toContain("SECRET_CODE");
+    expect(JSON.stringify(shareCall)).not.toContain("JWT");
+    expect(sent.filter((r) => r.method === "browser.visit.record")).toEqual([]);
+
+    // B1: auth_path /login üzerinde ajan click çalışır; B2: şifre alanlı sayfada screenshot reddedilir
+    sent.length = 0;
+    await actions.executeAgentBrowserRequest({ request_id: "r-sso-click", action: "click", page_id: id, ref: "e2" } as never);
+    const clickReply = sent.find((r) => r.method === "browser.agent.reply");
+    expect(clickReply?.params.ok).toBe(true);
+    expect(invoked.some((c) => c.cmd === "browser_agent_act")).toBe(true);
+
+    sent.length = 0;
+    await actions.executeAgentBrowserRequest({ request_id: "r-sso-shot", action: "screenshot", page_id: id } as never);
+    const shotReply = sent.find((r) => r.method === "browser.agent.reply");
+    expect(shotReply?.params.ok).toBe(false);
+    expect(String(shotReply?.params.message)).toContain("ekran görüntüsü");
+    expect(invoked.some((c) => c.cmd === "browser_agent_screenshot")).toBe(false);
+
+    // B1: ajan /login adresine gezinir; query/fragment soyulur
+    sent.length = 0;
+    await actions.executeAgentBrowserRequest({
+      request_id: "r-sso-nav", action: "navigate", page_id: id,
+      url: "https://kimlik.ege.edu.tr/login?code=SECRET_CODE&x=1#frag",
+    } as never);
+    const navReply = sent.find((r) => r.method === "browser.agent.reply");
+    expect(navReply?.params.ok).toBe(true);
+    expect(String(navReply?.params.url)).toBe("https://kimlik.ege.edu.tr/login");
+    expect(JSON.stringify(navReply)).not.toContain("SECRET_CODE");
+    expect(JSON.stringify(navReply)).not.toContain("frag");
+  });
+
+  it("B2-R1: Şifreyi göster (type=text) + başlık/geçmiş olayı veya #hash bayrağı düşürmez; screenshot reddedilir", async () => {
+    asTauri();
+    useStore.setState({ settings: { [actions.BROWSER_AGENT_CONTROL_KEY]: true } as never });
+    const id = actions.openBrowserPage("https://kimlik.ege.edu.tr/login", { newTab: true })!;
+    bridge.markPageMounted(id, true);
+    let livePasswordField = true;
+    invokeImpl = async (cmd) => {
+      if (cmd === "browser_has_password_field") return livePasswordField;
+      if (cmd === "browser_extract_text") return "Kullanıcı adı\nParola\nGiriş yap";
+      return null;
+    };
     await actions.evaluateBrowserSharePolicy(id);
     expect(useStore.getState().browserPages[0].hasPasswordField).toBe(true);
+
+    // "Şifreyi göster": input type=password -> type=text, canlı DOM artık false; aynı URL'de başlık/geçmiş olayı
+    livePasswordField = false;
+    actions.applyBrowserStateEvent(stateEv(id, "https://kimlik.ege.edu.tr/login", { title: "Şifre görünür" }));
+    await Promise.resolve();
+    await Promise.resolve();
+    let page = useStore.getState().browserPages[0];
+    expect(page.hasPasswordField).toBe(true);
+    let tabSync = sent.filter((r) => r.method === "browser.tabs.sync").at(-1);
+    expect((tabSync?.params.tabs as Array<{ has_password_field: boolean }>)[0]?.has_password_field).toBe(true);
+
+    // #hash değişimi (HistoryChanged/SourceChanged) belge değişimi sayılmaz, bayrak kalır
+    actions.applyBrowserStateEvent(stateEv(id, "https://kimlik.ege.edu.tr/login#show", { title: "Şifre görünür" }));
+    await Promise.resolve();
+    await Promise.resolve();
+    page = useStore.getState().browserPages[0];
+    expect(page.hasPasswordField).toBe(true);
+    tabSync = sent.filter((r) => r.method === "browser.tabs.sync").at(-1);
+    expect((tabSync?.params.tabs as Array<{ has_password_field: boolean }>)[0]?.has_password_field).toBe(true);
+
+    // Ajan screenshot isteği UI katmanında reddedilir; Tauri komutu hiç çağrılmaz
+    sent.length = 0;
+    await actions.executeAgentBrowserRequest({ request_id: "r-show-pw-shot", action: "screenshot", page_id: id } as never);
+    const reply = sent.find((r) => r.method === "browser.agent.reply");
+    expect(reply?.params.ok).toBe(false);
+    expect(String(reply?.params.message)).toContain("ekran görüntüsü");
+    expect(invoked.some((c) => c.cmd === "browser_agent_screenshot")).toBe(false);
+
+    // B2-R2: SPA pushState ile path değişse de aynı belge (loading false) bayrağı sıfırlamaz
+    actions.applyBrowserStateEvent(stateEv(id, "https://kimlik.ege.edu.tr/login/step2", { title: "Adım 2" }));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(useStore.getState().browserPages[0].hasPasswordField).toBe(true);
+    tabSync = sent.filter((r) => r.method === "browser.tabs.sync").at(-1);
+    expect((tabSync?.params.tabs as Array<{ has_password_field: boolean }>)[0]?.has_password_field).toBe(true);
+
+    // İndirme / 204 / iptal edilen gezinme: loading true ile başlar, hatayla biter; eski belge ekranda, bayrak kalır
+    actions.applyBrowserStateEvent(stateEv(id, "https://kimlik.ege.edu.tr/belge.pdf", { loading: true }));
+    actions.applyBrowserStateEvent(stateEv(id, "https://kimlik.ege.edu.tr/belge.pdf", {
+      loading: false, error: "sayfa yüklenemedi (12)",
+    }));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(useStore.getState().browserPages[0].hasPasswordField).toBe(true);
+
+    // hash-only navigateBrowserPage bayrağı düşürmez; temiz URL'ye gerçek navigasyon düşürür
+    invokeImpl = async (cmd) => {
+      if (cmd === "browser_has_password_field") return livePasswordField;
+      return null;
+    };
+    await actions.navigateBrowserPage(id, "https://kimlik.ege.edu.tr/belge.pdf#show");
+    expect(useStore.getState().browserPages[0].hasPasswordField).toBe(true);
+    await actions.navigateBrowserPage(id, "https://kimlik.ege.edu.tr/panel");
+    expect(useStore.getState().browserPages[0].hasPasswordField).toBe(false);
+
+    // Gerçek belge commit'i (loading true → hatasız loading false) sırasında bayrak (yeniden) yönetilir
+    actions.applyBrowserStateEvent(stateEv(id, "https://kimlik.ege.edu.tr/basvuru", { loading: true }));
+    actions.applyBrowserStateEvent(stateEv(id, "https://kimlik.ege.edu.tr/basvuru", { loading: false, title: "Başvuru" }));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(useStore.getState().browserPages[0].hasPasswordField).toBe(false);
+  });
+
+  it("B2: kasa doldurması sonrası sekme şifre alanlı işaretlenir, ajan screenshot reddedilir", async () => {
+    asTauri();
+    const kasa = await import("../app/actions/kasaActions");
+    const id = actions.openBrowserPage("https://kimlik.ege.edu.tr/login", { newTab: true })!;
+    invokeImpl = async (cmd) => (cmd === "browser_kasa_fill"
+      ? { cancelled: false, filledUsername: true, filledPassword: true, site: "kimlik.ege.edu.tr" }
+      : null);
+    const res = await kasa.kasaFillBrowserPage(id, "a1b2c3", "www.kimlik.ege.edu.tr", "Ege Kimlik");
+    expect(res.filledPassword).toBe(true);
+    expect(useStore.getState().browserPages[0].hasPasswordField).toBe(true);
+    const tabSync = sent.filter((r) => r.method === "browser.tabs.sync").at(-1);
+    expect((tabSync?.params.tabs as Array<{ has_password_field: boolean }>)[0]?.has_password_field).toBe(true);
+
+    useStore.setState({ settings: { [actions.BROWSER_AGENT_CONTROL_KEY]: true } as never });
+    sent.length = 0;
+    await actions.executeAgentBrowserRequest({ request_id: "r-shot-after-fill", action: "screenshot", page_id: id } as never);
+    const reply = sent.find((r) => r.method === "browser.agent.reply");
+    expect(reply?.params.ok).toBe(false);
+    expect(String(reply?.params.message)).toContain("ekran görüntüsü");
+  });
+
+  it("kasada kayıtlı sitede paylaşım açık kalır, düğme çalışır ve nötr bilgi rozeti görünür", async () => {
+    asTauri();
+    useStore.setState({ kasa: { unlocked: true } as never });
+    const id = actions.openBrowserPage("https://kimlik.ege.edu.tr/", { newTab: true })!;
+    bridge.markPageMounted(id, true);
+    invokeImpl = async (cmd) => (cmd === "browser_has_password_field" ? false : "Ege Üniversitesi giriş");
+    await actions.evaluateBrowserSharePolicy(id);
+    const page = useStore.getState().browserPages[0];
+    expect(page.hasKasaEntry).toBe(true);
+    expect(page.shared).toBe(true);
+    expect(sent.filter((r) => r.method === "browser.page.share" && r.params.shared === true)).toHaveLength(1);
+
+    // Elle kapatıp açmak da çalışır (kasa_site engeli yok)
+    expect((await actions.toggleBrowserShare(id)).ok).toBe(true);
     expect(useStore.getState().browserPages[0].shared).toBe(false);
-    expect((await actions.toggleBrowserShare(id)).ok).toBe(false);
+    expect((await actions.toggleBrowserShare(id)).ok).toBe(true);
+    expect(useStore.getState().browserPages[0].shared).toBe(true);
+
+    const pane = useStore.getState().browserPages[0];
+    const html = renderToStaticMarkup(createElement(BrowserPane, { pageId: id, visible: true, focused: true, pageOverride: pane }));
+    expect(html).toContain('data-testid="browser-kasa-badge"');
+    expect(html).toContain('data-tone="info"');
+    expect(html).toContain("Kasada kayıtlı");
+    expect(html).toContain("parola ajanla paylaşılmaz");
+    expect(html).not.toContain("Kasada kaydı olan sitelerde");
+    expect(html).toMatch(/class="btn browser-share-btn"[^>]*aria-pressed="true"/);
+    expect(html).not.toMatch(/class="btn browser-share-btn"[^>]*disabled=""/);
   });
 
   it("paylaşım açıkken çökme ve kapatma daemon'a shared:false gönderir", async () => {
@@ -338,6 +557,14 @@ describe("ipc.ts birebirliği", () => {
 
   it("Tauri komut argümanlarında snake_case page_id sızmaz (pageId)", () => {
     expect(src).not.toMatch(/invokeBrowser\([^)]*page_id/);
+  });
+
+  it("B4 regresyon: mount tamamlanınca scheduleSync çağrılır; hata tek kaynak ve activeNative !loadFailed içerir", () => {
+    const pane = read("./BrowserPane.tsx");
+    expect(pane).toMatch(/markPageMounted\(activeTabId, true\);\s*\n\s*\/\/[^\n]*\n\s*scheduleSync\(\);/);
+    expect(pane).toContain("Boolean(tarayiciSayfaHatasi(page?.error ?? \"\"))");
+    expect(pane).toContain("&& !loadFailed");
+    expect(pane).not.toContain("isSayfaYuklemeHatasi");
   });
 });
 

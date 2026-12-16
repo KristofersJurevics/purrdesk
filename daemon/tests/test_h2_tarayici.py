@@ -1,4 +1,4 @@
-"""H2 ve v0.3 tarayıcı paylaşım koruması testleri: site eşleme, boru teslimi, MCP masa_kasa_doldur, kasa/şifre paylaşım engeli."""
+"""H2 ve v0.3 tarayıcı paylaşım testleri: site eşleme, boru teslimi, MCP masa_kasa_doldur, kasa sitesi ve şifre alanlı SSO sayfası paylaşımı (serbest), şifre değeri sızmaz."""
 
 from __future__ import annotations
 
@@ -173,17 +173,38 @@ def test_read_token_yetki_siniri_ve_paylasim_korumasi(tmp_path):
     assert r3["ok"] is True and r3["data"]["status"] == "pending_user_confirm"
     assert "SifreGizli123" not in json.dumps(r3)
 
-    # Kasada kaydı olan sitede ve şifre alanlı sayfada browser.page.share reddedilir
+    # Kasada kaydı olan sitede sayfa paylaşımı artık serbesttir (kasa_site engeli kalktı)
     sh_kasa = _call(ws_full, "browser.page.share", {
         "page_id": "p1", "shared": True, "url": "https://app.ornek.com/panel", "title": "Panel", "text": "içerik",
     }, "f4")
-    assert sh_kasa["ok"] is False and sh_kasa["error"]["code"] == "forbidden_path"
+    assert sh_kasa["ok"] is True
+    shared = _call(ws_full, "browser.page.shared", {}, "f4b")
+    assert shared["ok"] is True
+    assert any(p["page_id"] == "p1" and p["host"] == "app.ornek.com" for p in shared["data"]["pages"])
+    assert "SifreGizli123" not in json.dumps(shared)
 
+    # Şifre alanı içeren SSO giriş sayfası da paylaşılabilir (password_field engeli kalktı); değer metinde yok
     sh_pw = _call(ws_full, "browser.page.share", {
-        "page_id": "p2", "shared": True, "url": "https://temiz.example/form", "title": "Form", "text": "içerik",
-        "has_password_field": True,
+        "page_id": "p2", "shared": True, "url": "https://temiz.example/form", "title": "Giriş",
+        "text": "Kullanıcı adı\nParola\nGiriş yap", "has_password_field": True,
     }, "f5")
-    assert sh_pw["ok"] is False and sh_pw["error"]["code"] == "forbidden_path"
+    assert sh_pw["ok"] is True
+    shared = _call(ws_full, "browser.page.shared", {}, "f5b")
+    assert any(p["page_id"] == "p2" and p["host"] == "temiz.example" for p in shared["data"]["pages"])
+    assert "SifreGizli123" not in json.dumps(shared)
+
+    # tabs_sync şifre alanı bilgisini taşır ama açık paylaşımı düşürmez
+    assert _call(ws_full, "browser.tabs.sync", {
+        "tabs": [{"page_id": "p2", "url": "https://temiz.example/form", "title": "Giriş", "active": True,
+                  "has_password_field": True}],
+    }, "f5c")["ok"] is True
+    shared = _call(ws_full, "browser.page.shared", {}, "f5d")
+    assert any(p["page_id"] == "p2" for p in shared["data"]["pages"])
+
+    # Kilitliyken ajan doldurma isteği reddedilir (kilit kuralı sürer)
+    assert _call(ws_full, "kasa.lock", {}, "f6")["ok"] is True
+    r_locked = _call(ws_read, "kasa.fill.request", {}, "f6b")
+    assert r_locked["ok"] is True and r_locked["data"]["status"] == "locked"
 
 
 def test_mcp_masa_kasa_doldur_sifre_sizdirmaz(monkeypatch):
@@ -195,3 +216,99 @@ def test_mcp_masa_kasa_doldur_sifre_sizdirmaz(monkeypatch):
     assert out["durum"] == "pending_user_confirm"
     assert out["site"] == "ornek.com"
     assert "password" not in out and "sifre" not in out
+
+
+def test_sifre_degeri_sayfa_metni_ajan_ozeti_ve_mcp_ciktisinda_gorunmez(monkeypatch):
+    """Şifre değeri (normal ve dolum sonrası) sayfa metni/özet/MCP çıktısında yok: shell input value okumaz,
+    password alanını maskeler; MCP de password satırı/input value'sunu savunma olarak maskeler."""
+    secret = "SahteGizliParola-XYZ9!"
+    shell = (ROOT / "shell" / "src-tauri" / "src" / "browser.rs").read_text(encoding="utf-8")
+    extract = shell.split('const EXTRACT_JS: &str = r#"', 1)[1].split('"#;', 1)[0]
+    snapshot = shell.split('pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"', 1)[1].split('"##;', 1)[0]
+    fill = shell.split("pub(crate) fn build_fill_js", 1)[1].split("/// Her belgede", 1)[0]
+    assert "[type=\"password\"]" in extract and "input" in extract
+    assert ".value" not in extract, "sayfa metni çıkarma input değerlerini okumamalı"
+    assert "isPw" in snapshot and "yazma yasak" in snapshot and 'password \\"' in snapshot
+    assert 'password \\"•••\\" (yazma yasak)' in snapshot, "şifre satırı sabit maskeli olmalı (lbl/title/aria-label değil)"
+    assert ".value" not in snapshot, "ajan özeti password değerini okumamalı"
+    assert "err:password_forbidden" in shell
+    assert "desc.set.call(el, v)" in fill and '"ok:both"' in fill and '"ok:password"' in fill
+    assert "document.body.innerHTML" not in extract
+
+    mcp = _load_mcp()
+    monkeypatch.setattr(mcp, "daemon_call", lambda cmd, params=None: {
+        "ok": True, "page_id": "p1", "url": "https://kimlik.ege.edu.tr/", "host": "kimlik.ege.edu.tr",
+        "title": "Ege Giriş", "message": "özet alındı",
+        # Kabuk gerçekte password alanını "" ile maskeler; en kötü durumda değer gelse bile MCP maskeler.
+        "snapshot": f'[ref=e1] textbox "Kullanıcı adı"\n[ref=e2] password "{secret}" (yazma yasak)\nGiriş yap',
+    })
+    out = mcp.tool_tarayici_ozet({"sayfa_id": "p1"})
+    assert secret not in out and "•••" in out and "yazma yasak" in out
+
+    framed = mcp.format_untrusted_web_data(
+        "https://kimlik.ege.edu.tr/", "kimlik.ege.edu.tr",
+        f'<input type="password" value="{secret}"> Giriş yap',
+    )
+    assert secret not in framed and "•••" in framed
+    # B3 PoC girdileri: öznitelik sırası, boşluklu/tırnaksız type, karışık tırnaklı value ve kaçışlı snapshot etiketi
+    poc = [
+        '<input value="S3CR3T" type="password">',
+        '<input value="S3CR3T" type=password/>',
+        '<input value="S3CR3T"type="password">',
+        '<input/type="password" value="S3CR3T">',
+        '<input type="text" autocomplete="current-password" value="S3CR3T">',
+        '<input autocomplete="new-password" value="S3CR3T">',
+        '<input placeholder="enter type=text here" type="password" value="S3CR3T">',
+        '<input title=it\'s type=\'password\' value=\'S3CR3T\'>',
+        '<input type=" password " value="S3CR3T">',
+        '<input type=password value=S3CR3T>',
+        '<input type="password" value="a\'bS3CR3T">',
+        '<input value=\'a"bS3CR3T\' type=password>',
+        '<input\n  TYPE = "Password"\n  VALUE = "S3CR3T">',
+        '<input type="password" value="S3CR3T"',
+        '[ref=e2] password "foo\\"S3CR3T" (yazma yasak)',
+        "[ref=e2] password 'foo\\'S3CR3T' (yazma yasak)",
+        '[ref=e2] password foo S3CR3T (yazma yasak)',
+    ]
+    for bad in poc:
+        masked = mcp._mask_password_values(bad)
+        assert "S3CR3T" not in masked, (bad, masked)
+        assert "•••" in masked, (bad, masked)
+    # B3-R2: Türkçe İ (U+0130) indeks kayması ve kapanmamış tırnak yutması
+    b3r2 = [
+        'Ege Üniversitesi GİRİŞ\n<input type="password" value="S3CR3T">',
+        'İ\n<input type="password" value="S3CR3T">',
+        '<input placeholder="ŞİFRE" type="text" value="ok"><input type="password" value="S3CR3T">',
+        '<input title="kesik\n<input type="password" value="S3CR3T">',
+    ]
+    for bad in b3r2:
+        masked = mcp._mask_password_values(bad)
+        assert "S3CR3T" not in masked, (bad, masked)
+        assert "•••" in masked, (bad, masked)
+    framed_tr = mcp.format_untrusted_web_data(
+        "https://kimlik.ege.edu.tr/login", "kimlik.ege.edu.tr",
+        'Ege Üniversitesi GİRİŞ\n<input type="password" value="S3CR3T">',
+    )
+    assert "S3CR3T" not in framed_tr and "•••" in framed_tr and "GİRİŞ" in framed_tr
+    # Kabuk çıktısındaki sabit maskeli password satırı MCP'de de ••• kalır
+    assert mcp._mask_password_values('[ref=e2] password "" (yazma yasak)') == '[ref=e2] password "•••" (yazma yasak)'
+    assert mcp._mask_password_values('[ref=e2] password "•••" (yazma yasak)') == '[ref=e2] password "•••" (yazma yasak)'
+    # Şifre olmayan meşru input/satırlar değişmez
+    for legit in (
+        '<input type="text" value="gorunur">',
+        '<input name="q" value="arama" placeholder="type=password yaz">',
+        '<p>password: yönetici paneli</p>',
+        '[ref=e1] textbox "Kullanıcı adı"',
+        '[ref=e2] button "Giriş yap"',
+    ):
+        assert mcp._mask_password_values(legit) == legit, legit
+
+    # Paylaşılan SSO giriş sayfası metni de MCP'de şifre değerini taşımaz; maske vardır
+    monkeypatch.setattr(mcp, "daemon_call", lambda cmd, params=None: {
+        "pages": [{
+            "page_id": "p1", "url": "https://kimlik.ege.edu.tr/login", "host": "kimlik.ege.edu.tr",
+            "text": f'Kullanıcı adı\n[ref=e2] password "{secret}" (yazma yasak)\nGiriş yap',
+        }],
+    })
+    shared_out = mcp.tool_acik_sayfa_metni({})
+    assert secret not in shared_out and "•••" in shared_out and "Giriş yap" in shared_out

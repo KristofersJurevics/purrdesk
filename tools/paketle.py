@@ -71,6 +71,16 @@ max_exited = 8
 ahbar_path = ""
 market_4 = "EUR/TRY"
 
+[seal]
+# P27 "Mühürle ve kapat": terminale yazılan devir istemi (tek satır) ve ajanın bitirmesi için süre (sn, 10-3600).
+prompt = "Devir notunu güncelle ve bitince tek satır MÜHÜRLENDİ yaz."
+timeout_s = 300
+
+[notes]
+# Paket C: notlara eklenen resim ve video boyut üst sınırları (MB).
+max_image_mb = 25
+max_video_mb = 300
+
 [profiles.pwsh]
 command = "pwsh"
 args = ["-NoLogo"]
@@ -83,9 +93,66 @@ args = ["-NoLogo", "-NoExit", "-Command", "claude"]
 command = "pwsh"
 args = ["-NoLogo", "-NoExit", "-Command", "claude -c"]
 
+# P26: limit dolunca başka hesapta sürdürme. Daemon oturum dosyasını hedef hesaba kopyalayıp MASA_RESUME_ID verir;
+# kopyalanamazsa MASA_FIRST_PROMPT (sabit devir mesajı) ile yeni oturum açılır.
+[profiles.claude-surdur]
+command = "pwsh"
+args = ["-NoLogo", "-NoExit", "-Command", "if ($env:MASA_RESUME_ID) { claude --resume $env:MASA_RESUME_ID } elseif ($env:MASA_FIRST_PROMPT) { claude $env:MASA_FIRST_PROMPT } else { claude -c }"]
+
+# P34: başlatma şablonları için: MASA_FIRST_PROMPT varsa ilk mesaj olarak verilir, yoksa düz yeni oturum.
+[profiles.claude-ilk]
+command = "pwsh"
+args = ["-NoLogo", "-NoExit", "-Command", "if ($env:MASA_FIRST_PROMPT) { claude $env:MASA_FIRST_PROMPT } else { claude }"]
+
 [profiles.agy]
 command = "pwsh"
 args = ["-NoLogo", "-NoExit", "-Command", "agy"]
+
+# Codex: hesabın CODEX_HOME'u hesap ortamından gelir. `requires` PATH'te yoksa arayüzde düğme pasif.
+[profiles.codex]
+command = "pwsh"
+args = ["-NoLogo", "-NoExit", "-Command", "codex"]
+requires = "codex"
+
+[profiles.codex-giris]
+command = "pwsh"
+args = ["-NoLogo", "-NoExit", "-Command", "codex login"]
+requires = "codex"
+
+# OpenCode CLI: hesabın XDG_* değişkenleri hesap ortamından gelir. `requires` PATH'te yoksa arayüzde düğme pasif.
+[profiles.opencode]
+command = "pwsh"
+args = ["-NoLogo", "-NoExit", "-Command", "opencode --standalone"]
+requires = "opencode"
+
+[profiles.opencode-giris]
+command = "pwsh"
+args = ["-NoLogo", "-NoExit", "-Command", "opencode auth login --standalone"]
+requires = "opencode"
+
+# P34: başlatma şablonları için: MASA_FIRST_PROMPT varsa ilk mesaj olarak verilir, yoksa düz yeni oturum.
+# Güvenli argüman geçişi (B2): .cmd shim'i cmd.exe'den geçtiği için kullanılmaz; yalnız opencode.exe ya da opencode.ps1.
+[profiles.opencode-ilk]
+command = "pwsh"
+args = ["-NoLogo", "-NoExit", "-Command", "if ($env:MASA_FIRST_PROMPT) { $oc = Get-Command opencode.exe -ErrorAction SilentlyContinue; if (-not $oc) { $oc = Get-Command opencode.ps1 -ErrorAction SilentlyContinue }; if ($oc) { & $oc.Source --standalone --prompt $env:MASA_FIRST_PROMPT } else { Write-Error 'OpenCode exe/ps1 bulunamadi; batch shim kullanilmaz' } } else { opencode --standalone }"]
+requires = "opencode"
+
+# P34: başlatma şablonları (hazır). Kendi şablonların arayüzden eklenir (Yeni menüsü > Şablonlar).
+# where = "project": seçili projenin klasöründe · "chief": şef klasöründe. Yer tutucular: {proje} {klasor} {yonetim}.
+# Not: masa.local.toml'a [[templates]] yazarsan bu listenin yerine geçer (TOML dizileri birleşmez).
+[[templates]]
+id = "sef-ac"
+label = "Bu projede şef aç"
+profile = "claude-ilk"
+where = "project"
+prompt = "Bu oturumda {proje} projesinin şefisin. Önce {yonetim}/CLAUDE.md dosyasını oku ve şef kurallarına uy: işi böl, alt ajanlara dağıt, projenin kodunu kendin düzenleme. Sonra projenin devir notunu oku ve bana durumu kısaca söyle."
+
+[[templates]]
+id = "temiz-oturum"
+label = "Temiz oturum başlat"
+profile = "claude-ilk"
+where = "project"
+prompt = "/start-project-session"
 """
 
 

@@ -15,8 +15,8 @@ from .yalitim import daemon_python_izini_ayikla, sirlari_ayikla
 # v1'deki başlangıç satırı: kabuk açılışında UTF-8 kod sayfası
 PS_INIT = "chcp 65001 > $null; [Console]::OutputEncoding=[Text.Encoding]::UTF8"
 _PWSH = {"pwsh", "pwsh.exe", "powershell", "powershell.exe"}
-_TOOL_RE = re.compile(r"(?:^|[^a-z0-9])(claude|agy|codex)(?:$|[^a-z0-9])")
-_ENV_TOOL_RE = re.compile(r"(?:^|[^a-z0-9])(claude|agy|codex|gemini)(?:$|[^a-z0-9])")
+_TOOL_RE = re.compile(r"(?:^|[^a-z0-9])(claude|agy|codex|opencode)(?:$|[^a-z0-9])")
+_ENV_TOOL_RE = re.compile(r"(?:^|[^a-z0-9])(claude|agy|codex|opencode|gemini)(?:$|[^a-z0-9])")
 _ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_]|\x1bc")
 # P26: yalnız Claude Code / Codex'in kendi limit iletileri. Genel "rate limit reached/exceeded" ve "rate_limit_error"
 # metinleri (ajanın okuduğu kod, log, belge) yanlış alarm verdiği için çıkarıldı; birincil tetik hesap kullanım verisi.
@@ -28,6 +28,18 @@ _LIMIT_RE = re.compile(
 )
 # Ortamsız (ev dizinli) hesapta daemon ortamından miras kalabilecek dizin değişkeni temizlenir (P26)
 HOME_DIR_VARS = {"claude": "CLAUDE_CONFIG_DIR", "codex": "CODEX_HOME"}
+# Antigravity: hesap yalıtımını kuran değişkenler (accounts.agy_env); ana (ortamsız) hesapta miras alınmaz
+AGY_HOME_VARS = (
+    "GEMINI_HOME", "ANTIGRAVITY_GEMINI_DIR", "ANTIGRAVITY_APP_DATA_DIR", "JETSKI_APP_DATA_DIR",
+    "ANTIGRAVITY_SIDECAR_APP_DATA_DIR", "AGY_CLI_FORCE_FILE_TOKEN_STORAGE",
+)
+# OpenCode: yalıtımı kuran XDG değişkenleri (accounts.opencode_env) + config'i ezen ev değişkenleri; opencode
+# terminalinde daemon ortamından miras alınmaz (OPENCODE_CONFIG_DIR XDG_CONFIG_HOME'u ezer, canlı doğrulandı).
+OPENCODE_HOME_VARS = (
+    "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME",
+    "OPENCODE_CONFIG_DIR", "OPENCODE_CONFIG", "OPENCODE_CONFIG_CONTENT", "OPENCODE_TEST_HOME",
+    "OPENCODE_PERMISSION", "OPENCODE_MODEL", "OPENCODE_SERVER_PASSWORD", "OPENCODE_SESSION_ID",
+)
 
 
 def profile_tool(name: str, profile: Mapping[str, Any]) -> str | None:
@@ -51,6 +63,14 @@ def env_tool(name: str, profile: Mapping[str, Any], account_tool: str | None = N
     if m:
         return m.group(1)
     return account_tool if account_tool in yalitim.AJAN_ARACLARI else None
+
+
+def home_tool_for(profile_name: str, profile: Mapping[str, Any], account: Any) -> str | None:
+    """Terminalin ev aracı: hesap varsa ortamsız hesapta hesabın aracı, ortamlı hesapta None (profil env'i geçer);
+    hesap yoksa profilin aracı (ör. opencode profili hesapsız açıldığında miras XDG/OPENCODE_* temizlensin)."""
+    if account is not None:
+        return getattr(account, "tool", None) if not getattr(account, "env", None) else None
+    return profile_tool(profile_name, profile)
 
 
 class RateLimitDetector:
@@ -123,6 +143,16 @@ def build_env(
     sirlari_ayikla(env, tool)  # madde 19: miras ortamdaki sırlar ajana geçmez (profil/hesap env'i sonra uygulanır)
     if home_tool in HOME_DIR_VARS:
         env.pop(HOME_DIR_VARS[home_tool], None)
+    if home_tool == "agy":
+        for k in AGY_HOME_VARS:
+            env.pop(k, None)
+    # OpenCode: tüm opencode terminallerinde (profil ya da hesap, ortamlı ya da ortamsız) daemon ortamından miras
+    # kalan TÜM OPENCODE_* (OPENCODE_TEST_HOME, OPENCODE_PERMISSION, OPENCODE_MODEL, OPENCODE_DISABLE_*,
+    # OPENCODE_SERVER_PASSWORD, OPENCODE_SESSION_ID, OPENCODE_API_KEY…) ve XDG ev değişkenleri temizlenir;
+    # sonra profil ve hesap env'i bilinçli olarak uygulanır (açıkça verilen OPENCODE_* korunur).
+    if tool == "opencode" or home_tool == "opencode":
+        for k in [k for k in env if k.upper() in OPENCODE_HOME_VARS or k.upper().startswith("OPENCODE_")]:
+            env.pop(k, None)
     if profile_env:
         env.update(expand_env(dict(profile_env)))
     if account_env:

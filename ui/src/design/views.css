@@ -916,6 +916,9 @@ button.wt-term:hover { color: var(--text); border-color: var(--line-strong); }
 .browser-fallback-title { color: var(--text-strong); font-size: var(--fs-card); line-height: var(--lh-card); font-weight: var(--fw-medium); }
 .browser-fallback-url { margin: 0; max-width: 100%; overflow-wrap: anywhere; color: var(--text); }
 .browser-overlay-hold { border-style: dashed; background: var(--bg-side); }
+.browser-error-card { max-width: min(560px, calc(100% - var(--sp-6))); }
+.browser-error-card .meta { margin: 0; overflow-wrap: anywhere; }
+.browser-error-actions { display: inline-flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; justify-content: center; }
 
 .browser-hist-dialog { width: min(760px, calc(100vw - 32px)); max-height: 82vh; display: flex; flex-direction: column; }
 .browser-hist-body { display: flex; flex-direction: column; gap: var(--sp-3); padding: 0 var(--sp-4) var(--sp-4); min-height: 0; overflow: hidden; }

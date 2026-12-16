@@ -37,10 +37,12 @@ export const DEFAULT_EXCLUSION_PATTERNS: readonly string[] = [
 /** G8(c): kimlik doğrulama / sıfırlama yolları geçmişe kaydedilmez. */
 export const AUTH_PATH_SEGMENTS: readonly string[] = [
   "/oauth",
+  "/oauth2",
   "/callback",
   "/auth",
   "/login",
   "/signin",
+  "/sign-in",
   "/sso",
   "/saml",
   "/reset-password",
@@ -119,11 +121,15 @@ export function normalizeAddressInput(
 }
 
 /** G8(b): ?query ve #fragment bölümlerini tamamen soyar (yalnız scheme://host[:port]/path). */
+function stripPathParams(pathname: string): string {
+  return pathname.replace(/(?:;|%3[bB])[^/]*/g, "");
+}
+
 export function stripQueryFragment(rawUrl: string): string {
   try {
     const u = new URL(rawUrl.trim());
     if (u.protocol !== "http:" && u.protocol !== "https:") return "";
-    return `${u.origin}${u.pathname}`;
+    return `${u.origin}${stripPathParams(u.pathname)}`;
   } catch {
     return "";
   }
@@ -205,10 +211,49 @@ export function isHostExcluded(rawUrl: string, exclusions: BrowserExclusions | n
 }
 
 /** G8(c): URL yolu kimlik doğrulama segmenti içeriyor mu? */
+function decodePathOnce(pathname: string): string {
+  // Geçerli %XX dizilerini tek tek çözer; %ZZ gibi bozuklar ham kalır (throw etmez).
+  return pathname.replace(/(?:%[0-9a-fA-F]{2})+/g, (run) => {
+    try {
+      return decodeURIComponent(run);
+    } catch {
+      return run.replace(/%[0-9a-fA-F]{2}/g, (m) => {
+        try {
+          return decodeURIComponent(m);
+        } catch {
+          return m;
+        }
+      });
+    }
+  });
+}
+
+/** URL'nin ham yolu (new URL dot-segment normalizasyonundan önce; daemon urlsplit.path paritesi). */
+function rawUrlPath(trimmed: string): string {
+  const schemeEnd = trimmed.indexOf("://");
+  if (schemeEnd < 0) return "";
+  const rest = trimmed.slice(schemeEnd + 3);
+  const cut = rest.search(/[/?#]/);
+  if (cut < 0 || rest[cut] !== "/") return "/";
+  const tail = rest.slice(cut);
+  const end = tail.search(/[?#]/);
+  return end < 0 ? tail : tail.slice(0, end) || "/";
+}
+
 export function isAuthPath(rawUrl: string): boolean {
   try {
-    const path = new URL(rawUrl.trim()).pathname.toLowerCase();
-    return AUTH_PATH_SEGMENTS.some((seg) => path === seg || path.startsWith(`${seg}/`) || path.includes(`${seg}/`) || path.endsWith(seg));
+    const trimmed = rawUrl.trim();
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return true;
+    if (trimmed.indexOf("://") < 0) return true;
+    const path = decodePathOnce(rawUrlPath(trimmed)).replace(/[İI]/g, "i").toLowerCase();
+    const segments = path.split("/");
+    return segments.some((rawSeg) => {
+      const seg = rawSeg.trim();
+      if (!seg) return false;
+      const baseSeg = seg.split(";", 1)[0].split(".", 1)[0];
+      return AUTH_PATH_SEGMENTS.includes(`/${seg}`) || AUTH_PATH_SEGMENTS.includes(`/${baseSeg}`);
+    });
   } catch {
     return true;
   }

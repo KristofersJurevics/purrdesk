@@ -38,9 +38,12 @@ def _sha(p: Path) -> str:
 
 
 def _hedef(ev: Path, arac: str = "claude") -> talimat.Hedef:
-    klasor, ad = {"claude": (".claude", "CLAUDE.md"), "agy": (".gemini", "GEMINI.md"), "codex": (".codex", "AGENTS.md")}[arac]
-    (ev / klasor).mkdir(exist_ok=True)
-    return talimat.Hedef(arac, ev / klasor / ad)
+    yol = {
+        "claude": Path(".claude/CLAUDE.md"), "agy": Path(".gemini/GEMINI.md"),
+        "codex": Path(".codex/AGENTS.md"), "opencode": Path(".config/opencode/AGENTS.md"),
+    }[arac]
+    (ev / yol).parent.mkdir(parents=True, exist_ok=True)
+    return talimat.Hedef(arac, ev / yol)
 
 
 ORIJINALLER = {

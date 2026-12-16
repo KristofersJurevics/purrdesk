@@ -187,7 +187,7 @@ def durum(ev: Path) -> list[dict]:
     out = [{"arac": "claude", "yol": str(y), "durum": "uygulandi" if _yan(y)[0].is_file() else "yok"}
            for y in hedefler(ev)]
     out += [{"arac": a, "durum": "desteklenmiyor (yol bazlı okuma yasağı yok; ortam ayıklama + cwd sınırı geçerli)"}
-            for a in ("codex", "agy")]
+            for a in ("codex", "agy", "opencode")]
     out.append({"uyari": UYARI})
     return out
 

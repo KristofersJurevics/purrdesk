@@ -31,7 +31,7 @@ AgentEventKind = Literal[
     "permission.request", "waiting.user", "turn.end", "turn.error",
     "subagent.start", "subagent.end", "compact",
 ]
-Provider = Literal["claude", "antigravity", "codex"]
+Provider = Literal["claude", "antigravity", "codex", "opencode"]
 # P33: kota değerinin kesinliği. official = sağlayıcının kendi alanı; measured = Masa'nın okuduğu önbellek/dosya;
 # estimated = varsayım (ör. sıfırlanma geçti → 0). Kaynak yoksa değer null (bilinmiyor), asla 0 uydurulmaz.
 QuotaCertainty = Literal["official", "measured", "estimated"]
@@ -348,7 +348,7 @@ class ApiInfo(M):
 class AccountSummary(M):
     id: Id
     label: str
-    tool: Literal["claude", "agy", "codex", "api"]
+    tool: Literal["claude", "agy", "codex", "opencode", "api"]
     order: int = 0
     # P26: ortam değişkensiz hesap (aracın ev dizinini kullanır: ~/.claude, ~/.claude.json). "Varsayılan" DEĞİLDİR;
     # başlatma varsayılanı `launch_default`.
@@ -566,7 +566,7 @@ class DaemonShutdownParams(M):
 
 
 class AccountAddParams(M):
-    tool: Literal["claude", "agy", "codex"]
+    tool: Literal["claude", "agy", "codex", "opencode"]
     label: Annotated[str, Field(max_length=40)] | None = None
 
 
@@ -1310,7 +1310,7 @@ class ProjectSuggestion(M):
 
 WizardStep = Literal["dil", "hitap", "vault", "kod", "araclar", "profil", "tamam"]
 SkillProfile = Literal["minimal", "yazilim", "web", "oyun"]
-WizardToolTarget = Literal["claude", "agy", "codex", "gemini", "obsidian"]
+WizardToolTarget = Literal["claude", "agy", "codex", "opencode", "gemini", "obsidian"]
 
 
 class WizardToolStatus(M):
@@ -2089,6 +2089,104 @@ COMMANDS.update({
 EVENTS["kasa.changed"] = KasaStatus
 EVENTS["kasa.fill.requested"] = KasaFillPrompt
 
+
+
+# Dış araçlar (fastsh, Obscura, pmd): algı, fastsh MCP bağla/ayır (önce kuru çalıştırma), başsız sayfa okuma, PDF.
+ExternalToolName = Literal["fastsh", "obscura", "pmd"]
+ExternalToolState = Literal["yok", "kurulu", "eski", "dogrulanamadi", "yol_hatali"]
+FastshAgent = Literal["claude-code", "antigravity"]
+FastshLinkState = Literal["bagli", "bagli_degil", "ajan_yok", "bilinmiyor"]
+ARAC_SUMMARY_MAX = 8000
+ARAC_FETCH_MAX = 20000
+
+
+class ExternalTool(M):
+    name: ExternalToolName
+    label: str
+    state: ExternalToolState
+    version: str | None = None
+    path: str | None = None
+    url: str
+    min_version: str | None = None
+
+
+class FastshLink(M):
+    agent: FastshAgent
+    label: str
+    state: FastshLinkState
+
+
+class ExternalToolList(M):
+    tools: list[ExternalTool]
+    fastsh_links: list[FastshLink] = Field(default_factory=list)
+    fastsh_detach_scoped: bool = False  # fastsh `uninstall --only` destekliyor mu (yoksa ayırma tüm ajanlardan)
+    headless_read_enabled: bool = False  # ayar: ajan Obscura ile sayfa okuyabilir (varsayılan kapalı)
+    obscura_serve: bool = False  # [araclar] obscura_serve: "obscura" bileşeni tanımlı
+    pmd_style_custom: bool = False  # [araclar] pmd_stil verilmiş ve dosya var
+    export_dir: str = ""  # PDF dışa aktarma için önerilen klasör
+
+
+class FastshPlanParams(M):
+    agent: FastshAgent
+    action: Literal["bagla", "ayir"]
+
+
+class FastshPlan(M):
+    plan_id: Annotated[str, Field(min_length=1, max_length=64)]
+    agent: FastshAgent
+    action: Literal["bagla", "ayir"]
+    summary: Annotated[str, Field(max_length=ARAC_SUMMARY_MAX)]
+    all_agents: bool  # True: fastsh bu işlemi tüm ajanlara uygular (uninstall --only yok)
+    expires_at: Ms
+
+
+class FastshApplyParams(M):
+    plan_id: Annotated[str, Field(min_length=1, max_length=64)]
+
+
+class FastshApplyResult(M):
+    ok: bool
+    summary: Annotated[str, Field(max_length=ARAC_SUMMARY_MAX)]
+    tools: ExternalToolList
+
+
+class ObscuraStatus(M):
+    available: bool
+    enabled: bool
+
+
+class ObscuraFetchParams(M):
+    url: Annotated[str, Field(min_length=1, max_length=2048)]
+    format: Literal["text", "markdown"] = "text"
+
+
+class ObscuraFetchResult(M):
+    url: str
+    host: str
+    text: Annotated[str, Field(max_length=ARAC_FETCH_MAX)]
+    truncated: bool
+
+
+class NoteExportPdfParams(M):
+    out_dir: Annotated[str, Field(min_length=1, max_length=1024)]
+    status: NoteStatus | None = None
+    ids: Annotated[list[Annotated[int, Field(ge=1)]], Field(max_length=500)] | None = None
+
+
+class NoteExportPdfResult(M):
+    path: str
+    count: Annotated[int, Field(ge=0)]
+    style: Literal["ozel", "sistem", "yerlesik"]  # yerleşik: pmd'nin kendi yazı tipi (Türkçe harfler eksik olabilir)
+
+
+COMMANDS.update({
+    "arac.list": (Empty, ExternalToolList),
+    "arac.fastsh.plan": (FastshPlanParams, FastshPlan),
+    "arac.fastsh.apply": (FastshApplyParams, FastshApplyResult),
+    "arac.obscura.status": (Empty, ObscuraStatus),
+    "arac.obscura.fetch": (ObscuraFetchParams, ObscuraFetchResult),
+    "note.export_pdf": (NoteExportPdfParams, NoteExportPdfResult),
+})
 
 # --- Zarflar (§4.4) ---
 

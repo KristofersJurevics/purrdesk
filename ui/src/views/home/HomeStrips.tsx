@@ -86,7 +86,7 @@ export function buildStripRows(
 /** Dikkat satırlarının giriş sırası (P25 §4: en fazla 6 öğe kademeli, sonrası gecikmesiz). */
 const STAGGER_MAX = 5;
 
-const PROVIDER_MARK: Record<string, string> = { claude: "CC", antigravity: "AG", codex: "CX" };
+const PROVIDER_MARK: Record<string, string> = { claude: "CC", antigravity: "AG", codex: "CX", opencode: "OC" };
 
 function Row({ r, now, index = 0, activity }: { r: StripRow; now: number; index?: number; activity?: readonly ActivityItem[] }) {
   const terminals = useStore((s) => s.terminals);

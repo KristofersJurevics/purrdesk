@@ -6,21 +6,21 @@
 
 **Tüm yapay zekâ ajanların için tek masa. Üçü çalışıyor; hangisinin seni beklediğini Purrdesk söyler.**
 
-Purrdesk, Claude Code, Antigravity ve Codex'i gerçek terminallerde yan yana çalıştıran, pencereyi kapatsan da canlı tutan ve yalnız bir ajan seni beklerken devreye sokan, yerel öncelikli bir Windows uygulamasıdır.
+Purrdesk, Claude Code, Antigravity, Codex ve OpenCode'u gerçek terminallerde yan yana çalıştıran, pencereyi kapatsan da canlı tutan ve yalnız bir ajan seni beklerken devreye sokan, yerel öncelikli bir Windows uygulamasıdır.
 
-[**Site**](https://latifkedi.github.io/purrdesk/tr/) &nbsp;·&nbsp; [**İndir v0.4.2-preview**](https://github.com/latifkedi/purrdesk/releases/tag/v0.4.2-preview) &nbsp;·&nbsp; [English](README.md) &nbsp;·&nbsp; [Yol haritası](#yol-haritası) &nbsp;·&nbsp; [Gizlilik](#gizlilik-ve-güvenlik) &nbsp;·&nbsp; [Katkı](CONTRIBUTING.md)
+[**Site**](https://latifkedi.github.io/purrdesk/tr/) &nbsp;·&nbsp; [**İndir v0.4.5-preview**](https://github.com/latifkedi/purrdesk/releases/tag/v0.4.5-preview) &nbsp;·&nbsp; [English](README.md) &nbsp;·&nbsp; [Yol haritası](#yol-haritası) &nbsp;·&nbsp; [Gizlilik](#gizlilik-ve-güvenlik) &nbsp;·&nbsp; [Katkı](CONTRIBUTING.md)
 
-![Sürüm](https://img.shields.io/badge/%C3%B6nizleme-v0.4.2--preview-ffd166?labelColor=120c18)
+![Sürüm](https://img.shields.io/badge/%C3%B6nizleme-v0.4.5--preview-ffd166?labelColor=120c18)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%C2%B7%2011-6cc7ff?logo=windows&logoColor=white&labelColor=120c18)
 ![Lisans](https://img.shields.io/badge/lisans-MIT-978ba6?labelColor=120c18)
 
 <br>
 
-<a href="https://github.com/latifkedi/purrdesk/releases/tag/v0.4.2-preview">
+<a href="https://github.com/latifkedi/purrdesk/releases/tag/v0.4.5-preview">
   <img src="docs/assets/demo.gif" alt="Purrdesk canlı demo: ana ekran, ajan çalışma alanı, odak kartı, ikinci beyin ve özellikler" width="900">
 </a>
 
-<sub><b>v0.4.2-preview</b> Windows 10/11 için yayında (<a href="https://github.com/latifkedi/purrdesk/releases/download/v0.4.2-preview/Purrdesk-Setup-0.4.2.exe">kurulumu indir</a> · imzasız önizleme · MIT kaynak kod).</sub>
+<sub><b>v0.4.5-preview</b> Windows 10/11 için yayında (<a href="https://github.com/latifkedi/purrdesk/releases/download/v0.4.5-preview/Purrdesk-Setup-0.4.5.exe">kurulumu indir</a> · imzasız önizleme · MIT kaynak kod).</sub>
 
 </div>
 
@@ -34,17 +34,17 @@ Purrdesk, Windows için yerel bir masaüstü uygulaması: her ajanı tek pencere
 
 ## Üç temel özellik
 
-1. **Her ajan için tek masa.** Claude Code, Antigravity, Codex ya da herhangi bir kabuk; her biri gerçek bir terminal sekmesinde. Terminalleri yerel daemon tutar, pencereyi kapatmak oturumu öldürmez.
+1. **Her ajan için tek masa.** Claude Code, Antigravity, Codex, OpenCode ya da herhangi bir kabuk; her biri gerçek bir terminal sekmesinde. Terminalleri yerel daemon tutar, pencereyi kapatmak oturumu öldürmez.
 2. **Kimin seni beklediğini söyler.** Hook köprüsü her ajanın gerçekte ne yaptığını bildirir. İzin istekleri, tam komutla ve tek tık İzin ver / Reddet ile odak kartına çıkar.
 3. **Düz Markdown'da ortak hafıza.** Devir notları, kararlar ve skill'ler içeren Obsidian uyumlu vault: sıradaki ajan, hangi araçta olursa olsun, öncekinin kaldığı yerden devam eder.
 
 ## Özellikler
 
-- **Ajan masası:** Claude Code, Antigravity, Codex ya da herhangi bir kabuk; her biri gerçek bir terminal sekmesinde. Sekmeler, bölünmüş paneller, <kbd>Ctrl</kbd> + <kbd>K</kbd> komut paleti.
+- **Ajan masası:** Claude Code, Antigravity, Codex, OpenCode ya da herhangi bir kabuk; her biri gerçek bir terminal sekmesinde. Sekmeler, bölünmüş paneller, <kbd>Ctrl</kbd> + <kbd>K</kbd> komut paleti.
 - **Kapanmayan terminaller:** Terminaller yerel daemon'da yaşar; pencereyi kapatıp açınca her şey yerinde.
 - **Güvenilir durum:** Hook köprüsü ajanın gerçekte ne yaptığını bildirir: çalışıyor, araç kullanıyor, izin bekliyor, sıra sende, hata.
 - **Odak kartı:** İzin istekleri tam komutla ve tek tık İzin ver / Reddet ile ana ekranın en üst katmanına çıkar.
-- **Dahili tarayıcı ve şifre kasası:** "Ajanla paylaş" ile sayfayı ajana göster; formu kasa doldurur, şifre ajana asla dönmez. Bitwarden, 1Password, Chrome'dan içe aktarma.
+- **Dahili tarayıcı ve şifre kasası:** "Ajanla paylaş" ile sayfayı ajana göster; formu kasa doldurur, şifre ajana asla dönmez. Kasa sitelerinin giriş sayfaları ile SSO/ajan oturum açma sayfaları da paylaşılabilir; şifre değerleri maskelenir, sertifika hataları boş sayfa yerine okunur bir kart gösterir. Bitwarden, 1Password, Chrome'dan içe aktarma.
 - **İkinci beyin:** Obsidian uyumlu Markdown vault: devir notları, kararlar, oturum geçmişi, fikirler, inbox.
 - **MCP sunucusu:** `tools/masa_mcp.py`, ajanın Purrdesk'ten proje, devir notu, ajan durumu, git durumu ve geçmiş araması sormasını sağlayan küçük bir stdio MCP sunucusudur. Yerel daemon'a salt-okunur token ile bağlanır, kişisel notları asla döndürmez. İzinle açılan isteğe bağlı araçlar dahili tarayıcıyı sürebilir; kurulum komutu için `python tools/masa_mcp.py --print-config`.
 - **Skill'ler:** Vault'ta bir kez yazılan, her projeye ve her ajana bağlanan talimat paketleri.
@@ -65,32 +65,33 @@ Purrdesk, Windows için yerel bir masaüstü uygulaması: her ajanı tek pencere
 |---|---|---|
 | <img src="docs/assets/purrdesk-home.png" alt="Purrdesk ana ekranı" width="290"> | <img src="docs/assets/purrdesk-workspace.png" alt="Purrdesk ajan çalışma alanı" width="290"> | <img src="docs/assets/purrdesk-features.png" alt="Purrdesk özellikler ve paneller" width="290"> |
 
-## İndirme (v0.4.2-preview)
+## İndirme (v0.4.5-preview)
 
-Purrdesk **v0.4.2-preview** erken önizleme Windows kurulumu [GitHub Sürümler sayfasında](https://github.com/latifkedi/purrdesk/releases/tag/v0.4.2-preview) yayında:
+Purrdesk **v0.4.5-preview** erken önizleme Windows kurulumu [GitHub Sürümler sayfasında](https://github.com/latifkedi/purrdesk/releases/tag/v0.4.5-preview) yayında:
 
-- **Kurulum:** [`Purrdesk-Setup-0.4.2.exe`](https://github.com/latifkedi/purrdesk/releases/download/v0.4.2-preview/Purrdesk-Setup-0.4.2.exe) (Windows 10/11 64 bit, 28,32 MB)
+- **Kurulum:** [`Purrdesk-Setup-0.4.5.exe`](https://github.com/latifkedi/purrdesk/releases/download/v0.4.5-preview/Purrdesk-Setup-0.4.5.exe) (Windows 10/11 64 bit, 25,70 MB)
 - **SHA-256:**
   ```text
-  5cf4f9958c6e7b33afe525a33f9370c57de3cd50916646a7cfb621fcd91a7e9a
+  db5f3a37d4a105f020977e90f15aa3632b89de38d7e4c85869bc57b595e83a90
   ```
 - **PowerShell ile doğrulama:**
   ```powershell
-  (Get-FileHash .\Purrdesk-Setup-0.4.2.exe -Algorithm SHA256).Hash.ToLower()
+  (Get-FileHash .\Purrdesk-Setup-0.4.5.exe -Algorithm SHA256).Hash.ToLower()
   ```
 
 > **İmzasız önizleme uyarısı:** Bu önizleme kurulumu **kod imzalı değildir**; Windows SmartScreen "Windows kişisel bilgisayarınızı korudu" uyarısı gösterebilir (yukarıdaki SHA-256 özetini doğruladıktan sonra *Ek bilgi → Yine de çalıştır* seçilebilir). **Otomatik güncelleme kapalıdır**; yeni sürümler için GitHub Sürümler sayfasını izle ya da [kaynak koddan derle](#kaynak-koddan-derleme).
 
-## 0.4.2-preview'de yenilikler
+## 0.4.5-preview'de yenilikler
 
-- **Purrdesk görünür adı ve yerinde yükseltme:** Uygulama adı, kurulum paketi (`Purrdesk-Setup-0.4.2.exe`), pencere başlığı ve sistem tepsisi **Purrdesk** oldu. Kurulu Masa sürümleri klasör taşınmadan, mevcut yollar bozulmadan yerinde yükseltilir.
-- **Kullanıcı başına deterministik port:** Aynı bilgisayardaki farklı Windows kullanıcıları için çakışmasız yerel daemon portu otomatik atanır (`data/runtime/daemon.json`).
-- **Kullanım limitleri düzeltmesi:** Bayat önbellek kayıtlarının güncel limit gibi görünmesi giderildi; taze yerel ölçümler önceliklendirilir.
-- **Saha düzeltmeleri ve kararlılık:** WebView2 hata tanılama ve yeniden deneme akışı, ilk kurulum/tanışma kurtarma ve eski daemon algılama iyileştirildi.
+- **OpenCode sağlayıcısı:** OpenCode CLI artık Claude Code, Antigravity ve Codex'in yanında birinci sınıf ajan: profil, hesap başına XDG yalıtımı, algılama, arayüz ve MCP kurulumu.
+- **Kasa ve SSO sayfalarını paylaşma:** Şifre kasası sitelerinin giriş sayfaları ile SSO/ajan oturum açma akışları artık ajanla paylaşılabilir; şifre değerleri maskelenir. Sertifika hataları boş sayfa yerine okunur bir kart gösterir.
+- **Antigravity çoklu hesap:** Birden çok Antigravity hesabı kurulup ayrı tutulabilir (0.4.3); 0.4.4'te çoklu hesap düzeltmeleri geldi.
+- **Araçlar sekmesi ve PDF dışa aktarma:** Ayarlar'a Araçlar sekmesi (araç algılama, fastsh bağlama) eklendi; notlar PDF olarak dışa aktarılabilir.
+- **Güvenlik ve kararlılık:** Rust ve arayüz bağımlılıklarında güvenlik yamaları ile 0.4.x serisinin düşük öncelikli düzeltmeleri.
 
 ## Kaynak koddan derleme
 
-**0.4.2** sürümünün kaynak kodu bu depoda. Purrdesk, Windows 10/11 üzerinde Python 3.14, Node.js 20 ve kararlı Rust (MSVC) ile derlenir. Kısaca:
+**0.4.5** sürümünün kaynak kodu bu depoda. Purrdesk, Windows 10/11 üzerinde Python 3.14, Node.js 20 ve kararlı Rust (MSVC) ile derlenir. Kısaca:
 
 ```powershell
 python -m venv .venv
@@ -105,7 +106,7 @@ Ayrıntılı geliştirici rehberi: [GELISTIRME.md](GELISTIRME.md). Tasarım notl
 
 **Verilerim bir yere gidiyor mu?** Daemon yalnız `127.0.0.1`'i dinler; hesap ya da bulut eşitleme yok. Ajanların kendi sağlayıcılarıyla, normal bir terminaldeki gibi konuşur.
 
-**Hangi ajanlar çalışır?** Claude Code, Antigravity ve Codex; ayrıca herhangi bir kabuk. Her ajan CLI'si için kendi aboneliğin gerekir.
+**Hangi ajanlar çalışır?** Claude Code, Antigravity, Codex ve OpenCode; ayrıca herhangi bir kabuk. Her ajan CLI'si için kendi aboneliğin gerekir.
 
 **macOS ya da Linux'ta çalışır mı?** Hayır. Şimdilik yalnız Windows 10/11 (ConPTY ve WebView2 gerekir).
 

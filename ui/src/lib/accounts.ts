@@ -9,6 +9,7 @@ export const TOOL_LABEL: Record<AccountTool, string> = {
   claude: "Claude Code",
   agy: "Antigravity",
   codex: "Codex",
+  opencode: "OpenCode",
   api: "API anahtarı",
 };
 
@@ -17,6 +18,7 @@ export function profileTool(profile: string): AccountTool | null {
   if (low === "claude" || low.startsWith("claude-")) return "claude";
   if (low === "agy" || low.startsWith("agy-")) return "agy";
   if (low === "codex" || low.startsWith("codex-")) return "codex";
+  if (low === "opencode" || low.startsWith("opencode-")) return "opencode";
   return null;
 }
 
@@ -27,8 +29,8 @@ export function accountsForTool(accounts: readonly AccountSummary[], tool: Accou
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
 }
 
-/** Hesap ekleme listesindeki araçlar (P23: Antigravity'nin kendi girişi için çoklu hesap desteği yok). */
-export const ADDABLE_TOOLS: TerminalTool[] = ["claude", "codex"];
+/** Hesap ekleme listesindeki araçlar (Antigravity: yedi, OpenCode: dört XDG değişkeniyle yalıtılmış dizin). */
+export const ADDABLE_TOOLS: TerminalTool[] = ["claude", "agy", "codex", "opencode"];
 
 /**
  * Başlatmada kullanılacak hesap: oturumda seçilen (hâlâ varsa) → kalıcı varsayılan (`launch_default`) → sıradaki ilk.
@@ -46,10 +48,10 @@ export function defaultAccountId(
   return (list.find((a) => a.launch_default) ?? list[0]).id;
 }
 
-/** Giriş terminali için profil (daemon'daki LOGIN_PROFILE ile aynı): Codex `codex login`; profil yoksa PowerShell. */
+/** Giriş terminali için profil (daemon'daki LOGIN_PROFILE ile aynı): Codex `codex login`, OpenCode `opencode auth login`; profil yoksa PowerShell. */
 export function loginProfileFor(tool: AccountTool, profiles: readonly ProfileSummary[]): string {
-  const want = tool === "claude" ? "claude" : tool === "codex" ? "codex-giris" : "agy";
-  if (profiles.length === 0) return tool === "codex" ? "pwsh" : want;
+  const want = tool === "claude" ? "claude" : tool === "codex" ? "codex-giris" : tool === "opencode" ? "opencode-giris" : "agy";
+  if (profiles.length === 0) return tool === "codex" || tool === "opencode" ? "pwsh" : want;
   return profiles.some((p) => p.name === want && p.available !== false) ? want : "pwsh";
 }
 
@@ -61,6 +63,7 @@ export function profileUnavailable(profiles: readonly ProfileSummary[], profile:
   const p = profiles.find((x) => x.name === profile);
   if (p?.available === false) return `${p.label || profile} komutu bulunamadı (PATH). Kurup Purrdesk'i yeniden başlat.`;
   if (!p && profile === "codex") return "Codex profili tanımlı değil; Purrdesk'i güncelleyip yeniden başlat.";
+  if (!p && profile === "opencode") return "OpenCode profili tanımlı değil; Purrdesk'i güncelleyip yeniden başlat.";
   return null;
 }
 
@@ -82,7 +85,10 @@ export function loginStatus(acc: Pick<AccountSummary, "logged_in" | "tool">): {
     return { text: "Giriş yok", hint: "Kimlik dosyası yok; giriş yapman gerekiyor.", state: "needed", canLogin: true, action: "Giriş yap" };
   }
   if (acc.tool === "agy") {
-    return { text: "Belirsiz", hint: "Antigravity giriş durumu okunamıyor.", state: "unknown", canLogin: false, action: "" };
+    return { text: "Belirsiz", hint: "Antigravity giriş durumu okunamıyor; emin değilsen girişi dene.", state: "unknown", canLogin: true, action: "Girişi dene" };
+  }
+  if (acc.tool === "opencode") {
+    return { text: "Belirsiz", hint: "OpenCode giriş durumu okunamıyor (kimlik veri dizinindeki veritabanında); emin değilsen girişi dene.", state: "unknown", canLogin: true, action: "Girişi dene" };
   }
   return {
     text: "Belirsiz", hint: "Kimlik Windows kasasında olabilir; emin değilsen girişi dene.", state: "unknown",

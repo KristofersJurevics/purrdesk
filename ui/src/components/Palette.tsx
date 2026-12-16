@@ -4,6 +4,7 @@ import { openBrowserPage, openTerminal } from "../app/actions";
 import { client } from "../app/connection";
 import type { AgentProfile } from "../app/actions";
 import { paneIdForPage } from "../terminal/layout";
+import { profileUnavailable } from "../lib/accounts";
 import { fuzzyFilter } from "../lib/fuzzy";
 import { HISTORY_DEBOUNCE_MS, HISTORY_PALETTE_LIMIT, historyQueryOk, sessionTitle, shortWhen } from "../lib/history";
 import type { HistoryHit } from "../lib/protocol.gen";
@@ -36,9 +37,11 @@ function useCommands(): Command[] {
   const browserPages = useStore((s) => s.browserPages);
   const projectId = useStore((s) => s.projectId);
   const asideOpen = useStore((s) => s.asideOpen);
+  const profiles = useStore((s) => s.profiles);
   const { go, set } = useStore.getState();
   return useMemo(() => {
     const activeProject = projects.find((p) => p.id === projectId) ?? projects[0];
+    const ocDisabled = profileUnavailable(profiles, "opencode") ?? undefined;
     const cmds: Command[] = [
       { id: "v.home", label: "Ana ekran", run: () => go("home") },
       { id: "v.terminals", label: "Ajanlar ve terminaller", run: () => go("terminals") },
@@ -48,11 +51,12 @@ function useCommands(): Command[] {
       })),
       { id: "a.claude", label: "Claude başlat · şef olarak", run: () => launch("claude", { kind: "chief" }) },
       { id: "a.agy", label: "Antigravity başlat · şef olarak", run: () => launch("agy", { kind: "chief" }) },
+      { id: "a.opencode", label: "OpenCode başlat · şef olarak", disabled: ocDisabled, run: () => launch("opencode", { kind: "chief" }) },
       { id: "a.pwsh", label: "PowerShell başlat · şef olarak", run: () => launch("pwsh", { kind: "chief" }) },
       ...(activeProject ? [
-        ...([["claude", "Claude"], ["agy", "Antigravity"], ["pwsh", "PowerShell"]] as const).map(([profile, name]) => ({
+        ...([["claude", "Claude"], ["agy", "Antigravity"], ["opencode", "OpenCode"], ["pwsh", "PowerShell"]] as const).map(([profile, name]) => ({
           id: `ap.${profile}`, label: `${name} başlat · ${activeProject.name}`,
-          disabled: launchBlockReason(activeProject) ?? undefined,
+          disabled: launchBlockReason(activeProject) ?? (profile === "opencode" ? ocDisabled : undefined),
           run: () => launch(profile, { kind: "project", projectId: activeProject.id }),
         })),
       ] : []),
@@ -87,7 +91,7 @@ function useCommands(): Command[] {
         run: () => go("terminals", { terminalId: paneIdForPage(p.id) }),
       }));
     return cmds;
-  }, [projects, terminals, browserPages, projectId, asideOpen, go, set]);
+  }, [projects, terminals, browserPages, projectId, asideOpen, profiles, go, set]);
 }
 
 export function Palette() {

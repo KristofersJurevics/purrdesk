@@ -4,7 +4,7 @@ Yeni hesap profil dizini hazırlar, paylaşılan öğeleri bağlar (kimlik/oturu
 kesinlikle dışlar), giriş yönergesini ve masa.local.toml bloğunu yazdırır.
 
 Kullanım:
-  python tools/hesap.py ekle --tool claude --id hesap2 [--label "Hesap 2"] [--dry-run]
+  python tools/hesap.py ekle --tool claude --id hesap2 [--label "Hesap 2"] [--dry-run]   (--tool: claude|agy|codex|opencode)
   python tools/hesap.py ekle-api --provider openai [--label "Okul"] [--base-url URL] [--budget 20]   (anahtar stdin'den/gizli istemden okunur; argümana yazılmaz)
   python tools/hesap.py liste [--root YOL]
   python tools/hesap.py sil --id hesap2 [--root YOL]              (yalnız TOML bloğu; dizin silinmez)

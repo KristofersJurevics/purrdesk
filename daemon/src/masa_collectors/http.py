@@ -69,6 +69,8 @@ def check_url(url: str, resolver: Callable[[str], list[str]] | None = None) -> N
         ips = [ipaddress.ip_address(host.split("%", 1)[0])]
     except ValueError:
         ips = [ipaddress.ip_address(a.split("%", 1)[0]) for a in (resolver or resolve_host)(host)]
+    if not ips:
+        raise HttpError("adres çözümlenemedi")
     for ip in ips:
         if blocked_ip(ip):
             raise HttpError("özel/yerel ağ adresi reddedildi (SSRF koruması)")

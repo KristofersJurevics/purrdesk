@@ -11,7 +11,7 @@ export type AgentState = (typeof AGENT_STATES)[number];
 export const AGENT_EVENT_KINDS = ["session.start", "session.end", "prompt", "tool.start", "tool.end", "tool.error", "permission.request", "waiting.user", "turn.end", "turn.error", "subagent.start", "subagent.end", "compact"] as const;
 export type AgentEventKind = (typeof AGENT_EVENT_KINDS)[number];
 
-export const PROVIDERS = ["claude", "antigravity", "codex"] as const;
+export const PROVIDERS = ["claude", "antigravity", "codex", "opencode"] as const;
 export type Provider = (typeof PROVIDERS)[number];
 
 export const EVENT_SOURCES = ["hook", "process", "session_file"] as const;
@@ -43,7 +43,7 @@ export interface AccountAddApiRequest {
 }
 
 export interface AccountAddParams {
-  tool: "claude" | "agy" | "codex";
+  tool: "claude" | "agy" | "codex" | "opencode";
   label?: string | null;
 }
 
@@ -113,7 +113,7 @@ export interface AccountSetSwitchRequest {
 export interface AccountSummary {
   id: string;
   label: string;
-  tool: "claude" | "agy" | "codex" | "api";
+  tool: "claude" | "agy" | "codex" | "opencode" | "api";
   order?: number;
   uses_home_config?: boolean;
   launch_default?: boolean;
@@ -184,7 +184,7 @@ export interface ActivityListRequest {
 
 export interface Agent {
   session_id: string;
-  provider: "claude" | "antigravity" | "codex";
+  provider: "claude" | "antigravity" | "codex" | "opencode";
   state: "starting" | "running" | "tool" | "permission" | "your_turn" | "error" | "ended" | "interrupted" | "unknown";
   attention: boolean;
   confidence: "certain" | "external";
@@ -201,7 +201,7 @@ export interface Agent {
 
 export interface AgentEvent {
   ts: number;
-  provider: "claude" | "antigravity" | "codex";
+  provider: "claude" | "antigravity" | "codex" | "opencode";
   kind: "session.start" | "session.end" | "prompt" | "tool.start" | "tool.end" | "tool.error" | "permission.request" | "waiting.user" | "turn.end" | "turn.error" | "subagent.start" | "subagent.end" | "compact";
   source: "hook" | "process" | "session_file";
   confidence: "certain" | "external";
@@ -328,6 +328,41 @@ export interface ApiUsageResult {
   cost_usd?: number | null;
   budget_state: "none" | "ok" | "warn" | "over";
   accounts: AccountSummary[];
+}
+
+export interface AracFastshApplyRequest {
+  v: 1;
+  id: string;
+  cmd: "arac.fastsh.apply";
+  data: FastshApplyParams;
+}
+
+export interface AracFastshPlanRequest {
+  v: 1;
+  id: string;
+  cmd: "arac.fastsh.plan";
+  data: FastshPlanParams;
+}
+
+export interface AracListRequest {
+  v: 1;
+  id: string;
+  cmd: "arac.list";
+  data: Empty;
+}
+
+export interface AracObscuraFetchRequest {
+  v: 1;
+  id: string;
+  cmd: "arac.obscura.fetch";
+  data: ObscuraFetchParams;
+}
+
+export interface AracObscuraStatusRequest {
+  v: 1;
+  id: string;
+  cmd: "arac.obscura.status";
+  data: Empty;
 }
 
 export interface AttachFrame {
@@ -744,6 +779,56 @@ export interface ErrorResponse {
 export interface ExitFrame {
   type: "exit";
   exit_code?: number | null;
+}
+
+export interface ExternalTool {
+  name: "fastsh" | "obscura" | "pmd";
+  label: string;
+  state: "yok" | "kurulu" | "eski" | "dogrulanamadi" | "yol_hatali";
+  version?: string | null;
+  path?: string | null;
+  url: string;
+  min_version?: string | null;
+}
+
+export interface ExternalToolList {
+  tools: ExternalTool[];
+  fastsh_links?: FastshLink[];
+  fastsh_detach_scoped?: boolean;
+  headless_read_enabled?: boolean;
+  obscura_serve?: boolean;
+  pmd_style_custom?: boolean;
+  export_dir?: string;
+}
+
+export interface FastshApplyParams {
+  plan_id: string;
+}
+
+export interface FastshApplyResult {
+  ok: boolean;
+  summary: string;
+  tools: ExternalToolList;
+}
+
+export interface FastshLink {
+  agent: "claude-code" | "antigravity";
+  label: string;
+  state: "bagli" | "bagli_degil" | "ajan_yok" | "bilinmiyor";
+}
+
+export interface FastshPlan {
+  plan_id: string;
+  agent: "claude-code" | "antigravity";
+  action: "bagla" | "ayir";
+  summary: string;
+  all_agents: boolean;
+  expires_at: number;
+}
+
+export interface FastshPlanParams {
+  agent: "claude-code" | "antigravity";
+  action: "bagla" | "ayir";
 }
 
 export interface GitStatus {
@@ -1523,6 +1608,25 @@ export interface NoteDeletedEvent {
   data: NoteDeleted;
 }
 
+export interface NoteExportPdfParams {
+  out_dir: string;
+  status?: "acik" | "isleniyor" | "bitti" | "arsiv" | null;
+  ids?: number[] | null;
+}
+
+export interface NoteExportPdfRequest {
+  v: 1;
+  id: string;
+  cmd: "note.export_pdf";
+  data: NoteExportPdfParams;
+}
+
+export interface NoteExportPdfResult {
+  path: string;
+  count: number;
+  style: "ozel" | "sistem" | "yerlesik";
+}
+
 export interface NoteList {
   notes: Note[];
 }
@@ -1610,6 +1714,23 @@ export interface NoteUpdateRequest {
   id: string;
   cmd: "note.update";
   data: NoteUpdateParams;
+}
+
+export interface ObscuraFetchParams {
+  url: string;
+  format?: "text" | "markdown";
+}
+
+export interface ObscuraFetchResult {
+  url: string;
+  host: string;
+  text: string;
+  truncated: boolean;
+}
+
+export interface ObscuraStatus {
+  available: boolean;
+  enabled: boolean;
 }
 
 export interface OkResponse {
@@ -2545,7 +2666,7 @@ export interface WizardState {
 }
 
 export interface WizardToolStatus {
-  target: "claude" | "agy" | "codex" | "gemini" | "obsidian";
+  target: "claude" | "agy" | "codex" | "opencode" | "gemini" | "obsidian";
   state: "yok" | "kurulu" | "eski" | "dogrulanamadi";
   version?: string | null;
   path?: string | null;
@@ -2819,7 +2940,13 @@ export type ControlRequest =
   | KasaImportRequest
   | KasaImportDeleteSourceRequest
   | KasaFillCandidatesRequest
-  | KasaFillRequestRequest;
+  | KasaFillRequestRequest
+  | AracListRequest
+  | AracFastshPlanRequest
+  | AracFastshApplyRequest
+  | AracObscuraStatusRequest
+  | AracObscuraFetchRequest
+  | NoteExportPdfRequest;
 
 export type ControlResponse =
   | OkResponse
@@ -2976,6 +3103,12 @@ export interface Commands {
   "kasa.import.delete_source": { params: KasaPathParams; result: Empty };
   "kasa.fill.candidates": { params: KasaFillCandidatesParams; result: KasaFillCandidatesResult };
   "kasa.fill.request": { params: KasaFillRequestParams; result: KasaFillRequestResult };
+  "arac.list": { params: Empty; result: ExternalToolList };
+  "arac.fastsh.plan": { params: FastshPlanParams; result: FastshPlan };
+  "arac.fastsh.apply": { params: FastshApplyParams; result: FastshApplyResult };
+  "arac.obscura.status": { params: Empty; result: ObscuraStatus };
+  "arac.obscura.fetch": { params: ObscuraFetchParams; result: ObscuraFetchResult };
+  "note.export_pdf": { params: NoteExportPdfParams; result: NoteExportPdfResult };
 }
 
 export interface Events {

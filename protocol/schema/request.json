@@ -38,7 +38,8 @@
           "enum": [
             "claude",
             "agy",
-            "codex"
+            "codex",
+            "opencode"
           ],
           "title": "Tool",
           "type": "string"
@@ -703,6 +704,161 @@
         "output_tokens"
       ],
       "title": "ApiUsageParams",
+      "type": "object"
+    },
+    "AracFastshApplyRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "arac.fastsh.apply",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/FastshApplyParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "AracFastshApplyRequest",
+      "type": "object"
+    },
+    "AracFastshPlanRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "arac.fastsh.plan",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/FastshPlanParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "AracFastshPlanRequest",
+      "type": "object"
+    },
+    "AracListRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "arac.list",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "AracListRequest",
+      "type": "object"
+    },
+    "AracObscuraFetchRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "arac.obscura.fetch",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/ObscuraFetchParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "AracObscuraFetchRequest",
+      "type": "object"
+    },
+    "AracObscuraStatusRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "arac.obscura.status",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "AracObscuraStatusRequest",
       "type": "object"
     },
     "BrowserAgentExecParams": {
@@ -1807,6 +1963,49 @@
       "additionalProperties": false,
       "properties": {},
       "title": "Empty",
+      "type": "object"
+    },
+    "FastshApplyParams": {
+      "additionalProperties": false,
+      "properties": {
+        "plan_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Plan Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "plan_id"
+      ],
+      "title": "FastshApplyParams",
+      "type": "object"
+    },
+    "FastshPlanParams": {
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "enum": [
+            "claude-code",
+            "antigravity"
+          ],
+          "title": "Agent",
+          "type": "string"
+        },
+        "action": {
+          "enum": [
+            "bagla",
+            "ayir"
+          ],
+          "title": "Action",
+          "type": "string"
+        }
+      },
+      "required": [
+        "agent",
+        "action"
+      ],
+      "title": "FastshPlanParams",
       "type": "object"
     },
     "HelloParams": {
@@ -3975,6 +4174,88 @@
       "title": "NoteDeleteRequest",
       "type": "object"
     },
+    "NoteExportPdfParams": {
+      "additionalProperties": false,
+      "properties": {
+        "out_dir": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Out Dir",
+          "type": "string"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "acik",
+                "isleniyor",
+                "bitti",
+                "arsiv"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        },
+        "ids": {
+          "anyOf": [
+            {
+              "items": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "maxItems": 500,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ids"
+        }
+      },
+      "required": [
+        "out_dir"
+      ],
+      "title": "NoteExportPdfParams",
+      "type": "object"
+    },
+    "NoteExportPdfRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "note.export_pdf",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/NoteExportPdfParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "NoteExportPdfRequest",
+      "type": "object"
+    },
     "NoteListParams": {
       "additionalProperties": false,
       "properties": {
@@ -4296,6 +4577,31 @@
         "data"
       ],
       "title": "NoteUpdateRequest",
+      "type": "object"
+    },
+    "ObscuraFetchParams": {
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "maxLength": 2048,
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        },
+        "format": {
+          "default": "text",
+          "enum": [
+            "text",
+            "markdown"
+          ],
+          "title": "Format",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "ObscuraFetchParams",
       "type": "object"
     },
     "PanelGetRequest": {
@@ -6954,6 +7260,11 @@
       "api.set_budget": "#/$defs/ApiSetBudgetRequest",
       "api.set_paused": "#/$defs/ApiSetPausedRequest",
       "api.test": "#/$defs/ApiTestRequest",
+      "arac.fastsh.apply": "#/$defs/AracFastshApplyRequest",
+      "arac.fastsh.plan": "#/$defs/AracFastshPlanRequest",
+      "arac.list": "#/$defs/AracListRequest",
+      "arac.obscura.fetch": "#/$defs/AracObscuraFetchRequest",
+      "arac.obscura.status": "#/$defs/AracObscuraStatusRequest",
       "browser.agent.exec": "#/$defs/BrowserAgentExecRequest",
       "browser.agent.reply": "#/$defs/BrowserAgentReplyRequest",
       "browser.agent.stop": "#/$defs/BrowserAgentStopRequest",
@@ -7007,6 +7318,7 @@
       "kasa.unlock_remembered": "#/$defs/KasaUnlockRememberedRequest",
       "note.add": "#/$defs/NoteAddRequest",
       "note.delete": "#/$defs/NoteDeleteRequest",
+      "note.export_pdf": "#/$defs/NoteExportPdfRequest",
       "note.list": "#/$defs/NoteListRequest",
       "note.media_attach": "#/$defs/NoteMediaAttachRequest",
       "note.media_detach": "#/$defs/NoteMediaDetachRequest",
@@ -7408,6 +7720,24 @@
     },
     {
       "$ref": "#/$defs/KasaFillRequestRequest"
+    },
+    {
+      "$ref": "#/$defs/AracListRequest"
+    },
+    {
+      "$ref": "#/$defs/AracFastshPlanRequest"
+    },
+    {
+      "$ref": "#/$defs/AracFastshApplyRequest"
+    },
+    {
+      "$ref": "#/$defs/AracObscuraStatusRequest"
+    },
+    {
+      "$ref": "#/$defs/AracObscuraFetchRequest"
+    },
+    {
+      "$ref": "#/$defs/NoteExportPdfRequest"
     }
   ]
 }

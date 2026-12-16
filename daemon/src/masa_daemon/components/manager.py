@@ -23,6 +23,7 @@ from typing import Any
 import psutil
 
 from .. import protocol as p
+from ..araclar.bul import scrub_env
 from ..config import ComponentConfig, Config
 from ..terminal.job import Job
 from ..terminal.yalitim import daemon_python_izini_ayikla
@@ -36,7 +37,6 @@ BACKOFF_S = (1.0, 2.0, 4.0, 8.0, 16.0)
 CRASH_WINDOW_S = 60.0
 HEALTH_FAILS = 3
 LOG_MAX = 1024 * 1024
-_SECRET_ENV = ("MASA_TOKEN", "MASA_HOOK_URL")
 
 
 @dataclass
@@ -173,7 +173,7 @@ class ComponentManager:
     async def autostart(self) -> None:
         self.reap_stale()
         for s in self.slots.values():
-            if s.status == "stopped":
+            if s.status == "stopped" and s.cfg.autostart:
                 await self.start(s.cfg.name)
 
     # --- süreç denetimi ---
@@ -233,9 +233,10 @@ class ComponentManager:
             port = ports.pick(self.cfg.host, s.cfg.port_range, taken, self.cfg.port)
             if port is None:
                 raise OSError("aralıkta boş port yok")
-        env = {k: v for k, v in os.environ.items() if k not in _SECRET_ENV}
+        env = dict(os.environ)
         daemon_python_izini_ayikla(env)
         env.update(s.cfg.env)
+        env = scrub_env(env)  # gizli/SSRF değişkenleri [components.*.env] ile de (harf farkıyla da) geri açılamaz
         env.update(MASA_COMPONENT_NAME=s.cfg.name, MASA_DAEMON_JSON=str(self.cfg.daemon_json),
                    PYTHONIOENCODING="utf-8")
         if port is not None:

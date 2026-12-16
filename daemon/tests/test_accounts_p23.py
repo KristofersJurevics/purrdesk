@@ -354,11 +354,64 @@ def test_masa_toml_hesabi_degistirilemez(tmp_path: Path):
     assert not (tmp_path / "masa.local.toml").exists()
 
 
-def test_agy_ekleme_reddi_mevcut_agy_yuklenir(env):
-    root, _ = env
-    with pytest.raises(ValueError, match="Antigravity"):
-        accounts.add_ui_account(root, "agy", "Yeni")
-    assert any(a.id == "agy1" for a in config.load_config(root).accounts)
+def test_agy_ekleme_alti_degisken_eski_blok_yuklenir(env):
+    root, home = env
+    out = accounts.add_ui_account(root, "agy", "Yeni", home=home)
+    new = next(a for a in out.accounts if a.id == out.plan.account_id)
+    d = f"%USERPROFILE%\\.agy-{new.id}"
+    assert new.id == "agy2" and (home / ".agy-agy2").is_dir() and list((home / ".agy-agy2").iterdir()) == []
+    assert "AGY_ACCOUNT" not in new.env
+    assert set(new.env) == set(accounts.agy_env("x"))
+    assert new.env["AGY_CLI_FORCE_FILE_TOKEN_STORAGE"] == "1"
+    assert new.env["USERPROFILE"].endswith(".agy-agy2") and new.env["USERPROFILE"] != str(home)  # token yolunu belirler
+    assert new.env["GEMINI_HOME"].endswith(".agy-agy2\\.gemini")
+    assert new.env["ANTIGRAVITY_APP_DATA_DIR"].endswith(".agy-agy2\\.gemini\\antigravity")
+    assert d.replace("\\", "\\\\") in (root / "masa.local.toml").read_text(encoding="utf-8")
+    assert any(a.id == "agy1" and a.env == {"AGY_ACCOUNT": "hesap-1"} for a in config.load_config(root).accounts)
+
+
+@pytest.mark.parametrize("sub", ["Türkçe Klasör ğüş", 'tırnak"ve\\ters'])
+def test_agy_ozel_yol_toml_kacisi_ve_bos_yok(tmp_path, sub):
+    target = tmp_path / sub
+    try:
+        res = accounts.add_account("agy", "agy9", target=target)
+    except OSError:
+        pytest.skip("dosya sisteminde bu ad olmaz")
+    parsed = tomllib.loads(res.toml_block)["accounts"][0]["env"]
+    assert parsed == accounts.agy_env(str(target)) and target.is_dir()
+
+
+def test_agy_ayni_dizin_iki_hesaba_verilmez(env):
+    root, home = env
+    path = root / "masa.local.toml"
+    before = path.read_text(encoding="utf-8")
+    gem = _toml_path(home / ".agy-agy2" / ".gemini")
+    path.write_text(before + f'''
+[[accounts]]
+id = "elle"
+tool = "agy"
+order = 5
+[accounts.env]
+GEMINI_HOME = "{gem}"
+''', encoding="utf-8")
+    snapshot = path.read_text(encoding="utf-8")
+    with pytest.raises(ValueError, match="başka bir hesapta"):
+        accounts.add_ui_account(root, "agy", "Yeni", home=home)
+    assert path.read_text(encoding="utf-8") == snapshot
+
+
+def test_agy_env_yalniz_agy_terminaline_ana_hesapta_miras_silinir(monkeypatch):
+    from masa_daemon.terminal.profiles import build_env
+
+    for k, v in accounts.agy_env("C:/miras").items():
+        if k != "USERPROFILE":  # gerçek kullanıcı dizini ana hesapta da kalır
+            monkeypatch.setenv(k, v)
+    ana = build_env("t", "l", None, "http://h", tool="agy", home_tool="agy")
+    assert not any(k in ana for k in accounts.agy_env("x") if k != "USERPROFILE")
+    kabuk = build_env("t", "l", None, "http://h", tool=None)
+    assert not any(k in kabuk for k in accounts.agy_env("x") if k != "USERPROFILE")
+    hesap = build_env("t", "l", None, "http://h", tool="agy", account_env=accounts.agy_env("C:/h"))
+    assert hesap["GEMINI_HOME"] == "C:/h\\.gemini" and hesap["AGY_CLI_FORCE_FILE_TOKEN_STORAGE"] == "1" and hesap["USERPROFILE"] == "C:/h"
 
 
 def test_ekleme_etiket_tekrari_ve_ana_ayrilmis(env):
@@ -465,3 +518,42 @@ def test_cli_sil_ve_adlandir(env, capsys):
     assert hesap.main(["sil", "--root", str(root), "--id", "codex2"]) == 0
     labels = {a.id: a.label for a in config.load_config(root).accounts}
     assert labels["hesap2"] == "Ofis" and "codex2" not in labels
+
+
+def test_agy_giris_rozeti_dosya_varligi(tmp_path):
+    from types import SimpleNamespace as NS
+
+    ana = NS(tool="agy", env={})
+    ek = NS(tool="agy", env={"USERPROFILE": str(tmp_path / "Çağrı hesap")})
+    assert accounts.login_state(ana) is None
+    assert accounts.login_state(ek) is False
+    tok = tmp_path / "Çağrı hesap" / ".gemini" / "antigravity-cli" / "antigravity-oauth-token-unified"
+    tok.parent.mkdir(parents=True)
+    tok.write_bytes(b"x")
+    assert accounts.login_state(ek) is True
+
+
+def test_agy_powershell_talimati_userprofile_en_son_atanir(tmp_path):
+    """Sırayla atanan $env: değerleri: USERPROFILE önce değişirse sonrakiler iç içe dizine genişler."""
+    res = accounts.add_account("agy", "agy3", home=tmp_path, dry_run=True)
+    ps = res.login_instructions[0]
+    assert ps.index("$env:USERPROFILE=") > max(ps.index(f"$env:{k}=") for k in accounts.agy_env("x") if k != "USERPROFILE")
+    assert ".agy-agy3\\.agy-agy3" not in ps
+
+
+def test_agy_ayni_userprofile_iki_hesaba_verilmez(env):
+    root, home = env
+    path = root / "masa.local.toml"
+    up = _toml_path(home / ".agy-agy2")
+    path.write_text(path.read_text(encoding="utf-8") + f'''
+[[accounts]]
+id = "elle2"
+tool = "agy"
+order = 6
+[accounts.env]
+USERPROFILE = "{up}"
+''', encoding="utf-8")
+    snapshot = path.read_text(encoding="utf-8")
+    with pytest.raises(ValueError, match="başka bir hesapta"):
+        accounts.add_ui_account(root, "agy", "Yeni", home=home)
+    assert path.read_text(encoding="utf-8") == snapshot

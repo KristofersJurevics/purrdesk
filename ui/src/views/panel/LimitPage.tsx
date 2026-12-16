@@ -53,6 +53,7 @@ export function LimitPage() {
   const main = accounts.find((a) => a.id === sum.mainId);
   const claudeList = accountsWithUsage(accounts).filter((a) => a.tool === "claude");
   const agy = accountsForTool(accounts, "agy");
+  const opencode = accountsForTool(accounts, "opencode");
   const file = readLimitView(limit, now);
   const pool = quota?.pool ?? null;
   const agyErr = quota?.antigravity_last_error_at ?? null;
@@ -119,6 +120,20 @@ export function LimitPage() {
           <p className="meta faint limit-note" data-testid="agy-aciklama">{agyInfo.detail}</p>
           <p className="meta faint limit-note">Kaynak: Antigravity CLI günlüğü (~/.gemini/antigravity-cli/log, salt okuma; yalnız sunucunun
             "kota doldu" iletisi okunur). {TR.kota.agyYuzdeYok}; hesaplar: {agy.length > 0 ? agy.map((a) => a.label).join(", ") : "tanımlı değil"}.</p>
+        </div>
+      </section>
+
+      <section className="group" aria-label={TR.kota.opencodeBaslik}>
+        <SectionHead title={TR.kota.opencodeBaslik} note={opencode.length > 0 ? `${opencode.length} hesap` : undefined} />
+        <div className="box limit-kv" data-testid="opencode-limit">
+          <div className="limit-kv-row">
+            <span className="meta">Kullanım yüzdesi</span>
+            <QuotaValue cell={{ text: TR.kota.bilinmiyor, label: null, unknown: true }} title={TR.kota.opencodeYuzdeYok} />
+          </div>
+          <p className="meta faint limit-note">
+            {TR.kota.opencodeYuzdeYok}; değer uydurulmaz. OpenCode oturumları şimdilik yalnız terminalde izlenir
+            (canlı ajan olayı yok). Hesaplar: {opencode.length > 0 ? opencode.map((a) => a.label).join(", ") : "tanımlı değil"}.
+          </p>
         </div>
       </section>
 

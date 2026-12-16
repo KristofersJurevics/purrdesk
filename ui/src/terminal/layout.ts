@@ -229,6 +229,7 @@ const TOOL_LABELS: Record<string, string> = {
   agy: "Antigravity",
   antigravity: "Antigravity",
   codex: "Codex",
+  opencode: "OpenCode",
   pwsh: "PowerShell",
   powershell: "PowerShell",
 };

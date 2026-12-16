@@ -111,7 +111,7 @@ async def test_wizard_rpc_empty_vault_full_flow(tmp_path: Path, empty_vault: Pat
     ws = await svc.cmd_wizard_status(p.Empty())
     assert ws.completed is True
     assert ws.current_step == "tamam"
-    assert [t.target for t in ws.detected_tools] == ["claude", "agy", "codex", "gemini", "obsidian"]
+    assert [t.target for t in ws.detected_tools] == ["claude", "agy", "codex", "opencode", "gemini", "obsidian"]
 
 
 @arun

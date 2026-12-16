@@ -1,7 +1,8 @@
 """U4: global ajan talimat dosyalarına Masa'nın işaretli bloğunu ekler, günceller ve bayt bayt geri alır.
 
 Yalnız standart kütüphane (kurulum anında gömülü `python -I` ile de koşar). Hedefler: `~/.claude/CLAUDE.md`,
-`~/.claude-*/CLAUDE.md` (çoklu hesap), `~/.gemini/GEMINI.md` (agy), `~/.codex/AGENTS.md`.
+`~/.claude-*/CLAUDE.md` (çoklu hesap), `~/.gemini/GEMINI.md` (agy), `~/.codex/AGENTS.md`,
+`~/.config/opencode/AGENTS.md` ve `~/.opencode-*/config/opencode/AGENTS.md` (OpenCode).
 
 Blok:
     <!-- masa:basla v1 sha256:<64 hex> ek:<0|1|2> arac:<claude|agy|codex>[ yeni:1] -->
@@ -32,10 +33,10 @@ from pathlib import Path
 
 SURUM = 1
 BASLA_RE = re.compile(
-    r"<!-- masa:basla v(\d+) sha256:([0-9a-f]{64}) ek:([012]) arac:(claude|agy|codex)( yeni:1)? -->"
+    r"<!-- masa:basla v(\d+) sha256:([0-9a-f]{64}) ek:([012]) arac:(claude|agy|codex|opencode)( yeni:1)? -->"
 )
 BITIR = "<!-- masa:bitir -->"
-ARACLAR = ("claude", "agy", "codex")
+ARACLAR = ("claude", "agy", "codex", "opencode")
 SABLON = Path(__file__).resolve().parents[1] / "kurulum" / "ajan-sablon" / "talimat-blok.md"
 RISKLI_YOL_RE = re.compile(r"[^\x21-\x7e]|[()\[\]]")  # boşluk, ASCII dışı, markdown ayraçları
 FILE_ATTRIBUTE_READONLY = 0x1
@@ -399,7 +400,8 @@ def _hesap_klasoru_mu(d: Path) -> bool:
     return any((d / ad).exists() for ad in ipuclari)
 
 
-def kesfet(ev: Path | None = None, araclar: tuple[str, ...] = ARACLAR, ekstra_claude: tuple[Path, ...] = ()) -> list[Hedef]:
+def kesfet(ev: Path | None = None, araclar: tuple[str, ...] = ARACLAR, ekstra_claude: tuple[Path, ...] = (),
+           ekstra_opencode: tuple[Path, ...] = ()) -> list[Hedef]:
     """Var olan araç klasörlerindeki hedef dosyalar (dosya henüz yoksa da). Aynı gerçek dosya bir kez döner."""
     ev = Path(ev) if ev else ev_klasoru()
     adaylar: list[Hedef] = []
@@ -412,6 +414,16 @@ def kesfet(ev: Path | None = None, araclar: tuple[str, ...] = ARACLAR, ekstra_cl
         adaylar.append(Hedef("agy", ev / ".gemini" / "GEMINI.md"))
     if "codex" in araclar:
         adaylar.append(Hedef("codex", ev / ".codex" / "AGENTS.md"))
+    if "opencode" in araclar:
+        # OpenCode global talimatı: ~/.config/opencode/AGENTS.md (XDG_CONFIG_HOME). Ek hesaplarda XDG_CONFIG_HOME
+        # <klasör>\config olduğundan <klasör>\config\opencode\AGENTS.md.
+        adaylar.append(Hedef("opencode", ev / ".config" / "opencode" / "AGENTS.md"))
+        with contextlib.suppress(OSError):
+            for k in sorted(p for p in ev.glob(".opencode-*") if p.is_dir()):
+                adaylar.append(Hedef("opencode", k / "config" / "opencode" / "AGENTS.md"))
+        # Özel --target ile eklenmiş hesaplar: XDG_CONFIG_HOME kökü -> <kök>/opencode/AGENTS.md
+        for k in ekstra_opencode:
+            adaylar.append(Hedef("opencode", Path(k) / "opencode" / "AGENTS.md"))
     gorulen: set[str] = set()
     out: list[Hedef] = []
     for h in adaylar:

@@ -10,7 +10,7 @@ import {
   normalizeExclusionPatternInput, sanitizeSharedText, stripQueryFragment,
 } from "./url";
 import { BROWSER_TEXT_MAX, MAX_BROWSER_TABS } from "./ipc";
-import { tarayiciDugme, tarayiciNeden, tarayiciText, WEBVIEW2_INDIRME_URL } from "../metin/tarayici";
+import { tarayiciDugme, tarayiciHataKarti, tarayiciNeden, tarayiciSayfaHatasi, tarayiciText, WEBVIEW2_INDIRME_URL } from "../metin/tarayici";
 
 const sentRequests: Array<{ method: string; params: Record<string, unknown> }> = [];
 let nextVisitId = 1;
@@ -39,6 +39,12 @@ vi.mock("../app/connection", () => ({
       if (method === "browser.exclusions.get") {
         return Promise.resolve({ defaults: ["turkiye.gov.tr", "enabiz.gov.tr", "*bank*"], custom: [] });
       }
+      if (method === "kasa.fill.candidates" && String(params.url ?? "").includes("kimlik.ege.edu.tr")) {
+        return Promise.resolve({
+          locked: false, https: true, has_entry: true, registrable_host: "ege.edu.tr",
+          candidates: [{ id: "k1", name: "Ege Kimlik", username: "ali", host: "www.kimlik.ege.edu.tr", site: "www.kimlik.ege.edu.tr", exact_host: false }],
+        });
+      }
       return Promise.resolve({});
     }),
   },
@@ -66,12 +72,22 @@ beforeEach(() => {
     terminalId: null,
     notice: "",
     view: "terminals",
+    kasa: null,
   });
 });
 
 afterEach(() => {
   delete (globalThis as { window?: unknown }).window;
 });
+
+function asTauri() {
+  (globalThis as { window?: unknown }).window = {
+    location: { hash: "#/" },
+    history: { state: { i: 0 }, replaceState() {}, pushState() {}, back() {} },
+    addEventListener() {},
+    __TAURI_INTERNALS__: { invoke: async () => null },
+  };
+}
 
 describe("G3/G4/G11 URL ve yerel yol güvenliği", () => {
   it("isSafeHttpUrl loopback, özel ağ, tauri.localhost, daemon portu ve sayısal IP'leri reddeder", () => {
@@ -149,17 +165,58 @@ describe("G3/G4/G11 URL ve yerel yol güvenliği", () => {
 });
 
 describe("G8/G9/G10 URL temizleme, hariç tutma ve metin zırhı", () => {
-  it("stripQueryFragment ?query ve #fragment bölümlerini tamamen soyar", () => {
+  it("stripQueryFragment ?query, #fragment ve ;jsessionid/%3b yol parametrelerini tamamen soyar", () => {
     expect(stripQueryFragment("https://example.com/sayfa?code=S1&token=S2#access_token=S3")).toBe(
       "https://example.com/sayfa",
     );
+    expect(stripQueryFragment("https://example.com/login;jsessionid=JSESS99?x=1#f")).toBe("https://example.com/login");
+    expect(stripQueryFragment("https://example.com/login%3bjsessionid=JSESS99")).toBe("https://example.com/login");
+    expect(stripQueryFragment("https://example.com/login%3Bjsessionid=JSESS99?x=1")).toBe("https://example.com/login");
   });
 
-  it("isAuthPath kimlik doğrulama yollarını yakalar", () => {
+  it("isAuthPath kimlik doğrulama yollarını daemon ile aynı kuralla yakalar", () => {
     expect(isAuthPath("https://app.example.com/oauth/callback")).toBe(true);
+    expect(isAuthPath("https://app.example.com/oauth2/authorize")).toBe(true);
     expect(isAuthPath("https://app.example.com/login")).toBe(true);
+    expect(isAuthPath("https://app.example.com/login;jsessionid=1")).toBe(true);
+    expect(isAuthPath("https://app.example.com/%6cogin")).toBe(true);
+    expect(isAuthPath("https://app.example.com/sign-in")).toBe(true);
+    expect(isAuthPath("https://app.example.com/a/Login.php")).toBe(true);
     expect(isAuthPath("https://app.example.com/reset-password/abc")).toBe(true);
     expect(isAuthPath("https://app.example.com/docs/getting-started")).toBe(false);
+  });
+
+  it("B5-R1: 26 URL auth_path matrisi daemon paritesi (bozuk %ZZ, LOGİN, dot-segment, %3b)", () => {
+    const matrix: Array<[string, boolean]> = [
+      ["https://ornek.com/login", true],
+      ["https://ornek.com/LOGIN", true],
+      ["https://ornek.com/LOGİN", true],
+      ["https://ornek.com/Login.php", true],
+      ["https://ornek.com/login/", true],
+      ["https://ornek.com//login", true],
+      ["https://ornek.com/x/login", true],
+      ["https://ornek.com/%6cogin", true],
+      ["https://ornek.com/%6Cogin", true],
+      ["https://ornek.com/%6cogin/%ZZ", true],
+      ["https://ornek.com/login%3bjsessionid=%ZZ", true],
+      ["https://ornek.com/login;jsessionid=1", true],
+      ["https://ornek.com/login%3bjsessionid=JSESS99", true],
+      ["https://ornek.com/login/../home", true],
+      ["https://ornek.com/oauth/callback", true],
+      ["https://ornek.com/oauth2/authorize", true],
+      ["https://ornek.com/auth/x", true],
+      ["https://ornek.com/signin", true],
+      ["https://ornek.com/sign-in", true],
+      ["https://ornek.com/sso/start", true],
+      ["https://ornek.com/saml/acs", true],
+      ["https://ornek.com/reset-password/abc", true],
+      ["https://ornek.com/magic-link/tok", true],
+      ["https://ornek.com/docs/getting-started", false],
+      ["https://ornek.com/panel", false],
+      ["https://ornek.com/login-extra", false],
+    ];
+    expect(matrix).toHaveLength(26);
+    for (const [url, expected] of matrix) expect(isAuthPath(url), url).toBe(expected);
   });
 
   it("matchesExclusionPattern ve isHostExcluded IDNA/Punycode, büyük harf, etiket sınırı ve ham IP kurallarını uygular", () => {
@@ -225,12 +282,20 @@ describe("Kayıtsız sekme sıfır kayıt, paylaşım origin sıfırlama ve çö
     expect(unshareCall?.params).toMatchObject({ page_id: id, shared: false });
   });
 
-  it("varsayılan ayarlarla güvenli sayfalarda Ajanla paylaş otomatik açık kalır; kasada kayıt/şifre alanı/hariç tutulanlarda otomatik kapanır", async () => {
+  it("varsayılan ayarlarla güvenli sayfalarda Ajanla paylaş otomatik açık kalır; kasada kayıtlı sitede de paylaşılır, hariç tutulanlarda kapanır", async () => {
     const id = openBrowserPage("", { newTab: true, useHomepage: true });
     expect(id).toBeTruthy();
     expect(useStore.getState().browserPages[0].url).toBe("https://www.google.com");
     await Promise.resolve();
     await Promise.resolve();
+    expect(useStore.getState().browserPages[0].shared).toBe(true);
+
+    // Kasada kayıtlı site paylaşımı engellemez; rozet için hasKasaEntry işaretlenir
+    useStore.setState({ kasa: { unlocked: true } as never });
+    await navigateBrowserPage(id!, "https://kimlik.ege.edu.tr/");
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(useStore.getState().browserPages[0].hasKasaEntry).toBe(true);
     expect(useStore.getState().browserPages[0].shared).toBe(true);
 
     // Hariç tutulan siteye gidilince otomatik kapanır
@@ -441,6 +506,20 @@ describe("v0.3 (6): Ajan tarayıcı işlem izni, görünür şerit ve Esc/izin k
     expect(useStore.getState().browserAgentActivity).toBeNull();
   });
 
+  it("kasada kayıtlı sekmede ajan özeti çalışır (kasa_site engeli kalktı)", async () => {
+    useStore.setState({ settings: { [BROWSER_AGENT_CONTROL_KEY]: true }, kasa: { unlocked: true } as never });
+    const p1 = openBrowserPage("https://kimlik.ege.edu.tr/", { newTab: true })!;
+    applyBrowserStateEvent({ pageId: p1, url: "https://kimlik.ege.edu.tr/", title: "Ege", loading: false, canGoBack: false, canGoForward: false, error: null });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(useStore.getState().browserPages[0].hasKasaEntry).toBe(true);
+    sentRequests.length = 0;
+    await executeAgentBrowserRequest({ request_id: "r-kasa", action: "snapshot", page_id: p1 });
+    const reply = sentRequests.find((r) => r.method === "browser.agent.reply");
+    expect(reply?.params.ok).toBe(true);
+    expect(String(reply?.params.message)).not.toContain("yasak");
+  });
+
   it("kayıtsız veya yanlış sekme kimliğine ajan işlemi reddedilir", async () => {
     useStore.setState({ settings: { [BROWSER_AGENT_CONTROL_KEY]: true } });
     const p1 = openBrowserPage("https://docs.example.com/", { newTab: true })!;
@@ -476,5 +555,131 @@ describe("saha(e): WebView2 sekme açılamama yönlendirmesi", () => {
     expect(tarayiciText("  [tarayici:kanca] x ", "tr")).not.toBeNull();
     expect(isSafeHttpUrl(WEBVIEW2_INDIRME_URL)).toBe(true);
     expect(tarayiciDugme("en")).toEqual({ tekrar: "Try again", indir: "Download WebView2" });
+  });
+
+  it("sertifika ve ağ hata kodlarını okunur neden/ipucuna çevirir; bilinmeyen kod da anlamlıdır", () => {
+    const cert = tarayiciSayfaHatasi("sayfa yüklenemedi (1)", "tr")!;
+    expect(cert.tur).toBe("sertifika-adi");
+    expect(cert.kod).toBe(1);
+    expect(cert.sertifika).toBe(true);
+    expect(cert.neden).toContain("Sertifika bu adres için geçersiz");
+    expect(cert.ipucu).toContain("doğru adresi deneyin");
+    const certEn = tarayiciSayfaHatasi("sayfa yüklenemedi (1)", "en")!;
+    expect(certEn.neden).toContain("certificate is not valid");
+    expect(certEn.ipucu).toContain("www.");
+
+    const expired = tarayiciSayfaHatasi("sayfa yüklenemedi (2)")!;
+    expect(expired.tur).toBe("sertifika-suresi");
+    expect(expired.neden).toContain("süresi dolmuş");
+    expect(tarayiciSayfaHatasi("sayfa yüklenemedi (5)")!.sertifika).toBe(true);
+    const dns = tarayiciSayfaHatasi("sayfa yüklenemedi (13)")!;
+    expect(dns.tur).toBe("alan-adi-yok");
+    expect(dns.sertifika).toBe(false);
+    expect(dns.neden).toContain("çözümlenemedi");
+    const net = tarayiciSayfaHatasi("sayfa yüklenemedi (12)")!;
+    expect(net.tur).toBe("baglanilamadi");
+    expect(net.neden).toContain("bağlanılamadı");
+    expect(tarayiciSayfaHatasi("sayfa yüklenemedi (7)")!.tur).toBe("zaman-asimi");
+    expect(tarayiciSayfaHatasi("sayfa yüklenemedi (11)")!.tur).toBe("ag-kopuk");
+    const unknown = tarayiciSayfaHatasi("sayfa yüklenemedi (999)")!;
+    expect(unknown.tur).toBe("bilinmeyen");
+    expect(unknown.kod).toBe(999);
+    expect(unknown.neden.length).toBeGreaterThan(5);
+    expect(tarayiciSayfaHatasi("sayfa yüklenemedi")!.tur).toBe("bilinmeyen");
+    expect(tarayiciSayfaHatasi("sayfa yüklenemedi (kod-yok)")!.tur).toBe("bilinmeyen");
+    // B4: iki regex farkı kapatıldı: iki nokta/tanınmayan sonek de hata kartına düşer
+    const timeoutVariant = tarayiciSayfaHatasi("sayfa yüklenemedi: timeout");
+    expect(timeoutVariant).not.toBeNull();
+    expect(timeoutVariant!.tur).toBe("bilinmeyen");
+    expect(timeoutVariant!.kod).toBeNull();
+
+    // B6: hata kartı metinleri TR/EN
+    expect(tarayiciHataKarti("tr")).toEqual({ baslik: "Sayfa yüklenemedi", adres: "Adres", yenidenDene: "Yeniden dene", disTarayicidaAc: "Dış tarayıcıda aç" });
+    expect(tarayiciHataKarti("en")).toEqual({ baslik: "Page could not be loaded", adres: "Address", yenidenDene: "Try again", disTarayicidaAc: "Open in external browser" });
+
+    // Montaj hataları ve diğer metinler gezinme hatası sayılmaz (mevcut gösterim bozulmaz)
+    expect(tarayiciSayfaHatasi("[tarayici:webview2-yok] x")).toBeNull();
+    expect(tarayiciSayfaHatasi("geçersiz adres")).toBeNull();
+    expect(tarayiciSayfaHatasi("")).toBeNull();
+  });
+
+  it("sertifika hatasında panelde okunur hata kartı çizilir (host, neden, ipucu, Yeniden dene); ham kod görünmez", async () => {
+    asTauri();
+    const id = openBrowserPage("https://www.kimlik.ege.edu.tr/", { newTab: true })!;
+    applyBrowserStateEvent({
+      pageId: id, url: "https://www.kimlik.ege.edu.tr/", title: "Gizlilik hatası",
+      loading: false, canGoBack: false, canGoForward: false, error: "sayfa yüklenemedi (1)",
+    });
+    const page = useStore.getState().browserPages.find((p) => p.id === id)!;
+    const html = renderToStaticMarkup(createElement(BrowserPane, { pageId: id, visible: true, focused: true, pageOverride: page }));
+    expect(html).toContain('data-testid="browser-error-card"');
+    expect(html).toContain('data-error-kind="sertifika-adi"');
+    expect(html).toContain("Sayfa yüklenemedi");
+    expect(html).toContain("www.kimlik.ege.edu.tr");
+    expect(html).toContain("Sertifika bu adres için geçersiz");
+    expect(html).toContain("doğru adresi deneyin");
+    expect(html).toContain('data-testid="browser-error-retry"');
+    expect(html).toContain("Yeniden dene");
+    expect(html).not.toContain("sayfa yüklenemedi (1)");
+    expect(html).not.toContain("browser-banner-text");
+  });
+
+  it("ağ hatası ve bilinmeyen kod da hata kartında anlamlı görünür; montaj hatası eski bantta kalır", () => {
+    asTauri();
+    const id = openBrowserPage("https://ornek.example/x", { newTab: true })!;
+    applyBrowserStateEvent({
+      pageId: id, url: "https://ornek.example/x", title: "", loading: false,
+      canGoBack: false, canGoForward: false, error: "sayfa yüklenemedi (12)",
+    });
+    const net = useStore.getState().browserPages.find((p) => p.id === id)!;
+    const netHtml = renderToStaticMarkup(createElement(BrowserPane, { pageId: id, visible: true, focused: true, pageOverride: net }));
+    expect(netHtml).toContain('data-error-kind="baglanilamadi"');
+    expect(netHtml).toContain("Sunucuya bağlanılamadı");
+    expect(netHtml).toContain("ornek.example");
+
+    applyBrowserStateEvent({
+      pageId: id, url: "https://ornek.example/x", title: "", loading: false,
+      canGoBack: false, canGoForward: false, error: "sayfa yüklenemedi (999)",
+    });
+    const unk = useStore.getState().browserPages.find((p) => p.id === id)!;
+    const unkHtml = renderToStaticMarkup(createElement(BrowserPane, { pageId: id, visible: true, focused: true, pageOverride: unk }));
+    expect(unkHtml).toContain('data-error-kind="bilinmeyen"');
+    expect(unkHtml).toContain("Sayfa yüklenemedi");
+    expect(unkHtml).not.toContain("sayfa yüklenemedi (999)");
+
+    // B4: "sayfa yüklenemedi: timeout" boş viewport bırakmaz; kart görünür
+    applyBrowserStateEvent({
+      pageId: id, url: "https://ornek.example/x", title: "", loading: false,
+      canGoBack: false, canGoForward: false, error: "sayfa yüklenemedi: timeout",
+    });
+    const variant = useStore.getState().browserPages.find((p) => p.id === id)!;
+    const variantHtml = renderToStaticMarkup(createElement(BrowserPane, { pageId: id, visible: true, focused: true, pageOverride: variant }));
+    expect(variantHtml).toContain('data-testid="browser-error-card"');
+    expect(variantHtml).toContain('data-error-kind="bilinmeyen"');
+    expect(variantHtml).not.toContain("sayfa yüklenemedi: timeout");
+
+    // B6 + B4: EN dilde hata kartı metinleri dil duyarlı
+    vi.stubGlobal("navigator", { language: "en-US" });
+    try {
+      const enHtml = renderToStaticMarkup(createElement(BrowserPane, { pageId: id, visible: true, focused: true, pageOverride: variant }));
+      expect(enHtml).toContain("Page could not be loaded");
+      expect(enHtml).toContain("Address:");
+      expect(enHtml).toContain("Try again");
+      expect(enHtml).toContain("Open in external browser");
+      expect(enHtml).not.toContain("Yeniden dene");
+      expect(enHtml).not.toContain(">Dış tarayıcıda aç<");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    applyBrowserStateEvent({
+      pageId: id, url: "https://ornek.example/x", title: "", loading: false,
+      canGoBack: false, canGoForward: false, error: "[tarayici:webview2-yok] WebView2 yok",
+    });
+    const mount = useStore.getState().browserPages.find((p) => p.id === id)!;
+    const mountHtml = renderToStaticMarkup(createElement(BrowserPane, { pageId: id, visible: true, focused: true, pageOverride: mount }));
+    expect(mountHtml).not.toContain('data-testid="browser-error-card"');
+    expect(mountHtml).toContain("WebView2 Runtime bulunamadı");
+    expect(mountHtml).toContain('data-testid="browser-mount-retry"');
   });
 });

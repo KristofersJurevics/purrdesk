@@ -47,6 +47,7 @@ function fallbackTools(status: SetupStatus | null): WizardToolStatus[] {
     { target: "claude", state: "yok", version: null, path: null, manual_url: "https://code.claude.com/docs/en/setup" },
     { target: "agy", state: "yok", version: null, path: null, manual_url: "https://antigravity.google/docs/getting-started?tab=cli" },
     { target: "codex", state: "yok", version: null, path: null, manual_url: "https://github.com/openai/codex" },
+    { target: "opencode", state: "yok", version: null, path: null, manual_url: "https://opencode.ai/docs/" },
     { target: "gemini", state: "yok", version: null, path: null, manual_url: "https://github.com/google-gemini/gemini-cli" },
     { target: "obsidian", state: "yok", version: null, path: null, manual_url: OBSIDIAN_DOWNLOAD_URL },
   ];

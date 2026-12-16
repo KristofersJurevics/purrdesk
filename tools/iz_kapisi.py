@@ -222,6 +222,37 @@ def _kimlik_dosyasindan(yol: Path) -> Kimlik:
 
 # Şablon/varsayılan adlar kimlik sayılmaz (paketteki masa.toml "vault" yazar; her yerde eşleşirdi).
 GENEL_VAULT_ADLARI = frozenset({"vault", "code", "data", "notlar", "notes"})
+_ARACLAR_ANAHTARLARI = ("klasor", "fastsh", "obscura", "pmd", "pmd_stil")
+
+
+def _araclar_yollari(kok: Path) -> list[str]:
+    """masa.local.toml `[araclar]` metin yolları: tırnağı soy, `%VAR%`/`~` genişlet; yalnız genişlemiş hali mutlak
+    olan değerleri (ham + genişlemiş) kimlik yolu yap. Göreli/çıplak adlar (`araclar`, `fastsh.exe`) YP üretmez."""
+    dosya = kok / "masa.local.toml"
+    if not dosya.is_file():
+        return []
+    try:
+        veri = tomllib.loads(dosya.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return []
+    araclar = veri.get("araclar", {})
+    if not isinstance(araclar, dict):
+        return []
+    yollar: list[str] = []
+    for k in _ARACLAR_ANAHTARLARI:
+        v = araclar.get(k)
+        if not isinstance(v, str):
+            continue
+        ham = v.strip().strip("\"'").strip()
+        if not ham:
+            continue
+        genis = os.path.expandvars(os.path.expanduser(ham))
+        if not os.path.isabs(genis):
+            continue
+        for y in (ham, genis):
+            if y and y not in yollar:
+                yollar.append(y)
+    return yollar
 
 
 def _vault_turet(kok: Path) -> tuple[list[str], list[str]]:
@@ -234,12 +265,16 @@ def _vault_turet(kok: Path) -> tuple[list[str], list[str]]:
         if not dosya.is_file():
             continue
         try:
-            bolum = tomllib.loads(dosya.read_text(encoding="utf-8-sig")).get("paths", {})
+            veri = tomllib.loads(dosya.read_text(encoding="utf-8-sig"))
         except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
             continue
+        bolum = veri.get("paths", {})
+        if not isinstance(bolum, dict):
+            bolum = {}
         paths.update({k: v for k, v in bolum.items() if isinstance(v, str) and v.strip()})
         if ad == "masa.local.toml":
             yerel_yollar += [v for v in bolum.values() if isinstance(v, str) and v.strip()]
+            yerel_yollar += _araclar_yollari(kok)  # [araclar] yerel araç yolları da kimlik yoludur
     vault: list[str] = []
     yollar = list(yerel_yollar)
     ham = paths.get("vault_root")
@@ -280,8 +315,9 @@ def kimlik_yukle(root: Path | None = None, *, turet: bool = True) -> Kimlik:
     vault, yollar = _vault_turet(kok)
     if not k.vault_adlari and vault:
         k = replace(k, vault_adlari=tuple(vault))
-    if k.kaynak == "turetilmis" and yollar:
-        k = replace(k, yollar=k.yollar + tuple(yollar))
+    ek = yollar if k.kaynak == "turetilmis" else _araclar_yollari(kok)  # B7: [araclar] yolları her kaynakta katılır
+    if ek:
+        k = replace(k, yollar=tuple(dict.fromkeys(k.yollar + tuple(ek))))
     if not k.vault_adlari:
         k = replace(k, uyarilar=(VAULT_UYARISI,))
     return k

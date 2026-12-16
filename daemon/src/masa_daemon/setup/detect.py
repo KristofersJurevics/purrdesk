@@ -27,7 +27,7 @@ VERSION_CACHE_S = 600  # aynı dosya için sonuç (başarı ya da zaman aşımı
 _CACHE: dict[str, tuple[tuple[int, int], str | None, bool, float]] = {}  # yol -> (stat anahtarı, sürüm, zaman aşımı, an)
 _CACHE_LOCK = threading.Lock()
 TARGETS = ("claude", "agy")
-WIZARD_TARGETS = ("claude", "agy", "codex", "gemini", "obsidian")  # obsidian: isteğe bağlı, ajan aracı değil
+WIZARD_TARGETS = ("claude", "agy", "codex", "opencode", "gemini", "obsidian")  # obsidian: isteğe bağlı, ajan aracı değil
 # Bundan eski Claude Code için "claude update" önerilir (yerel kurulum kendi kendini günceller; npm/winget güncellemez).
 MIN_CLAUDE = (2, 0, 0)
 VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)")
@@ -35,6 +35,7 @@ MANUAL_URL = {
     "claude": "https://code.claude.com/docs/en/setup",
     "agy": "https://antigravity.google/docs/getting-started?tab=cli",
     "codex": "https://github.com/openai/codex",
+    "opencode": "https://opencode.ai/docs/",
     "gemini": "https://github.com/google-gemini/gemini-cli",
     "obsidian": "https://obsidian.md/download",
 }
@@ -59,6 +60,13 @@ def candidates(target: str) -> list[Path]:
             appdata and appdata / "npm" / "codex.cmd",
             appdata and appdata / "npm" / "codex.exe",
             home and home / ".local" / "bin" / "codex.exe",
+        ]
+    elif target == "opencode":
+        known = [
+            appdata and appdata / "npm" / "opencode.cmd",
+            appdata and appdata / "npm" / "opencode.exe",
+            home and home / ".local" / "bin" / "opencode.exe",
+            home and home / ".opencode" / "bin" / "opencode.exe",
         ]
     elif target == "gemini":
         known = [

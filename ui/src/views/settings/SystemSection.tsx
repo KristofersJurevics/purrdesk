@@ -5,6 +5,7 @@ const KNOWN_PROFILES = [
   { id: "claude", label: "Claude Code", note: "Ajan oturumu" },
   { id: "agy", label: "Antigravity", note: "Ajan oturumu" },
   { id: "codex", label: "Codex", note: "Ajan oturumu" },
+  { id: "opencode", label: "OpenCode", note: "Ajan oturumu (terminalde)" },
   { id: "pwsh", label: "PowerShell", note: "Kabuk" },
 ] as const;
 

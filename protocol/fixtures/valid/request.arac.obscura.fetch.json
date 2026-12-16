@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "2204",
+  "cmd": "arac.obscura.fetch",
+  "data": {
+    "url": "https://example.com",
+    "format": "markdown"
+  }
+}

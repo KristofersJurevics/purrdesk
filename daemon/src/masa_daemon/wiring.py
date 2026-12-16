@@ -119,6 +119,9 @@ _PROFILE_LABELS = {
     "agy": "Antigravity",
     "codex": "Codex",
     "codex-giris": "Codex (giriş)",
+    "opencode": "OpenCode",
+    "opencode-ilk": "OpenCode (ilk mesaj)",
+    "opencode-giris": "OpenCode (giriş)",
 }
 
 
@@ -199,7 +202,7 @@ def account_summaries(accounts: tuple[Any, ...] | list[Any], home: Any = None,
 
 
 # P24: Codex girişi `codex login` çalıştıran profille; profil yoksa düz PowerShell
-LOGIN_PROFILE = {"claude": "claude", "agy": "agy", "codex": "codex-giris"}
+LOGIN_PROFILE = {"claude": "claude", "agy": "agy", "codex": "codex-giris", "opencode": "opencode-giris"}
 
 
 def switch_model(cfg: Any) -> p.AccountSwitch:
@@ -289,7 +292,9 @@ def register_account_add(hub: Any, cfg: Any, home: Any = None, terminals: Any = 
 
     async def account_add(params: p.AccountAddParams) -> p.AccountAddResult:
         out = await _run("eklenemedi", accmod.add_ui_account, cfg.root, params.tool, params.label, home=home)
-        login = LOGIN_PROFILE[params.tool] if LOGIN_PROFILE[params.tool] in cfg.profiles else "pwsh"
+        want = LOGIN_PROFILE.get(params.tool, "pwsh")
+        spec = cfg.profiles.get(want)
+        login = want if spec is not None and _available(spec) else "pwsh"
         return p.AccountAddResult(account_id=out.plan.account_id, accounts=await _apply(out.accounts),
                                   login_profile=login, warnings=out.warnings)
 
@@ -408,6 +413,9 @@ def wire(app: FastAPI) -> None:
     from .kasa.service import setup_kasa
 
     setup_kasa(app)  # W2-H: şifreli kasa (ajan şifreyi görmez)
+    from .araclar.servis import setup_araclar
+
+    setup_araclar(app)  # dış araçlar: fastsh, Obscura, pmd (hepsi isteğe bağlı)
     # uvicorn'un kendi kapanışında (daemon.shutdown kancası çalışmadan) da açık kalan kayıtlar kapanır
     app.router.add_event_handler("shutdown", app.state.terminals.close_runs)
 

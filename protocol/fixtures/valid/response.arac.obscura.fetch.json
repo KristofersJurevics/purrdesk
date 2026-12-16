@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "id": "2204",
+  "ok": true,
+  "data": {
+    "url": "https://example.com",
+    "host": "example.com",
+    "text": "Example Domain",
+    "truncated": false
+  }
+}

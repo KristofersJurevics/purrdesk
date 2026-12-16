@@ -43,6 +43,8 @@ export interface BrowserPageState {
   shareDesired?: boolean;
   hasKasaEntry?: boolean;
   hasPasswordField?: boolean;
+  /** B2-R2: gerçek belge navigasyonu başladı; commit (loading false + hatasız) gelince şifre bayrağı sıfırlanır. */
+  pendingDocumentChange?: boolean;
   sharedOrigin: string | null;
   sharedExpiresAt: number | null;
   muted: boolean;

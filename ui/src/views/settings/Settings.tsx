@@ -1,4 +1,4 @@
-// Ayarlar görünümü (v0.3): sekmeli düzen (tarayıcı ayarları Genel sekmesinde). Genel · Görünüm · Ajanlar ve hesaplar · Kasa · Gelişmiş ve günlükler.
+// Ayarlar görünümü (v0.3): sekmeli düzen (tarayıcı ayarları Genel sekmesinde). Genel · Görünüm · Ajanlar ve hesaplar · Kasa · Araçlar · Gelişmiş ve günlükler.
 // Sekme adresi #/ayarlar/<sekme> olarak replaceState ile yazılır (geri düğmesi geçmişi kirletmez).
 import { useEffect, useState } from "react";
 import { TabBar } from "../../components/ui";
@@ -11,6 +11,7 @@ import { KasaSection } from "./KasaSection";
 import { PreferencesSection } from "./PreferencesSection";
 import { SwitchSection } from "./SwitchSection";
 import { SystemSection } from "./SystemSection";
+import { ToolsSection } from "./ToolsSection";
 
 export { confirmQuitApplication, VersionRow, VersionRowView };
 
@@ -19,6 +20,7 @@ export const SETTINGS_TABS = [
   { id: "gorunum", label: TR.ayarlar.gorunum },
   { id: "hesaplar", label: TR.ayarlar.ajanlar },
   { id: "kasa", label: TR.ayarlar.kasa },
+  { id: "araclar", label: TR.ayarlar.araclar },
   { id: "gelismis", label: TR.ayarlar.gelismis },
 ] as const;
 export type SettingsTabId = (typeof SETTINGS_TABS)[number]["id"];
@@ -85,6 +87,7 @@ export function Settings({ tab: first }: { tab?: SettingsTabId }) {
           </>
         )}
         {tab === "kasa" && <KasaSection />}
+        {tab === "araclar" && <ToolsSection />}
         {tab === "gelismis" && (
           <>
             <SystemSection />

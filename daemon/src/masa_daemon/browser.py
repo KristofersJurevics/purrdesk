@@ -532,12 +532,21 @@ def strip_url_for_tab(url: str) -> tuple[str, str, bool] | None:
         return None
     default_port = 80 if scheme == "http" else 443
     port_suffix = f":{port}" if (port is not None and port != default_port) else ""
-    clean_path = re.sub(r";[^/]*", "", clean_utf8(parts.path))
+    clean_path = _strip_path_params(parts.path)
     return f"{scheme}://{host}{port_suffix}{clean_path}", host, scheme == "https"
 
 
-def sanitize_visit_url(url: str) -> SanitizedUrl:
-    """G3 + G8: URL'yi doğrular, userinfo'yu reddeder, ?query ve #fragment'ı tamamen soyar, auth yollarını eler."""
+def _strip_path_params(path: str) -> str:
+    """Yol parametrelerini (`;jsessionid=...`, percent-encoded `%3b...`) sorgu gibi atar."""
+    return re.sub(r"(?:;|%3[bB])[^/]*", "", clean_utf8(path))
+
+
+def sanitize_visit_url(url: str, *, allow_auth_path: bool = False) -> SanitizedUrl:
+    """G3 + G8: URL'yi doğrular, userinfo'yu reddeder, ?query ve #fragment'ı tamamen soyar, auth yollarını eler.
+
+    `allow_auth_path=True` yalnız sayfa paylaşımı içindir (SSO/giriş sayfası paylaşılabilir; sorgu/fragment yine atılır).
+    Ziyaret geçmişi kaydı varsayılan `False` ile auth yollarını kaydetmez.
+    """
     if not isinstance(url, str):
         return SanitizedUrl(None, None, "invalid_url")
     raw = url.strip()
@@ -563,12 +572,12 @@ def sanitize_visit_url(url: str) -> SanitizedUrl:
     if not host:
         return SanitizedUrl(None, None, "invalid_url")
 
-    if _is_auth_path(parts.path):
+    if not allow_auth_path and _is_auth_path(parts.path):
         return SanitizedUrl(None, host, "auth_path")
 
     default_port = 80 if scheme == "http" else 443
     port_suffix = f":{port}" if (port is not None and port != default_port) else ""
-    clean_path = re.sub(r";[^/]*", "", clean_utf8(parts.path))  # ;jsessionid=... yol parametreleri de sorgu gibi atılır
+    clean_path = _strip_path_params(parts.path)  # ;jsessionid=... / %3b... yol parametreleri de sorgu gibi atılır
     clean_url = f"{scheme}://{host}{port_suffix}{clean_path}"
     return SanitizedUrl(clean_url, host, "ok")
 
@@ -603,7 +612,6 @@ class BrowserService:
         self._agent_rate: deque[float] = deque()
         self._agent_pending: dict[str, asyncio.Future[p.BrowserAgentReplyParams]] = {}
         self.publish: Callable[[str, Any], None] | None = None
-        self.kasa_has_host: Callable[[str], bool] | None = None
 
     def _check_rate_limit(self) -> bool:
         now_m = time.monotonic()
@@ -665,7 +673,7 @@ class BrowserService:
 
     def on_navigation(self, page_id: str, new_url: str) -> None:
         """Belirli bir sekmede URL/origin değiştiğinde paylaşımı kapatır."""
-        san = sanitize_visit_url(new_url)
+        san = sanitize_visit_url(new_url, allow_auth_path=True)
         with self._lock:
             cur = self._shared.get(page_id)
             if cur is not None and (not san.ok or cur.url != san.url or cur.host != san.host):
@@ -686,8 +694,10 @@ class BrowserService:
             self._invalidate_shared_on_navigation(None, params.page_id)
             return _unrecorded("path_policy")
 
-        # G10.2: Kayıt (yeni ya da visit_id'li güncelleme) paylaşılan URL'den farklıysa paylaşımı düşür
-        cand = sanitize_visit_url(params.url)
+        # G10.2: Kayıt (yeni ya da visit_id'li güncelleme) paylaşılan URL'den farklıysa paylaşımı düşür.
+        # Paylaşım auth_path sayfalarını da kabul ettiğinden kıyaslama allow_auth_path=True ile yapılır;
+        # visit_record'un kendi kaydı aşağıda varsayılan allow_auth_path=False ile auth_path'i yine atlar.
+        cand = sanitize_visit_url(params.url, allow_auth_path=True)
         self._invalidate_shared_on_navigation(cand.url if cand.ok else None, params.page_id)
 
         if params.incognito:
@@ -913,17 +923,8 @@ class BrowserService:
                 )
             return p.Empty()
 
-        if params.has_password_field:
-            with self._lock:
-                self._shared.pop(params.page_id, None)
-            if params.shared:
-                raise BrowserError(
-                    "forbidden_path",
-                    "password_field: şifre alanı içeren sayfa ajanla paylaşılamaz",
-                    detail="password_field",
-                )
-            return p.Empty()
-
+        # Şifre alanı içeren sayfa (SSO giriş formu dahil) ajanla paylaşılabilir; şifre DEĞERİ shell
+        # çıkarımında okunmaz/maskelenir (EXTRACT_JS input'ları atlar, AGENT_SNAPSHOT_JS password alanını maskeler).
         if not params.shared:
             with self._lock:
                 self._shared.pop(params.page_id, None)
@@ -934,7 +935,8 @@ class BrowserService:
                 self._shared.pop(params.page_id, None)
             raise BrowserError("bad_request", "paylaşım için geçerli url gerekli")
 
-        san = sanitize_visit_url(params.url)
+        # SSO/giriş yolları (auth_path) paylaşılabilir; ?query/#fragment yine tamamen soyulur (token/code sızmaz).
+        san = sanitize_visit_url(params.url, allow_auth_path=True)
         if not san.ok or not san.url or not san.host:
             with self._lock:
                 self._shared.pop(params.page_id, None)
@@ -952,15 +954,6 @@ class BrowserService:
                 "forbidden_path",
                 "excluded: hariç tutulan alan adı ajanla paylaşılamaz",
                 detail="excluded",
-            )
-
-        if self.kasa_has_host is not None and self.kasa_has_host(san.host):
-            with self._lock:
-                self._shared.pop(params.page_id, None)
-            raise BrowserError(
-                "forbidden_path",
-                "kasa_site: kasada kaydı olan site ajanla paylaşılamaz",
-                detail="kasa_site",
             )
 
         now = self.clock()
@@ -986,11 +979,7 @@ class BrowserService:
                 return p.BrowserSharedList(pages=[])
             alive: list[p.BrowserSharedPage] = []
             for pid, page in list(self._shared.items()):
-                if (
-                    now >= page.expires_at
-                    or is_excluded_host(page.host, exclusions)
-                    or (self.kasa_has_host is not None and self.kasa_has_host(page.host))
-                ):
+                if now >= page.expires_at or is_excluded_host(page.host, exclusions):
                     self._shared.pop(pid, None)
                 else:
                     alive.append(page)
@@ -1028,9 +1017,6 @@ class BrowserService:
             })
         with self._lock:
             self._open_tabs = tabs
-            for t in tabs:
-                if t["has_password_field"] or (t["host"] and self.kasa_has_host is not None and self.kasa_has_host(t["host"])):
-                    self._shared.pop(t["page_id"], None)
         return p.Empty()
 
     def list_open_tabs(self) -> list[dict[str, Any]]:
@@ -1085,11 +1071,7 @@ class BrowserService:
     def _host_blocked_for_agent(self, host: str, exclusions: list[str] | None) -> bool:
         if not host:
             return False
-        if exclusions is None or is_excluded_host(host, exclusions):
-            return True
-        if self.kasa_has_host is not None and self.kasa_has_host(host):
-            return True
-        return False
+        return exclusions is None or is_excluded_host(host, exclusions)
 
     def _cancel_all_agent_pending(self, reason: str, code: p.ErrorCode = "bad_request") -> None:
         with self._lock:
@@ -1150,11 +1132,12 @@ class BrowserService:
             if not params.url:
                 raise BrowserError("bad_request", "gezinme için geçerli http(s) adresi gerekli")
             ensure_no_e4_or_local_path(params.url, vault_root=self.vault_root)
-            san = sanitize_visit_url(params.url)
+            # SSO/giriş yolları dahil: allow_auth_path=True; query/fragment/;param yine soyulur.
+            san = sanitize_visit_url(params.url, allow_auth_path=True)
             if not san.ok or not san.url or not san.host:
                 raise BrowserError("forbidden_path", f"bu adrese ajanla gidilemez ({san.reason})")
             if self._host_blocked_for_agent(san.host, exclusions):
-                raise BrowserError("forbidden_path", "hariç tutulan veya kasada kayıtlı siteye ajanla gidilemez")
+                raise BrowserError("forbidden_path", "hariç tutulan siteye ajanla gidilemez")
             clean_nav_url = san.url
             if params.page_id is not None and not params.new_tab:
                 tab = self.get_open_tab(params.page_id)
@@ -1174,11 +1157,18 @@ class BrowserService:
             tab_url = str(tab.get("url") or "")
             if tab_url:
                 ensure_no_e4_or_local_path(tab_url, vault_root=self.vault_root)
-                san_cur = sanitize_visit_url(tab_url)
+                san_cur = sanitize_visit_url(tab_url, allow_auth_path=True)
                 if not san_cur.ok:
                     raise BrowserError("forbidden_path", f"bu sayfada ajan işlemi yasak ({san_cur.reason})")
             if self._host_blocked_for_agent(tab_host, exclusions):
-                raise BrowserError("forbidden_path", "hariç tutulan veya kasada kayıtlı sitede ajan işlemi yasak")
+                raise BrowserError("forbidden_path", "hariç tutulan sitede ajan işlemi yasak")
+            # B2: şifre alanı içeren (veya kasa doldurması yapılmış) sekmede ekran görüntüsü şifreyi açığa çıkarabilir.
+            if params.action == "screenshot" and bool(tab.get("has_password_field")):
+                raise BrowserError(
+                    "forbidden_path",
+                    "şifre alanı içeren sayfada ajan ekran görüntüsü yasak",
+                    detail="screenshot_forbidden",
+                )
 
         if self.publish is None:
             raise BrowserError("internal", "tarayıcı olay köprüsü hazır değil")
@@ -1234,7 +1224,7 @@ class BrowserService:
             if parsed is not None:
                 out_url, out_host, _ = parsed
                 if self._host_blocked_for_agent(out_host, exclusions):
-                    raise BrowserError("forbidden_path", "hedef sayfa hariç tutulan veya kasa korumalı")
+                    raise BrowserError("forbidden_path", "hedef sayfa hariç tutulan alan adında")
         clean_snap = clean_shared_text(reply.snapshot)
         if clean_snap and has_e4_or_local_path(clean_snap, vault_root=self.vault_root):
             raise BrowserError("forbidden_path", "sayfa özetinde yasaklı yerel/E4 yol tespit edildi")

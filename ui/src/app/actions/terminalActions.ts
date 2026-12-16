@@ -11,7 +11,7 @@ import {
 import type { Layout, SplitDir } from "../../terminal/layout";
 import { notifyActionError } from "./errorNotice";
 
-export type AgentProfile = "claude" | "agy" | "codex" | "pwsh";
+export type AgentProfile = "claude" | "agy" | "codex" | "opencode" | "pwsh";
 
 /**
  * Protokolde şef klasörü alanı yok: `project_id` boşsa "şef olarak aç" sayılır (daemon `chef_dir`'e çözmeli).

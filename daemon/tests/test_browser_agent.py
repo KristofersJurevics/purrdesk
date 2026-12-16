@@ -5,7 +5,7 @@ Kapsam:
 - İzin açılınca tabs / navigate / snapshot / click / type / scroll / wait / screenshot çalışır.
 - İzin işlem sürerken kapatılırsa süren eylem anında iptal edilir.
 - Esc (`browser.agent.stop`) süren eylemi anında iptal eder.
-- Çok sekmede yanlış/kayıtsız/hariç/kasa sekmesine eylem reddedilir.
+- Çok sekmede yanlış/kayıtsız/hariç sekmesine eylem reddedilir; kasada kayıtlı sekmede ajan çalışır.
 - MCP çıktıları `<untrusted-web-data>` ile çerçevelenir ve E4/etiket kaçışını etkisizleştirir.
 - Salt-okuma token `browser.agent.reply` / `browser.agent.stop` çağıramaz.
 """
@@ -45,11 +45,12 @@ def env(tmp_path: Path):
     events: list[tuple[str, Any]] = []
     svc = BrowserService(db)
     svc.publish = lambda name, data: events.append((name, data))
-    svc.kasa_has_host = lambda host: host == "kasa.example.com"
     svc.tabs_sync(p.BrowserTabsSyncParams(tabs=[
         p.BrowserOpenTab(page_id="p1", url="https://docs.example.com/guide", title="Kılavuz", active=True),
         p.BrowserOpenTab(page_id="p2", url="https://kasa.example.com/app", title="Kasa Site", active=False),
         p.BrowserOpenTab(page_id="p3", url="https://giris.turkiye.gov.tr/a", title="Hariç", active=False),
+        p.BrowserOpenTab(page_id="p4", url="https://giris.ornek.edu.tr/login", title="Giriş Formu",
+                         active=False, has_password_field=True),
     ]))
     return db, svc, events
 
@@ -72,17 +73,42 @@ def test_izin_varsayilan_kapali_ve_tum_eylemleri_reddeder(env):
         assert exc.value.code == "forbidden_path"
 
 
-def test_sekmeler_haric_ve_kasa_sitelerini_gizler_yanlis_sekme_reddedilir(env):
+def test_sekmeler_haric_siteleri_gizler_kasa_ve_yanlis_sekme_reddedilir(env):
     db, svc, _events = env
     _set_agent_permission(db, True)
     res = asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(action="tabs")))
     assert res.ok is True
-    assert [t.page_id for t in res.tabs] == ["p1"]
+    # Kasada kayıtlı ve şifre alanlı SSO/giriş sekmeleri artık gizlenmez; ajan erişebilir
+    assert [t.page_id for t in res.tabs] == ["p1", "p2", "p4"]
+    assert next(t for t in res.tabs if t.page_id == "p4").has_password_field is True
 
-    # Kasa kayıtlı sekme reddedilir
-    with pytest.raises(BrowserError) as e_kasa:
-        asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(action="snapshot", page_id="p2")))
-    assert e_kasa.value.code == "forbidden_path"
+    requested: list[p.BrowserAgentPrompt] = []
+
+    def _auto_reply(name: str, data: Any):
+        assert name == "browser.agent.request"
+        requested.append(data)
+        if data.action == "navigate":
+            svc.agent_reply(p.BrowserAgentReplyParams(
+                request_id=data.request_id, ok=True, page_id=data.page_id or "p2",
+                url=data.url, title="Kasa Site", message="sayfaya gidildi",
+            ))
+        else:
+            svc.agent_reply(p.BrowserAgentReplyParams(
+                request_id=data.request_id, ok=True, page_id=data.page_id or "p2",
+                url="https://kasa.example.com/app", title="Kasa Site",
+                snapshot='[ref=e1] password "•••" (yazma yasak)', message="özet alındı",
+            ))
+    svc.publish = _auto_reply
+
+    # Kasa kayıtlı sekmede snapshot çalışır; şifre alanı değeri özetten maskeli gelir
+    snap = asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(action="snapshot", page_id="p2")))
+    assert snap.ok and snap.host == "kasa.example.com"
+    assert 'password "•••"' in snap.snapshot and "yazma yasak" in snap.snapshot
+
+    # Kasa kayıtlı siteye gezinme ve işlem çalışır (kasa_site engeli kalktı)
+    nav = asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(action="navigate", url="https://kasa.example.com/panel")))
+    assert nav.ok and nav.host == "kasa.example.com"
+    assert any("kasa.example.com" in (r.url or "") for r in requested if r.action == "navigate")
 
     # Hariç tutulan sekme reddedilir
     with pytest.raises(BrowserError) as e_ex:
@@ -94,11 +120,89 @@ def test_sekmeler_haric_ve_kasa_sitelerini_gizler_yanlis_sekme_reddedilir(env):
         asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(action="click", page_id="p999", ref="e1")))
     assert e_miss.value.code == "not_found"
 
-    # Kimlik doğrulama yolu ve kasa sitesine gezinme reddedilir
-    for bad_url in ("https://docs.example.com/login", "https://kasa.example.com/", "https://turkiye.gov.tr/"):
-        with pytest.raises(BrowserError) as e_nav:
-            asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(action="navigate", url=bad_url)))
-        assert e_nav.value.code == "forbidden_path"
+    # Hariç tutulan alan adına gezinme reddedilir; auth_path (SSO /login) serbesttir, query/fragment soyulur
+    with pytest.raises(BrowserError) as e_nav:
+        asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(action="navigate", url="https://turkiye.gov.tr/")))
+    assert e_nav.value.code == "forbidden_path"
+    nav_sso = asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(
+        action="navigate", url="https://docs.example.com/login?code=SECRET_CODE#frag")))
+    assert nav_sso.ok and nav_sso.host == "docs.example.com"
+    assert nav_sso.url == "https://docs.example.com/login"
+    assert any(r.action == "navigate" and r.url == "https://docs.example.com/login" for r in requested)
+    assert "SECRET_CODE" not in json.dumps([r.model_dump() for r in requested])
+
+
+def test_sifre_alanli_sso_sayfasinda_ajan_gezinme_click_ozet_calisir_sifre_yazma_yasak(env):
+    db, svc, _events = env
+    _set_agent_permission(db, True)
+    requested: list[p.BrowserAgentPrompt] = []
+
+    def _auto_reply(name: str, data: Any):
+        assert name == "browser.agent.request"
+        requested.append(data)
+        if data.action == "type":
+            svc.agent_reply(p.BrowserAgentReplyParams(
+                request_id=data.request_id, ok=False, page_id=data.page_id,
+                message="şifre alanına ajanla yazma yasaktır",
+            ))
+            return
+        if data.action == "navigate":
+            svc.agent_reply(p.BrowserAgentReplyParams(
+                request_id=data.request_id, ok=True, page_id=data.page_id or "p4",
+                url=data.url, title="Giriş Formu", message="sayfaya gidildi",
+            ))
+            return
+        if data.action == "screenshot":
+            svc.agent_reply(p.BrowserAgentReplyParams(
+                request_id=data.request_id, ok=True, page_id=data.page_id or "p1",
+                url="https://docs.example.com/guide" if data.page_id == "p1" else "https://giris.ornek.edu.tr/login",
+                title="Kılavuz", image_b64="iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB",
+                message="ekran görüntüsü alındı",
+            ))
+            return
+        svc.agent_reply(p.BrowserAgentReplyParams(
+            request_id=data.request_id, ok=True, page_id=data.page_id or "p4",
+            url="https://giris.ornek.edu.tr/login", title="Giriş Formu",
+            snapshot='URL: https://giris.ornek.edu.tr/login\nBaşlık: Giriş Formu\n[ref=e1] textbox "Kullanıcı adı"\n[ref=e2] password "•••" (yazma yasak)\nGiriş yap',
+            message="tamam",
+        ))
+
+    svc.publish = _auto_reply
+
+    # SSO/giriş sayfasına (auth_path /login, şifre alanlı) ajan gezinmesi engellenmez; query/fragment soyulur
+    nav = asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(
+        action="navigate", url="https://giris.ornek.edu.tr/login?code=SSO_SECRET&state=1#frag")))
+    assert nav.ok and nav.host == "giris.ornek.edu.tr" and nav.url == "https://giris.ornek.edu.tr/login"
+    assert any(r.action == "navigate" and r.url == "https://giris.ornek.edu.tr/login" for r in requested)
+    assert "SSO_SECRET" not in json.dumps([r.model_dump() for r in requested])
+
+    # Ajan özeti ve tıklama (form görünür/tıklanabilir) çalışır; password alanı maskeli gelir
+    snap = asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(action="snapshot", page_id="p4")))
+    assert snap.ok and "Giriş yap" in snap.snapshot
+    assert '[ref=e2] password "•••" (yazma yasak)' in snap.snapshot
+    click = asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(action="click", page_id="p4", ref="e2")))
+    assert click.ok and any(r.action == "click" and r.ref == "e2" for r in requested)
+
+    # Şifre alanına yazma kabukta/daemon kapısında reddedilir (kabuk dışı yazma yolu yok)
+    with pytest.raises(BrowserError) as e_type:
+        asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(action="type", page_id="p4", ref="e2", text="x")))
+    assert e_type.value.code == "forbidden_path" and "şifre alanına" in e_type.value.message
+
+    # B2: şifre alanlı (veya kasa doldurulmuş) sekmede ekran görüntüsü reddedilir; diğer sekmede çalışır
+    with pytest.raises(BrowserError) as e_shot:
+        asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(action="screenshot", page_id="p4")))
+    assert e_shot.value.code == "forbidden_path" and e_shot.value.detail == "screenshot_forbidden"
+    assert "ekran görüntüsü" in e_shot.value.message
+    shot_other = asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(action="screenshot", page_id="p1")))
+    assert shot_other.ok and shot_other.image_b64.startswith("iVBORw0KGgo")
+
+    # Navigasyonla şifre alanı kalkınca (tabs_sync false) screenshot tekrar serbesttir
+    svc.tabs_sync(p.BrowserTabsSyncParams(tabs=[
+        p.BrowserOpenTab(page_id="p4", url="https://giris.ornek.edu.tr/panel", title="Panel", active=True,
+                         has_password_field=False),
+    ]))
+    shot_after = asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(action="screenshot", page_id="p4")))
+    assert shot_after.ok
 
 
 def test_izin_acikken_ozet_ve_ekran_goruntusu_calisir_e4_engellenir(env):
@@ -112,7 +216,7 @@ def test_izin_acikken_ozet_ve_ekran_goruntusu_calisir_e4_engellenir(env):
                 svc.agent_reply(p.BrowserAgentReplyParams(
                     request_id=data.request_id, ok=True, page_id="p1",
                     url="https://docs.example.com/guide?secret=1", title="Kılavuz",
-                    snapshot='[ref=e1] button "Ara"\n[ref=e2] password "" (yazma yasak)',
+                    snapshot='[ref=e1] button "Ara"\n[ref=e2] password "•••" (yazma yasak)',
                     message="özet alındı",
                 ))
             elif data.action == "screenshot":

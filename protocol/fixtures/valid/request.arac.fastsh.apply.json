@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "2202",
+  "cmd": "arac.fastsh.apply",
+  "data": {
+    "plan_id": "p-abc123"
+  }
+}

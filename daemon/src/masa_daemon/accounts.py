@@ -8,6 +8,7 @@ Kimlik/oturum verileri (FORBIDDEN_ITEMS) yeni hesap dizinine asla bağlanmaz/kop
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import shutil
@@ -22,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[3]  # depo kökü (daemon/src/masa_daemon/accounts.py)
-VALID_TOOLS = ("claude", "agy", "codex")
+VALID_TOOLS = ("claude", "agy", "codex", "opencode")
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 # Yalnız bu paylaşılan öğeler yeni Claude dizinine bağlanır/kopyalanır.
@@ -60,6 +61,7 @@ class AddResult:
     dry_run: bool
     source_dir: Path | None
     target_dir: Path | None
+    target_created: bool = False  # bu çağrı oluşturdu (çakışma reddinde yetim dizin kalmasın)
     actions: list[LinkAction] = field(default_factory=list)
     excluded_present: list[str] = field(default_factory=list)
     toml_block: str = ""
@@ -120,6 +122,39 @@ def _link_file(src: Path, dst: Path) -> str:
 
 def _toml_escape(value: str) -> str:
     return value.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def agy_env(base: str) -> dict[str, str]:
+    """Antigravity (agy 1.5.27) hesabını yalıtan yedi değişken (13.12 canlı doğrulama). Dosya tabanlı token
+    `%USERPROFILE%\\.gemini\\antigravity-cli\\antigravity-oauth-token-unified` yoluna yazılır ve yolu YALNIZ
+    `USERPROFILE` belirler (HOME/APPDATA/GEMINI_HOME değil); bu yüzden USERPROFILE hesap dizinine alınır.
+    Yan etki: o terminalde `~` (git config, ssh, npm, pwsh profili) hesap dizinine döner.
+    USERPROFILE bilerek EN SONDA: PowerShell giriş talimatı sırayla atar; önce atanırsa sonraki
+    `$env:USERPROFILE\\...` değerleri yeni dizine göre genişler (iç içe `.agy-x\\.agy-x`)."""
+    gem = f"{base}\\.gemini"
+    app = f"{gem}\\antigravity"
+    return {
+        "GEMINI_HOME": gem,
+        "ANTIGRAVITY_GEMINI_DIR": gem,
+        "ANTIGRAVITY_APP_DATA_DIR": app,
+        "JETSKI_APP_DATA_DIR": app,
+        "ANTIGRAVITY_SIDECAR_APP_DATA_DIR": app,
+        "AGY_CLI_FORCE_FILE_TOKEN_STORAGE": "1",
+        "USERPROFILE": base,
+    }
+
+
+def opencode_env(base: str) -> dict[str, str]:
+    """OpenCode (2.5.1) hesabını yalıtan dört XDG değişkeni (canlı `opencode debug paths` doğrulaması):
+    config, data (opencode.db = oturumlar + kimlik), state ve cache hesap klasörünün altına taşınır.
+    Yalnız XDG_CONFIG_HOME yetmez (kimlik veri dizininde kalır); dördü birlikte verilir.
+    `OPENCODE_CONFIG_DIR` kullanılmaz: yalnız config'i değiştirir, veri/kimlik ana dizinde kalır."""
+    return {
+        "XDG_CONFIG_HOME": f"{base}\\config",
+        "XDG_DATA_HOME": f"{base}\\data",
+        "XDG_STATE_HOME": f"{base}\\state",
+        "XDG_CACHE_HOME": f"{base}\\cache",
+    }
 
 
 def add_account(
@@ -198,19 +233,28 @@ def add_account(
             login_instructions=login_instructions,
         )
 
-    if tool == "agy":
+    if tool == "opencode":
+        dst_dir = target if target is not None else (base_home / f".opencode-{acc_id}")
+        created = False
+        if not dry_run:
+            created = not dst_dir.exists()
+            dst_dir.mkdir(parents=True, exist_ok=True)  # boş hesap klasörü; opencode kendi XDG alt dizinlerini kurar
+        env_dir = f"%USERPROFILE%\\.opencode-{acc_id}" if target is None else str(dst_dir)
+        ps_dir = f"$env:USERPROFILE\\.opencode-{acc_id}" if target is None else str(dst_dir)
+        penv = opencode_env(env_dir)
         toml_block = (
             "[[accounts]]\n"
             f'id = "{_toml_escape(acc_id)}"\n'
             f'label = "{_toml_escape(lbl)}"\n'
-            'tool = "agy"\n'
+            'tool = "opencode"\n'
             f"order = {order}\n"
             "[accounts.env]\n"
-            f'AGY_ACCOUNT = "{_toml_escape(acc_id)}"'
+            + "\n".join(f'{k} = "{_toml_escape(v)}"' for k, v in penv.items())
         )
         login_instructions = [
-            "`agy` CLI tek kurulumda birden çok hesaba girişi destekler.",
-            "Önce `agy` ile ilgili hesaba giriş yaptığından emin ol; `AGY_ACCOUNT` değerini giriş yapılan hesap adıyla eşleştir.",
+            "PowerShell ile giriş yap (dört XDG değişkeni birlikte verilmeli): "
+            + "; ".join(f'$env:{k}="{v}"' for k, v in opencode_env(ps_dir).items())
+            + "; opencode auth login --standalone",
             "Aşağıdaki bloğu depo kökündeki `masa.local.toml` dosyasına ekle.",
         ]
         return AddResult(
@@ -220,7 +264,41 @@ def add_account(
             order=order,
             dry_run=dry_run,
             source_dir=None,
-            target_dir=None,
+            target_dir=dst_dir,
+            target_created=created,
+            toml_block=toml_block,
+            login_instructions=login_instructions,
+        )
+
+    if tool == "agy":
+        dst_dir = target if target is not None else (base_home / f".agy-{acc_id}")
+        if not dry_run:
+            dst_dir.mkdir(parents=True, exist_ok=True)  # yalnız boş hesap klasörü; agy kendi alt dizinlerini kurar
+        env_dir = f"%USERPROFILE%\\.agy-{acc_id}" if target is None else str(dst_dir)
+        ps_dir = f"$env:USERPROFILE\\.agy-{acc_id}" if target is None else str(dst_dir)
+        toml_block = (
+            "[[accounts]]\n"
+            f'id = "{_toml_escape(acc_id)}"\n'
+            f'label = "{_toml_escape(lbl)}"\n'
+            'tool = "agy"\n'
+            f"order = {order}\n"
+            "[accounts.env]\n"
+            + "\n".join(f'{k} = "{_toml_escape(v)}"' for k, v in agy_env(env_dir).items())
+        )
+        login_instructions = [
+            "PowerShell ile giriş yap (yedi değişken birlikte verilmeli): "
+            + "; ".join(f'$env:{k}="{v}"' for k, v in agy_env(ps_dir).items())
+            + "; agy",
+            "Aşağıdaki bloğu depo kökündeki `masa.local.toml` dosyasına ekle.",
+        ]
+        return AddResult(
+            tool=tool,
+            account_id=acc_id,
+            label=lbl,
+            order=order,
+            dry_run=dry_run,
+            source_dir=None,
+            target_dir=dst_dir,
             toml_block=toml_block,
             login_instructions=login_instructions,
         )
@@ -301,6 +379,8 @@ class UiAddResult:
     blocks: list[str]
     label: str = ""
     actions: list[LinkAction] = field(default_factory=list)
+    target_dir: Path | None = None
+    target_created: bool = False
 
 
 def next_account_id(tool: str, existing_ids: set[str]) -> str:
@@ -364,7 +444,8 @@ def plan_ui_add(
     acc_id = next_account_id(tool, ids)
     res = add_account(tool, acc_id, label=lbl, order=max(same_tool) + 1, home=home)
     blocks.append(res.toml_block)
-    return UiAddResult(account_id=acc_id, blocks=blocks, label=res.label, actions=res.actions)
+    return UiAddResult(account_id=acc_id, blocks=blocks, label=res.label, actions=res.actions,
+                       target_dir=res.target_dir, target_created=res.target_created)
 
 
 def append_local_toml(root: Path, blocks: list[str]) -> str:
@@ -654,8 +735,6 @@ class UiAddOutcome:
 
 def add_ui_account(root: Path, tool: str, label: str | None, *, home: Path | None = None) -> UiAddOutcome:
     """Arayüz ekleme yolu: kilit içinde güncel dosyadan okur, etiketi denetler, dizini hazırlar, doğrulayıp yazar."""
-    if tool == "agy":
-        raise ValueError("Antigravity çoklu hesap henüz desteklenmiyor")
     if tool not in VALID_TOOLS:
         raise ValueError(f"Desteklenmeyen araç: {tool!r}")
     lbl = clean_label(label)
@@ -668,19 +747,150 @@ def add_ui_account(root: Path, tool: str, label: str | None, *, home: Path | Non
             if not any(a.tool == tool for a in current) and label_key(lbl) == label_key(ANA_LABEL):
                 raise ValueError(f"{ANA_LABEL!r} etiketi aracın mevcut girişine ayrıldı; başka bir ad seç")
         plan = plan_ui_add(tool, lbl, [(a.id, a.tool, a.order) for a in current], home=home)
-        if lbl is None:
-            _check_label_free(plan.label, tool, items)
-        new_text = append_local_toml(root, plan.blocks)
-        accounts = validate_text(root, new_text)
-        write_local_toml(root, new_text)
+        try:
+            if lbl is None:
+                _check_label_free(plan.label, tool, items)
+            new_text = append_local_toml(root, plan.blocks)
+            accounts = validate_text(root, new_text)
+            if tool == "agy":
+                _check_agy_dirs_unique(accounts, plan.account_id)
+            if tool == "opencode":
+                _check_opencode_dirs_unique(accounts, plan.account_id, home=home)
+            write_local_toml(root, new_text)
+        except Exception:
+            if plan.target_created and plan.target_dir is not None:
+                with contextlib.suppress(OSError):
+                    plan.target_dir.rmdir()  # yalnız boş klasör; reddedilen ekleme diskte yetim bırakmaz
+            raise
         return UiAddOutcome(plan=plan, accounts=accounts, warnings=copy_warnings(plan.actions))
+
+
+def _check_agy_dirs_unique(accounts: tuple[Any, ...], new_id: str) -> None:
+    """Aynı agy veri dizini iki hesaba verilmez (kota ve giriş karışır). Token yolunu USERPROFILE belirlediği
+    için GEMINI_HOME'un yanında USERPROFILE de karşılaştırılır."""
+    def keys(a: Any) -> set[str]:
+        env = a.env or {}
+        return {f"{n}={os.path.normcase(os.path.normpath(env[n]))}" for n in ("GEMINI_HOME", "USERPROFILE") if env.get(n)}
+
+    new = next(a for a in accounts if a.id == new_id)
+    k = keys(new)
+    if k and any(a.tool == "agy" and a.id != new_id and keys(a) & k for a in accounts):
+        raise ValueError("Bu Antigravity dizini başka bir hesapta kullanılıyor")
+
+
+_OPENCODE_XDG_VARS = ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME")
+_OPENCODE_XDG_DEFAULTS = {
+    "XDG_CONFIG_HOME": (".config",), "XDG_DATA_HOME": (".local", "share"),
+    "XDG_STATE_HOME": (".local", "state"), "XDG_CACHE_HOME": (".cache",),
+}
+
+
+_HOME_TOKEN_RE = re.compile(r"%USERPROFILE%|%HOME%|\$\{USERPROFILE\}|\$\{HOME\}|\$USERPROFILE\b|\$HOME\b", re.IGNORECASE)
+
+
+def _expand_with_home(raw: str | Path, home: Path) -> str:
+    """`~`, `%USERPROFILE%`, `%HOME%` ve `$HOME`/`$USERPROFILE` verilen eve göre genişletilir (ortam değişkeni
+    USERPROFILE farklı olsa bile home parametresi geçerlidir); kalan ortam değişkenleri `expandvars` ile genişler."""
+    s = str(raw)
+    s = re.sub(r"^~(?=$|[\\/])", lambda _m: str(home), s)
+    s = _HOME_TOKEN_RE.sub(lambda _m: str(home), s)
+    s = os.path.expandvars(s)
+    return os.path.expanduser(s)
+
+
+def _is_reparse_link(p: Path) -> bool:
+    try:
+        if p.is_symlink():
+            return True
+        is_junction = getattr(p, "is_junction", None)
+        return bool(is_junction and is_junction())
+    except OSError:
+        return False
+
+
+def _canonical_with_links(p: Path) -> str:
+    """Junction/symlink zincirini (hedefi henüz olmayan dangling bağlar dahil) `os.readlink` ile çözer."""
+    cur = p
+    for _ in range(32):
+        if not _is_reparse_link(cur):
+            break
+        try:
+            target = os.readlink(cur)
+        except OSError:
+            break
+        t = str(target)
+        if t.startswith(("\\\\?\\", "\\??\\")):
+            t = t[4:]
+        tp = Path(t)
+        if not tp.is_absolute():
+            tp = cur.parent / tp
+        cur = tp
+    try:
+        return os.path.realpath(cur)
+    except OSError:
+        return os.path.normpath(str(cur))
+
+
+def _resolve_dir_key(value: str | Path, home: Path) -> str:
+    """Dizin anahtarı: home ile genişlet (`~`, `%USERPROFILE%`), göreliyse eve göre çöz, junction/symlink'i
+    (dangling dahil) çöz, yoksa en yakın mevcut ebeveyni çöz, Windows'ta büyük/küçük harf duyarsız karşılaştır."""
+    p = Path(_expand_with_home(value, home))
+    if not p.is_absolute():
+        p = home / p
+    cur, tail = p, []
+    while not (cur.exists() or os.path.lexists(cur)) and cur.parent != cur:
+        tail.append(cur.name)
+        cur = cur.parent
+    base = _canonical_with_links(cur)
+    full = os.path.join(base, *reversed(tail)) if tail else base
+    return os.path.normcase(os.path.normpath(full))
+
+
+def _opencode_effective_dirs(account: Any, home: Path) -> set[str]:
+    """Hesabın OpenCode'un gerçekten kullanacağı dört dizini: config (OPENCODE_CONFIG_DIR ya da
+    <XDG_CONFIG_HOME>/opencode), <XDG_DATA_HOME>/opencode, <XDG_STATE_HOME>/opencode, <XDG_CACHE_HOME>/opencode."""
+    env = {str(k).upper(): str(v) for k, v in (getattr(account, "env", None) or {}).items() if v}
+
+    def xdg_root(var: str) -> Path:
+        raw = env.get(var)
+        if raw:
+            p = Path(_expand_with_home(raw, home))
+            return p if p.is_absolute() else home / p
+        return (home if home.is_absolute() else home.resolve()).joinpath(*_OPENCODE_XDG_DEFAULTS[var])
+
+    out: set[str] = set()
+    cfg_dir = env.get("OPENCODE_CONFIG_DIR")
+    if cfg_dir:
+        p = Path(_expand_with_home(cfg_dir, home))
+        if not p.is_absolute():
+            p = home / p
+        out.add(_resolve_dir_key(p, home))
+    else:
+        out.add(_resolve_dir_key(xdg_root("XDG_CONFIG_HOME") / "opencode", home))
+    for var in ("XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"):
+        out.add(_resolve_dir_key(xdg_root(var) / "opencode", home))
+    return out
+
+
+def _check_opencode_dirs_unique(accounts: tuple[Any, ...], new_id: str, *, home: Path | None = None) -> None:
+    """Aynı OpenCode yapılandırma/veri dizini iki hesaba verilmez (kimlik ve oturumlar karışır).
+    Dört XDG değişkeni birlikte, anahtar büyük/küçük harf duyarsız, junction/symlink çözülmüş yolla ve ana hesabın
+    varsayılan yolları (~/.config, ~/.local/share, ~/.local/state, ~/.cache) dahil karşılaştırılır."""
+    del new_id  # tüm OpenCode hesapları çift çift denetlenir (elle eklenen çakışmalar da yakalanır)
+    home_dir = _home_dir(home)
+    ocs = [a for a in accounts if getattr(a, "tool", None) == "opencode"]
+    for i, a in enumerate(ocs):
+        ka = _opencode_effective_dirs(a, home_dir)
+        for b in ocs[i + 1:]:
+            if ka & _opencode_effective_dirs(b, home_dir):
+                raise ValueError("Bu OpenCode dizini başka bir hesapta kullanılıyor")
 
 
 def login_state(acc: Any, *, environ: Any = None, home: Path | None = None) -> bool | None:
     """Giriş durumu yalnız dosya VARLIĞINDAN çıkarılır; içerik okunmaz, loglanmaz, aktarılmaz.
 
     Claude: `.credentials.json` yoksa None (kimlik işletim sistemi kasasında da olabilir, kesin değil).
-    Codex: `auth.json` yoksa False. Antigravity: bilinmiyor (None).
+    Codex: `auth.json` yoksa False. Antigravity: ortamsızsa None, ek hesapta token dosyası varlığı.
     P26: ortamsız hesap daima ev dizinine bakar (terminali de daemon ortamındaki CLAUDE_CONFIG_DIR / CODEX_HOME
     temizlenerek açılır); `environ` yalnız geriye uyumluluk için kabul edilir, kullanılmaz.
     """
@@ -691,6 +901,17 @@ def login_state(acc: Any, *, environ: Any = None, home: Path | None = None) -> b
         return True if (claude_config_dir(acc, home) / ".credentials.json").exists() else None
     if acc.tool == "codex":
         return (codex_home(acc, home) / "auth.json").exists()
+    if acc.tool == "agy":
+        # Ana (ortamsız) hesabın girişi Windows kasasında: dosya aranmaz, bilinmiyor. Ek hesapta token dosyası
+        # `<USERPROFILE>\.gemini\antigravity-cli\antigravity-oauth-token-unified` (yalnız varlık).
+        up = (getattr(acc, "env", None) or {}).get("USERPROFILE")
+        if not up:
+            return None
+        return (Path(up) / ".gemini" / "antigravity-cli" / "antigravity-oauth-token-unified").exists()
+    if acc.tool == "opencode":
+        # Kimlik opencode veri dizinindeki SQLite'ta (opencode.db) tutulur; güvenilir dosya göstergesi yok.
+        # Yanlış "Girişli/Giriş yok" rozeti yerine daima bilinmiyor (None) döner.
+        return None
     return None
 
 

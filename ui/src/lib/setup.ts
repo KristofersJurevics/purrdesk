@@ -119,6 +119,7 @@ export const WIZARD_TOOL_LABEL: Record<WizardToolId, string> = {
   claude: "Claude Code",
   agy: "Antigravity (agy)",
   codex: "Codex",
+  opencode: "OpenCode",
   gemini: "Gemini CLI",
   obsidian: "Obsidian",
 };

@@ -114,7 +114,12 @@ def site_of(entry: dict[str, Any]) -> str:
 
 def _host_match(entry_host: str, query_reg: str) -> bool:
     """Denetim 1 O1: kayıt edilebilir alan (eTLD+1) tam eşleşmesi; 'com' gibi sorgular hiçbir şeyle eşleşmez."""
-    return bool(entry_host) and alan_adi.registrable(entry_host) == query_reg
+    from ..browser import normalize_host
+
+    if not entry_host:
+        return False
+    norm = normalize_host(entry_host)
+    return bool(norm) and alan_adi.registrable(norm) == query_reg
 
 
 def _entry_hosts(entry: dict[str, Any]) -> list[str]:
@@ -1058,8 +1063,6 @@ def setup_kasa(app: Any) -> KasaService:
 
     svc = KasaService(st.config.data_dir, publish=publish, publish_fill=publish_fill, get_open_tab=get_open_tab)
     st.kasa = svc
-    if getattr(st, "browser", None) is not None:
-        st.browser.kasa_has_host = svc.has_entry_for_host
     channel = ShellChannel(svc.grants, st.config.root, st.config.port, fill_fn=svc.fill_secret_for_shell)
     watcher = SessionWatcher(lambda reason: svc.lock(reason=reason))  # D6: Win+L / uyku / oturum kapanışı
     st.kasa_channel = channel

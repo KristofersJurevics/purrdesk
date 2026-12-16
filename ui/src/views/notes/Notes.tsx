@@ -15,6 +15,7 @@ import { useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
 import { createDraftItem, DraftMediaList, MediaLightbox, NoteMediaTile } from "./NoteMediaParts";
 import type { DraftMediaItem } from "./NoteMediaParts";
+import { PdfExport } from "./PdfExport";
 
 const UNDO_MS = 5000;
 const LONG_CHARS = 600;
@@ -434,6 +435,7 @@ export function Notes() {
           <Segmented<NoteFilter> label="Not filtresi" value={filter} onChange={setFilter}
             options={[{ id: "acik", label: "Açık" }, { id: "tumu", label: "Tümü" }]} />
         </div>
+        <PdfExport onlyOpen={filter === "acik"} />
         {undoMessage && (
           <div className="note-undo" role="status">
             <span>{undoMessage}</span>

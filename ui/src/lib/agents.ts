@@ -64,6 +64,7 @@ const TOOL_NAMES: Record<string, string> = {
   pwsh: "PowerShell",
   powershell: "PowerShell",
   codex: "Codex",
+  opencode: "OpenCode",
 };
 
 export function formatToolName(raw: string | null | undefined): string {
@@ -102,7 +103,7 @@ export function readTabNames(settings: Record<string, unknown> | null | undefine
 export function parseTerminalTitle(title: string | null | undefined): { tool: string | null; customTitle: string | null } {
   const trimmed = title?.trim() ?? "";
   if (!trimmed) return { tool: null, customTitle: null };
-  const pair = /^(claude(?:-[a-z]+)?|agy|antigravity|pwsh|powershell|codex(?:-[a-z]+)?)\s*·\s*(.+)$/i.exec(trimmed);
+  const pair = /^(claude(?:-[a-z]+)?|agy|antigravity|pwsh|powershell|codex(?:-[a-z]+)?|opencode(?:-[a-z]+)?)\s*·\s*(.+)$/i.exec(trimmed);
   if (pair) {
     const rawTool = pair[1].split("-")[0];
     const tool = formatToolName(rawTool);
@@ -111,9 +112,9 @@ export function parseTerminalTitle(title: string | null | undefined): { tool: st
     if (lower === "şef" || lower === "sef") return { tool, customTitle: null };
     return { tool, customTitle: target };
   }
-  const bareTool = /^(claude(?:-[a-z]+)?|agy|antigravity|pwsh|powershell|codex(?:-[a-z]+)?)$/i.exec(trimmed);
+  const bareTool = /^(claude(?:-[a-z]+)?|agy|antigravity|pwsh|powershell|codex(?:-[a-z]+)?|opencode(?:-[a-z]+)?)$/i.exec(trimmed);
   if (bareTool) return { tool: formatToolName(bareTool[1].split("-")[0]), customTitle: null };
-  const autoTerm = /^(claude|agy|antigravity|pwsh|powershell|codex)\s+terminal$/i.exec(trimmed);
+  const autoTerm = /^(claude|agy|antigravity|pwsh|powershell|codex|opencode)\s+terminal$/i.exec(trimmed);
   if (autoTerm) return { tool: formatToolName(autoTerm[1]), customTitle: null };
   const lower = trimmed.toLocaleLowerCase("tr");
   if (lower === "şef" || lower === "sef") return { tool: null, customTitle: null };

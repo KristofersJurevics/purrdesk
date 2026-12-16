@@ -1,7 +1,7 @@
 // "Ajan başlat": Claude, Antigravity, Codex, PowerShell. Varsayılan hedef şef; ikinci seçenek bir proje.
 // P24: her yerde aynı düğme (LaunchButton): tek tık varsayılan hesapla başlatır; birden çok hesap varsa yanındaki ok hesap seçtirir.
 // P26: terminal sayfasında tek "+ Yeni" menüsü (NewMenu); giriş gerekli hesapta düğme tek tıkla giriş açar.
-import { Asterisk, ChevronDown, ChevronRight, CodeXml, Orbit, Plus, SquareTerminal } from "lucide-react";
+import { Asterisk, Braces, ChevronDown, ChevronRight, CodeXml, Orbit, Plus, SquareTerminal } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { loginAccount, openTerminal } from "../app/actions";
@@ -10,7 +10,7 @@ import {
   accountsForTool, defaultAccountId, isAccountFull, isTerminalRateLimited, nextAccountForTerminal, profileTool,
   profileUnavailable,
 } from "../lib/accounts";
-import type { AccountSummary, Terminal } from "../lib/protocol.gen";
+import type { AccountSummary, ProfileSummary, Terminal } from "../lib/protocol.gen";
 import { fuzzyFilter } from "../lib/fuzzy";
 import { comboOf } from "../lib/shortcuts";
 import { useStore } from "../lib/store";
@@ -26,6 +26,7 @@ export const AGENTS: AgentDef[] = [
   { profile: "claude", label: "Claude", icon: Asterisk },
   { profile: "agy", label: "Antigravity", icon: Orbit },
   { profile: "codex", label: "Codex", icon: CodeXml },
+  { profile: "opencode", label: "OpenCode", icon: Braces },
   { profile: "pwsh", label: "PowerShell", icon: SquareTerminal },
 ];
 
@@ -72,9 +73,20 @@ export function useLauncher(opts?: { stay?: boolean; worktreeId?: string | null;
   return { launch, login, error, busy };
 }
 
-/** Kısa ipucu: "Codex kurulu değil" vb.; uzun açıklama title'da kalır. */
-function unavailableShort(profile: AgentProfile): string {
-  return profile === "codex" ? "Codex kurulu değil · kurup Purrdesk'i yeniden başlat" : "Komut bulunamadı";
+/** Kısa ipucu: profil yoksa "tanımlı değil", varsa ama komut bulunamadıysa "kurulu değil"; uzun açıklama title'da kalır. */
+export function unavailableShort(profile: AgentProfile, profiles: readonly ProfileSummary[]): string {
+  const missing = !profiles.some((p) => p.name === profile);
+  if (profile === "codex") {
+    return missing
+      ? "Codex profili tanımlı değil · Purrdesk'i güncelle"
+      : "Codex kurulu değil · kurup Purrdesk'i yeniden başlat";
+  }
+  if (profile === "opencode") {
+    return missing
+      ? "OpenCode profili tanımlı değil · Purrdesk'i güncelle"
+      : "OpenCode kurulu değil · kurup Purrdesk'i yeniden başlat";
+  }
+  return "Komut bulunamadı";
 }
 
 /** Hesap menüsü satırı: ad, e-posta, giriş/dolu durumu. */
@@ -152,7 +164,7 @@ export function LaunchButton({
   const title = unavailable
     ?? (needsLogin ? `${chosenAcc?.label ?? "Hesap"}: giriş yapılmamış · tıkla, giriş terminali açılsın`
       : [agent.label, accountText, chosen?.email ?? "", where].filter(Boolean).join(" · "));
-  const metaText = busy ? "Açılıyor" : unavailable ? unavailableShort(agent.profile)
+  const metaText = busy ? "Açılıyor" : unavailable ? unavailableShort(agent.profile, profiles)
     : needsLogin ? "Giriş gerekli" : [accountText, where].filter(Boolean).join(" · ");
 
   const main = variant === "card" ? (
@@ -403,7 +415,7 @@ export function NewMenu() {
                       <Icon as={a.icon} size={16} />
                       <span>{launcher.busy === a.profile ? "Açılıyor…" : a.label}</span>
                       <span className="meta faint">
-                        {unavailable ? unavailableShort(a.profile)
+                        {unavailable ? unavailableShort(a.profile, profiles)
                           : chosen?.logged_in === false ? `${chosen.label} · giriş gerekli`
                             : list.length > 1 && chosen ? chosen.label : ""}
                       </span>

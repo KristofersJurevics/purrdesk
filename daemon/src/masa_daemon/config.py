@@ -4,6 +4,7 @@ Göreli yollar depo köküne göre çözülür. Sır bu dosyalara yazılmaz.
 """
 
 import os
+import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -13,7 +14,7 @@ from . import runtime
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[3]
 LOOPBACK_HOST = "127.0.0.1"  # plan §4.8: daemon yalnız bu adrese bağlanır
-VALID_ACCOUNT_TOOLS = frozenset({"claude", "agy", "codex", "api"})
+VALID_ACCOUNT_TOOLS = frozenset({"claude", "agy", "codex", "opencode", "api"})
 DEFAULT_SEAL_PROMPT = "Devir notunu güncelle ve bitince tek satır MÜHÜRLENDİ yaz."
 
 
@@ -303,6 +304,7 @@ class ComponentConfig:
     mcp: bool = False
     env: dict[str, str] = field(default_factory=dict)
     error: str = ""
+    autostart: bool = True  # False: daemon açılışında başlamaz, yalnız istenince (component.start)
 
 
 def _component(name: str, raw: Any, daemon_port: int) -> ComponentConfig:
@@ -312,11 +314,13 @@ def _component(name: str, raw: Any, daemon_port: int) -> ComponentConfig:
         enabled = raw.get("enabled", False)
         auto = raw.get("auto_restart", True)
         mcp = raw.get("mcp", False)
-        if not all(isinstance(x, bool) for x in (enabled, auto, mcp)):
-            raise ValueError("enabled/auto_restart/mcp true/false olmalı")
+        autostart = raw.get("autostart", True)
+        if not all(isinstance(x, bool) for x in (enabled, auto, mcp, autostart)):
+            raise ValueError("enabled/auto_restart/mcp/autostart true/false olmalı")
         cmd = raw.get("command", [])
         if not isinstance(cmd, list) or not cmd or not all(isinstance(x, str) and x for x in cmd):
             raise ValueError("command boş olmayan metin listesi olmalı")
+        _check_obscura_command(name, cmd)
         pr = raw.get("port_range")
         rng = None
         if pr is not None:
@@ -341,15 +345,225 @@ def _component(name: str, raw: Any, daemon_port: int) -> ComponentConfig:
         return ComponentConfig(
             name=name, label=label.strip() or name, enabled=enabled, command=tuple(cmd), cwd=cwd, port_range=rng,
             auto_restart=auto, max_restarts=mx, health_path=hp, mcp=mcp, env=expand_env(raw.get("env")),
+            autostart=autostart,
             start_timeout_s=_num(raw, "start_timeout_s", 15.0, 1.0, 300.0),
             stop_timeout_s=_num(raw, "stop_timeout_s", 5.0, 0.2, 60.0))
     except ValueError as e:
         return ComponentConfig(name=name, label=name, error=f"bozuk tanım: {e}")
 
 
-def _parse_components(raw: Any, daemon_port: int) -> tuple[ComponentConfig, ...]:
-    if not isinstance(raw, dict):
-        return ()
+OBSCURA_UNSAFE_FLAGS = frozenset({"--stealth", "--allow-private-network", "--allow-file-access", "--identity"})
+OBSCURA_PORTS = (9330, 9349)
+_SHELLS = frozenset({"cmd", "powershell", "pwsh", "bash", "sh", "wsl", "wscript", "cscript", "mshta"})
+_BACKSLASH_ESCAPE_SHELLS = frozenset({"bash", "sh", "wsl"})
+_EXE_SUFFIXES = frozenset({"", ".exe", ".com", ".bat", ".cmd"})
+_SHELL_UNESCAPE = str.maketrans("", "", "^`\"'")
+_SHELL_CMD_FLAGS = frozenset({"/c", "/k"})
+
+
+def _shell_tokens(text: str, *, backslash_escape: bool = False, with_head: bool = False,
+                  initial_head: bool = True, end_head: list[bool] | None = None) -> list[str] | list[tuple[str, bool]]:
+    """Kabuk metnini tırnak/kaçış farkındalıklı belirteçlere böler: tırnaklı boşluklu yollar tek belirteç kalır,
+    `^`/backtick sonraki karakteri literal yapar, bash/sh/wsl'de ters bölü kaçışı atılır; ayırıcılar:
+    boşluk, & | ; ( ) < > @ { } , = . satır sonu da komut başıdır. `with_head=True`: her belirteçle komut başı mı
+    (ilk belirteç ya da operatör/bayrak sonrası) bilgisini döndürür. `end_head`: metin sonundaki head durumu."""
+    tokens: list[tuple[str, bool]] = []
+    cur: list[str] = []
+    quote: str | None = None
+    started = False
+    head = initial_head
+    i, n = 0, len(text)
+    while i < n:
+        ch = text[i]
+        if quote is not None:
+            if ch == quote:
+                quote = None
+            elif ch in ("^", "`"):
+                if i + 1 < n:
+                    cur.append(text[i + 1])
+                    i += 1
+            elif ch == "\\" and backslash_escape:
+                pass  # bash kaçışlı ters bölü: obs\cura / obs\\cura
+            else:
+                cur.append(ch)
+            i += 1
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            started = True
+            i += 1
+            continue
+        if ch == "." and not cur and head and i + 1 < n and (text[i + 1] in ("'", '"') or text[i + 1].isspace()):
+            i += 1  # PowerShell dot-source çağrı operatörü: .'obscura.exe' / . './obscura'
+            continue
+        if ch in ("^", "`"):
+            if i + 1 < n:
+                cur.append(text[i + 1])
+                i += 2
+            else:
+                i += 1
+            started = True
+            continue
+        if ch == "\\" and backslash_escape:
+            i += 1
+            started = True
+            continue
+        if ch.isspace() or ch in "&|;()<>@{},=":
+            if started or cur:
+                tok = "".join(cur)
+                tokens.append((tok, head))
+                cur, started = [], False
+                head = tok.lower() in _SHELL_CMD_FLAGS  # /c ya da /k sonrası komut başı
+            if ch in "&|;({\r\n":  # satır sonu da yeni komut başıdır (çok satırlı kabuk atlatmaları)
+                head = True
+            i += 1
+            continue
+        cur.append(ch)
+        started = True
+        i += 1
+    if started or cur:
+        tok = "".join(cur)
+        tokens.append((tok, head))
+        head = tok.lower() in _SHELL_CMD_FLAGS
+    if end_head is not None:
+        end_head.append(head)
+    return tokens if with_head else [tok for tok, _head in tokens]
+
+
+def _obscura_arg(a: str, *, allow_extless_path: bool = False) -> bool:
+    """Tek belirteç Obscura çalıştırılabilir adı mı? Veri dosyaları (.json/.toml/...) dışarıda kalır; 8.3 kısa ad
+    (OBSCUR~1.EXE) da yakalanır. Kaçış/tırnak işaretleri (^, backtick, tırnak) temizlenir. `allow_extless_path`:
+    komut başındaki uzantısız yol (C:\\tools\\obscura, ./obscura) da yürütülebilir sayılır; argümanlarda False."""
+    full = a.strip().translate(_SHELL_UNESCAPE).strip().rstrip(". ")
+    has_sep = "/" in full or "\\" in full
+    base = full.rsplit("/", 1)[-1].rsplit("\\", 1)[-1].strip()
+    base = re.sub(r"^[a-zA-Z]:", "", base).strip()  # sürücü-göreli C:obscura.exe
+    base = base.split(":", 1)[0].strip().rstrip(". ")  # ADS (obscura.exe::$DATA)
+    if not base:
+        return False
+    suf = Path(base).suffix.lower()
+    if suf not in _EXE_SUFFIXES:
+        return False
+    if has_sep and not suf and not allow_extless_path:
+        return False  # C:\code\obscura gibi klasör yolu argüman olarak komut adı sayılmaz (YP)
+    stem = Path(base).stem.lower()
+    if stem.startswith("obscura"):
+        return True
+    m = re.fullmatch(r"([a-z]{4,6})~\d+", stem)
+    return bool(m and "obscura".startswith(m.group(1)))
+
+
+def _check_obscura_command(name: str, cmd: list[str]) -> None:
+    """Obscura bileşeni: kabuk sarmalayıcısı yok; her argüman kırpılıp boşlukla bölünerek bayraklar aranır (tek argümanda
+    gizlenen `--stealth` yakalanır); `--host` yalnız 127.0.0.1 (CDP LAN'a açılamaz)."""
+    def stem(a: str) -> str:
+        return Path(a.strip().strip("\"'").rstrip(". ")).stem.lower()
+
+    shell_name = stem(cmd[0])
+    shell = shell_name in _SHELLS
+    bslash = shell_name in _BACKSLASH_ESCAPE_SHELLS
+
+    def token_is_obscura(tok: str, head: bool = False) -> bool:
+        if not tok:
+            return False
+        if _obscura_arg(tok, allow_extless_path=head):
+            return True
+        if tok[:2].lower() in ("/c", "/k"):  # /cobscura.exe ya da /c,obscura.exe (tırnaklı blok)
+            parts = _shell_tokens(tok[2:], backslash_escape=bslash, with_head=True)
+            if not parts:
+                return _obscura_arg(tok[2:].translate(_SHELL_UNESCAPE), allow_extless_path=True)
+            return any(_obscura_arg(sub, allow_extless_path=h) for sub, h in parts)
+        return False
+
+    def scan_shell(args: list[str]) -> bool:
+        # Kabuk sarmalayıcıda ayrı argv elemanları arasında head durumu korunur: bayrak sonrası ilk argüman komut başı,
+        # sonraki düz argümanlar değil; operatörle (`&&`, `;`, satır sonu...) biten argümandan sonra yine komut başı.
+        head_state = True
+        command_started = False
+        for a in args:
+            low = a.strip().lower()
+            if low in ("/c", "/k", "-command") or (low == "-c" and not command_started):
+                head_state = True  # -Command, /c, /k, -c: sonraki argüman komut başı
+                command_started = True
+                continue
+            if not command_started and shell_name != "cmd" and low.startswith("-"):
+                continue  # diğer kabuk seçenekleri (-NoProfile ...) komut başı sayılmaz
+            command_started = True
+            end: list[bool] = []
+            toks = _shell_tokens(a, backslash_escape=bslash, with_head=True,
+                                 initial_head=head_state, end_head=end)
+            if any(token_is_obscura(tok, h) for tok, h in toks):
+                return True
+            if end:
+                head_state = end[0]
+        return False
+
+    # Tespit tüm argümanlarda çalıştırılabilir adla yapılır: conhost/wt/env gibi sarmalayıcılar da yakalanır,
+    # ancak `--config obscura.json` gibi veri argümanları yanlış pozitif vermez.
+    if name.lower() != "obscura":
+        hit = scan_shell(cmd[1:]) if shell else any(
+            _obscura_arg(a, allow_extless_path=(i == 0)) for i, a in enumerate(cmd))
+        if not hit:
+            return
+    if shell:
+        raise ValueError("obscura kabuk sarmalayıcısıyla (cmd/powershell) çalıştırılamaz")
+    tokens = [t.strip("\"'") for a in cmd for t in a.split()]
+    for i, t in enumerate(tokens):
+        flag, _, val = t.lower().partition("=")
+        if flag in OBSCURA_UNSAFE_FLAGS or flag.startswith("obscura_allow_"):
+            raise ValueError("obscura için güvensiz bayrak (--stealth / özel ağ / dosya erişimi) kullanılamaz")
+        if flag == "--host":
+            host = val if "=" in t else (tokens[i + 1] if i + 1 < len(tokens) else "")
+            if host != LOOPBACK_HOST:
+                raise ValueError(f"obscura --host yalnız {LOOPBACK_HOST} olabilir")
+
+
+@dataclass(frozen=True)
+class AraclarConfig:
+    """`[araclar]`: dış yardımcı araçlar (fastsh, Obscura, pmd). Hepsi isteğe bağlı; bozuk değer yok sayılır."""
+    klasor: str = ""  # araçların arandığı ek klasör (PATH'ten önce)
+    paths: dict[str, str] = field(default_factory=dict)  # fastsh/obscura/pmd: tam yol (dosya ya da klasör)
+    pmd_stil: str = ""  # PDF için CSS (Türkçe yazı tipi); boşsa sistem Arial'i
+    obscura_serve: bool = False  # True: "obscura" bileşeni (başsız tarayıcı, CDP) tanımlanır; istenince başlar
+    obscura_ports: tuple[int, int] = OBSCURA_PORTS
+
+
+def _araclar(raw: Any) -> AraclarConfig:
+    raw = raw if isinstance(raw, dict) else {}
+
+    def text(key: str) -> str:
+        v = raw.get(key, "")
+        return expand_env_value(v.strip()) if isinstance(v, str) and v.strip() else ""
+
+    rng = raw.get("obscura_ports")
+    ok = (isinstance(rng, list) and len(rng) == 2 and all(isinstance(x, int) and not isinstance(x, bool)
+                                                           and 1024 <= x <= 65535 for x in rng) and rng[0] <= rng[1])
+    serve = raw.get("obscura_serve", False)
+    return AraclarConfig(
+        klasor=text("klasor"), paths={k: text(k) for k in ("fastsh", "obscura", "pmd") if text(k)},
+        pmd_stil=text("pmd_stil"), obscura_serve=serve is True,
+        obscura_ports=(rng[0], rng[1]) if ok else OBSCURA_PORTS)
+
+
+def _obscura_component(araclar: AraclarConfig) -> dict[str, Any] | None:
+    """`obscura_serve = true` iken yerleşik bileşen tanımı: yalnız 127.0.0.1, boş port, --stealth/özel ağ yok."""
+    if not araclar.obscura_serve:
+        return None
+    from .araclar import bul
+
+    exe = bul.resolve_path("obscura", araclar)
+    if exe is None:
+        return {"enabled": False, "command": ["obscura"], "label": "Obscura"}
+    return {"enabled": True, "label": "Obscura (başsız tarayıcı)", "autostart": False,
+            "command": [str(exe), "serve", "--host", LOOPBACK_HOST, "--port", "{port}"], "cwd": str(exe.parent),
+            "port_range": list(araclar.obscura_ports), "health_path": "/json/version", "start_timeout_s": 30}
+
+
+def _parse_components(raw: Any, daemon_port: int, araclar: AraclarConfig | None = None) -> tuple[ComponentConfig, ...]:
+    raw = dict(raw) if isinstance(raw, dict) else {}
+    builtin = _obscura_component(araclar) if araclar is not None else None
+    if builtin is not None and "obscura" not in raw:  # kullanıcının kendi [components.obscura] tanımı önceliklidir
+        raw["obscura"] = builtin
     return tuple(_component(str(n), v, daemon_port) for n, v in sorted(raw.items())
                  if str(n).replace("-", "").replace("_", "").isalnum() and len(str(n)) <= 64)
 
@@ -381,6 +595,7 @@ class Config:
     terminal_log: TermLogConfig = TermLogConfig()  # P32: [terminal_log]
     note_media: NoteMediaConfig = NoteMediaConfig()  # Paket C: [notes]
     components: tuple[ComponentConfig, ...] = ()  # U7: [components.<ad>]
+    araclar: AraclarConfig = AraclarConfig()  # [araclar]: fastsh, Obscura, pmd
     vault_board: str = DEFAULT_BOARD_REL  # [paths] vault_board: global pano notu (yoksa sessizce atlanır)
     idea_sources: tuple[str, ...] = DEFAULT_IDEA_SOURCES  # [ideas] sources: açık izin listeli vault fikir yolları
 
@@ -477,12 +692,13 @@ def load_config(root: Path | None = None, port: int | None = None) -> Config:
     terminal = raw.get("terminal", {})
     pref = _port_pref(daemon.get("port"))
     data_dir = resolve("data_dir", "data")
+    araclar = _araclar(raw.get("araclar"))
     if port is not None or pref is not None:
         eff_port = port if port is not None else pref
-        components = _parse_components(raw.get("components"), eff_port)
+        components = _parse_components(raw.get("components"), eff_port, araclar)
     else:
         # Otomatik port bileşen aralıklarından kaçınır; bu yüzden aralık denetimi burada değil aday seçiminde yapılır.
-        components = _parse_components(raw.get("components"), 0)
+        components = _parse_components(raw.get("components"), 0, araclar)
         avoid = tuple(c.port_range for c in components if c.port_range is not None)
         eff_port = runtime.port_candidates(data_dir, None, avoid)[0]
     seal_prompt, seal_timeout = _seal(raw.get("seal"))
@@ -510,6 +726,7 @@ def load_config(root: Path | None = None, port: int | None = None) -> Config:
         vault_board=_board_rel(paths.get("vault_board")),
         idea_sources=_idea_sources(raw.get("ideas")),
         components=components,
+        araclar=araclar,
         chef_dir=(resolve("chef_dir", "") if paths.get("chef_dir")
                   else (root / paths.get("code_root", "..") / "yonetim").resolve()),
     )

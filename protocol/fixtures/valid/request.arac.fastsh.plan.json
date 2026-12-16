@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "2201",
+  "cmd": "arac.fastsh.plan",
+  "data": {
+    "agent": "claude-code",
+    "action": "bagla"
+  }
+}

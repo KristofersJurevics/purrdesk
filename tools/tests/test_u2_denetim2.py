@@ -9,6 +9,7 @@ import os
 import subprocess
 import sys
 import time
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -179,6 +180,27 @@ def _norm_sha(metin: str) -> str:
 
 def test_bilinen_sablon_sha_guncel_sablonu_kapsar():
     assert _norm_sha(paketle.TEMIZ_MASA_TOML) in guncelle.BILINEN_SABLON_SHA256["masa.toml"]
+
+
+def test_temiz_masa_toml_repo_profilleri_ile_uyumlu():
+    repo_cfg = tomllib.loads((REPO / "masa.toml").read_text(encoding="utf-8"))
+    temiz_cfg = tomllib.loads(paketle.TEMIZ_MASA_TOML)
+
+    assert "seal" in temiz_cfg
+    assert "notes" in temiz_cfg
+    assert temiz_cfg["seal"] == repo_cfg["seal"]
+    assert temiz_cfg["notes"] == repo_cfg["notes"]
+
+    repo_profs = repo_cfg["profiles"]
+    temiz_profs = temiz_cfg["profiles"]
+    assert set(temiz_profs.keys()) == set(repo_profs.keys())
+    for ad, beklenen in repo_profs.items():
+        gercek = temiz_profs[ad]
+        assert gercek["command"] == beklenen["command"], f"{ad}.command uyumsuz"
+        assert gercek["args"] == beklenen["args"], f"{ad}.args uyumsuz"
+        assert gercek.get("requires") == beklenen.get("requires"), f"{ad}.requires uyumsuz"
+
+    assert temiz_cfg.get("templates") == repo_cfg.get("templates")
 
 
 def test_manifestsiz_masa_toml_sablondan_farkliysa_mtime_eski_olsa_da_yedeklenir(tmp_path: Path):

@@ -16,6 +16,12 @@ from .ws_control import ControlError
 LOG = logging.getLogger("masa.templates")
 SETTING_KEY = "launch_templates"
 MAX_USER = 20
+# İlk mesaj MASA_FIRST_PROMPT ile kabuğa ortam değişkeni olarak geçer. `.cmd`/cmd.exe shim'i (BatBadBut) kullanan
+# profillerde tırnak, %, &, |, <, >, backtick ve $( reddedilir. `.cmd`'yi reddeden güvenli OpenCode yolu (exe/ps1)
+# pwsh 7'de bu karakterleri tek argüman olarak taşır; yalnız PowerShell 5.1'de argümanı bölebilen `"` reddedilir.
+_TEHLIKELI_PROMPT = re.compile(r'["%&|<>`]|\$\(')
+_PROMPT_QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
+_PROMPT_TOKEN = re.compile(r"[^\s;|&(){},]+")
 _CTRL = re.compile(r"[\x00-\x1f\x7f-\x9f  ‪-‮⁦-⁩]")  # NUL, kontrol, bidi
 
 
@@ -42,6 +48,43 @@ def parse_builtin(raw: Any) -> list[p.LaunchTemplate]:
             LOG.warning("masa.toml şablonu geçersiz, atlandı")
     seen: set[str] = set()
     return [t for t in out if not (t.id in seen or seen.add(t.id))]
+
+
+def _cmd_call(text: Any) -> bool:
+    """Metinde gerçek bir cmd/cmd.exe çağrısı ya da .cmd/.bat komutu/argümanı var mı (tırnaklı mesaj gövdesi hariç)."""
+    clean = _PROMPT_QUOTED.sub(" ", str(text))
+    for token in _PROMPT_TOKEN.findall(clean):
+        name = Path(token.strip("\"'")).name.lower()
+        if name in ("cmd", "cmd.exe") or name.endswith((".cmd", ".bat")):
+            return True
+    return False
+
+
+def _prompt_mode(profile: str, spec: Any) -> str | None:
+    """İlk mesaj denetim kipi: `cmd` = cmd/cmd.exe ya da .cmd/.bat shim'i (tam tehlikeli küme); `quote` =
+    güvenli OpenCode yolu (pwsh 7/5.1; yalnız çift tırnak); None = diğer profiller (mevcut davranış korunur)."""
+    if isinstance(spec, dict):
+        if _cmd_call(spec.get("command", "")):
+            return "cmd"
+        args = spec.get("args")
+        if isinstance(args, list):
+            for arg in args:
+                if _cmd_call(arg):
+                    return "cmd"
+    if str(profile).lower().startswith("opencode"):
+        return "quote"
+    return None
+
+
+def _check_prompt_safe(prompt: str, profile: str, spec: Any) -> None:
+    """İlk mesajda kabuk enjeksiyonu/kaçışına yol açabilecek karakterler reddedilir (içerik loglanmaz)."""
+    if not prompt:
+        return
+    mode = _prompt_mode(profile, spec)
+    if mode == "cmd" and _TEHLIKELI_PROMPT.search(prompt):
+        raise ControlError("bad_request", "ilk mesaj güvenli olmayan karakter içeriyor (\" % & | < > ` $( )")
+    if mode == "quote" and '"' in prompt:
+        raise ControlError("bad_request", "ilk mesaj çift tırnak içeremiyor")
 
 
 class TemplateService:
@@ -77,6 +120,7 @@ class TemplateService:
             raise ControlError("bad_request", "bu profil ilk mesajı desteklemiyor")
         if prompt.startswith("-"):  # `claude $env:MASA_FIRST_PROMPT`: tireyle başlayan değer bayrak sayılır
             raise ControlError("bad_request", "ilk mesaj '-' ile başlayamaz")
+        _check_prompt_safe(prompt, profile, spec)
         return label, prompt
 
     async def list(self, _: p.Empty) -> p.TemplateList:
@@ -139,6 +183,7 @@ class TemplateService:
             raise ControlError("bad_request", "bu profil ilk mesajı desteklemiyor")
         if prompt.startswith("-"):  # yer tutucu (ör. '-x' adlı proje klasörü) sonrası da bayrak olamaz
             raise ControlError("bad_request", "ilk mesaj '-' ile başlayamaz")
+        _check_prompt_safe(prompt, tpl.profile, spec)
         open_params = p.TerminalOpenParams(project_id=params.project_id, profile=tpl.profile, account_id=params.account_id)
         # klasör, hesap, terminal sınırı ve gizlilik denetimleri terminals.open'dadır
         return await self.terminals.open(open_params, extra_env={"MASA_FIRST_PROMPT": prompt} if prompt else None)

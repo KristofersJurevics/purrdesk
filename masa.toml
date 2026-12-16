@@ -72,6 +72,24 @@ command = "pwsh"
 args = ["-NoLogo", "-NoExit", "-Command", "codex login"]
 requires = "codex"
 
+# OpenCode CLI: hesabın XDG_* değişkenleri hesap ortamından gelir. `requires` PATH'te yoksa arayüzde düğme pasif.
+[profiles.opencode]
+command = "pwsh"
+args = ["-NoLogo", "-NoExit", "-Command", "opencode --standalone"]
+requires = "opencode"
+
+[profiles.opencode-giris]
+command = "pwsh"
+args = ["-NoLogo", "-NoExit", "-Command", "opencode auth login --standalone"]
+requires = "opencode"
+
+# P34: başlatma şablonları için: MASA_FIRST_PROMPT varsa ilk mesaj olarak verilir, yoksa düz yeni oturum.
+# Güvenli argüman geçişi (B2): .cmd shim'i cmd.exe'den geçtiği için kullanılmaz; yalnız opencode.exe ya da opencode.ps1.
+[profiles.opencode-ilk]
+command = "pwsh"
+args = ["-NoLogo", "-NoExit", "-Command", "if ($env:MASA_FIRST_PROMPT) { $oc = Get-Command opencode.exe -ErrorAction SilentlyContinue; if (-not $oc) { $oc = Get-Command opencode.ps1 -ErrorAction SilentlyContinue }; if ($oc) { & $oc.Source --standalone --prompt $env:MASA_FIRST_PROMPT } else { Write-Error 'OpenCode exe/ps1 bulunamadi; batch shim kullanilmaz' } } else { opencode --standalone }"]
+requires = "opencode"
+
 # İsteğe bağlı profil ortam değişkenleri (%USERPROFILE% ve ~ desteklenir):
 # [profiles.claude.env]
 # CLAUDE_CONFIG_DIR = "%USERPROFILE%\\.claude"

@@ -29,7 +29,7 @@ _YALITIM_PATH = Path(__file__).resolve().parents[4] / "tools" / "ajan_yalitim.py
 _YALITIM_MOD: Any = None
 _ADIM_MOD: Any = None
 _TALIMAT_MOD: Any = None
-_TALIMAT_ARAC = {"claude": "claude", "agy": "agy", "gemini": "agy", "codex": "codex"}
+_TALIMAT_ARAC = {"claude": "claude", "agy": "agy", "gemini": "agy", "codex": "codex", "opencode": "opencode"}
 
 
 def _load_kurulum_adim() -> Any:

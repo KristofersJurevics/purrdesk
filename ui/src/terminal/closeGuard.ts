@@ -21,7 +21,7 @@ export function isConfirmCloseEnabled(settings: Record<string, unknown> | null |
  * - Çıkmış terminal: hayır.
  * - Bağlı ajan etkin (ended/interrupted değil): evet.
  * - Daemon alt süreç/iş bildiriyorsa (`has_active_process`): evet.
- * - Ajan profili (claude/agy/codex) ve tüm bağlı ajanlar bitmemişse: evet.
+ * - Ajan profili (claude/agy/codex/opencode) ve tüm bağlı ajanlar bitmemişse: evet.
  * - Boş kabuk (pwsh, bağlı ajan yok, alt süreç yok): hayır.
  */
 export function isTerminalLiveForClose(

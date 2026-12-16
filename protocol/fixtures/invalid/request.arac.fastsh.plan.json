@@ -1,0 +1,12 @@
+{
+  "expect": "literal_error",
+  "message": {
+    "v": 1,
+    "id": "22011",
+    "cmd": "arac.fastsh.plan",
+    "data": {
+      "agent": "cursor",
+      "action": "bagla"
+    }
+  }
+}

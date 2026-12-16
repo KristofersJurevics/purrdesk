@@ -182,10 +182,14 @@ const EXTRACT_JS: &str = r#"(() => {
   return out.join(String.fromCharCode(10)).replace(bidi, '').slice(0, MAX);
 })()"#;
 
-/// Görünür şifre alanı tespiti (üst çerçeve): şifre alanı olan sayfalarda ajan paylaşımını otomatik kapatmak için.
+/// Görünür şifre alanı tespiti (üst çerçeve): AGENT_SNAPSHOT_JS isPw ile aynı kural
+/// (`type=password` veya autocomplete içinde `password`; büyük harf/çoklu token dahil).
 const HAS_PASSWORD_JS: &str = r#"(() => {
-  const els = document.querySelectorAll('input[type="password"], input[autocomplete="current-password"], input[autocomplete="new-password"]');
+  const els = document.querySelectorAll('input');
   for (const el of els) {
+    const t = (el.type || '').toLowerCase();
+    const ac = (el.getAttribute('autocomplete') || '').toLowerCase();
+    if (t !== 'password' && !ac.includes('password')) continue;
     if (el.disabled) continue;
     const s = getComputedStyle(el);
     if (s.display === 'none' || s.visibility === 'hidden' || s.visibility === 'collapse') continue;
@@ -475,6 +479,23 @@ struct Tab {
     visible: bool,
     used: u64,
     loading: Arc<AtomicBool>,
+    /// B2-R1: kasa doldurması veya görünür şifre alanı görüldü; ajan ekran görüntüsü yasak.
+    password_seen: Arc<AtomicBool>,
+}
+
+const SCREENSHOT_FORBIDDEN: &str = "screenshot_forbidden: şifre alanı içeren sayfada ajan ekran görüntüsü yasak";
+
+fn strip_fragment(url: &str) -> &str {
+    url.split('#').next().unwrap_or(url)
+}
+
+/// Gerçek belge değişimi mi (hash-only gezinme değil)? password_seen yalnız bu durumda sıfırlanır.
+fn navigation_resets_password_seen(prev: &str, new: &str) -> bool {
+    strip_fragment(prev) != strip_fragment(new)
+}
+
+fn screenshot_forbidden(password_seen: bool, live_has_password: bool) -> bool {
+    password_seen || live_has_password
 }
 
 #[derive(Default)]
@@ -502,6 +523,13 @@ impl Browser {
             return Err("kayıtsız sekmede ajan işlemi yasak".into());
         }
         Ok(tab.webview.clone())
+    }
+
+    fn password_seen_flag(&self, page_id: &str) -> Result<Arc<AtomicBool>, String> {
+        self.lock()
+            .get(page_id)
+            .map(|t| t.password_seen.clone())
+            .ok_or_else(|| "sekme yok".to_string())
     }
 
     fn next_tick(&self) -> u64 {
@@ -641,8 +669,9 @@ pub(crate) async fn browser_mount(
     }
     // YÜKSEK-2: sekme about:blank ile doğar; tüm kancalar kurulup doğrulanmadan hedefe gidilmez (fail-closed).
     let loading = Arc::new(AtomicBool::new(true));
+    let password_seen = Arc::new(AtomicBool::new(false));
     let (tx, rx) = std::sync::mpsc::channel();
-    com::install_hooks(&wv, app.clone(), page_id.clone(), loading.clone(), tx);
+    com::install_hooks(&wv, app.clone(), page_id.clone(), loading.clone(), password_seen.clone(), tx);
     let wait = hook_timeout(state.warm.load(Ordering::SeqCst));
     let hooked = tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(wait))
         .await
@@ -659,7 +688,9 @@ pub(crate) async fn browser_mount(
         let mut tabs = state.lock();
         match can_insert_tab(state.closing.load(Ordering::SeqCst), tabs.contains_key(&page_id), tabs.len()) {
             Ok(()) => {
-                tabs.insert(page_id.clone(), Tab { webview: wv.clone(), incognito, rect, visible, used, loading });
+                tabs.insert(page_id.clone(), Tab {
+                    webview: wv.clone(), incognito, rect, visible, used, loading, password_seen,
+                });
                 None
             }
             Err(e) => Some(e),
@@ -776,11 +807,15 @@ pub(crate) async fn browser_extract_text(caller: Webview, state: State<'_, Brows
     Ok(sanitize_text(&text))
 }
 
-/// Üst çerçevede görünür şifre alanı var mı (ajan paylaşımı otomatik kapatma kapısı).
+/// Üst çerçevede görünür şifre alanı var mı (bilgi rozeti + B2-R1 screenshot kilidi).
 #[tauri::command]
 pub(crate) async fn browser_has_password_field(caller: Webview, state: State<'_, Browser>, page_id: String) -> Result<bool, String> {
     ensure_main_webview(caller.label())?;
-    let wv = state.webview(&page_id)?;
+    let (wv, pseen) = {
+        let tabs = state.lock();
+        let tab = tabs.get(&page_id).ok_or_else(|| "sekme yok".to_string())?;
+        (tab.webview.clone(), tab.password_seen.clone())
+    };
     let (tx, rx) = std::sync::mpsc::channel();
     wv.eval_with_callback(HAS_PASSWORD_JS, move |json| {
         let _ = tx.send(json);
@@ -790,7 +825,11 @@ pub(crate) async fn browser_has_password_field(caller: Webview, state: State<'_,
         .await
         .map_err(|e| e.to_string())?
         .map_err(|_| "şifre alanı denetlenemedi".to_string())?;
-    Ok(serde_json::from_str::<bool>(&json).unwrap_or(false))
+    let found = serde_json::from_str::<bool>(&json).unwrap_or(false);
+    if found {
+        pseen.store(true, Ordering::SeqCst);
+    }
+    Ok(found)
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
@@ -826,10 +865,10 @@ pub(crate) async fn browser_kasa_fill(
     ensure_main_webview(caller.label())?;
     check_page_id(&page_id)?;
     check_entry_id(&entry_id)?;
-    let (wv, visible, loading) = state
+    let (wv, visible, loading, pseen) = state
         .lock()
         .get(&page_id)
-        .map(|t| (t.webview.clone(), t.visible, t.loading.clone()))
+        .map(|t| (t.webview.clone(), t.visible, t.loading.clone(), t.password_seen.clone()))
         .ok_or("sekme yok")?;
     if !visible {
         return Err("gizli sekmeye şifre doldurulamaz".into());
@@ -866,8 +905,14 @@ pub(crate) async fn browser_kasa_fill(
         .map_err(|_| "form doldurma zaman aşımı".to_string())?;
     let status: String = serde_json::from_str(&raw).unwrap_or_default();
     match status.as_str() {
-        "ok:both" => Ok(BrowserFillResult { cancelled: false, filled_username: true, filled_password: true, site }),
-        "ok:password" => Ok(BrowserFillResult { cancelled: false, filled_username: false, filled_password: true, site }),
+        "ok:both" => {
+            pseen.store(true, Ordering::SeqCst);
+            Ok(BrowserFillResult { cancelled: false, filled_username: true, filled_password: true, site })
+        }
+        "ok:password" => {
+            pseen.store(true, Ordering::SeqCst);
+            Ok(BrowserFillResult { cancelled: false, filled_username: false, filled_password: true, site })
+        }
         "err:no_field" => Err("sayfanın üst çerçevesinde görünür şifre alanı bulunamadı".into()),
         "err:origin_changed" => Err("sayfa adresi doldurma sırasında değişti; işlem iptal edildi".into()),
         _ => Err("form doldurulamadı".into()),
@@ -927,7 +972,7 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
       const role = (el.getAttribute && el.getAttribute("role")) || (tag === "a" ? "link" : tag === "input" ? (el.type || "text") : tag);
       const lbl = labelOf(el);
       if (isPw(el)) {
-        lines.push("[ref=" + ref + "] password \"" + lbl + "\" (yazma yasak)");
+        lines.push("[ref=" + ref + "] password \"•••\" (yazma yasak)");
       } else {
         const dis = el.disabled ? " [disabled]" : "";
         let extra = "";
@@ -1086,6 +1131,27 @@ pub(crate) async fn browser_agent_screenshot(
     ensure_main_webview(caller.label())?;
     check_page_id(&page_id)?;
     let wv = state.non_incognito_webview(&page_id)?;
+    let pseen = state.password_seen_flag(&page_id)?;
+    if pseen.load(Ordering::SeqCst) {
+        return Err(SCREENSHOT_FORBIDDEN.into());
+    }
+    // Canlı DOM denetimi: SPA/modal ile sonradan eklenen veya kasa doldurulmuş şifre alanı ekran görüntüsüne girmesin.
+    let (tx, rx) = std::sync::mpsc::channel();
+    wv.eval_with_callback(HAS_PASSWORD_JS, move |json| {
+        let _ = tx.send(json);
+    })
+    .map_err(|e| e.to_string())?;
+    let json = tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(Duration::from_secs(2)))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|_| "şifre alanı denetlenemedi".to_string())?;
+    let live = serde_json::from_str::<bool>(&json).unwrap_or(true);
+    if live {
+        pseen.store(true, Ordering::SeqCst);
+    }
+    if screenshot_forbidden(pseen.load(Ordering::SeqCst), live) {
+        return Err(SCREENSHOT_FORBIDDEN.into());
+    }
     com::capture_screenshot_png(&wv).await
 }
 
@@ -1151,9 +1217,10 @@ mod com {
     use webview2_com::Microsoft::Web::WebView2::Win32::*;
     use webview2_com::{
         take_pwstr, AcceleratorKeyPressedEventHandler, AddScriptToExecuteOnDocumentCreatedCompletedHandler,
-        CallDevToolsProtocolMethodCompletedHandler, DocumentTitleChangedEventHandler, DownloadStartingEventHandler,
-        HistoryChangedEventHandler, LaunchingExternalUriSchemeEventHandler, NavigationCompletedEventHandler,
-        NavigationStartingEventHandler, NewWindowRequestedEventHandler, PermissionRequestedEventHandler,
+        CallDevToolsProtocolMethodCompletedHandler, ContentLoadingEventHandler, DocumentTitleChangedEventHandler,
+        DownloadStartingEventHandler, HistoryChangedEventHandler, LaunchingExternalUriSchemeEventHandler,
+        NavigationCompletedEventHandler, NavigationStartingEventHandler, NewWindowRequestedEventHandler,
+        PermissionRequestedEventHandler,
         ProcessFailedEventHandler, SourceChangedEventHandler, TrySuspendCompletedHandler,
         WebResourceRequestedEventHandler, WindowCloseRequestedEventHandler,
     };
@@ -1161,8 +1228,8 @@ mod com {
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT};
 
     use super::{
-        display_url, emit_blocked, guard_js, new_window_decision, shortcut_key, Browser, StatePayload, EV_CRASHED,
-        EV_NEW_TAB, EV_SHORTCUT, EV_STATE,
+        display_url, emit_blocked, guard_js, navigation_resets_password_seen, new_window_decision, shortcut_key,
+        Browser, StatePayload, EV_CRASHED, EV_NEW_TAB, EV_SHORTCUT, EV_STATE,
     };
     use crate::daemon::log;
     use crate::url::{is_allowed_navigation, is_forbidden_resource};
@@ -1271,10 +1338,19 @@ mod com {
     }
 
     /// Sonuç `done` kanalına yazılır: Ok yalnız tüm kancalar ve koruma betiği kayda girdikten sonra.
-    pub(super) fn install_hooks(wv: &Webview, app: AppHandle, page_id: String, loading: Arc<AtomicBool>, done: Hooked) {
+    pub(super) fn install_hooks(
+        wv: &Webview,
+        app: AppHandle,
+        page_id: String,
+        loading: Arc<AtomicBool>,
+        password_seen: Arc<AtomicBool>,
+        done: Hooked,
+    ) {
         let fail = done.clone();
         let res = wv.with_webview(move |pw| {
-            if let Err(e) = unsafe { hooks(pw.controller(), pw.environment(), app, page_id, loading, done) } {
+            if let Err(e) = unsafe {
+                hooks(pw.controller(), pw.environment(), app, page_id, loading, password_seen, done)
+            } {
                 let _ = fail.send(Err(e.to_string()));
             }
         });
@@ -1289,6 +1365,8 @@ mod com {
         loading: Cell<bool>,
         error: RefCell<Option<String>>,
         target: RefCell<String>,
+        /// B2-R2: en son gerçek belge commit'inin adresi (password_seen sıfırlama kıyası).
+        committed: RefCell<String>,
     }
 
     unsafe fn state(core: &ICoreWebView2, page_id: &str, nav: &Nav) -> StatePayload {
@@ -1316,6 +1394,7 @@ mod com {
         app: AppHandle,
         pid: String,
         loading_flag: Arc<AtomicBool>,
+        password_seen: Arc<AtomicBool>,
         done: Hooked,
     ) -> windows::core::Result<()> {
         let core = controller.CoreWebView2()?;
@@ -1365,11 +1444,28 @@ mod com {
                 if !cancel.as_bool() {
                     let mut uri = PWSTR::null();
                     args.Uri(&mut uri)?;
+                    // B2-R2: password_seen burada sıfırlanmaz (indirme/204/iptal eski belgeyi ekranda bırakır).
                     *n.target.borrow_mut() = take_pwstr(uri);
                     *n.error.borrow_mut() = None;
                     n.loading.set(true);
                     lf.store(true, Ordering::SeqCst);
                     let _ = a.emit_to("main", EV_STATE, state(&wv, &p, &n));
+                }
+                Ok(())
+            })),
+            &mut token,
+        )?;
+        // B2-R2: gerçek belge commit'i (ContentLoading) yalnız başarılı içerik yüklemesinde gelir;
+        // indirme/204/iptal edilen gezinmede ve hash-only gezinmede gelmez, eski şifre belgesi kilidi sürer.
+        let (n, ps) = (nav.clone(), password_seen);
+        core.add_ContentLoading(
+            &ContentLoadingEventHandler::create(Box::new(move |_wv, _args| {
+                let current = n.target.borrow().clone();
+                if !current.is_empty() && navigation_resets_password_seen(&n.committed.borrow(), &current) {
+                    ps.store(false, Ordering::SeqCst);
+                }
+                if !current.is_empty() {
+                    *n.committed.borrow_mut() = current;
                 }
                 Ok(())
             })),
@@ -1396,6 +1492,14 @@ mod com {
         core.add_SourceChanged(
             &SourceChangedEventHandler::create(Box::new(move |wv, _| {
                 if let Some(wv) = wv {
+                    // B2-R2: SPA pushState/hash sonrası hedefi güncel tut (bayat target hash kilidini bozmasın).
+                    let mut url = PWSTR::null();
+                    let _ = wv.Source(&mut url);
+                    let cur = take_pwstr(url);
+                    if !cur.is_empty() {
+                        *n.target.borrow_mut() = cur.clone();
+                        *n.committed.borrow_mut() = cur;
+                    }
                     let _ = a.emit_to("main", EV_STATE, state(&wv, &p, &n));
                 }
                 Ok(())
@@ -1601,7 +1705,14 @@ mod com {
     pub(super) async fn capture_screenshot_png(_: &Webview) -> Result<String, String> {
         Err("yalnız Windows".into())
     }
-    pub(super) fn install_hooks(_: &Webview, _: AppHandle, _: String, _: Arc<AtomicBool>, done: std::sync::mpsc::Sender<Result<(), String>>) {
+    pub(super) fn install_hooks(
+        _: &Webview,
+        _: AppHandle,
+        _: String,
+        _: Arc<AtomicBool>,
+        _: Arc<AtomicBool>,
+        done: std::sync::mpsc::Sender<Result<(), String>>,
+    ) {
         let _ = done.send(Err("yalnız Windows".into()));
     }
 }
@@ -1710,6 +1821,20 @@ mod tests {
     }
 
     #[test]
+    fn password_seen_reset_and_screenshot_guard() {
+        // Hash-only gezinme kilidi sıfırlamaz; gerçek belge değişimi sıfırlar.
+        assert!(!navigation_resets_password_seen("https://ornek.com/login", "https://ornek.com/login#show"));
+        assert!(!navigation_resets_password_seen("https://ornek.com/login#a", "https://ornek.com/login#b"));
+        assert!(navigation_resets_password_seen("https://ornek.com/login", "https://ornek.com/home"));
+        assert!(navigation_resets_password_seen("https://ornek.com/login?x=1", "https://ornek.com/login?x=2"));
+        // Kasa doldurma kilidi veya canlı DOM'daki şifre alanı tek başına screenshot'ı engeller.
+        assert!(screenshot_forbidden(true, false));
+        assert!(screenshot_forbidden(false, true));
+        assert!(screenshot_forbidden(true, true));
+        assert!(!screenshot_forbidden(false, false));
+    }
+
+    #[test]
     fn guard_and_extract_scripts_contain_required_rules() {
         let g = guard_js();
         // DÜŞÜK-1: görünmezlik kuralları.
@@ -1736,6 +1861,11 @@ mod tests {
             assert!(g.contains(suffix), "guard_js sonek eksik: {suffix}");
         }
         assert!(g.is_ascii() && EXTRACT_JS.is_ascii() && HAS_PASSWORD_JS.is_ascii(), "betikler yalnız ASCII (görünmez karakter yok)");
+        // B2-R2: HAS_PASSWORD_JS, AGENT_SNAPSHOT_JS isPw ile aynı geniş autocomplete kuralını kullanır.
+        assert!(HAS_PASSWORD_JS.contains("querySelectorAll('input')"));
+        assert!(HAS_PASSWORD_JS.contains("getAttribute('autocomplete')"));
+        assert!(HAS_PASSWORD_JS.contains("includes('password')"));
+        assert!(!HAS_PASSWORD_JS.contains("current-password"));
     }
 
     #[test]

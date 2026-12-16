@@ -11,10 +11,11 @@ import { useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
 import { ApiAccountsBlock } from "./ApiAccounts";
 
-const ADD_HINT: Record<TerminalTool, string> = {
+export const ADD_HINT: Record<TerminalTool, string> = {
   claude: "Ayrı bir Claude dizini hazırlanır ve terminal açılır; orada yeni hesapla giriş yap. Ayarlar, skill'ler ortak kalır.",
-  agy: "Antigravity çoklu hesap henüz desteklenmiyor.",
+  agy: "Ayrı bir Antigravity dizini hazırlanır ve terminal açılır; orada yeni hesapla giriş yap. Kota ve giriş ana hesaptan ayrıdır; o terminalde USERPROFILE bu dizine döner (git ayarı, ssh, npm ana kullanıcıdan ayrı görünür).",
   codex: "Ayrı bir Codex dizini hazırlanır ve o hesapla `codex login` terminali açılır (codex kurulu değilse düz PowerShell).",
+  opencode: "Ayrı bir OpenCode yapılandırma/veri dizini (XDG_*) hazırlanır ve `opencode auth login` terminali açılır (opencode kurulu değilse düz PowerShell). OpenCode oturumları şimdilik canlı ajan olarak değil, yalnız terminalde izlenir.",
 };
 
 /**
@@ -203,7 +204,6 @@ export function AccountsSection() {
         </div>
       </form>
       {addError && <span className="meta error-text" role="alert">{addError}</span>}
-      <p className="meta faint">Antigravity çoklu hesap henüz desteklenmiyor; var olan Antigravity kayıtları çalışmaya devam eder.</p>
       <ApiAccountsBlock />
     </section>
   );

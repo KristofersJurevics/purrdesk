@@ -34,7 +34,13 @@ code_root = "C:/Users/kullanici/Documents/code"
 # tool = "agy"
 # order = 1
 # [accounts.env]
-# AGY_ACCOUNT = "hesap-1"
+# USERPROFILE = "%USERPROFILE%\\.agy-hesap1"
+# GEMINI_HOME = "%USERPROFILE%\\.agy-hesap1\\.gemini"
+# ANTIGRAVITY_GEMINI_DIR = "%USERPROFILE%\\.agy-hesap1\\.gemini"
+# ANTIGRAVITY_APP_DATA_DIR = "%USERPROFILE%\\.agy-hesap1\\.gemini\\antigravity"
+# JETSKI_APP_DATA_DIR = "%USERPROFILE%\\.agy-hesap1\\.gemini\\antigravity"
+# ANTIGRAVITY_SIDECAR_APP_DATA_DIR = "%USERPROFILE%\\.agy-hesap1\\.gemini\\antigravity"
+# AGY_CLI_FORCE_FILE_TOKEN_STORAGE = "1"
 #
 # [[accounts]]
 # id = "codex-bir"
@@ -61,3 +67,12 @@ code_root = "C:/Users/kullanici/Documents/code"
 # {"used_pct": 0-100, "updated": epoch saniye, "label": "Evren"}. Tanımlı değilse Limit sayfası "bilinmiyor" der.
 # [quota]
 # pool_file = "data/havuz-kota.json"
+
+# Dış yardımcı araçlar (isteğe bağlı): fastsh, Obscura, pmd. Verilmezse PATH (ve fastsh için %LOCALAPPDATA%\fastsh)
+# aranır. Tek tek yol dosya ya da klasör olabilir; yanlış yol "Ayardaki yol bulunamadı" olarak görünür.
+# [araclar]
+# klasor = "%USERPROFILE%\\araclar\\bin"
+# obscura = "%USERPROFILE%\\araclar\\bin\\obscura.exe"
+# pmd_stil = "%USERPROFILE%\\araclar\\pdf-stil.css"   # boşsa sistemdeki Arial (Türkçe harfler)
+# obscura_serve = true                               # "obscura" bileşeni (CDP, yalnız 127.0.0.1); istenince başlar
+# obscura_ports = [9330, 9349]

@@ -38,6 +38,7 @@ _TOOL_DISPLAY = {
     "agy": "Antigravity",
     "antigravity": "Antigravity",
     "codex": "Codex",
+    "opencode": "OpenCode",
     "pwsh": "PowerShell",
     "powershell": "PowerShell",
 }
@@ -773,19 +774,19 @@ class TerminalManager:
 
     def _login_profiles(self) -> set[str]:
         """Giriş terminali otomatik geçişe uğramaz (kullanıcı bilerek o hesaba giriş yapıyor)."""
-        return {"codex-giris"}
+        return {"codex-giris", "opencode-giris"}
 
     async def _start(self, params: p.TerminalOpenParams, profile: dict, cwd: Path,
                      account: AccountConfig | None = None, extra_env: dict[str, str] | None = None) -> p.Terminal:
         tid, launch_id = uuid.uuid4().hex[:12], uuid.uuid4().hex
-        with contextlib.suppress(Exception):  # bayat PATH: Masa dışında sonradan kurulan claude/codex bulunsun
+        with contextlib.suppress(Exception):  # bayat PATH: Masa dışında sonradan kurulan claude/codex/opencode bulunsun
             refresh_process_path()
         env = profiles.build_env(
             tid, launch_id, params.project_id, self.hook_url,
             profile_env=profile.get("env"),
             account_env=account.env if account else None,
             account_id=account.id if account else None,
-            home_tool=account.tool if account is not None and not account.env else None,
+            home_tool=profiles.home_tool_for(params.profile, profile, account),
             extra_env=extra_env,
             tool=profiles.env_tool(params.profile, profile, account.tool if account else None),
         )

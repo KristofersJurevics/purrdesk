@@ -30,6 +30,8 @@ READ_COMMANDS = READ_COMMANDS | {
 READ_COMMANDS = READ_COMMANDS | {"component.list"}  # U7
 # W2-H + H2: ajan kasadan yalnız meta görür (kilit durumu, kayıt var/yok, site adı) ve kullanıcı onaylı doldurma isteği gönderebilir; şifre asla dönmez
 READ_COMMANDS = READ_COMMANDS | {"kasa.status", "kasa.lookup", "kasa.fill.request"}
+# Başsız sayfa okuma (Obscura): Ayarlar > Araçlar'daki izin kapalıysa daemon fail-closed reddeder
+READ_COMMANDS = READ_COMMANDS | {"arac.obscura.status", "arac.obscura.fetch"}
 
 
 def new_token() -> str:

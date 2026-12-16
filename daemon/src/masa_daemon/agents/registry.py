@@ -420,7 +420,7 @@ class AgentRegistry:
         açılmış, cwd verildiyse altında; başka canlı oturuma bağlı olmayan en yeni terminal. Belirsizse None."""
         from .antigravity import TERMINAL_SLACK_MS
 
-        profile = {"antigravity": "agy", "codex": "codex"}.get(provider)
+        profile = {"antigravity": "agy", "codex": "codex", "opencode": "opencode"}.get(provider)
         busy = {e.terminal_id for e in self._agents.values() if e.terminal_id and e.state not in state.FINAL}
         cands = []
         for t in self.terminals_list():

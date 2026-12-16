@@ -486,6 +486,7 @@ BILINEN_SABLON_SHA256: dict[str, frozenset[str]] = {
     "masa.toml": frozenset({
         "174bdaec025cbe55cf7d172b4043d20de1adc066b16cc1f7f8dd190a644e4910",  # 0.4.1 ve öncesi (port = 8770)
         "dac8fb9578a8a80a798b580cd9fb55ed215f1ce812a2bbe42dc6c34fb4bdc31f",  # kullanıcı başına otomatik port (port satırı yok)
+        "eea9b1e29ff4c6b681b467efa3a608fc28ae0758d0679ad1b06c43ef67ef3655",  # 0.4.5+ ([seal], [notes], opencode/codex/claude-* profilleri, [[templates]])
     }),
 }
 

@@ -1,0 +1,12 @@
+{
+  "expect": "literal_error",
+  "message": {
+    "v": 1,
+    "id": "22041",
+    "cmd": "arac.obscura.fetch",
+    "data": {
+      "url": "https://example.com",
+      "format": "html"
+    }
+  }
+}

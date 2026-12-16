@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "id": "2201",
+  "ok": true,
+  "data": {
+    "plan_id": "p-abc123",
+    "agent": "claude-code",
+    "action": "bagla",
+    "summary": "fastsh install (dry-run)\n  Claude Code     would update C:\\Users\\kullanici\\.claude.json",
+    "all_agents": false,
+    "expires_at": 1794380300000
+  }
+}

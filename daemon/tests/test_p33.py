@@ -3,6 +3,7 @@
 import base64
 import json
 import os
+import shlex
 import shutil
 import sqlite3
 import subprocess
@@ -533,3 +534,70 @@ def test_gomulu_komut_base64_turkce_ve_tirnak():
     assert ms.decode_inner("%%%") is None and ms.decode_inner("") is None
     base64.urlsafe_b64decode  # noqa: B018 - alfabe: komut satırında güvenli (+ / yok)
     assert not set(ms.encode_inner(cmd)) & set("+/ \"'")
+
+
+def test_statusline_gercek_stdin_quota_samples_ve_snapshot_official(tmp_path, daemon_lock):
+    """Önbellek doğrulaması: gerçek statusline betiği üretim biçiminde (`--daemon-json=` + `--inner-b64=`)
+    stdin JSON'unu izole canlı daemon'a POST eder; quota_samples satırı düşer, snapshot'ta quota ve hesap kullanımı
+    official + measured_at + sıfırlanma zamanlarını taşır."""
+    from conftest import TERM_TOKEN, Live
+
+    (tmp_path / "vault").mkdir()
+    (tmp_path / "code").mkdir()
+    (tmp_path / "masa.toml").write_text(
+        '[paths]\nvault_root = "vault"\ncode_root = "code"\ndata_dir = "data"\n', encoding="utf-8")
+    cfgdir = tmp_path / "h2"
+    (tmp_path / "masa.local.toml").write_text(
+        f'[[accounts]]\nid = "h2"\nlabel = "H2"\ntool = "claude"\norder = 1\n[accounts.env]\n'
+        f'CLAUDE_CONFIG_DIR = {json.dumps(str(cfgdir))}\n', encoding="utf-8")
+    srv = Live(tmp_path)
+    try:
+        dj = srv.cfg.runtime_dir / "daemon.json"
+        dj.parent.mkdir(parents=True, exist_ok=True)
+        dj.write_text(json.dumps({"port": srv.cfg.port, "token": TERM_TOKEN}), encoding="utf-8")
+        daemon_lock(dj)  # canlı daemon kilidi: sarmalayıcı daemon.json'a güvenir
+        now_s = int(time.time())
+        five_reset, week_reset = now_s + 3 * H, now_s + 80 * H
+        raw = json.dumps({"model": {"display_name": "M"}, "rate_limits": {
+            "five_hour": {"used_percentage": 37.5, "resets_at": five_reset},
+            "seven_day": {"used_percentage": 12.0, "resets_at": week_reset}}}).encode()
+        ic = tmp_path / "ic_hud.py"
+        ic.write_text("import sys\nsys.stdin.buffer.read()\nsys.stdout.write('HUD-TAMAM')\n", encoding="utf-8")
+        inner = f'"{sys.executable}" "{ic}"'
+        prod = ms.wrapped_command(inner, root=tmp_path, script=ROOT / "tools" / "masa_statusline.py",
+                                  daemon_json=dj)  # üretim komut biçimi
+        parts = [p_.strip('"') for p_ in shlex.split(prod, posix=False)]
+        dj_arg = next(p_ for p_ in parts if p_.startswith(ms.DAEMON_ARG + "="))
+        inner_arg = next(p_ for p_ in parts if p_.startswith(ms.INNER_ARG + "="))
+        assert dj_arg == f"{ms.DAEMON_ARG}={dj.as_posix()}" and inner_arg == f"{ms.INNER_ARG}={ms.encode_inner(inner)}"
+        env = {**os.environ, "CLAUDE_CONFIG_DIR": str(cfgdir)}
+        env.pop("MASA_DAEMON_JSON", None)  # yalnız --daemon-json= bayrağıyla bağlanmalı
+        env.pop("MASA_ACCOUNT_ID", None)
+        start_ms = int(time.time() * 1000)
+        r = subprocess.run([sys.executable, str(ROOT / "tools" / "masa_statusline.py"), dj_arg, inner_arg],
+                           input=raw, capture_output=True, env=env, timeout=30)
+        assert r.returncode == 0 and r.stdout == b"HUD-TAMAM", r.stderr
+        deadline = time.monotonic() + 5
+        rows_ = []
+        while time.monotonic() < deadline:
+            rows_ = srv.app.state.db.with_conn(lambda c: c.execute(
+                "SELECT provider, account, window, pct, certainty, ts FROM quota_samples ORDER BY id").fetchall())
+            if len(rows_) >= 2:
+                break
+            time.sleep(0.05)
+        assert [(x[0], x[1], x[2], x[3], x[4]) for x in rows_] == [
+            ("claude", "h2", "5h", 37.5, "official"), ("claude", "h2", "7d", 12.0, "official")]
+        assert all(start_ms - 1000 <= x[5] <= int(time.time() * 1000) for x in rows_)
+        snap = srv.call("snapshot", {})["data"]
+        acc = next(a for a in snap["accounts"] if a["id"] == "h2")
+        usage = acc["usage"]
+        assert usage["five_hour_pct"] == 37.5 and usage["weekly_pct"] == 12.0
+        assert usage["five_hour_certainty"] == "official" and usage["weekly_certainty"] == "official"
+        assert usage["five_hour_resets_at"] == five_reset * 1000 and usage["weekly_resets_at"] == week_reset * 1000
+        assert usage["measured_at"] == max(x[5] for x in rows_) and usage["stale"] is False
+        assert start_ms - 1000 <= usage["measured_at"] <= int(time.time() * 1000)
+        quota_state = snap["quota"]
+        assert quota_state is not None and quota_state["pool"] is None
+        assert quota_state["pool_configured"] is False and quota_state["antigravity_last_error_at"] is None
+    finally:
+        srv.stop()

@@ -369,11 +369,103 @@ def test_share_text_clean_and_capped(svc: BrowserService):
         assert bad not in got
 
 
-def test_share_rejects_auth_path_and_excluded(svc: BrowserService):
-    for u in ("https://ornek.com/login", "https://enabiz.gov.tr/x", "http://127.0.0.1:8770/", "https://[::1]/"):
+def test_share_rejects_excluded_but_accepts_auth_paths(svc: BrowserService):
+    # Hariç tutulan alan adı / ham IP paylaşımı hâlâ reddedilir
+    for u in ("https://enabiz.gov.tr/x", "http://127.0.0.1:8770/", "https://[::1]/"):
         with pytest.raises(BrowserError):
             svc.page_share(p.BrowserPageShareParams(page_id="a", shared=True, url=u, text="x"))
     assert svc.page_shared().pages == []
+
+    # SSO/giriş yolları paylaşılabilir; ziyaret geçmişi kaydı hâlâ auth_path'i reddeder
+    cases = [
+        ("https://ornek.com/login?code=SECRET_CODE&state=1#access_token=JWT_789", "https://ornek.com/login"),
+        ("https://ornek.com/sso/saml?SAMLResponse=SECRET_SAML#frag", "https://ornek.com/sso/saml"),
+        ("https://ornek.com/oauth/callback?code=SECRET_OAUTH", "https://ornek.com/oauth/callback"),
+        ("https://ornek.com/auth/x?tok=SECRET_AUTH", "https://ornek.com/auth/x"),
+        ("https://ornek.com/signin?tok=SECRET_SIGNIN", "https://ornek.com/signin"),
+        ("https://ornek.com/reset-password/abc?tok=SECRET_RESET", "https://ornek.com/reset-password/abc"),
+        ("https://ornek.com/magic-link/tok?x=SECRET_MAGIC#y", "https://ornek.com/magic-link/tok"),
+    ]
+    for i, (raw, expected) in enumerate(cases):
+        pid = f"p{i}"
+        svc.page_share(p.BrowserPageShareParams(
+            page_id=pid, shared=True, url=raw, title="Giriş", text="Kullanıcı adı\nParola\nGiriş yap",
+            has_password_field=True,
+        ))
+        shared = {pg.page_id: pg for pg in svc.page_shared().pages}
+        pg = shared[pid]
+        assert pg.url == expected, raw
+        assert "?" not in pg.url and "#" not in pg.url and "SECRET" not in pg.url and "JWT" not in pg.url
+        assert pg.host == "ornek.com"
+        assert sanitize_visit_url(raw).reason == "auth_path", raw
+    # Paylaşım metni/yanıtı şifre değeri taşımaz
+    dumped = svc.page_shared().model_dump_json()
+    assert "SECRET" not in dumped and "JWT" not in dumped
+
+
+def test_visit_record_auth_path_keeps_shared_login(svc: BrowserService):
+    """B5: /login paylaşılıyken aynı auth_path için visit_record paylaşımı silmez; kayıt da yazılmaz."""
+    svc.page_share(p.BrowserPageShareParams(
+        page_id="p_sso", shared=True, url="https://ornek.com/login?code=SECRET",
+        title="Giriş", text="Kullanıcı adı\nParola", has_password_field=True,
+    ))
+    assert [pg.page_id for pg in svc.page_shared().pages] == ["p_sso"]
+    res = svc.visit_record(p.BrowserVisitRecordParams(url="https://ornek.com/login?code=SECRET", page_id="p_sso"))
+    assert res.recorded is False and res.reason == "auth_path"
+    assert [pg.page_id for pg in svc.page_shared().pages] == ["p_sso"]
+    # Farklı (temiz) URL'ye geçince paylaşım yine düşer
+    svc.visit_record(p.BrowserVisitRecordParams(url="https://ornek.com/panel", page_id="p_sso"))
+    assert svc.page_shared().pages == []
+
+
+_AUTH_PARITE_MATRISI = [
+    ("https://ornek.com/login", True),
+    ("https://ornek.com/LOGIN", True),
+    ("https://ornek.com/LOGİN", True),
+    ("https://ornek.com/Login.php", True),
+    ("https://ornek.com/login/", True),
+    ("https://ornek.com//login", True),
+    ("https://ornek.com/x/login", True),
+    ("https://ornek.com/%6cogin", True),
+    ("https://ornek.com/%6Cogin", True),
+    ("https://ornek.com/%6cogin/%ZZ", True),
+    ("https://ornek.com/login%3bjsessionid=%ZZ", True),
+    ("https://ornek.com/login;jsessionid=1", True),
+    ("https://ornek.com/login%3bjsessionid=JSESS99", True),
+    ("https://ornek.com/login/../home", True),
+    ("https://ornek.com/oauth/callback", True),
+    ("https://ornek.com/oauth2/authorize", True),
+    ("https://ornek.com/auth/x", True),
+    ("https://ornek.com/signin", True),
+    ("https://ornek.com/sign-in", True),
+    ("https://ornek.com/sso/start", True),
+    ("https://ornek.com/saml/acs", True),
+    ("https://ornek.com/reset-password/abc", True),
+    ("https://ornek.com/magic-link/tok", True),
+    ("https://ornek.com/docs/getting-started", False),
+    ("https://ornek.com/panel", False),
+    ("https://ornek.com/login-extra", False),
+]
+
+
+def test_auth_path_ui_daemon_parite_matrisi():
+    """B5-R1: 26 URL'lik matris; UI url.ts isAuthPath aynı sonuçları verir (browser.test.ts aynı liste)."""
+    assert len(_AUTH_PARITE_MATRISI) == 26
+    for url, expected in _AUTH_PARITE_MATRISI:
+        san = sanitize_visit_url(url)
+        got = (not san.ok) and san.reason == "auth_path"
+        assert got is expected, (url, expected, san.reason)
+
+
+def test_percent_encoded_path_params_stripped():
+    """B5: %3b/%3B ile kodlanmış ;jsessionid yol parametreleri de soyulur; geçmiş auth_path reddi sürer."""
+    for raw in ("https://ornek.com/login%3bjsessionid=JSESS99", "https://ornek.com/login%3Bjsessionid=JSESS99?x=1#f"):
+        assert sanitize_visit_url(raw).reason == "auth_path"
+        s = sanitize_visit_url(raw, allow_auth_path=True)
+        assert s.ok and s.url == "https://ornek.com/login", (raw, s.url)
+        assert "JSESS99" not in s.url and "%3b" not in s.url.lower()
+    s2 = sanitize_visit_url("https://ornek.com/panel%3bjsessionid=JSESS99", allow_auth_path=True)
+    assert s2.ok and s2.url == "https://ornek.com/panel"
 
 
 # --- E4 / ozel / .depolar yol dizgeleri (G11) ---

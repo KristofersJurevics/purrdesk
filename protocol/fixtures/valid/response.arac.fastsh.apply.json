@@ -1,0 +1,57 @@
+{
+  "v": 1,
+  "id": "2202",
+  "ok": true,
+  "data": {
+    "ok": true,
+    "summary": "Claude Code     updated",
+    "tools": {
+      "tools": [
+        {
+          "name": "fastsh",
+          "label": "fastsh",
+          "state": "kurulu",
+          "version": "1.4.3",
+          "path": "C:\\Araclar\\fastsh.exe",
+          "url": "https://github.com/QwinkleTee/fastsh/releases",
+          "min_version": "1.4.0"
+        },
+        {
+          "name": "obscura",
+          "label": "Obscura",
+          "state": "eski",
+          "version": "0.2.1",
+          "path": "C:\\Araclar\\obscura.exe",
+          "url": "https://github.com/h4ckf0r0day/obscura/releases",
+          "min_version": "0.2.9"
+        },
+        {
+          "name": "pmd",
+          "label": "Portable Markdown (pmd)",
+          "state": "yok",
+          "version": null,
+          "path": null,
+          "url": "https://github.com/portable-markdown/pmd-rs",
+          "min_version": null
+        }
+      ],
+      "fastsh_links": [
+        {
+          "agent": "claude-code",
+          "label": "Claude Code",
+          "state": "bagli"
+        },
+        {
+          "agent": "antigravity",
+          "label": "Antigravity",
+          "state": "bagli_degil"
+        }
+      ],
+      "fastsh_detach_scoped": false,
+      "headless_read_enabled": false,
+      "obscura_serve": false,
+      "pmd_style_custom": false,
+      "export_dir": "C:\\Users\\kullanici\\Documents"
+    }
+  }
+}

@@ -152,6 +152,35 @@ def _hesap_klasorleri(hedef: Path) -> list[Path]:
     return out
 
 
+def _opencode_config_klasorleri(hedef: Path) -> list[Path]:
+    """Kayıtlı OpenCode hesaplarının (özel --target dahil) XDG_CONFIG_HOME kökleri (tekrarsız, sıralı)."""
+    ayar = _ayar(hedef)
+    kayit: list[str] = []
+    for hesap in ayar.get("accounts", []) or []:
+        if not isinstance(hesap, dict) or hesap.get("tool") != "opencode":
+            continue
+        env = hesap.get("env")
+        if isinstance(env, dict):
+            for k, v in env.items():
+                if str(k).upper() == "XDG_CONFIG_HOME" and v:
+                    kayit.append(str(v))
+    for prof in (ayar.get("profiles", {}) or {}).values():
+        env = prof.get("env") if isinstance(prof, dict) else None
+        if isinstance(env, dict):
+            for k, v in env.items():
+                if str(k).upper() == "XDG_CONFIG_HOME" and v:
+                    kayit.append(str(v))
+    gorulen: set[str] = set()
+    out: list[Path] = []
+    for k in kayit:
+        a = _genislet(k)
+        n = _norm(a)
+        if n not in gorulen:
+            gorulen.add(n)
+            out.append(a)
+    return out
+
+
 # ---------------------------------------------------------------- güvenlik kilitleri
 def guvenlik(hedef: Path) -> None:
     if os.path.abspath(str(hedef)).startswith(("\\\\", "//")):
@@ -199,6 +228,7 @@ class Baglam:
         self.kokler = _kok_yollari(hedef)  # ayar dosyaları silinmeden önce okunur
         self.korunan = [_norm(y) for y in self.kokler.values() if _icinde(y, hedef)]  # vault/code: hiçbir koşulda silinmez
         self.hesaplar = _hesap_klasorleri(hedef)
+        self.opencode_cfg = _opencode_config_klasorleri(hedef)
 
     def yaz(self, metin: str, *, onem: bool = False) -> None:
         self.satirlar.append(metin)
@@ -344,7 +374,7 @@ def _talimat_modulu(hedef: Path):
 
 
 def adim_talimatlar(c: Baglam) -> None:
-    """Tüm hesaplardaki (~/.claude*, kayıtlı CLAUDE_CONFIG_DIR) ve agy/codex talimat dosyalarından Masa bloklarını çıkarır.
+    """Tüm hesaplardaki (~/.claude*, kayıtlı CLAUDE_CONFIG_DIR) ve agy/codex/opencode talimat dosyalarından Masa bloklarını çıkarır.
 
     Dosya bayt bayt eski hâline döner; Masa'nın yarattığı dosya silinir; elle değiştirilmiş blok bırakılır (uyarı)."""
     try:
@@ -353,9 +383,13 @@ def adim_talimatlar(c: Baglam) -> None:
         c.uyar(f"talimat aracı yüklenemedi, global talimat blokları elle temizlenmeli: {exc}")
         return
     if mod is None:
-        c.uyar("talimat.py bulunamadı; ~/.claude*/CLAUDE.md, ~/.gemini/GEMINI.md içindeki masa:basla..masa:bitir blokları elle silinmeli")
+        c.uyar("talimat.py bulunamadı; ~/.claude*/CLAUDE.md, ~/.gemini/GEMINI.md, ~/.config/opencode/AGENTS.md içindeki masa:basla..masa:bitir blokları elle silinmeli")
         return
-    for h in mod.kesfet(_ev(), tuple(mod.ARACLAR), tuple(c.hesaplar)):
+    try:
+        hedefler = mod.kesfet(_ev(), tuple(mod.ARACLAR), tuple(c.hesaplar), ekstra_opencode=tuple(c.opencode_cfg))
+    except TypeError:  # kurulu eski talimat.py ekstra_opencode parametresini bilmiyor olabilir
+        hedefler = mod.kesfet(_ev(), tuple(mod.ARACLAR), tuple(c.hesaplar))
+    for h in hedefler:
         s = mod.kaldir(h, kuru=c.kuru)
         if s.durum in ("kaldirildi", "silindi") or (s.durum == "kuru" and s.ayrinti in ("kaldirildi", "silindi")):
             c.eylem(f"talimat bloğu kaldır ({s.ayrinti if s.durum == 'kuru' else s.durum}): {s.yol}")

@@ -120,6 +120,12 @@ export function syncOpenBrowserTabs(): void {
   void client.request("browser.tabs.sync", { tabs }).catch(() => undefined);
 }
 
+/** B2: kasa doldurması yapılan sekmeyi navigasyona kadar şifre alanlı işaretler (ajan screenshot yasağı). */
+export function markBrowserPagePasswordField(pageId: string): void {
+  updateBrowserPage(pageId, { hasPasswordField: true });
+  syncOpenBrowserTabs();
+}
+
 function updateBrowserPage(pageId: string, patch: Partial<BrowserPageState> | ((cur: BrowserPageState) => BrowserPageState)): void {
   useStore.setState((s) => ({
     browserPages: s.browserPages.map((pane) => {
@@ -257,7 +263,19 @@ export async function unshareBrowserPage(pageId: string, notifyDaemon = true): P
   }
 }
 
+const sharingPages = new Set<string>();
+
 async function shareBrowserPageNow(pageId: string): Promise<{ ok: boolean; error?: string }> {
+  if (sharingPages.has(pageId)) return { ok: false, error: "Sayfa paylaşımı zaten sürüyor." };
+  sharingPages.add(pageId);
+  try {
+    return await shareBrowserPageNowInner(pageId);
+  } finally {
+    sharingPages.delete(pageId);
+  }
+}
+
+async function shareBrowserPageNowInner(pageId: string): Promise<{ ok: boolean; error?: string }> {
   const s = useStore.getState();
   const page = findBrowserTab(s.browserPages, pageId)?.tab;
   if (!page) return { ok: false, error: "Sayfa bulunamadı." };
@@ -265,20 +283,13 @@ async function shareBrowserPageNow(pageId: string): Promise<{ ok: boolean; error
   if (page.excluded || isHostExcluded(page.url, s.browserExclusions)) {
     return { ok: false, error: TR.tarayici.paylasYasakHaric };
   }
-  if (page.hasKasaEntry) return { ok: false, error: TR.tarayici.paylasYasakKasa };
-  if (page.hasPasswordField) return { ok: false, error: TR.tarayici.paylasYasakSifre };
-  if (!page.url || !isSafeHttpUrl(page.url) || containsForbiddenLocalPath(page.url) || isAuthPath(page.url)) {
+  if (!page.url || !isSafeHttpUrl(page.url) || containsForbiddenLocalPath(page.url)) {
     return { ok: false, error: "Paylaşmak için geçerli bir http(s) sayfası açık olmalıdır." };
   }
 
   let extracted: string;
   if (insideTauri()) {
     try {
-      const hasPw = await tryInvokeBrowser("browser_has_password_field", { pageId });
-      if (hasPw === true) {
-        updateBrowserPage(pageId, { hasPasswordField: true });
-        return { ok: false, error: TR.tarayici.paylasYasakSifre };
-      }
       const raw = await invokeBrowser("browser_extract_text", { pageId });
       extracted = sanitizeSharedText(raw ?? "");
     } catch (e) {
@@ -292,7 +303,7 @@ async function shareBrowserPageNow(pageId: string): Promise<{ ok: boolean; error
 
   // Metin çıkarılırken sayfa değiştiyse/kapandıysa eski URL ile yeni sayfanın metni paylaşılmasın (G10.2 yarışı).
   const after = findBrowserTab(useStore.getState().browserPages, pageId)?.tab;
-  if (!after || after.url !== page.url || after.incognito || after.excluded || after.hasKasaEntry || after.hasPasswordField) {
+  if (!after || after.url !== page.url || after.incognito || after.excluded) {
     return { ok: false, error: "Sayfa değişti; paylaşım iptal edildi." };
   }
 
@@ -308,10 +319,10 @@ async function shareBrowserPageNow(pageId: string): Promise<{ ok: boolean; error
       title: sanitizeTitle(page.title),
       text: extracted,
       incognito: false,
-      has_password_field: false,
+      has_password_field: Boolean(page.hasPasswordField),
     });
     const now = findBrowserTab(useStore.getState().browserPages, pageId)?.tab;
-    if (!now || now.url !== page.url || now.hasKasaEntry || now.hasPasswordField) {
+    if (!now || now.url !== page.url) {
       // İstek sürerken sayfa değişti/kapandı: daemon'daki eski metni hemen geri al.
       void client.request("browser.page.share", { page_id: pageId, shared: false, incognito: false }).catch(() => undefined);
       return { ok: false, error: "Sayfa değişti; paylaşım iptal edildi." };
@@ -330,8 +341,9 @@ async function shareBrowserPageNow(pageId: string): Promise<{ ok: boolean; error
 }
 
 /**
- * Sayfa yüklendikten sonra güvenlik kapılarını (kayıtsız, hariç, auth yolu, kasada kayıt, şifre alanı) denetler:
+ * Sayfa yüklendikten sonra güvenlik kapılarını (kayıtsız, hariç, auth yolu) denetler:
  * herhangi biri eşleşirse paylaşımı otomatik kapatır; hepsi temizse ve kullanıcı kapatmadıysa varsayılan olarak paylaşır.
+ * Kasa kaydı ve şifre alanı artık paylaşımı engellemez; yalnız bilgi rozeti için işaretlenir.
  */
 export async function evaluateBrowserSharePolicy(pageId: string): Promise<void> {
   const s = useStore.getState();
@@ -340,7 +352,7 @@ export async function evaluateBrowserSharePolicy(pageId: string): Promise<void> 
   const targetUrl = page.url;
   if (!targetUrl || !isSafeHttpUrl(targetUrl) || containsForbiddenLocalPath(targetUrl)) return;
 
-  if (page.excluded || isHostExcluded(targetUrl, s.browserExclusions) || isAuthPath(targetUrl)) {
+  if (page.excluded || isHostExcluded(targetUrl, s.browserExclusions)) {
     if (page.shared) await unshareBrowserPage(pageId, true);
     return;
   }
@@ -355,23 +367,22 @@ export async function evaluateBrowserSharePolicy(pageId: string): Promise<void> 
     }
   }
 
-  let hasPasswordField = Boolean(page.hasPasswordField);
+  let pwDetected = false;
   if (insideTauri() && isPageMounted(pageId)) {
     const pw = await tryInvokeBrowser("browser_has_password_field", { pageId });
-    if (typeof pw === "boolean") hasPasswordField = pw;
+    if (typeof pw === "boolean") pwDetected = pw;
   }
 
   const cur = findBrowserTab(useStore.getState().browserPages, pageId)?.tab;
   if (!cur || cur.url !== targetUrl || cur.incognito) return;
+  // B2-R1: aynı belge boyunca tek yönlü — "Şifreyi göster" (type=text) bayrağı düşüremez.
+  const hasPasswordField = Boolean(cur.hasPasswordField) || pwDetected;
   if (cur.hasKasaEntry !== hasKasaEntry || cur.hasPasswordField !== hasPasswordField) {
     updateBrowserPage(pageId, { hasKasaEntry, hasPasswordField });
   }
   syncOpenBrowserTabs();
 
-  if (hasKasaEntry || hasPasswordField) {
-    if (cur.shared) await unshareBrowserPage(pageId, true);
-    return;
-  }
+  // Şifre alanı artık paylaşımı engellemez; alan değeri shell çıkarımında okunmaz/maskelenir (SSO giriş formu).
   if (cur.shareDesired !== false && !cur.shared) {
     await shareBrowserPageNow(pageId);
   }
@@ -386,8 +397,6 @@ export async function toggleBrowserShare(pageId: string): Promise<{ ok: boolean;
   if (page.excluded || isHostExcluded(page.url, s.browserExclusions)) {
     return { ok: false, error: TR.tarayici.paylasYasakHaric };
   }
-  if (page.hasKasaEntry) return { ok: false, error: TR.tarayici.paylasYasakKasa };
-  if (page.hasPasswordField) return { ok: false, error: TR.tarayici.paylasYasakSifre };
   if (page.shared) {
     updateBrowserPage(pageId, { shareDesired: false });
     await unshareBrowserPage(pageId, true);
@@ -570,12 +579,15 @@ export async function navigateBrowserPage(pageId: string, rawUrl: string): Promi
   const autoOff = getShareAutoOffOnNav(s.settings);
 
   const excluded = isHostExcluded(norm.url, s.browserExclusions);
+  const baseChanged = stripQueryFragment(norm.url) !== stripQueryFragment(page.url);
   updateBrowserPage(pageId, {
     url: norm.url,
     excluded,
     shareDesired: navChanged && autoOff ? false : page.shareDesired,
     hasKasaEntry: false,
-    hasPasswordField: false,
+    // B2-R2: hash-only adreste (…/login#show) şifre bayrağı korunur; yalnız belge/URL tabanı değişince sıfırlanır.
+    hasPasswordField: baseChanged ? false : page.hasPasswordField,
+    pendingDocumentChange: false,
     loading: insideTauri(),
     error: null,
     crashed: null,
@@ -714,6 +726,11 @@ export function applyBrowserStateEvent(ev: BrowserEvents["masa://browser-state"]
 
   const nextUrl = ev.url || page.url;
   const urlChanged = Boolean(ev.url && ev.url !== page.url);
+  // B2-R2: şifre bayrağı yalnız gerçek belge commit'inde (loading true ile başlayan taban değişimi →
+  // hatasız loading false) sıfırlanır; #fragment ve SPA pushState (loading false) bayrağı düşürmez.
+  const baseChanged = Boolean(ev.url && stripQueryFragment(ev.url) !== stripQueryFragment(page.url));
+  const documentCommitted = !ev.loading && !ev.error && Boolean(page.pendingDocumentChange);
+  const nextPendingDocumentChange = ev.loading ? Boolean(page.pendingDocumentChange) || baseChanged : false;
   const nextOrigin = nextUrl ? originOf(nextUrl) : null;
   const originChanged = Boolean(nextOrigin && page.sharedOrigin && nextOrigin !== page.sharedOrigin);
 
@@ -743,7 +760,8 @@ export function applyBrowserStateEvent(ev: BrowserEvents["masa://browser-state"]
     excluded,
     shareDesired: (urlChanged || originChanged) && autoOff ? false : page.shareDesired,
     hasKasaEntry: urlChanged ? false : page.hasKasaEntry,
-    hasPasswordField: urlChanged ? false : page.hasPasswordField,
+    hasPasswordField: documentCommitted ? false : page.hasPasswordField,
+    pendingDocumentChange: nextPendingDocumentChange,
     error: ev.error,
     redirectChain: nextChain,
   });
@@ -840,7 +858,9 @@ export async function executeAgentBrowserRequest(req: BrowserAgentPrompt): Promi
     if (req.action === "navigate") {
       const rawUrl = req.url ?? "";
       const norm = normalizeAddressInput(rawUrl);
-      if (!norm.ok || isHostExcluded(norm.url, s.browserExclusions) || isAuthPath(norm.url)) {
+      const cleanUrl = norm.ok ? stripQueryFragment(norm.url) : "";
+      // SSO/giriş yolları dahil (auth_path serbest); query/fragment/;param soyulur, excluded/E4 yasakları sürer.
+      if (!norm.ok || !cleanUrl || isHostExcluded(cleanUrl, s.browserExclusions)) {
         await reply({ ok: false, message: "bu adrese ajanla gidilemez" });
         return;
       }
@@ -852,8 +872,8 @@ export async function executeAgentBrowserRequest(req: BrowserAgentPrompt): Promi
       if (req.new_tab || s.browserPages.length === 0) {
         const firstPane = s.browserPages[0];
         targetId = firstPane
-          ? openBrowserTab(firstPane.id, norm.url, { incognito: false })
-          : openBrowserPage(norm.url, { newTab: true, incognito: false });
+          ? openBrowserTab(firstPane.id, cleanUrl, { incognito: false })
+          : openBrowserPage(cleanUrl, { newTab: true, incognito: false });
         if (!targetId) {
           await reply({ ok: false, message: "yeni sekme açılamadı" });
           return;
@@ -870,7 +890,7 @@ export async function executeAgentBrowserRequest(req: BrowserAgentPrompt): Promi
           return;
         }
         selectBrowserTab(tab.id);
-        const navRes = await navigateBrowserPage(tab.id, norm.url);
+        const navRes = await navigateBrowserPage(tab.id, cleanUrl);
         if (!navRes.ok) {
           await reply({ ok: false, page_id: tab.id, message: navRes.error ?? "gezinme başarısız" });
           return;
@@ -885,7 +905,7 @@ export async function executeAgentBrowserRequest(req: BrowserAgentPrompt): Promi
       await reply({
         ok: true,
         page_id: targetId,
-        url: after?.url ?? norm.url,
+        url: after?.url ?? cleanUrl,
         title: after?.title ?? "",
         message: "sayfaya gidildi",
       });
@@ -910,8 +930,13 @@ export async function executeAgentBrowserRequest(req: BrowserAgentPrompt): Promi
       await reply({ ok: false, message: "hedef sekme açık değil veya kayıtsız sekme" });
       return;
     }
-    if (tab.excluded || tab.hasKasaEntry || (tab.url && (isHostExcluded(tab.url, s.browserExclusions) || isAuthPath(tab.url)))) {
-      await reply({ ok: false, page_id: tab.id, message: "hariç tutulan veya kasa korumalı sitede ajan işlemi yasak" });
+    if (tab.excluded || (tab.url && isHostExcluded(tab.url, s.browserExclusions))) {
+      await reply({ ok: false, page_id: tab.id, message: "hariç tutulan sitede ajan işlemi yasak" });
+      return;
+    }
+    // B2: şifre alanlı / kasa doldurulmuş sekmede ekran görüntüsü şifreyi açığa çıkarabilir
+    if (req.action === "screenshot" && tab.hasPasswordField) {
+      await reply({ ok: false, page_id: tab.id, message: "şifre alanı içeren sayfada ajan ekran görüntüsü yasak" });
       return;
     }
 
@@ -1003,6 +1028,7 @@ export function resetBrowserActionState(): void {
   browserPageSeq = 0;
   hadSyncedTabs = false;
   agentAbortGen = 0;
+  sharingPages.clear();
   lastRecordedUrlByPage.clear();
   resetLayoutPersistCache();
 }

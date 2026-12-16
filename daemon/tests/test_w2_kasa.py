@@ -783,6 +783,50 @@ def test_o1_lookup_genel_sonek_reddedilir_etld1_eslesir(tmp_path, svc):
     assert registrable("a.b.uk.com") == "b.uk.com"
 
 
+def test_www_onekli_kayit_ve_etld1_eslesme_doldurma(tmp_path, svc):
+    from masa_daemon.kasa.alan_adi import registrable
+    from masa_daemon.kasa.service import parse_page_origin, verify_fill_origin
+
+    # www soymadan da eTLD+1 aynıdır: www.kimlik.ege.edu.tr ↔ kimlik.ege.edu.tr
+    assert registrable("www.kimlik.ege.edu.tr") == "ege.edu.tr"
+    assert registrable("kimlik.ege.edu.tr") == "ege.edu.tr"
+    assert parse_page_origin("https://www.kimlik.ege.edu.tr/") == (True, "www.kimlik.ege.edu.tr", "ege.edu.tr")
+    assert parse_page_origin("https://kimlik.ege.edu.tr/") == (True, "kimlik.ege.edu.tr", "ege.edu.tr")
+    assert verify_fill_origin("https://kimlik.ege.edu.tr/login", "www.kimlik.ege.edu.tr") == ("kimlik.ege.edu.tr", "ege.edu.tr")
+    assert verify_fill_origin("https://www.kimlik.ege.edu.tr/login", "kimlik.ege.edu.tr") == ("www.kimlik.ege.edu.tr", "ege.edu.tr")
+
+    import_items(svc, tmp_path, [
+        login("Ege Kimlik", "https://www.kimlik.ege.edu.tr/", "kullanici-www", "SahteSifreWww1!"),
+        login("Ornek", "https://ornek.com/", "kullanici-ornek", "SahteSifreOrnek2!"),
+    ])
+    for q in ("kimlik.ege.edu.tr", "www.kimlik.ege.edu.tr", "WWW.KIMLIK.EGE.EDU.TR."):
+        res = svc.lookup(p.KasaLookupParams(host=q))
+        assert res.exists is True and res.names == ["Ege Kimlik"], q
+    assert svc.lookup(p.KasaLookupParams(host="www.ornek.com")).names == ["Ornek"]
+    assert svc.has_entry_for_host("kimlik.ege.edu.tr") is True
+    assert svc.has_entry_for_host("www.kimlik.ege.edu.tr") is True
+    assert svc.has_entry_for_host("baska-site.example") is False
+
+    # Aday listesi ve kabuk doldurma her iki yönde de (www kayıt ↔ www'suz sayfa ve tersi) eşleşir
+    for url, expected in (
+        ("https://kimlik.ege.edu.tr/", "Ege Kimlik"),
+        ("https://www.kimlik.ege.edu.tr/", "Ege Kimlik"),
+        ("https://www.ornek.com/giris", "Ornek"),
+        ("https://ornek.com/giris", "Ornek"),
+    ):
+        cand = svc.fill_candidates(p.KasaFillCandidatesParams(url=url))
+        assert cand.has_entry is True, url
+        assert [c.name for c in cand.candidates] == [expected], url
+
+    entries = svc.list(p.KasaListParams(grant=G(svc, "list"))).entries
+    ege = next(e for e in entries if e.name == "Ege Kimlik")
+    sec = svc.fill_secret_for_shell(ege.id, "https://kimlik.ege.edu.tr/login")
+    assert sec["password"] == "SahteSifreWww1!" and sec["username"] == "kullanici-www"
+    ornek = next(e for e in entries if e.name == "Ornek")
+    sec2 = svc.fill_secret_for_shell(ornek.id, "https://www.ornek.com/giris")
+    assert sec2["password"] == "SahteSifreOrnek2!"
+
+
 def test_o2_yazim_boyut_siniri_son_yazimi_kaybettirmez(tmp_path, svc, monkeypatch):
     import_items(svc, tmp_path, [login(f"A{i}", f"a{i}.com", "u", "s" * 2000) for i in range(20)])
     size = svc.path.stat().st_size

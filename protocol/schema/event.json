@@ -45,6 +45,7 @@
             "claude",
             "agy",
             "codex",
+            "opencode",
             "api"
           ],
           "title": "Tool",
@@ -459,7 +460,8 @@
           "enum": [
             "claude",
             "antigravity",
-            "codex"
+            "codex",
+            "opencode"
           ],
           "title": "Provider",
           "type": "string"

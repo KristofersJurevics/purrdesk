@@ -335,7 +335,12 @@ def test_gecmis_ara_sozlesme_ve_e4_filtre(fake, monkeypatch):
 def test_print_config_yazmaz():
     text = mcp.print_config()
     assert "claude mcp add" in text and "masa_mcp.py" in text
-    json.loads(text.split("içeriği:\n", 1)[1])
+    claude_json = text.split("içeriği:\n", 1)[1].split("\n\n# OpenCode", 1)[0]
+    assert "mcpServers" in json.loads(claude_json)
+    # OpenCode bölümü ayrı bir JSON bloğu; ikisi de geçerli olmalı.
+    assert "opencode mcp add" in text
+    oc_json = text.split("mcp.servers bölümü:\n", 1)[1]
+    assert "servers" in json.loads(oc_json)["mcp"]
 
 
 # --- uçtan uca: gerçek daemon süreci + stdio sunucu ---

@@ -12,6 +12,7 @@ import type {
 import { ControlError } from "../../lib/socket";
 import { useStore } from "../../lib/store";
 import { kasaGirdiText } from "../../metin/kasa";
+import { markBrowserPagePasswordField } from "./browserActions";
 
 export type KasaGrantAction = "approve" | "copy" | "unlock_remembered" | "settings" | "delete" | "setup" | "list" | "import";
 
@@ -107,6 +108,7 @@ export async function kasaFillBrowserPage(
   if (!res) {
     throw new ControlError("confirm_required", "Şifre doldurma yalnız Purrdesk masaüstü uygulamasında çalışır.");
   }
+  if (res.filledPassword) markBrowserPagePasswordField(pageId);
   return res;
 }
 
