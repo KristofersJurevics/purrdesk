@@ -1,0 +1,22 @@
+{
+  "v": 1,
+  "id": "94",
+  "ok": true,
+  "data": {
+    "summary": {
+      "session_id": "11111111-2222-3333-4444-555555555555",
+      "goal": "Islak zemin testini yaz",
+      "done": [
+        "Test eklendi.",
+        "Araçlar: Read×1, Edit×1"
+      ],
+      "files": [
+        "daemon/a.py"
+      ],
+      "open_decision": "",
+      "next_step": "Test eklendi.",
+      "turn_count": 2,
+      "generated_at": 1794384000000
+    }
+  }
+}

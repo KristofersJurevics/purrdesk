@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "id": "705",
+  "ok": true,
+  "data": {
+    "id": "run-1a2b3c4d5e6f7a8b",
+    "routine_id": "r-1a2b3c4d5e6f",
+    "trigger": "manual",
+    "status": "running",
+    "started_at": 1795707291841,
+    "finished_at": null,
+    "exit_code": null,
+    "duration_ms": null,
+    "output_summary": "",
+    "error": null
+  }
+}

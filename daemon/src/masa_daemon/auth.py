@@ -21,6 +21,7 @@ ALLOWED_ORIGINS = frozenset({
 READ_COMMANDS = frozenset({
     "snapshot", "project.get", "activity.list",
     "history.search", "history.sessions", "history.session",
+    "search.global",
 })
 READ_COMMANDS = READ_COMMANDS | {"panel.list", "panel.get"}  # F3-1
 READ_COMMANDS = READ_COMMANDS | {

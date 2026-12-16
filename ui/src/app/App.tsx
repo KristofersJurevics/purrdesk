@@ -33,6 +33,7 @@ import { Onboarding } from "../onboarding/Onboarding";
 const Chiefs = lazy(() => import("../views/chiefs/Chiefs").then((m) => ({ default: m.Chiefs })));
 const Notes = lazy(() => import("../views/notes/Notes").then((m) => ({ default: m.Notes })));
 const Sohbet = lazy(() => import("../views/sohbet/Sohbet").then((m) => ({ default: m.Sohbet })));
+const Routines = lazy(() => import("../views/routines/Routines").then((m) => ({ default: m.Routines })));
 const PanelPage = lazy(() => import("../views/panel/PanelPage").then((m) => ({ default: m.PanelPage })));
 const Panels = lazy(() => import("../views/panels/Panels").then((m) => ({ default: m.Panels })));
 const ProjectPage = lazy(() => import("../views/projects/ProjectPage").then((m) => ({ default: m.ProjectPage })));
@@ -125,6 +126,7 @@ function View() {
     case "chiefs": node = <Chiefs />; break;
     case "notes": node = <Notes />; break;
     case "sohbet": node = <Sohbet />; break;
+    case "routines": node = <Routines />; break;
     case "settings": node = <Settings />; break;
   }
   return <Suspense fallback={<ViewFallback />}>{node}</Suspense>;
@@ -255,7 +257,7 @@ export function App() {
       <DialogBoundary label="İlk kurulum" onClose={() => setUi({ setupOpen: false })}><SetupDialog /></DialogBoundary>
       <DialogBoundary label="Tanışma Sihirbazı" onClose={() => setUi({ tanismaOpen: false, tanismaDismissWarningOpen: false })}><Suspense fallback={null}><TanismaDialog /></Suspense></DialogBoundary>
       <DialogBoundary label="Veri İçe Aktarma" onClose={() => setUi({ importerOpen: false })}><Suspense fallback={null}><ImportGuideDialog /></Suspense></DialogBoundary>
-      <DialogBoundary label="Oturum geçmişi" onClose={() => setUi({ historySession: null })}><HistoryDialog /></DialogBoundary>
+      <DialogBoundary label="Oturum geçmişi" onClose={() => setUi({ historySession: null, historySeq: null })}><HistoryDialog /></DialogBoundary>
       <DialogBoundary label="Tarayıcı geçmişi" onClose={() => setUi({ browserHistoryOpen: false })}><BrowserHistoryDialog /></DialogBoundary>
       <DialogBoundary label="Terminal kaydı" onClose={() => setUi({ termlogViewer: null })}><TermLogViewer /></DialogBoundary>
       <DialogBoundary label="Ajan başlat" onClose={() => setUi({ launchOpen: false })}><LaunchDialog /></DialogBoundary>

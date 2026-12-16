@@ -9,6 +9,17 @@ export interface GecmisCopy {
   readonly saglayiciRozetEtiket: (ad: string) => string;
   readonly bilinmeyenSaglayici: string;
   readonly devamEdilemez: string;
+  readonly ozetBaslik: string;
+  readonly ozetYenile: string;
+  readonly devirKopyala: string;
+  readonly kopyalandi: string;
+  readonly ozetHazirlaniyor: string;
+  readonly ozetHata: string;
+  readonly hedef: string;
+  readonly yapilanlar: string;
+  readonly dokunulanDosyalar: string;
+  readonly acikKarar: string;
+  readonly sonrakiAdim: string;
 }
 
 const TR: GecmisCopy = {
@@ -17,6 +28,17 @@ const TR: GecmisCopy = {
   saglayiciRozetEtiket: (ad) => `Sağlayıcı: ${ad}`,
   bilinmeyenSaglayici: "Bilinmiyor",
   devamEdilemez: "Bu sağlayıcının oturumu buradan sürdürülemiyor",
+  ozetBaslik: "Oturum Özeti / Devir Kartı",
+  ozetYenile: "Özeti Yenile",
+  devirKopyala: "Devir Kopyala",
+  kopyalandi: "Panoya kopyalandı",
+  ozetHazirlaniyor: "Özet hazırlanıyor…",
+  ozetHata: "Özet alınamadı",
+  hedef: "Hedef",
+  yapilanlar: "Yapılanlar",
+  dokunulanDosyalar: "Dokunulan Dosyalar",
+  acikKarar: "Açık Karar",
+  sonrakiAdim: "Sonraki Adım",
 };
 
 const EN: GecmisCopy = {
@@ -25,6 +47,17 @@ const EN: GecmisCopy = {
   saglayiciRozetEtiket: (ad) => `Provider: ${ad}`,
   bilinmeyenSaglayici: "Unknown",
   devamEdilemez: "This provider's session cannot be resumed here",
+  ozetBaslik: "Session Summary / Handoff Card",
+  ozetYenile: "Refresh Summary",
+  devirKopyala: "Copy Handoff",
+  kopyalandi: "Copied to clipboard",
+  ozetHazirlaniyor: "Preparing summary…",
+  ozetHata: "Could not load summary",
+  hedef: "Goal",
+  yapilanlar: "Done",
+  dokunulanDosyalar: "Files Touched",
+  acikKarar: "Open Decision",
+  sonrakiAdim: "Next Step",
 };
 
 export const GECMIS_TR = TR;

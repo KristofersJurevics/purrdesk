@@ -667,6 +667,48 @@ def test_araclar_genisleme_tirnak_goreli_ve_kaynak_dosyasi(tmp_path: Path, monke
     assert any(b.desen == "kimlik-yol" and b.dosya == "izinli/y.txt" for b in r.engelleyici), r.metin()
 
 
+def test_araclar_anahtar_adi_sabit_degil_dinamik_ve_yuvalanmis_tablo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """[araclar] yol türetmesi hardcoded anahtar listesine bağlı değil: yeni anahtar, iç içe tablo ve
+    yüzde-yol genişlemesi kimlik yoluna girer; liste/sayı/bool değerler yok sayılır."""
+    monkeypatch.delenv("MASA_PAKET_KIMLIK", raising=False)
+    monkeypatch.setenv("MASA_TEST_BIN", "D:\\gizli-araclar")
+    kok = tmp_path / "kok"
+    kok.mkdir()
+    (kok / "masa.local.toml").write_text(
+        '[araclar]\nyeni_arac = "D:\\\\yeni\\\\arac.exe"\nobscura_ports = [9330, 9349]\nobscura_serve = false\n'
+        '[araclar.ek]\nbetik = "%MASA_TEST_BIN%\\\\betik.ps1"\n', encoding="utf-8")
+    for beklenen in ("D:\\yeni\\arac.exe", "%MASA_TEST_BIN%\\betik.ps1", "D:\\gizli-araclar\\betik.ps1"):
+        assert beklenen in ik._vault_turet(kok)[1], beklenen
+    k = ik.kimlik_yukle(kok)
+    _yaz(kok, "izinli/x.txt", "sizinti: D:\\yeni\\arac.exe ve D:\\gizli-araclar\\betik.ps1\n")
+    r = ik.tara([kok], kimlik=k, izin=IZIN)
+    assert any(b.desen == "kimlik-yol" and b.dosya == "izinli/x.txt" for b in r.engelleyici), r.metin()
+
+
+def test_istisna_yukle_bozuk_kayit_fail_closed_ve_ayni_yol_coklu_sha(tmp_path: Path) -> None:
+    """İstisna dosyası şema doğrular; aynı yolun birden çok kaydında SHA'sı tutan kayıt uygulanır."""
+    sha = hashlib.sha256(b"temiz").hexdigest()
+    iyi = _yaz(tmp_path, "iyi.toml", f'[[istisna]]\nyol = "izinli\\\\a.txt"\nsha256 = "{sha.upper()}"\n')
+    assert ik.istisna_yukle(iyi) == [{"yol": "izinli/a.txt", "sha256": sha}]
+    for kotu_icerik in (
+        'istisna = "x"\n',
+        '[[istisna]]\nsha256 = "' + sha + '"\n',
+        '[[istisna]]\nyol = "a.txt"\n',
+        '[[istisna]]\nyol = "a.txt"\nsha256 = "kisa"\n',
+        '[[istisna]]\nyol = "a.txt"\nsha256 = "' + sha + '"\ndesen = 1\n',
+    ):
+        kotu = _yaz(tmp_path, "kotu.toml", kotu_icerik)
+        with pytest.raises(ValueError):
+            ik.istisna_yukle(kotu)
+    icerik = "iletisim: yazan" + "@ornek-alan.org\n"
+    _yaz(tmp_path, "izinli/a.txt", icerik)
+    gercek = hashlib.sha256(icerik.encode()).hexdigest()
+    ist = [{"yol": "izinli/a.txt", "sha256": "0" * 64, "desen": "eposta"},
+           {"yol": "izinli/a.txt", "sha256": gercek, "desen": "eposta"}]
+    r = _tara(tmp_path, istisnalar=ist, izin=None)
+    assert r.temiz and r.istisna_uygulanan == 1
+
+
 def test_skill_lisans_private_ve_yasak_kok_engellenir(tmp_path: Path) -> None:
     _yaz(tmp_path, "paket/skills/kendi/x/SKILL.md", "---\nname: x\nlicense: private\n---\n# x\n")
     _yaz(tmp_path, "paket/skills/quarantine/q/SKILL.md", "---\nname: q\nlicense: MIT\n---\n# q\n")

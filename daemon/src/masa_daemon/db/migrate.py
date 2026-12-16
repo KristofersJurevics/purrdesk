@@ -37,7 +37,7 @@ def _discover(directory: Path) -> list[tuple[int, str, str, str]]:
         sql = path.read_text(encoding="utf-8")
         found.append((int(m.group(1)), m.group(2), sql, hashlib.sha256(sql.encode("utf-8")).hexdigest()))
     versions = [v for v, *_ in found]
-    # Sürümler 1'den başlayan, artan ve benzersiz olmalı (0.5.0: 0001..0016 ardışık).
+    # Sürümler 1'den başlayan, artan ve benzersiz olmalı (0.6.0: 0001..0020 ardışık).
     # Uygulanmış bir sürümün dosyası silinirse hata verilir.
     if versions != sorted(set(versions)) or (versions and versions[0] != 1):
         raise MigrationError(f"migration sürümleri 1 ile başlayan benzersiz artan dizi olmalı: {versions}")

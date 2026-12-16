@@ -1,4 +1,4 @@
-// Komut paleti: bulanık arama, klavye gezinmesi, projeye/terminale/devire gitme ve ajan açma eylemleri.
+// Komut paleti: bulanık komut araması + 0.6.0 #14 küresel arama (tur/oturum/şablon/dosya/alan).
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { launchTemplate, openBrowserPage, openTerminal } from "../app/actions";
 import { client } from "../app/connection";
@@ -6,8 +6,11 @@ import type { AgentProfile } from "../app/actions";
 import { paneIdForPage } from "../terminal/layout";
 import { profileUnavailable } from "../lib/accounts";
 import { fuzzyFilter } from "../lib/fuzzy";
-import { HISTORY_DEBOUNCE_MS, HISTORY_PALETTE_LIMIT, historyQueryOk, sessionTitle, shortWhen } from "../lib/history";
-import type { HistoryHit } from "../lib/protocol.gen";
+import {
+  GLOBAL_SEARCH_DEBOUNCE_MS, GLOBAL_SEARCH_LIMIT, globalResultHint, globalResultTitle, globalSearchQueryOk,
+  resultAction, tabCount,
+} from "../lib/arama";
+import type { SearchGlobalParams, SearchGlobalResult } from "../lib/protocol.gen";
 import { launchBlockReason, orderedProjects } from "../lib/projects";
 import { PANELS } from "../lib/panels";
 import { comboOf } from "../lib/shortcuts";
@@ -15,13 +18,14 @@ import { useStore } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import type { LaunchTarget } from "../lib/store";
 import { kasaLang } from "../metin/kasa";
+import { ARAMA_TABS, aramaCopy, type AramaTab } from "../metin/arama";
 import { sablonPaletHint, sablonProfilEngeli, sablonRolEtiket, sablonSefKlasoru } from "../metin/sablon";
 import { ProviderBadge, Snippet } from "./History";
 import { loadTemplates, templateAccountFor, useTemplateStore } from "./Templates";
 import { Dialog, Kbd } from "./ui";
 
 const PALETTE_CAP = 50;
-interface Command { id: string; label: string; hint?: string; disabled?: string; hit?: HistoryHit; run(): void }
+interface Command { id: string; label: string; hint?: string; disabled?: string; res?: SearchGlobalResult; run(): void }
 
 /** Palet kapanınca hata göremeyeceğinden başarısız terminal açma üst çubukta bildirilir. */
 const launch = (profile: AgentProfile, target: LaunchTarget) => {
@@ -95,6 +99,7 @@ function useCommands(): Command[] {
       { id: "v.chiefs", label: "Şefler", run: () => go("chiefs") },
       { id: "v.notes", label: "Notlar", run: () => go("notes") },
       { id: "v.sohbet", label: "Sohbet Geçmişi", run: () => go("sohbet") },
+      { id: "v.routines", label: "Rutinler", run: () => go("routines") },
       { id: "v.settings", label: "Ayarlar", run: () => go("settings") },
       { id: "note", label: "Hızlı not al (Vault inbox)", run: () => set({ paletteOpen: false, noteOpen: true }) },
       { id: "handoff", label: "Devir notunu göster",
@@ -142,39 +147,77 @@ export function Palette() {
   );
 }
 
-/** P29: palet sorgusunu geçmişte arar (gecikmeli; eski yanıt yenisini ezmez). */
-function useHistoryHits(query: string): { hits: HistoryHit[]; indexing: boolean } {
-  const [res, setRes] = useState<{ q: string; hits: HistoryHit[]; indexing: boolean }>({ q: "", hits: [], indexing: false });
-  const ok = historyQueryOk(query);
+/** #14: palet sorgusunu birleşik küresel aramada arar (gecikmeli; eski yanıt yenisini ezmez). */
+function useGlobalHits(query: string, tab: AramaTab): {
+  results: SearchGlobalResult[]; counts: Record<string, number>; more: boolean; indexing: boolean;
+} {
+  const [res, setRes] = useState<{
+    key: string; results: SearchGlobalResult[]; counts: Record<string, number>; more: boolean; indexing: boolean;
+  }>({ key: "", results: [], counts: {}, more: false, indexing: false });
+  const ok = globalSearchQueryOk(query);
+  const key = `${query}\u0000${tab}`;
   useEffect(() => {
     if (!ok) return;
     let cancelled = false;
     const timer = setTimeout(() => {
-      client.request("history.search", { query, limit: HISTORY_PALETTE_LIMIT })
-        .then((r) => { if (!cancelled) setRes({ q: query, hits: r.hits, indexing: r.indexing }); })
-        .catch(() => { if (!cancelled) setRes({ q: query, hits: [], indexing: false }); });
-    }, HISTORY_DEBOUNCE_MS);
+      const params: SearchGlobalParams = { query, limit: GLOBAL_SEARCH_LIMIT };
+      if (tab !== "all") params.kind = tab;
+      client.request("search.global", params)
+        .then((r) => {
+          if (!cancelled) {
+            setRes({
+              key, results: Array.isArray(r?.results) ? r.results : [],
+              counts: r?.counts && typeof r.counts === "object" ? r.counts : {},
+              more: Boolean(r?.more), indexing: Boolean(r?.indexing),
+            });
+          }
+        })
+        .catch(() => { if (!cancelled) setRes({ key, results: [], counts: {}, more: false, indexing: false }); });
+    }, GLOBAL_SEARCH_DEBOUNCE_MS);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [query, ok]);
-  return ok && res.q === query ? res : { hits: [], indexing: false };
+  }, [query, tab, ok, key]);
+  return ok && res.key === key ? res : { results: [], counts: {}, more: false, indexing: false };
 }
 
 function PaletteBody() {
+  const copy = useMemo(() => aramaCopy(), []);
   const commands = useCommands();
   const [query, setQuery] = useState("");
-  const history = useHistoryHits(query);
+  const [tab, setTab] = useState<AramaTab>("all");
+  const global = useGlobalHits(query, tab);
   const [index, setIndex] = useState(0);
   const listRef = useRef<HTMLDivElement | null>(null);
   const ran = useRef(false);
   const filtered = useMemo(() => fuzzyFilter(commands, query, (c) => c.label), [commands, query]);
-  const historyCmds = useMemo<Command[]>(() => history.hits.map((h) => ({
-    id: `h.${h.session_id}.${h.seq}`, label: sessionTitle(h), hint: shortWhen(h.ts) || undefined, hit: h,
-    run: () => useStore.getState().set({ historySession: h.session_id }),
-  })), [history.hits]);
-  const shown = useMemo(() => [...filtered.slice(0, PALETTE_CAP), ...historyCmds], [filtered, historyCmds]);
-  const firstHistory = Math.min(filtered.length, PALETTE_CAP);
+  const showGlobal = globalSearchQueryOk(query);
+  const executeResult = (r: SearchGlobalResult) => {
+    const act = resultAction(r);
+    const st = useStore.getState();
+    if (!act) return;
+    if (act.kind === "history") {
+      st.set({ historySession: act.sessionId, historySeq: act.seq });
+    } else if (act.kind === "sohbet") {
+      st.set({ sohbetTarget: { sessionId: act.sessionId, idx: act.idx } });
+      st.go("sohbet");
+    } else if (act.kind === "project") {
+      st.go("project", { projectId: act.projectId });
+    } else if (act.kind === "template") {
+      const tpl = useTemplateStore.getState().items.find((t) => t.id === act.templateId);
+      const cmd = tpl ? commands.find((c) => c.id === `tp.${tpl.where}.${tpl.id}`) : undefined;
+      if (cmd && !cmd.disabled) cmd.run();
+      else st.set({ notice: copy.sablonUygunYok });
+    }
+  };
+  const globalCmds: Command[] = showGlobal ? global.results.map((r) => ({
+    id: `g.${r.id}`, label: globalResultTitle(r), hint: globalResultHint(r) || undefined, res: r,
+    run: () => executeResult(r),
+  })) : [];
+  const cmdShown = filtered.slice(0, PALETTE_CAP);
+  const shown = [...globalCmds, ...cmdShown];
+  const firstCommand = globalCmds.length;
   const active = Math.min(index, Math.max(0, shown.length - 1));
   const activeId = shown[active] ? `pc-${shown[active].id}` : undefined;
+  const globalTotal = tabCount(tab, global.counts);
 
   useEffect(() => {
     if (!activeId || !listRef.current) return;
@@ -210,26 +253,49 @@ function PaletteBody() {
       <input
         className="input palette-input" role="combobox" aria-expanded="true" aria-controls="palette-list"
         aria-activedescendant={activeId} aria-label="Komut ara"
-        placeholder="Projeye git, terminal aç, geçmişte ara, not al…" value={query}
-        onChange={(e) => { setQuery(e.target.value); setIndex(0); }} onKeyDown={onKey}
+        placeholder={copy.yerTutucu} value={query}
+        onChange={(e) => {
+          const next = e.target.value;
+          setQuery(next);
+          setIndex(0);
+          if (!next.trim()) setTab("all");
+        }}
+        onKeyDown={onKey}
       />
+      {showGlobal && (
+        <div className="palette-tabs" role="tablist" aria-label={copy.kategoriEtiket}>
+          {ARAMA_TABS.map((k) => (
+            <button key={k} type="button" role="tab" className="palette-tab" data-kind={k}
+              aria-selected={tab === k} aria-controls="palette-list"
+              onClick={() => { setTab(k); setIndex(0); }}>
+              <span>{copy.sekmeler[k]}</span>
+              <span className="palette-tab-count">{tabCount(k, global.counts)}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div ref={listRef} id="palette-list" className="palette-list" role="listbox" aria-label="Komutlar">
         {shown.map((c, i) => (
           <Fragment key={c.id}>
-            {i === firstHistory && c.hit && (
+            {showGlobal && i === 0 && firstCommand > 0 && (
               <div className="palette-section meta faint" role="presentation">
-                Geçmiş{history.indexing ? " · dizinleniyor" : ""}
+                {copy.sonuclar}{global.indexing ? ` · ${copy.dizinleniyor}` : ""}
               </div>
             )}
-            {c.hit ? (
+            {showGlobal && i === firstCommand && firstCommand > 0 && (
+              <div className="palette-section meta faint" role="presentation">{copy.komutlar}</div>
+            )}
+            {c.res ? (
               <div id={`pc-${c.id}`} role="option" tabIndex={-1} className="palette-item palette-hist"
                 aria-selected={i === active} onMouseMove={() => setIndex(i)} onClick={() => runCommand(c)}>
                 <span className="palette-hist-text">
                   <span className="palette-hist-title">
-                    <ProviderBadge provider={c.hit.provider} />
+                    {c.res.provider && <ProviderBadge provider={c.res.provider} />}
+                    <span className="palette-kind" data-kind={c.res.kind}>{copy.sonucTur[c.res.kind]}</span>
                     <span className="palette-hist-name">{c.label}</span>
                   </span>
-                  <Snippet parts={c.hit.snippet} />
+                  {c.res.subtitle && <span className="meta faint palette-hist-sub">{c.res.subtitle}</span>}
+                  <Snippet parts={c.res.snippet} />
                 </span>
                 {c.hint && <span className="meta faint">{c.hint}</span>}
               </div>
@@ -245,7 +311,14 @@ function PaletteBody() {
           </Fragment>
         ))}
       </div>
-      {shown.length === 0 && <div className="empty palette-item" role="status">Eşleşen komut yok</div>}
+      {shown.length === 0 && (
+        <div className="empty palette-item" role="status">{showGlobal ? copy.sonucYok : copy.komutYok}</div>
+      )}
+      {showGlobal && global.more && (
+        <div className="meta faint palette-item" role="status">
+          {copy.dahaFazla(global.results.length, Math.max(globalTotal, global.results.length))}
+        </div>
+      )}
       {filtered.length > PALETTE_CAP && (
         <div className="meta faint palette-item" role="status">{shown.length} / {filtered.length} komut gösteriliyor · daraltmak için yaz</div>
       )}

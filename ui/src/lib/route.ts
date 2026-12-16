@@ -1,7 +1,7 @@
 // Küçük hash yönlendirici: kütüphane yok. Adres `#/panel/limit` biçimindedir; geri dönüş History API ile.
 import { dataPageById, panelById } from "./panels";
 
-export type ViewId = "home" | "projects" | "project" | "terminals" | "panels" | "panel" | "chiefs" | "notes" | "sohbet" | "settings";
+export type ViewId = "home" | "projects" | "project" | "terminals" | "panels" | "panel" | "chiefs" | "notes" | "sohbet" | "routines" | "settings";
 
 export interface Route {
   view: ViewId;
@@ -32,6 +32,7 @@ export function routeToHash(r: Route): string {
     case "chiefs": return "#/sefler";
     case "notes": return "#/notlar";
     case "sohbet": return "#/sohbet";
+    case "routines": return "#/rutinler";
     // Ayarlar sekmesi (#/ayarlar/<sekme>) Settings görünümünde replaceState ile yazılır: store'daki panelSub paneller
     // sayfasına ait olduğundan burada kullanılmaz (bayat alt sekme ayarlar adresine taşınmasın).
     case "settings": return "#/ayarlar";
@@ -57,6 +58,7 @@ export function hashToRoute(hash: string): Route {
       case "sefler": return { view: "chiefs" };
       case "notlar": return { view: "notes" };
       case "sohbet": return { view: "sohbet" };
+      case "rutinler": return { view: "routines" };
       // v0.3: Worktree sekmesi kalktı; eski bağlantı projenin sayfasına (worktree listesi orada) ya da Projelere düşer.
       case "worktree": return arg ? { view: "project", projectId: seg(arg) } : { view: "projects" };
       case "ayarlar": return arg ? { view: "settings", sub: seg(arg) } : { view: "settings" };
@@ -68,7 +70,7 @@ export function hashToRoute(hash: string): Route {
 }
 
 export const UI_STATE_KEY = "ui_state";
-const VALID_VIEWS = new Set<ViewId>(["home", "projects", "project", "terminals", "panels", "panel", "chiefs", "notes", "sohbet", "settings"]);
+const VALID_VIEWS = new Set<ViewId>(["home", "projects", "project", "terminals", "panels", "panel", "chiefs", "notes", "sohbet", "routines", "settings"]);
 
 export interface PersistedUiState {
   view: ViewId;

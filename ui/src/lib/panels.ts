@@ -22,7 +22,7 @@ export const PANELS: PanelDef[] = [
   { id: "ideas", title: "Fikirler", live: true, caption: "Proje fikirleri: demleniyor, plana alındı, bırakıldı", route: { view: "panel", panelId: "ideas" } },
   { id: "today", title: "Bugün", live: false, caption: "Günün planı ve yaklaşan tarihler", route: { view: "panel", panelId: "today" } },
   { id: "inbox", title: "Inbox ve notlar", live: true, caption: "Vault inbox hızlı notu ve açık ajan notları", route: { view: "panel", panelId: "inbox" } },
-  { id: "automation", title: "Otomasyon sağlığı", live: false, caption: "Zamanlanmış işlerin son durumu", route: { view: "panel", panelId: "automation" } },
+  { id: "automation", title: "Otomasyon sağlığı", live: true, caption: "Zamanlanmış rutinlerin son durumu", route: { view: "panel", panelId: "automation" } },
 ];
 
 export const panelById = (id: string | null | undefined): PanelDef | undefined => PANELS.find((p) => p.id === id);

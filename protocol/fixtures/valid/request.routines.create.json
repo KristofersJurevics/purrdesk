@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "id": "702",
+  "cmd": "routines.create",
+  "data": {
+    "name": "Günlük rapor",
+    "description": "Her saat başı kısa rapor",
+    "schedule": "interval",
+    "interval_s": 3600,
+    "action": "command",
+    "command": "python",
+    "args": [
+      "-V"
+    ],
+    "timeout_s": 60
+  }
+}

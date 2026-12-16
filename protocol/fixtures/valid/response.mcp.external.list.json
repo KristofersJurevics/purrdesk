@@ -1,0 +1,31 @@
+{
+  "v": 1,
+  "id": "2400",
+  "ok": true,
+  "data": {
+    "servers": [
+      {
+        "id": "yerel-dosya",
+        "name": "Yerel Dosya",
+        "transport": "stdio",
+        "command": "C:\\Araclar\\mcp-sunucu.exe",
+        "args": ["--stdio"],
+        "url": "",
+        "enabled": true,
+        "allowed_tools": ["dosya_oku"],
+        "env_keys": ["SAFE_DIR"]
+      },
+      {
+        "id": "yerel-sse",
+        "name": "Yerel SSE",
+        "transport": "sse",
+        "command": "",
+        "args": [],
+        "url": "http://127.0.0.1:9123/sse",
+        "enabled": false,
+        "allowed_tools": [],
+        "env_keys": []
+      }
+    ]
+  }
+}

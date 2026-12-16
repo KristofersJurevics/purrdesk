@@ -1,7 +1,8 @@
 // Dış araçlar: daemon istekleri ve saf yardımcılar (test edilebilir). Arayüz süreç başlatmaz; her iş daemon'da.
 import { client } from "../app/connection";
 import type {
-  ExternalTool, ExternalToolList, FastshApplyResult, FastshPlan, McpApplyResult, McpDurum, McpHedef, McpPlan,
+  ExternalTool, ExternalToolList, FastshApplyResult, FastshPlan, McpApplyResult, McpDurum,
+  McpExternalAddParams, McpExternalList, McpExternalTestResult, McpExternalToolsResult, McpHedef, McpPlan,
   NoteExportPdfResult,
 } from "./protocol.gen";
 
@@ -17,6 +18,32 @@ export const planMcp = (hedef: McpHedef["id"], action: McpPlan["action"]): Promi
   client.request("arac.mcp.plan", { hedef, action });
 export const applyMcp = (planId: string): Promise<McpApplyResult> =>
   client.request("arac.mcp.apply", { plan_id: planId });
+// 0.6.0 #11: dış MCP sunucu kayıt defteri (arayüz süreç başlatmaz; tüm iş daemon komutlarında).
+export const listExternalMcp = (): Promise<McpExternalList> => client.request("mcp.external.list", {});
+export const addExternalMcp = (params: McpExternalAddParams): Promise<McpExternalList> =>
+  client.request("mcp.external.add", params);
+export const removeExternalMcp = (id: string): Promise<McpExternalList> =>
+  client.request("mcp.external.remove", { id });
+export const testExternalMcp = (id: string): Promise<McpExternalTestResult> =>
+  client.request("mcp.external.test", { id });
+export const toolsExternalMcp = (id: string): Promise<McpExternalToolsResult> =>
+  client.request("mcp.external.tools", { id });
+
+/** Argüman kutusu: her satır bir argüman (boş satırlar yok sayılır). */
+export function parseArgsText(text: string): string[] {
+  return text.split(/\r?\n/).map((x) => x.trim()).filter((x) => x.length > 0);
+}
+
+/** Virgül/satır ayraçlı liste (env anahtarları, izinli araçlar); boşları atar, aynıları tekilleştirir. */
+export function parseListText(text: string): string[] {
+  const out: string[] = [];
+  for (const part of text.split(/[,\r\n]+/)) {
+    const v = part.trim();
+    if (v && !out.includes(v)) out.push(v);
+  }
+  return out;
+}
+
 export const exportNotesPdf = (outDir: string, onlyOpen: boolean): Promise<NoteExportPdfResult> =>
   client.request("note.export_pdf", onlyOpen ? { out_dir: outDir.trim(), status: "acik" } : { out_dir: outDir.trim() });
 

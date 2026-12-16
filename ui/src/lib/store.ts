@@ -256,6 +256,10 @@ interface UiState {
   quitConfirmOpen: boolean;
   /** P29: açık geçmiş oturumu (tur listesi penceresi). */
   historySession: string | null;
+  /** 0.6.0 #14: küresel aramadan açılan oturumda vurgulanıp kaydırılacak tur sırası. */
+  historySeq: number | null;
+  /** 0.6.0 #14: küresel aramadan sohbet arşivine atlama hedefi (oturum + mesaj sırası). */
+  sohbetTarget: { sessionId: string; idx: number } | null;
   /** P32: terminal kaydı görüntüleyici hedefi (Ctrl+F çubuğundan açılır); kapalıyken null. */
   termlogViewer: TermlogViewerTarget | null;
   /** P48/P49: dahili tarayıcı sekmeleri, geçmiş diyaloğu, hariç tutma listesi ve üst katman izleyici. */
@@ -337,7 +341,7 @@ export const useStore = create<Store>((set) => ({
   conn: "connecting", connDetail: "", everOnline: false, startError: null,
   view: initial.view, projectId: initial.projectId ?? null, terminalId: initial.terminalId ?? null, recentTabs: [], recentProjectTerms: [], panelId: initial.panelId ?? null, panelSub: initial.sub ?? null,
   launchOpen: false, launchOwner: null, notice: "", launchTarget: readLaunchTarget(), selectedAccounts: {},
-  asideOpen: true, paletteOpen: false, noteOpen: false, setupOpen: false, setupReady: false, setupInitialStep: null, tanismaOpen: false, tanismaIntent: "resume", tanismaAutoOpened: false, tanismaDismissWarningOpen: false, tanismaStatus: null, importerOpen: false, quitConfirmOpen: false, historySession: null, termlogViewer: null, browserPages: [], browserHistoryOpen: false, browserExclusions: null, browserDomOverlay: false, browserAgentActivity: null, reduceMotion: false, weatherPending: null, weatherPendingAt: null, weatherBaseline: null, daemonVersion: null, daemonPort: null,
+  asideOpen: true, paletteOpen: false, noteOpen: false, setupOpen: false, setupReady: false, setupInitialStep: null, tanismaOpen: false, tanismaIntent: "resume", tanismaAutoOpened: false, tanismaDismissWarningOpen: false, tanismaStatus: null, importerOpen: false, quitConfirmOpen: false, historySession: null, historySeq: null, sohbetTarget: null, termlogViewer: null, browserPages: [], browserHistoryOpen: false, browserExclusions: null, browserDomOverlay: false, browserAgentActivity: null, reduceMotion: false, weatherPending: null, weatherPendingAt: null, weatherBaseline: null, daemonVersion: null, daemonPort: null,
   setConn: (conn, connDetail = "") =>
     set((s) => ({ conn, connDetail, everOnline: s.everOnline || conn === "online" })),
   setSnapshot: (snap) => set((s) => {

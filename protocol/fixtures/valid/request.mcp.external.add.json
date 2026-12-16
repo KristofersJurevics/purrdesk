@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "id": "2401",
+  "cmd": "mcp.external.add",
+  "data": {
+    "name": "Yerel Dosya",
+    "transport": "stdio",
+    "command": "C:\\Araclar\\mcp-sunucu.exe",
+    "args": ["--stdio"],
+    "enabled": true,
+    "allowed_tools": ["dosya_oku"],
+    "env_keys": ["SAFE_DIR"]
+  }
+}

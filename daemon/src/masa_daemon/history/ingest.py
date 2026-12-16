@@ -8,6 +8,7 @@ LLM'siz: her tur = kullanıcı istemi → araç adları → dokunulan dosyalar �
 Kendi bağlantısını kullanır (WAL): ana veritabanı kilidini uzun süre tutmaz.
 """
 
+import contextlib
 import hashlib
 import json
 import logging
@@ -932,6 +933,8 @@ class Indexer:
 
     def _delete_session(self, sid: str) -> None:
         self.conn.execute("DELETE FROM turns WHERE session_id=?", (sid,))
+        with contextlib.suppress(sqlite3.OperationalError):
+            self.conn.execute("DELETE FROM session_summaries WHERE session_id=?", (sid,))
         self.conn.execute("DELETE FROM sessions WHERE id=?", (sid,))
 
     def _purge_session(self, sid: str, key: str | None = None) -> None:
@@ -942,6 +945,8 @@ class Indexer:
             if row is not None:
                 if row[0]:
                     self.conn.execute("DELETE FROM turns WHERE session_id=?", (sid,))
+                    with contextlib.suppress(sqlite3.OperationalError):
+                        self.conn.execute("DELETE FROM session_summaries WHERE session_id=?", (sid,))
                 else:
                     self._delete_session(sid)
             if key is not None:
@@ -1088,6 +1093,8 @@ class Indexer:
                 return
             if restart:
                 self.conn.execute("DELETE FROM turns WHERE session_id=?", (sid,))
+                with contextlib.suppress(sqlite3.OperationalError):
+                    self.conn.execute("DELETE FROM session_summaries WHERE session_id=?", (sid,))
             self.conn.execute("INSERT OR IGNORE INTO sessions(id, transcript_path) VALUES (?, ?)", (sid, transcript_path))
             rows = [(sid, t.seq, t.ts, t.prompt, json.dumps(t.tools, ensure_ascii=False),
                      json.dumps(t.files, ensure_ascii=False), t.reply_head, t.norm())
@@ -1672,6 +1679,8 @@ class Indexer:
                 self._delete_session(sid)
             elif row is not None:
                 self.conn.execute("DELETE FROM turns WHERE session_id=?", (sid,))  # gizli: yalnız bayrak kalır
+                with contextlib.suppress(sqlite3.OperationalError):
+                    self.conn.execute("DELETE FROM session_summaries WHERE session_id=?", (sid,))
             self._set_cursor(key, size, size, mtime, sid, 1)
             self.conn.execute("COMMIT")
         except BaseException:
@@ -1728,6 +1737,8 @@ class Indexer:
                 return
             if restart:
                 self.conn.execute("DELETE FROM turns WHERE session_id=?", (sid,))
+                with contextlib.suppress(sqlite3.OperationalError):
+                    self.conn.execute("DELETE FROM session_summaries WHERE session_id=?", (sid,))
             self.conn.execute("INSERT OR IGNORE INTO sessions(id, transcript_path) VALUES (?, ?)", (sid, key))
             rows = [(sid, t.seq, t.ts, t.prompt, json.dumps(t.tools, ensure_ascii=False),
                      json.dumps(t.files, ensure_ascii=False), t.reply_head, t.norm())

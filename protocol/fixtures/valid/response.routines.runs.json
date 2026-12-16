@@ -1,0 +1,21 @@
+{
+  "v": 1,
+  "id": "706",
+  "ok": true,
+  "data": {
+    "runs": [
+      {
+        "id": "run-1a2b3c4d5e6f7a8b",
+        "routine_id": "r-1a2b3c4d5e6f",
+        "trigger": "manual",
+        "status": "ok",
+        "started_at": 1795707291841,
+        "finished_at": 1795707292841,
+        "exit_code": 0,
+        "duration_ms": 1000,
+        "output_summary": "Python 3.14",
+        "error": null
+      }
+    ]
+  }
+}

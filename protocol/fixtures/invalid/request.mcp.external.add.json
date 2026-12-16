@@ -1,0 +1,9 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "2491",
+    "cmd": "mcp.external.add",
+    "data": {"beklenmeyen": 1}
+  }
+}

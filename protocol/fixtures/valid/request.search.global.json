@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "id": "91",
+  "cmd": "search.global",
+  "data": {
+    "query": "ıslak zemin",
+    "provider": "claude",
+    "offset": 0,
+    "limit": 30
+  }
+}

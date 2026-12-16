@@ -1,0 +1,103 @@
+{
+  "v": 1,
+  "id": "91",
+  "ok": true,
+  "data": {
+    "results": [
+      {
+        "kind": "turn",
+        "id": "turn:11111111-2222-3333-4444-555555555555:1",
+        "title": "Islak zemin testini yaz",
+        "subtitle": "hesap2",
+        "snippet": [
+          {
+            "text": "Islak",
+            "hit": true
+          },
+          {
+            "text": " zemin testini yaz",
+            "hit": false
+          }
+        ],
+        "provider": "claude",
+        "project": "projeler-masa",
+        "account": "hesap2",
+        "ts": 1794380400000,
+        "session_id": "11111111-2222-3333-4444-555555555555",
+        "seq": 1,
+        "origin": "history"
+      },
+      {
+        "kind": "session",
+        "id": "session:11111111-2222-3333-4444-555555555555",
+        "title": "Islak zemin testini yaz",
+        "subtitle": "hesap2",
+        "snippet": [
+          {
+            "text": "Islak zemin testini yaz",
+            "hit": true
+          }
+        ],
+        "provider": "claude",
+        "project": "projeler-masa",
+        "account": "hesap2",
+        "ts": 1794380400000,
+        "session_id": "11111111-2222-3333-4444-555555555555",
+        "origin": "history"
+      },
+      {
+        "kind": "file",
+        "id": "file:11111111-2222-3333-4444-555555555555:1:src/islak_zemin.py",
+        "title": "src/islak_zemin.py",
+        "subtitle": "Islak zemin testini yaz",
+        "snippet": [
+          {
+            "text": "src/islak_zemin.py",
+            "hit": true
+          }
+        ],
+        "provider": "claude",
+        "project": "projeler-masa",
+        "account": "hesap2",
+        "ts": 1794380400000,
+        "session_id": "11111111-2222-3333-4444-555555555555",
+        "seq": 1,
+        "origin": "history"
+      },
+      {
+        "kind": "template",
+        "id": "tpl:projeyi-planla",
+        "title": "Projeyi planla (salt-okunur)",
+        "subtitle": "claude-plan-ilk · project · plan",
+        "snippet": [
+          {
+            "text": "Projeyi planla (salt-okunur)",
+            "hit": true
+          }
+        ]
+      },
+      {
+        "kind": "project",
+        "id": "project:projeler-masa",
+        "title": "Masa",
+        "subtitle": "Masa masaüstü komuta masası",
+        "snippet": [
+          {
+            "text": "Masa",
+            "hit": true
+          }
+        ],
+        "project": "projeler-masa"
+      }
+    ],
+    "more": false,
+    "indexing": false,
+    "counts": {
+      "turn": 1,
+      "session": 1,
+      "template": 1,
+      "file": 1,
+      "project": 1
+    }
+  }
+}

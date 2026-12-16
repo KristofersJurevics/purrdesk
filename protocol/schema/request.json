@@ -4560,6 +4560,282 @@
       "title": "McpApplyParams",
       "type": "object"
     },
+    "McpExternalAddParams": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "transport": {
+          "default": "stdio",
+          "enum": [
+            "stdio",
+            "sse"
+          ],
+          "title": "Transport",
+          "type": "string"
+        },
+        "command": {
+          "default": "",
+          "maxLength": 260,
+          "title": "Command",
+          "type": "string"
+        },
+        "args": {
+          "items": {
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Args",
+          "type": "array"
+        },
+        "url": {
+          "default": "",
+          "maxLength": 1024,
+          "title": "Url",
+          "type": "string"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "allowed_tools": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 500,
+          "title": "Allowed Tools",
+          "type": "array"
+        },
+        "env_keys": {
+          "items": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Env Keys",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "McpExternalAddParams",
+      "type": "object"
+    },
+    "McpExternalAddRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "mcp.external.add",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/McpExternalAddParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "McpExternalAddRequest",
+      "type": "object"
+    },
+    "McpExternalListRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "mcp.external.list",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "McpExternalListRequest",
+      "type": "object"
+    },
+    "McpExternalRemoveParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-z0-9][a-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "McpExternalRemoveParams",
+      "type": "object"
+    },
+    "McpExternalRemoveRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "mcp.external.remove",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/McpExternalRemoveParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "McpExternalRemoveRequest",
+      "type": "object"
+    },
+    "McpExternalTestParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-z0-9][a-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "McpExternalTestParams",
+      "type": "object"
+    },
+    "McpExternalTestRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "mcp.external.test",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/McpExternalTestParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "McpExternalTestRequest",
+      "type": "object"
+    },
+    "McpExternalToolsParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-z0-9][a-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "McpExternalToolsParams",
+      "type": "object"
+    },
+    "McpExternalToolsRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "mcp.external.tools",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/McpExternalToolsParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "McpExternalToolsRequest",
+      "type": "object"
+    },
     "McpPlanParams": {
       "additionalProperties": false,
       "properties": {
@@ -5417,6 +5693,825 @@
         "data"
       ],
       "title": "RestoreRunRequest",
+      "type": "object"
+    },
+    "RoutineCreateParams": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Description",
+          "type": "string"
+        },
+        "schedule": {
+          "enum": [
+            "interval",
+            "cron",
+            "once"
+          ],
+          "title": "Schedule",
+          "type": "string"
+        },
+        "interval_s": {
+          "anyOf": [
+            {
+              "maximum": 31536000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Interval S"
+        },
+        "cron": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cron"
+        },
+        "run_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Run At"
+        },
+        "action": {
+          "default": "command",
+          "enum": [
+            "command",
+            "agent"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "command": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Command"
+        },
+        "args": {
+          "items": {
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Args",
+          "type": "array"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Profile"
+        },
+        "prompt": {
+          "anyOf": [
+            {
+              "maxLength": 16000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prompt"
+        },
+        "cwd": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cwd"
+        },
+        "timeout_s": {
+          "default": 300,
+          "maximum": 86400,
+          "minimum": 1,
+          "title": "Timeout S",
+          "type": "integer"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "max_failures": {
+          "default": 3,
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Max Failures",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "schedule"
+      ],
+      "title": "RoutineCreateParams",
+      "type": "object"
+    },
+    "RoutineIdParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "RoutineIdParams",
+      "type": "object"
+    },
+    "RoutineRunsParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "limit": {
+          "default": 50,
+          "maximum": 200,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "RoutineRunsParams",
+      "type": "object"
+    },
+    "RoutineUpdateParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "schedule": {
+          "anyOf": [
+            {
+              "enum": [
+                "interval",
+                "cron",
+                "once"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Schedule"
+        },
+        "interval_s": {
+          "anyOf": [
+            {
+              "maximum": 31536000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Interval S"
+        },
+        "cron": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cron"
+        },
+        "run_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Run At"
+        },
+        "action": {
+          "anyOf": [
+            {
+              "enum": [
+                "command",
+                "agent"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Action"
+        },
+        "command": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Command"
+        },
+        "args": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              "maxItems": 64,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Args"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Profile"
+        },
+        "prompt": {
+          "anyOf": [
+            {
+              "maxLength": 16000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prompt"
+        },
+        "cwd": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cwd"
+        },
+        "timeout_s": {
+          "anyOf": [
+            {
+              "maximum": 86400,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timeout S"
+        },
+        "enabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Enabled"
+        },
+        "max_failures": {
+          "anyOf": [
+            {
+              "maximum": 20,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Failures"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "RoutineUpdateParams",
+      "type": "object"
+    },
+    "RoutinesCreateRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "routines.create",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/RoutineCreateParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "RoutinesCreateRequest",
+      "type": "object"
+    },
+    "RoutinesDeleteRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "routines.delete",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/RoutineIdParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "RoutinesDeleteRequest",
+      "type": "object"
+    },
+    "RoutinesListRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "routines.list",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "RoutinesListRequest",
+      "type": "object"
+    },
+    "RoutinesRunNowRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "routines.run_now",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/RoutineIdParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "RoutinesRunNowRequest",
+      "type": "object"
+    },
+    "RoutinesRunsRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "routines.runs",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/RoutineRunsParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "RoutinesRunsRequest",
+      "type": "object"
+    },
+    "RoutinesUpdateRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "routines.update",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/RoutineUpdateParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "RoutinesUpdateRequest",
+      "type": "object"
+    },
+    "SearchGlobalParams": {
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Query",
+          "type": "string"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "turn",
+                "session",
+                "template",
+                "file",
+                "project"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kind"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provider"
+        },
+        "since": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Since"
+        },
+        "until": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Until"
+        },
+        "offset": {
+          "default": 0,
+          "maximum": 100000,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "limit": {
+          "default": 30,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "title": "SearchGlobalParams",
+      "type": "object"
+    },
+    "SearchGlobalRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "search.global",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/SearchGlobalParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "SearchGlobalRequest",
+      "type": "object"
+    },
+    "SessionSummarizeParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "SessionSummarizeParams",
+      "type": "object"
+    },
+    "SessionSummarizeRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "session.summarize",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/SessionSummarizeParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "SessionSummarizeRequest",
+      "type": "object"
+    },
+    "SessionSummaryGetParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "SessionSummaryGetParams",
+      "type": "object"
+    },
+    "SessionSummaryGetRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "session.summary.get",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/SessionSummaryGetParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "SessionSummaryGetRequest",
       "type": "object"
     },
     "SettingsGetRequest": {
@@ -8428,6 +9523,11 @@
       "kasa.status": "#/$defs/KasaStatusRequest",
       "kasa.unlock": "#/$defs/KasaUnlockRequest",
       "kasa.unlock_remembered": "#/$defs/KasaUnlockRememberedRequest",
+      "mcp.external.add": "#/$defs/McpExternalAddRequest",
+      "mcp.external.list": "#/$defs/McpExternalListRequest",
+      "mcp.external.remove": "#/$defs/McpExternalRemoveRequest",
+      "mcp.external.test": "#/$defs/McpExternalTestRequest",
+      "mcp.external.tools": "#/$defs/McpExternalToolsRequest",
       "note.add": "#/$defs/NoteAddRequest",
       "note.delete": "#/$defs/NoteDeleteRequest",
       "note.export_pdf": "#/$defs/NoteExportPdfRequest",
@@ -8442,6 +9542,15 @@
       "quota.local": "#/$defs/QuotaLocalRequest",
       "restore.dismiss": "#/$defs/RestoreDismissRequest",
       "restore.run": "#/$defs/RestoreRunRequest",
+      "routines.create": "#/$defs/RoutinesCreateRequest",
+      "routines.delete": "#/$defs/RoutinesDeleteRequest",
+      "routines.list": "#/$defs/RoutinesListRequest",
+      "routines.run_now": "#/$defs/RoutinesRunNowRequest",
+      "routines.runs": "#/$defs/RoutinesRunsRequest",
+      "routines.update": "#/$defs/RoutinesUpdateRequest",
+      "search.global": "#/$defs/SearchGlobalRequest",
+      "session.summarize": "#/$defs/SessionSummarizeRequest",
+      "session.summary.get": "#/$defs/SessionSummaryGetRequest",
       "settings.get": "#/$defs/SettingsGetRequest",
       "settings.set": "#/$defs/SettingsSetRequest",
       "setup.cancel": "#/$defs/SetupCancelRequest",
@@ -8615,6 +9724,15 @@
     },
     {
       "$ref": "#/$defs/HistoryContinueRequest"
+    },
+    {
+      "$ref": "#/$defs/SearchGlobalRequest"
+    },
+    {
+      "$ref": "#/$defs/SessionSummarizeRequest"
+    },
+    {
+      "$ref": "#/$defs/SessionSummaryGetRequest"
     },
     {
       "$ref": "#/$defs/SohbetDurumRequest"
@@ -8866,6 +9984,21 @@
       "$ref": "#/$defs/KasaFillRequestRequest"
     },
     {
+      "$ref": "#/$defs/McpExternalListRequest"
+    },
+    {
+      "$ref": "#/$defs/McpExternalAddRequest"
+    },
+    {
+      "$ref": "#/$defs/McpExternalRemoveRequest"
+    },
+    {
+      "$ref": "#/$defs/McpExternalTestRequest"
+    },
+    {
+      "$ref": "#/$defs/McpExternalToolsRequest"
+    },
+    {
       "$ref": "#/$defs/AracListRequest"
     },
     {
@@ -8909,6 +10042,24 @@
     },
     {
       "$ref": "#/$defs/DiagClearRequest"
+    },
+    {
+      "$ref": "#/$defs/RoutinesListRequest"
+    },
+    {
+      "$ref": "#/$defs/RoutinesCreateRequest"
+    },
+    {
+      "$ref": "#/$defs/RoutinesUpdateRequest"
+    },
+    {
+      "$ref": "#/$defs/RoutinesDeleteRequest"
+    },
+    {
+      "$ref": "#/$defs/RoutinesRunNowRequest"
+    },
+    {
+      "$ref": "#/$defs/RoutinesRunsRequest"
     }
   ]
 }

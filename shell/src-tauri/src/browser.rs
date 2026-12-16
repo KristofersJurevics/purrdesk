@@ -489,6 +489,12 @@ fn strip_fragment(url: &str) -> &str {
     url.split('#').next().unwrap_or(url)
 }
 
+/// Gezinme tamamlanamadıysa arayüzün okunur hata kartı (`metin/tarayici.ts`) için taşıyıcı ileti; iptal edilen
+/// gezinme hata değildir. Biçim `sayfa yüklenemedi (<WebView2 WebErrorStatus>)` sözleşmesidir; ham kod kartta gösterilmez.
+fn navigation_error_message(ok: bool, status: i32, cancelled: i32) -> Option<String> {
+    (!ok && status != cancelled).then(|| format!("sayfa yüklenemedi ({status})"))
+}
+
 /// Gerçek belge değişimi mi (hash-only gezinme değil)? password_seen yalnız bu durumda sıfırlanır.
 fn navigation_resets_password_seen(prev: &str, new: &str) -> bool {
     strip_fragment(prev) != strip_fragment(new)
@@ -1228,8 +1234,8 @@ mod com {
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT};
 
     use super::{
-        display_url, emit_blocked, guard_js, navigation_resets_password_seen, new_window_decision, shortcut_key,
-        Browser, StatePayload, EV_CRASHED, EV_NEW_TAB, EV_SHORTCUT, EV_STATE,
+        display_url, emit_blocked, guard_js, navigation_error_message, navigation_resets_password_seen,
+        new_window_decision, shortcut_key, Browser, StatePayload, EV_CRASHED, EV_NEW_TAB, EV_SHORTCUT, EV_STATE,
     };
     use crate::daemon::log;
     use crate::url::{is_allowed_navigation, is_forbidden_resource};
@@ -1480,8 +1486,8 @@ mod com {
                 let (mut ok, mut status) = (Default::default(), COREWEBVIEW2_WEB_ERROR_STATUS::default());
                 args.IsSuccess(&mut ok)?;
                 args.WebErrorStatus(&mut status)?;
-                *n.error.borrow_mut() = (!ok.as_bool() && status != COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED)
-                    .then(|| format!("sayfa yüklenemedi ({})", status.0));
+                *n.error.borrow_mut() = navigation_error_message(ok.as_bool(), status.0,
+                    COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED.0);
                 let _ = a.emit_to("main", EV_STATE, state(&wv, &p, &n));
                 Ok(())
             })),
@@ -1818,6 +1824,17 @@ mod tests {
         let mut tabs: Vec<_> = (1..=6u64).map(|i| (format!("p{i}"), i + 1, false)).collect();
         tabs[0].1 = 100; // p1 az önce gizlendi -> tazelendi
         assert!(!tabs_to_suspend(&tabs).contains(&"p1".to_string()));
+    }
+
+    #[test]
+    fn navigation_error_message_sertifika_kodlari_ve_iptal_sozlesmesi() {
+        // WebView2 WebErrorStatus: 1 ad uyuşmaz, 2 süre dolmuş, 3 istemci sertifikası, 4 iptal, 5 geçersiz.
+        assert_eq!(navigation_error_message(false, 1, 14).as_deref(), Some("sayfa yüklenemedi (1)"));
+        for kod in [2, 3, 4, 5, 12, 13] {
+            assert_eq!(navigation_error_message(false, kod, 14), Some(format!("sayfa yüklenemedi ({kod})")));
+        }
+        assert_eq!(navigation_error_message(true, 0, 14), None);
+        assert_eq!(navigation_error_message(false, 14, 14), None); // kullanıcı iptali hata kartı açmaz
     }
 
     #[test]

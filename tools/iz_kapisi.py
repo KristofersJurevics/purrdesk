@@ -222,12 +222,21 @@ def _kimlik_dosyasindan(yol: Path) -> Kimlik:
 
 # Şablon/varsayılan adlar kimlik sayılmaz (paketteki masa.toml "vault" yazar; her yerde eşleşirdi).
 GENEL_VAULT_ADLARI = frozenset({"vault", "code", "data", "notlar", "notes"})
-_ARACLAR_ANAHTARLARI = ("klasor", "fastsh", "obscura", "pmd", "pmd_stil")
+
+
+def _metin_yapitasi(blok: object):
+    """İç içe TOML tablolarındaki tüm metin değerlerini sırayla üretir (liste/sayı/bool yollar değildir)."""
+    if isinstance(blok, dict):
+        for deger in blok.values():
+            yield from _metin_yapitasi(deger)
+    elif isinstance(blok, str):
+        yield blok
 
 
 def _araclar_yollari(kok: Path) -> list[str]:
-    """masa.local.toml `[araclar]` metin yolları: tırnağı soy, `%VAR%`/`~` genişlet; yalnız genişlemiş hali mutlak
-    olan değerleri (ham + genişlemiş) kimlik yolu yap. Göreli/çıplak adlar (`araclar`, `fastsh.exe`) YP üretmez."""
+    """masa.local.toml `[araclar]` altındaki TÜM metin yolları (anahtar adı sabit değil): tırnağı soy,
+    `%VAR%`/`~` genişlet; yalnız genişlemiş hali mutlak olan değerleri (ham + genişlemiş) kimlik yolu yap.
+    Göreli/çıplak adlar (`araclar`, `fastsh.exe`) YP üretmez."""
     dosya = kok / "masa.local.toml"
     if not dosya.is_file():
         return []
@@ -239,10 +248,7 @@ def _araclar_yollari(kok: Path) -> list[str]:
     if not isinstance(araclar, dict):
         return []
     yollar: list[str] = []
-    for k in _ARACLAR_ANAHTARLARI:
-        v = araclar.get(k)
-        if not isinstance(v, str):
-            continue
+    for v in _metin_yapitasi(araclar):
         ham = v.strip().strip("\"'").strip()
         if not ham:
             continue
@@ -414,16 +420,20 @@ class _Tarayici:
             out.append(Bulgu(dosya, desen, "...", "(devami var, daha fazla eslesme)"))
 
     def _istisna(self, dosya: str, acici: Callable[[], IO[bytes]], adaylar: tuple[str, ...]) -> tuple[dict | None, list[Bulgu]]:
-        for ist in self.istisnalar:
-            if ist.get("yol") in (dosya, *adaylar):
+        eslesen = [ist for ist in self.istisnalar if ist.get("yol") in (dosya, *adaylar)]
+        if not eslesen:
+            return None, []
+        ozet: str | None = None
+        for ist in eslesen:  # aynı yol için birden çok kayıt olabilir: dosya bir kez okunur, eşleşen SHA uygulanır
+            if ozet is None:
                 h = hashlib.sha256()
                 with acici() as f:
                     for blok in iter(lambda: f.read(1 << 20), b""):
                         h.update(blok)
-                if h.hexdigest().lower() == str(ist.get("sha256", "")).lower():
-                    return ist, []
-                return None, [Bulgu(dosya, "istisna-gecersiz", "-", "icerik degisti, SHA-256 uyusmuyor")]
-        return None, []
+                ozet = h.hexdigest().lower()
+            if ozet == str(ist.get("sha256", "")).lower():
+                return ist, []
+        return None, [Bulgu(dosya, "istisna-gecersiz", "-", "icerik degisti, SHA-256 uyusmuyor")]
 
     # -- tek dosya (yol veya arşiv üyesi)
     def dosya(self, ad: str, acici: Callable[[], IO[bytes]], *, izin_denetle: bool, derinlik: int = 0,
@@ -660,11 +670,34 @@ def izin_yukle(yol: Path | None = None) -> list[str] | None:
     return [str(p) for p in tomllib.loads(yol.read_text(encoding="utf-8")).get("izin", {}).get("desenler", [])]
 
 
+_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+
+
 def istisna_yukle(yol: Path | None = None) -> list[dict]:
+    """[[istisna]] kayıtlarını doğrular: yol + 64 haneli SHA-256 zorunlu; isteğe bağlı desen/neden metin.
+    Bozuk kayıt sessizce yok sayılmaz (fail-closed): ValueError."""
     yol = yol or VARSAYILAN_ISTISNA
     if not yol.is_file():
         return []
-    return list(tomllib.loads(yol.read_text(encoding="utf-8")).get("istisna", []))
+    veri = tomllib.loads(yol.read_text(encoding="utf-8"))
+    ham = veri.get("istisna", [])
+    if not isinstance(ham, list):
+        raise ValueError("paket-istisna.toml: istisna bir tablo listesi olmali")
+    out: list[dict] = []
+    for no, kayit in enumerate(ham, 1):
+        if not isinstance(kayit, dict):
+            raise ValueError(f"paket-istisna.toml: {no}. istisna tablo degil")
+        yol_degeri = kayit.get("yol")
+        if not isinstance(yol_degeri, str) or not yol_degeri.strip():
+            raise ValueError(f"paket-istisna.toml: {no}. istisnada yol eksik")
+        sha = kayit.get("sha256")
+        if not isinstance(sha, str) or not _HEX64.fullmatch(sha.strip().lower()):
+            raise ValueError(f"paket-istisna.toml: {no}. istisnada gecerli 64 haneli sha256 yok")
+        for anahtar in ("desen", "neden"):
+            if anahtar in kayit and not isinstance(kayit[anahtar], str):
+                raise ValueError(f"paket-istisna.toml: {no}. istisnada {anahtar} metin olmali")
+        out.append({**kayit, "yol": yol_degeri.strip().replace("\\", "/"), "sha256": sha.strip().lower()})
+    return out
 
 
 def tara(yollar: list[Path], *, kimlik: Kimlik | None = None, izin: list[str] | None = None,

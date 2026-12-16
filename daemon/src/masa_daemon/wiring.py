@@ -375,6 +375,7 @@ def wire(app: FastAPI) -> None:
     _terms.on_window = _db.set_hidden_window
     hub.hidden_terminals = lambda: _terms.hidden_terminal_ids() | _db.hidden_marks("terminal")
     hub.hidden_sessions = lambda: _terms.hidden_session_ids() | _db.hidden_marks("session")
+    hub.hidden_projects = lambda: app.state.vault.hidden_project_ids()
     connect_worktrees(app.state.terminals)
     from .templates import setup_templates
     from .worktree_api import setup_worktrees
@@ -395,6 +396,9 @@ def wire(app: FastAPI) -> None:
     from .sohbet.service import setup_sohbet
 
     setup_sohbet(app)  # 0.5.0: sağlayıcıdan bağımsız sohbet arşivi
+    from .search_global import setup_search_global
+
+    setup_search_global(app)  # 0.6.0 #14: küresel arama
     from .panels import setup_panels
 
     setup_panels(app)  # F3-1: toplayıcı panelleri
@@ -404,6 +408,10 @@ def wire(app: FastAPI) -> None:
     from .ideas import setup_ideas
 
     setup_ideas(app)  # W1-C: Fikirler paneli (SQLite)
+
+    from .routines import setup_routines
+
+    setup_routines(app)  # 0.6.0 / #12: zamanlanmış rutinler (otomasyonlar)
 
     from .setup.service import setup_setup
 
@@ -428,6 +436,9 @@ def wire(app: FastAPI) -> None:
     from .araclar.mcp_servis import setup_mcp
 
     setup_mcp(app)  # 0.5.0: Masa MCP köprüsü (arac.mcp.durum/plan/apply/remove)
+    from .araclar.mcp_dis import setup as setup_mcp_external
+
+    setup_mcp_external(app)  # 0.6.0 #11: dış MCP sunucusu kayıt defteri + istemci (stdio/yerel SSE)
     # uvicorn'un kendi kapanışında (daemon.shutdown kancası çalışmadan) da açık kalan kayıtlar kapanır
     app.router.add_event_handler("shutdown", app.state.terminals.close_runs)
 

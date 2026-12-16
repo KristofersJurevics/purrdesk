@@ -1,0 +1,25 @@
+{
+  "v": 1,
+  "id": "2404",
+  "ok": true,
+  "data": {
+    "id": "yerel-dosya",
+    "tools": [
+      {
+        "name": "dosya_oku",
+        "description": "Yerel bir dosyayi okur",
+        "allowed": true,
+        "input_schema": {"type": "object"}
+      },
+      {
+        "name": "dosya_yaz",
+        "description": "Yerel bir dosyaya yazar",
+        "allowed": false,
+        "input_schema": {}
+      }
+    ],
+    "server_name": "ornek-mcp",
+    "protocol_version": "2025-06-18",
+    "truncated": false
+  }
+}

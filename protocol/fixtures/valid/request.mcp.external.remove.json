@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "2402",
+  "cmd": "mcp.external.remove",
+  "data": {
+    "id": "yerel-dosya"
+  }
+}

@@ -84,3 +84,10 @@ code_root = "C:/Users/kullanici/Documents/code"
 # file_mib = 1
 # backup_count = 4
 # slow_ms = 500
+
+# Dış MCP sunucuları (0.6.0): kayıtlar SQLite'ta tutulur; burada yalnız sınırlar var.
+# Alt süreçlere yalnız sunucu kaydındaki env_keys anahtarları geçirilir (sır/token adları reddedilir).
+# [mcp_external]
+# timeout_s = 10
+# max_servers = 16
+# max_tools = 100

@@ -1,0 +1,12 @@
+{
+  "expect": "less_than_equal",
+  "message": {
+    "v": 1,
+    "id": "96",
+    "cmd": "search.global",
+    "data": {
+      "query": "x",
+      "limit": 1000
+    }
+  }
+}

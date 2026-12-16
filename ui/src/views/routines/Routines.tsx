@@ -1,0 +1,461 @@
+// 0.6.0 / #12: Rutinler görünümü — liste, oluştur/düzenle, aç/kapa, "Şimdi Çalıştır", son çalışma geçmişi ve çıktı özeti.
+// Tüm metinler React metin düğümü olarak basılır (HTML yorumlanmaz); çıktı özeti daemon tarafında maskelenir.
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { History, Pencil, Play, Plus, Power, Trash2 } from "lucide-react";
+import { client } from "../../app/connection";
+import { setSetting } from "../../app/actions";
+import { Button, Dot, EmptyState, Icon } from "../../components/ui";
+import type { Routine, RoutineCreateParams, RoutineRun, RoutineUpdateParams } from "../../lib/protocol.gen";
+import {
+  actionLabel, formatArgs, fromDatetimeLocal, parseArgs, runStatusLabel, scheduleLabel, sortRoutines, statusTone,
+  toDatetimeLocal,
+} from "../../lib/routines";
+import type { RoutineAction, RoutineSchedule } from "../../lib/routines";
+import type { RoutinesCopy } from "../../metin/routines";
+import { routinesCopy } from "../../metin/routines";
+import { useStore } from "../../lib/store";
+
+const POLL_MS = 2500;
+
+function errMessage(e: unknown, fallback: string): string {
+  return e instanceof Error && e.message.trim() ? e.message.trim() : fallback;
+}
+
+function numOr(value: string, fallback: number): number {
+  const n = Number(value);
+  return Number.isFinite(n) && Number.isInteger(n) ? n : fallback;
+}
+
+interface FormProps {
+  initial: Routine | null;
+  profiles: readonly string[];
+  copy: RoutinesCopy;
+  onCancel(): void;
+  onDone(): void;
+}
+
+function RoutineForm({ initial, profiles, copy, onCancel, onDone }: FormProps) {
+  const [name, setName] = useState(initial?.name ?? "");
+  const [description, setDescription] = useState(initial?.description ?? "");
+  const [schedule, setSchedule] = useState<RoutineSchedule>(initial?.schedule ?? "interval");
+  const [intervalS, setIntervalS] = useState(String(initial?.interval_s ?? 3600));
+  const [cron, setCron] = useState(initial?.cron ?? "0 9 * * *");
+  const [runAt, setRunAt] = useState(toDatetimeLocal(initial?.run_at ?? initial?.next_run_at ?? null));
+  const [action, setAction] = useState<RoutineAction>(initial?.action ?? "command");
+  const [command, setCommand] = useState(initial?.command ?? "");
+  const [argsText, setArgsText] = useState(formatArgs(initial?.args ?? []));
+  const [profile, setProfile] = useState(initial?.profile ?? profiles[0] ?? "");
+  const [prompt, setPrompt] = useState(initial?.prompt ?? "");
+  const [cwd, setCwd] = useState(initial?.cwd ?? "");
+  const [timeoutS, setTimeoutS] = useState(String(initial?.timeout_s ?? 300));
+  const [maxFailures, setMaxFailures] = useState(String(initial?.max_failures ?? 3));
+  const [enabled, setEnabled] = useState(initial?.enabled ?? true);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const submit = async () => {
+    if (busy) return;
+    setErr("");
+    if (!name.trim()) { setErr(`${copy.ad} boş olamaz`); return; }
+    if (schedule === "interval" && numOr(intervalS, 0) < 1) { setErr(copy.aralikSaniye); return; }
+    if (schedule === "cron" && !cron.trim()) { setErr(copy.cronIfade); return; }
+    if (action === "command" && !command.trim()) { setErr(copy.komutAdi); return; }
+    if (action === "agent" && (!profile.trim() || !prompt.trim())) { setErr(`${copy.profil} / ${copy.istem}`); return; }
+    const base = {
+      name: name.trim(),
+      description: description.trim(),
+      schedule,
+      interval_s: schedule === "interval" ? numOr(intervalS, 3600) : null,
+      cron: schedule === "cron" ? cron.trim() : null,
+      run_at: schedule === "once" ? fromDatetimeLocal(runAt) : null,
+      action,
+      command: action === "command" ? command.trim() : null,
+      args: action === "command" ? parseArgs(argsText) : [],
+      profile: action === "agent" ? profile.trim() : null,
+      prompt: action === "agent" ? prompt.trim() : null,
+      cwd: cwd.trim() ? cwd.trim() : null,
+      timeout_s: numOr(timeoutS, 300),
+      enabled,
+      max_failures: numOr(maxFailures, 3),
+    };
+    setBusy(true);
+    try {
+      if (initial) {
+        const patch: RoutineUpdateParams = { id: initial.id, ...base };
+        await client.request("routines.update", patch);
+      } else {
+        const params: RoutineCreateParams = base;
+        await client.request("routines.create", params);
+      }
+      onDone();
+    } catch (e) {
+      setErr(errMessage(e, copy.hataKaydet));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="box routine-form" aria-label={initial ? copy.duzenle : copy.yeni}
+      onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+      <div className="routine-form-grid">
+        <label className="routine-field">
+          <span className="meta">{copy.ad}</span>
+          <input className="input" aria-label={copy.ad} placeholder={copy.adYer} maxLength={120} value={name}
+            onChange={(e) => setName(e.target.value)} autoFocus />
+        </label>
+        <label className="routine-field routine-field-wide">
+          <span className="meta">{copy.aciklama}</span>
+          <input className="input" aria-label={copy.aciklama} placeholder={copy.aciklamaYer} maxLength={500} value={description}
+            onChange={(e) => setDescription(e.target.value)} />
+        </label>
+        <label className="routine-field">
+          <span className="meta">{copy.zamanlama}</span>
+          <select className="select" aria-label={copy.zamanlama} value={schedule}
+            onChange={(e) => setSchedule(e.target.value as RoutineSchedule)}>
+            <option value="interval">{copy.aralik}</option>
+            <option value="cron">{copy.cron}</option>
+            <option value="once">{copy.tek}</option>
+          </select>
+        </label>
+        {schedule === "interval" && (
+          <label className="routine-field">
+            <span className="meta">{copy.aralikSaniye}</span>
+            <input className="input" aria-label={copy.aralikSaniye} type="number" min={1} value={intervalS}
+              onChange={(e) => setIntervalS(e.target.value)} />
+          </label>
+        )}
+        {schedule === "cron" && (
+          <label className="routine-field">
+            <span className="meta">{copy.cronIfade}</span>
+            <input className="input" aria-label={copy.cronIfade} placeholder={copy.cronIpucu} maxLength={128} value={cron}
+              onChange={(e) => setCron(e.target.value)} />
+          </label>
+        )}
+        {schedule === "once" && (
+          <label className="routine-field">
+            <span className="meta">{copy.tekZaman}</span>
+            <input className="input" aria-label={copy.tekZaman} type="datetime-local" value={runAt}
+              onChange={(e) => setRunAt(e.target.value)} />
+          </label>
+        )}
+        <label className="routine-field">
+          <span className="meta">{copy.tur}</span>
+          <select className="select" aria-label={copy.tur} value={action}
+            onChange={(e) => setAction(e.target.value as RoutineAction)}>
+            <option value="command">{copy.komut}</option>
+            <option value="agent">{copy.ajan}</option>
+          </select>
+        </label>
+        {action === "command" ? (
+          <>
+            <label className="routine-field routine-field-wide">
+              <span className="meta">{copy.komutAdi}</span>
+              <input className="input" aria-label={copy.komutAdi} placeholder={copy.komutYer} maxLength={1000} value={command}
+                onChange={(e) => setCommand(e.target.value)} />
+            </label>
+            <label className="routine-field routine-field-wide">
+              <span className="meta">{copy.argumanlar}</span>
+              <textarea className="input routine-textarea" aria-label={copy.argumanlar} placeholder={copy.argumanIpucu}
+                rows={3} value={argsText} onChange={(e) => setArgsText(e.target.value)} />
+            </label>
+          </>
+        ) : (
+          <>
+            <label className="routine-field">
+              <span className="meta">{copy.profil}</span>
+              <select className="select" aria-label={copy.profil} value={profile} onChange={(e) => setProfile(e.target.value)}>
+                {!profiles.includes(profile) && profile && <option value={profile}>{profile}</option>}
+                {profiles.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </label>
+            <label className="routine-field routine-field-wide">
+              <span className="meta">{copy.istem}</span>
+              <textarea className="input routine-textarea" aria-label={copy.istem} placeholder={copy.istemYer} rows={3}
+                value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+            </label>
+          </>
+        )}
+        <label className="routine-field routine-field-wide">
+          <span className="meta">{copy.calismaDizini}</span>
+          <input className="input" aria-label={copy.calismaDizini} placeholder={copy.calismaDiziniIpucu} maxLength={1024} value={cwd}
+            onChange={(e) => setCwd(e.target.value)} />
+        </label>
+        <label className="routine-field">
+          <span className="meta">{copy.zamanAsimi}</span>
+          <input className="input" aria-label={copy.zamanAsimi} type="number" min={1} max={86400} value={timeoutS}
+            onChange={(e) => setTimeoutS(e.target.value)} />
+        </label>
+        <label className="routine-field">
+          <span className="meta">{copy.enFazlaHata}</span>
+          <input className="input" aria-label={copy.enFazlaHata} type="number" min={1} max={20} value={maxFailures}
+            onChange={(e) => setMaxFailures(e.target.value)} />
+        </label>
+        <label className="routine-check">
+          <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+          <span>{enabled ? copy.etkin : copy.pasif}</span>
+        </label>
+      </div>
+      {err && <span className="meta error-text" role="alert">{err}</span>}
+      <div className="row routine-form-actions">
+        <span className="note-spacer" />
+        <Button variant="ghost" onClick={onCancel} disabled={busy}>{copy.vazgec}</Button>
+        <Button variant="primary" type="submit" disabled={busy}>{copy.kaydet}</Button>
+      </div>
+    </form>
+  );
+}
+
+export function RunHistory({ runs, copy }: { runs: readonly RoutineRun[]; copy: RoutinesCopy }) {
+  if (runs.length === 0) return <p className="meta faint routine-no-runs">{copy.gecmisYok}</p>;
+  return (
+    <ul className="routine-runs" aria-label={copy.gecmis}>
+      {runs.map((run) => {
+        const tone = run.status === "ok" ? "green" : run.status === "running" ? "accent" : run.status === "error" || run.status === "timeout" ? "red" : "gray";
+        return (
+          <li key={run.id} className="routine-run" data-status={run.status}>
+            <div className="routine-run-head">
+              <Dot tone={tone} />
+              <b>{runStatusLabel(run.status, copy)}</b>
+              <span className="meta faint">{new Date(run.started_at).toLocaleString(copy.dil === "en" ? "en-GB" : "tr-TR")}</span>
+              <span className="meta faint">· {copy.tetikleme[run.trigger]}</span>
+              {typeof run.duration_ms === "number" && <span className="meta faint">· {copy.sureMs(run.duration_ms)}</span>}
+              {typeof run.exit_code === "number" && run.exit_code !== 0 && <span className="meta faint">· {copy.cikisKodu(run.exit_code)}</span>}
+            </div>
+            {run.error && <p className="meta error-text routine-run-error">{copy.hata}: {run.error}</p>}
+            {run.output_summary && (
+              <div className="routine-output-wrap">
+                <span className="meta faint">{copy.cikti}</span>
+                <pre className="routine-output">{run.output_summary}</pre>
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function Routines() {
+  const copy = useMemo(() => routinesCopy(), []);
+  const profileDefs = useStore((s) => s.profiles);
+  const profiles = useMemo(() => profileDefs.map((p) => p.name), [profileDefs]);
+  const [routines, setRoutines] = useState<Routine[]>([]);
+  const [killSwitch, setKillSwitch] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState("");
+  const [editing, setEditing] = useState<Routine | "new" | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [runs, setRuns] = useState<Record<string, RoutineRun[]>>({});
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const res = await client.request("routines.list", {});
+      setRoutines(sortRoutines(res.routines ?? []));
+      setKillSwitch(Boolean(res.kill_switch));
+      setLoaded(true);
+      setError("");
+    } catch (e) {
+      setLoaded(true);
+      setError(errMessage(e, copy.hataYukle));
+    }
+  }, [copy]);
+
+  const loadRuns = useCallback(async (id: string) => {
+    try {
+      const res = await client.request("routines.runs", { id, limit: 20 });
+      setRuns((prev) => ({ ...prev, [id]: res.runs ?? [] }));
+    } catch {
+      // geçmiş okunamazsa liste kalır; hata satırı ana yüklemede görünür
+    }
+  }, []);
+
+  useEffect(() => {
+    const kick = setTimeout(() => void load(), 0);
+    const t = setInterval(() => {
+      if (typeof document === "undefined" || document.visibilityState !== "hidden") {
+        void load();
+        if (expanded) void loadRuns(expanded);
+      }
+    }, POLL_MS);
+    return () => { clearTimeout(kick); clearInterval(t); };
+  }, [load, loadRuns, expanded]);
+
+  useEffect(() => {
+    if (!expanded) return undefined;
+    const kick = setTimeout(() => void loadRuns(expanded), 0);
+    return () => clearTimeout(kick);
+  }, [expanded, loadRuns]);
+
+  const toggleEnabled = async (r: Routine) => {
+    setBusyId(r.id);
+    setNotice("");
+    try {
+      await client.request("routines.update", { id: r.id, enabled: !r.enabled });
+      await load();
+    } catch (e) {
+      setNotice(errMessage(e, copy.hataKaydet));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const runNow = async (r: Routine) => {
+    setBusyId(r.id);
+    setNotice("");
+    try {
+      await client.request("routines.run_now", { id: r.id });
+      setExpanded(r.id);
+      await Promise.all([load(), loadRuns(r.id)]);
+    } catch (e) {
+      setNotice(errMessage(e, copy.hataCalistir));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const remove = async (r: Routine) => {
+    setBusyId(r.id);
+    setNotice("");
+    try {
+      await client.request("routines.delete", { id: r.id });
+      setConfirmId(null);
+      if (editing !== "new" && editing?.id === r.id) setEditing(null);
+      if (expanded === r.id) setExpanded(null);
+      await load();
+    } catch (e) {
+      setNotice(errMessage(e, copy.hataSil));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const toggleKillSwitch = async () => {
+    setBusyId("__kill__");
+    setNotice("");
+    try {
+      await setSetting("routines_kill_switch", !killSwitch);
+      await load();
+    } catch (e) {
+      setNotice(errMessage(e, copy.hataKaydet));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const editingRoutine = editing === "new" ? null : editing;
+
+  return (
+    <div className="view-pad routine-page">
+      <div className="page-head">
+        <div>
+          <h1 className="page-title">{copy.baslik}</h1>
+          <p className="meta">{copy.altBaslik}</p>
+        </div>
+        <div className="row">
+          <Button variant="primary" onClick={() => { setEditing("new"); setNotice(""); }}>
+            <Icon as={Plus} size={15} />{copy.yeni}
+          </Button>
+        </div>
+      </div>
+
+      <section className="box routine-kill" data-on={killSwitch || undefined} aria-label={copy.killSwitch}>
+        <div className="row routine-kill-row">
+          <Dot tone={killSwitch ? "red" : "gray"} shape="square" />
+          <div className="stack routine-kill-text">
+            <b>{killSwitch ? copy.killSwitchAcik : copy.killSwitchKapali}</b>
+            <span className="meta">{copy.killSwitchAciklama}</span>
+          </div>
+          <Button variant="ghost" data-variant={killSwitch ? undefined : "danger"} disabled={busyId === "__kill__"} onClick={() => void toggleKillSwitch()}>
+            <Icon as={Power} size={14} />{killSwitch ? copy.killSwitchKapat : copy.killSwitchDurdur}
+          </Button>
+        </div>
+      </section>
+
+      {error && <p className="meta error-text" role="alert">{error}</p>}
+      {notice && <p className="meta error-text" role="alert">{notice}</p>}
+
+      {editing !== null && (
+        <RoutineForm key={editing === "new" ? "new" : editing.id} initial={editingRoutine} profiles={profiles} copy={copy}
+          onCancel={() => setEditing(null)}
+          onDone={() => { setEditing(null); void load(); }} />
+      )}
+
+      {!loaded && routines.length === 0 ? (
+        <p className="meta faint" role="status">{copy.yukleniyor}</p>
+      ) : routines.length === 0 ? (
+        <EmptyState title={copy.bosBaslik} hint={copy.bosIpucu} />
+      ) : (
+        <ul className="routine-list" aria-label={copy.baslik}>
+          {routines.map((r) => {
+            const open = expanded === r.id;
+            const busy = busyId === r.id;
+            const history = runs[r.id] ?? [];
+            return (
+              <li key={r.id} className="box routine-item" data-running={r.running || undefined} data-enabled={r.enabled}>
+                <div className="routine-head">
+                  <Dot tone={statusTone(r)} shape={r.running || r.last_status === "running" ? "circle" : undefined}
+                    label={runStatusLabel(r.last_status, copy)} />
+                  <div className="routine-title-wrap">
+                    <b className="routine-name">{r.name}</b>
+                    {r.description && <span className="meta routine-desc">{r.description}</span>}
+                  </div>
+                  <div className="row routine-actions">
+                    <span className="account-badge" title={copy.zamanlama}>{scheduleLabel(r, copy)}</span>
+                    <span className="account-badge" title={copy.tur}>{actionLabel(r, copy)}</span>
+                    <Button variant="ghost" disabled={busy} onClick={() => void toggleEnabled(r)}
+                      aria-label={`${r.enabled ? copy.kapa : copy.ac}: ${r.name}`} title={r.enabled ? copy.kapa : copy.ac}>
+                      <Icon as={Power} size={14} />{r.enabled ? copy.etkin : copy.pasif}
+                    </Button>
+                    <Button variant="primary" disabled={busy || r.running || killSwitch} onClick={() => void runNow(r)}
+                      aria-label={`${copy.simdiCalistir}: ${r.name}`} title={r.running ? copy.calisiyor : copy.simdiCalistir}>
+                      <Icon as={Play} size={14} />{r.running ? copy.calisiyor : copy.simdiCalistir}
+                    </Button>
+                    <Button variant="ghost" disabled={busy} onClick={() => { setEditing(r); setNotice(""); }}
+                      aria-label={`${copy.duzenle}: ${r.name}`} title={copy.duzenle}>
+                      <Icon as={Pencil} size={14} />
+                    </Button>
+                    <Button variant="ghost" disabled={busy} onClick={() => setExpanded(open ? null : r.id)}
+                      aria-expanded={open} aria-label={`${copy.gecmis}: ${r.name}`} title={copy.gecmis}>
+                      <Icon as={History} size={14} />
+                    </Button>
+                    {confirmId === r.id ? (
+                      <>
+                        <Button data-variant="danger" disabled={busy} onClick={() => void remove(r)}>{copy.sil}</Button>
+                        <Button variant="ghost" disabled={busy} onClick={() => setConfirmId(null)}>{copy.vazgec}</Button>
+                      </>
+                    ) : (
+                      <Button variant="ghost" disabled={busy} onClick={() => setConfirmId(r.id)}
+                        aria-label={`${copy.sil}: ${r.name}`} title={copy.silOnay}>
+                        <Icon as={Trash2} size={14} />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                <div className="meta routine-meta">
+                  <span>{copy.sonraki}: {r.enabled && r.next_run_at ? new Date(r.next_run_at).toLocaleString(copy.dil === "en" ? "en-GB" : "tr-TR") : copy.planliDegil}</span>
+                  <span>· {copy.sonCalisma}: {r.last_run_at ? `${new Date(r.last_run_at).toLocaleString(copy.dil === "en" ? "en-GB" : "tr-TR")} (${runStatusLabel(r.last_status, copy)})` : copy.hicCalismadi}</span>
+                  {(r.failure_count ?? 0) > 0 && <span className="error-text">· {copy.hata}: {r.failure_count}</span>}
+                </div>
+                {r.last_error && <p className="meta error-text routine-last-error">{copy.hata}: {r.last_error}</p>}
+                {open && (
+                  <div className="routine-history">
+                    <div className="row">
+                      <b className="section-label">{copy.gecmis}</b>
+                      <span className="note-spacer" />
+                      <Button variant="ghost" onClick={() => setExpanded(null)}>{copy.gecmisKapat}</Button>
+                    </div>
+                    <RunHistory runs={history} copy={copy} />
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

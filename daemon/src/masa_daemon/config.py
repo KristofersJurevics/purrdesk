@@ -545,6 +545,23 @@ def _check_obscura_command(name: str, cmd: list[str]) -> None:
 
 
 @dataclass(frozen=True)
+class McpExternalConfig:
+    """`[mcp_external]`: dış MCP sunucu istemcisi sınırları. Bozuk değer güvenli varsayılana düşer."""
+    timeout_s: float = 10.0
+    max_servers: int = 16
+    max_tools: int = 100
+
+
+def _mcp_external(raw: Any) -> McpExternalConfig:
+    raw = raw if isinstance(raw, dict) else {}
+    return McpExternalConfig(
+        timeout_s=_num(raw, "timeout_s", 10.0, 0.2, 60.0),
+        max_servers=int(_num(raw, "max_servers", 16, 1, 64)),
+        max_tools=int(_num(raw, "max_tools", 100, 1, 500)),
+    )
+
+
+@dataclass(frozen=True)
 class AraclarConfig:
     """`[araclar]`: dış yardımcı araçlar (fastsh, Obscura, pmd). Hepsi isteğe bağlı; bozuk değer yok sayılır."""
     klasor: str = ""  # araçların arandığı ek klasör (PATH'ten önce)
@@ -625,6 +642,7 @@ class Config:
     araclar: AraclarConfig = AraclarConfig()  # [araclar]: fastsh, Obscura, pmd
     vault_board: str = DEFAULT_BOARD_REL  # [paths] vault_board: global pano notu (yoksa sessizce atlanır)
     idea_sources: tuple[str, ...] = DEFAULT_IDEA_SOURCES  # [ideas] sources: açık izin listeli vault fikir yolları
+    mcp_external: McpExternalConfig = McpExternalConfig()  # [mcp_external]: dış MCP sunucu istemcisi
 
     @property
     def chef_cwd(self) -> Path:
@@ -759,6 +777,7 @@ def load_config(root: Path | None = None, port: int | None = None) -> Config:
         idea_sources=_idea_sources(raw.get("ideas")),
         components=components,
         araclar=araclar,
+        mcp_external=_mcp_external(raw.get("mcp_external")),
         chef_dir=(resolve("chef_dir", "") if paths.get("chef_dir")
                   else (root / paths.get("code_root", "..") / "yonetim").resolve()),
     )

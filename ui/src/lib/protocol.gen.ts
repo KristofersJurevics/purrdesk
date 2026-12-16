@@ -1115,6 +1115,7 @@ export interface HistorySessionSummary {
   last_ctx_tokens?: number | null;
   started?: number | null;
   ended?: number | null;
+  summary?: SessionSummary | null;
 }
 
 export interface HistorySessionsParams {
@@ -1746,6 +1747,106 @@ export interface McpDurum {
   hedefler: McpHedef[];
 }
 
+export interface McpExternalAddParams {
+  name: string;
+  transport?: "stdio" | "sse";
+  command?: string;
+  args?: string[];
+  url?: string;
+  enabled?: boolean;
+  allowed_tools?: string[];
+  env_keys?: string[];
+}
+
+export interface McpExternalAddRequest {
+  v: 1;
+  id: string;
+  cmd: "mcp.external.add";
+  data: McpExternalAddParams;
+}
+
+export interface McpExternalList {
+  servers: McpExternalServer[];
+}
+
+export interface McpExternalListRequest {
+  v: 1;
+  id: string;
+  cmd: "mcp.external.list";
+  data: Empty;
+}
+
+export interface McpExternalRemoveParams {
+  id: string;
+}
+
+export interface McpExternalRemoveRequest {
+  v: 1;
+  id: string;
+  cmd: "mcp.external.remove";
+  data: McpExternalRemoveParams;
+}
+
+export interface McpExternalServer {
+  id: string;
+  name: string;
+  transport: "stdio" | "sse";
+  command?: string;
+  args?: string[];
+  url?: string;
+  enabled?: boolean;
+  allowed_tools?: string[];
+  env_keys?: string[];
+}
+
+export interface McpExternalTestParams {
+  id: string;
+}
+
+export interface McpExternalTestRequest {
+  v: 1;
+  id: string;
+  cmd: "mcp.external.test";
+  data: McpExternalTestParams;
+}
+
+export interface McpExternalTestResult {
+  id: string;
+  ok: boolean;
+  status: "ok" | "error" | "timeout" | "disabled";
+  message?: string;
+  duration_ms?: number;
+  server_name?: string;
+  protocol_version?: string;
+  tool_count?: number;
+}
+
+export interface McpExternalTool {
+  name: string;
+  description?: string;
+  allowed?: boolean;
+  input_schema?: Record<string, JsonValue>;
+}
+
+export interface McpExternalToolsParams {
+  id: string;
+}
+
+export interface McpExternalToolsRequest {
+  v: 1;
+  id: string;
+  cmd: "mcp.external.tools";
+  data: McpExternalToolsParams;
+}
+
+export interface McpExternalToolsResult {
+  id: string;
+  tools: McpExternalTool[];
+  server_name?: string;
+  protocol_version?: string;
+  truncated?: boolean;
+}
+
 export interface McpHedef {
   id: string;
   agent: "claude" | "agy" | "codex" | "opencode";
@@ -2175,6 +2276,224 @@ export interface RestoreRunRequest {
 
 export interface ResyncFrame {
   type: "resync";
+}
+
+export interface Routine {
+  id: string;
+  name: string;
+  description?: string;
+  schedule: "interval" | "cron" | "once";
+  interval_s?: number | null;
+  cron?: string | null;
+  run_at?: number | null;
+  action?: "command" | "agent";
+  command?: string | null;
+  args?: string[];
+  profile?: string | null;
+  prompt?: string | null;
+  cwd?: string | null;
+  timeout_s?: number;
+  enabled?: boolean;
+  failure_count?: number;
+  max_failures?: number;
+  next_run_at?: number | null;
+  last_run_at?: number | null;
+  last_status?: "running" | "ok" | "error" | "timeout" | "cancelled" | "overlap" | null;
+  last_error?: string | null;
+  running?: boolean;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface RoutineCreateParams {
+  name: string;
+  description?: string;
+  schedule: "interval" | "cron" | "once";
+  interval_s?: number | null;
+  cron?: string | null;
+  run_at?: number | null;
+  action?: "command" | "agent";
+  command?: string | null;
+  args?: string[];
+  profile?: string | null;
+  prompt?: string | null;
+  cwd?: string | null;
+  timeout_s?: number;
+  enabled?: boolean;
+  max_failures?: number;
+}
+
+export interface RoutineDeleteResult {
+  id: string;
+  deleted: boolean;
+}
+
+export interface RoutineIdParams {
+  id: string;
+}
+
+export interface RoutineList {
+  routines: Routine[];
+  kill_switch?: boolean;
+}
+
+export interface RoutineRun {
+  id: string;
+  routine_id: string;
+  trigger: "schedule" | "manual";
+  status: "running" | "ok" | "error" | "timeout" | "cancelled" | "overlap";
+  started_at: number;
+  finished_at?: number | null;
+  exit_code?: number | null;
+  duration_ms?: number | null;
+  output_summary?: string;
+  error?: string | null;
+}
+
+export interface RoutineRunsParams {
+  id: string;
+  limit?: number;
+}
+
+export interface RoutineRunsResult {
+  runs: RoutineRun[];
+}
+
+export interface RoutineUpdateParams {
+  id: string;
+  name?: string | null;
+  description?: string | null;
+  schedule?: "interval" | "cron" | "once" | null;
+  interval_s?: number | null;
+  cron?: string | null;
+  run_at?: number | null;
+  action?: "command" | "agent" | null;
+  command?: string | null;
+  args?: string[] | null;
+  profile?: string | null;
+  prompt?: string | null;
+  cwd?: string | null;
+  timeout_s?: number | null;
+  enabled?: boolean | null;
+  max_failures?: number | null;
+}
+
+export interface RoutinesCreateRequest {
+  v: 1;
+  id: string;
+  cmd: "routines.create";
+  data: RoutineCreateParams;
+}
+
+export interface RoutinesDeleteRequest {
+  v: 1;
+  id: string;
+  cmd: "routines.delete";
+  data: RoutineIdParams;
+}
+
+export interface RoutinesListRequest {
+  v: 1;
+  id: string;
+  cmd: "routines.list";
+  data: Empty;
+}
+
+export interface RoutinesRunNowRequest {
+  v: 1;
+  id: string;
+  cmd: "routines.run_now";
+  data: RoutineIdParams;
+}
+
+export interface RoutinesRunsRequest {
+  v: 1;
+  id: string;
+  cmd: "routines.runs";
+  data: RoutineRunsParams;
+}
+
+export interface RoutinesUpdateRequest {
+  v: 1;
+  id: string;
+  cmd: "routines.update";
+  data: RoutineUpdateParams;
+}
+
+export interface SearchGlobalParams {
+  query: string;
+  kind?: "turn" | "session" | "template" | "file" | "project" | null;
+  provider?: string | null;
+  since?: number | null;
+  until?: number | null;
+  offset?: number;
+  limit?: number;
+}
+
+export interface SearchGlobalRequest {
+  v: 1;
+  id: string;
+  cmd: "search.global";
+  data: SearchGlobalParams;
+}
+
+export interface SearchGlobalResponse {
+  results: SearchGlobalResult[];
+  more: boolean;
+  indexing: boolean;
+  counts: Record<string, number>;
+}
+
+export interface SearchGlobalResult {
+  kind: "turn" | "session" | "template" | "file" | "project";
+  id: string;
+  title: string;
+  subtitle?: string | null;
+  snippet: HistorySnip[];
+  provider?: string | null;
+  project?: string | null;
+  account?: string | null;
+  ts?: number | null;
+  session_id?: string | null;
+  seq?: number | null;
+  origin?: "history" | "archive" | null;
+}
+
+export interface SessionSummarizeParams {
+  id: string;
+}
+
+export interface SessionSummarizeRequest {
+  v: 1;
+  id: string;
+  cmd: "session.summarize";
+  data: SessionSummarizeParams;
+}
+
+export interface SessionSummary {
+  session_id: string;
+  goal: string;
+  done: string[];
+  files: string[];
+  open_decision: string;
+  next_step: string;
+  turn_count: number;
+  generated_at: number;
+}
+
+export interface SessionSummaryGetParams {
+  id: string;
+}
+
+export interface SessionSummaryGetRequest {
+  v: 1;
+  id: string;
+  cmd: "session.summary.get";
+  data: SessionSummaryGetParams;
+}
+
+export interface SessionSummaryResult {
+  summary: SessionSummary;
 }
 
 export interface SettingsGetRequest {
@@ -3320,6 +3639,9 @@ export type ControlRequest =
   | HistorySessionsRequest
   | HistorySessionRequest
   | HistoryContinueRequest
+  | SearchGlobalRequest
+  | SessionSummarizeRequest
+  | SessionSummaryGetRequest
   | SohbetDurumRequest
   | SohbetListRequest
   | SohbetAraRequest
@@ -3403,6 +3725,11 @@ export type ControlRequest =
   | KasaImportDeleteSourceRequest
   | KasaFillCandidatesRequest
   | KasaFillRequestRequest
+  | McpExternalListRequest
+  | McpExternalAddRequest
+  | McpExternalRemoveRequest
+  | McpExternalTestRequest
+  | McpExternalToolsRequest
   | AracListRequest
   | AracFastshPlanRequest
   | AracFastshApplyRequest
@@ -3417,7 +3744,13 @@ export type ControlRequest =
   | DiagStatsRequest
   | DiagReportRequest
   | DiagExportRequest
-  | DiagClearRequest;
+  | DiagClearRequest
+  | RoutinesListRequest
+  | RoutinesCreateRequest
+  | RoutinesUpdateRequest
+  | RoutinesDeleteRequest
+  | RoutinesRunNowRequest
+  | RoutinesRunsRequest;
 
 export type ControlResponse =
   | OkResponse
@@ -3499,6 +3832,9 @@ export interface Commands {
   "history.sessions": { params: HistorySessionsParams; result: HistorySessionList };
   "history.session": { params: HistorySessionParams; result: HistorySessionDetail };
   "history.continue": { params: HistoryContinueParams; result: Terminal };
+  "search.global": { params: SearchGlobalParams; result: SearchGlobalResponse };
+  "session.summarize": { params: SessionSummarizeParams; result: SessionSummaryResult };
+  "session.summary.get": { params: SessionSummaryGetParams; result: SessionSummaryResult };
   "sohbet.durum": { params: Empty; result: SohbetDurum };
   "sohbet.list": { params: SohbetListParams; result: SohbetList };
   "sohbet.ara": { params: SohbetAraParams; result: SohbetAraResult };
@@ -3582,6 +3918,11 @@ export interface Commands {
   "kasa.import.delete_source": { params: KasaPathParams; result: Empty };
   "kasa.fill.candidates": { params: KasaFillCandidatesParams; result: KasaFillCandidatesResult };
   "kasa.fill.request": { params: KasaFillRequestParams; result: KasaFillRequestResult };
+  "mcp.external.list": { params: Empty; result: McpExternalList };
+  "mcp.external.add": { params: McpExternalAddParams; result: McpExternalList };
+  "mcp.external.remove": { params: McpExternalRemoveParams; result: McpExternalList };
+  "mcp.external.test": { params: McpExternalTestParams; result: McpExternalTestResult };
+  "mcp.external.tools": { params: McpExternalToolsParams; result: McpExternalToolsResult };
   "arac.list": { params: Empty; result: ExternalToolList };
   "arac.fastsh.plan": { params: FastshPlanParams; result: FastshPlan };
   "arac.fastsh.apply": { params: FastshApplyParams; result: FastshApplyResult };
@@ -3597,6 +3938,12 @@ export interface Commands {
   "diag.report": { params: DiagReportParams; result: DiagReportResult };
   "diag.export": { params: DiagExportParams; result: DiagExportResult };
   "diag.clear": { params: DiagClearParams; result: DiagClearResult };
+  "routines.list": { params: Empty; result: RoutineList };
+  "routines.create": { params: RoutineCreateParams; result: Routine };
+  "routines.update": { params: RoutineUpdateParams; result: Routine };
+  "routines.delete": { params: RoutineIdParams; result: RoutineDeleteResult };
+  "routines.run_now": { params: RoutineIdParams; result: RoutineRun };
+  "routines.runs": { params: RoutineRunsParams; result: RoutineRunsResult };
 }
 
 export interface Events {

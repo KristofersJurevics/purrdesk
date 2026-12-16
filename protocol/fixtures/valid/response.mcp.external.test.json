@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "id": "2403",
+  "ok": true,
+  "data": {
+    "id": "yerel-dosya",
+    "ok": true,
+    "status": "ok",
+    "message": "",
+    "duration_ms": 42,
+    "server_name": "ornek-mcp",
+    "protocol_version": "2025-06-18",
+    "tool_count": 2
+  }
+}

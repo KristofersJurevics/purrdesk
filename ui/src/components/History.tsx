@@ -5,9 +5,10 @@ import { useEffect, useState } from "react";
 import { continueHistory } from "../app/actions";
 import { client } from "../app/connection";
 import { accountName, sessionTitle, shortWhen } from "../lib/history";
-import type { HistorySessionDetail, HistorySessionSummary, HistorySessionsParams, HistorySnip } from "../lib/protocol.gen";
+import type { HistorySessionDetail, HistorySessionSummary, HistorySessionsParams, HistorySnip, SessionSummary } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
 import { type GecmisLang, type HistoryProviderFilter, gecmisCopy, providerFilterOptions, providerLabel } from "../metin/gecmis";
+import { SessionSummaryCard } from "./SessionSummaryCard";
 import { Dialog, EmptyState } from "./ui";
 
 export function Snippet({ parts }: { parts: HistorySnip[] }) {
@@ -58,26 +59,40 @@ function metaLine(s: HistorySessionSummary, accounts: readonly { id: string; lab
 
 export function HistoryDialog() {
   const sid = useStore((s) => s.historySession);
-  const close = () => useStore.getState().set({ historySession: null });
+  const seq = useStore((s) => s.historySeq);
+  const close = () => useStore.getState().set({ historySession: null, historySeq: null });
   return (
     <Dialog open={sid !== null} onClose={close} title="Oturum geçmişi" className="hist-dialog">
-      {sid && <HistoryDetail key={sid} sid={sid} />}
+      {sid && <HistoryDetail key={sid} sid={sid} targetSeq={seq} />}
     </Dialog>
   );
 }
 
-function HistoryDetail({ sid }: { sid: string }) {
+function HistoryDetail({ sid, targetSeq }: { sid: string; targetSeq: number | null }) {
   const accounts = useStore((s) => s.accounts);
   const [detail, setDetail] = useState<HistorySessionDetail | null>(null);
+  const [summary, setSummary] = useState<SessionSummary | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let cancelled = false;
     client.request("history.session", { id: sid })
-      .then((d) => { if (!cancelled) setDetail(d); })
+      .then((d) => {
+        if (cancelled) return;
+        setDetail(d);
+        if (d.session?.summary) setSummary(d.session.summary);
+      })
       .catch((e: Error) => { if (!cancelled) setError(e.message || "Oturum okunamadı"); });
+    client.request("session.summary.get", { id: sid })
+      .then((r) => { if (!cancelled && r && r.summary) setSummary(r.summary); })
+      .catch(() => undefined); // özet ikincil alan: oturum görünümünü engellemez
     return () => { cancelled = true; };
   }, [sid]);
+  useEffect(() => {
+    if (targetSeq == null || !detail) return;
+    const el = document.getElementById(`hist-turn-${targetSeq}`);
+    if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "center" });
+  }, [detail, targetSeq]);
   const onContinue = async () => {
     setBusy(true);
     setError("");
@@ -111,9 +126,10 @@ function HistoryDetail({ sid }: { sid: string }) {
         </button>
       </div>
       {error && <p className="meta error-text" role="alert">{error}</p>}
+      <SessionSummaryCard sid={sid} summary={summary} onChanged={setSummary} />
       <ol className="hist-turns">
         {detail.turns.map((t) => (
-          <li key={t.seq} className="hist-turn">
+          <li key={t.seq} id={`hist-turn-${t.seq}`} className="hist-turn" data-active={targetSeq === t.seq ? "true" : undefined}>
             <p className="hist-prompt">{t.prompt || <span className="faint">(istemsiz başlangıç)</span>}</p>
             {t.tools.length > 0 && <p className="meta faint mono">{t.tools.join(" · ")}</p>}
             {t.files.length > 0 && (
@@ -183,14 +199,20 @@ export function HistoryList({ projectId }: { projectId: string }) {
       )}
       <ul className="hist-sessions">
         {items.map((s) => (
-          <li key={s.id}>
-            <button type="button" className="hist-session" onClick={() => useStore.getState().set({ historySession: s.id })}>
+          <li key={s.id} className="hist-item">
+            <button type="button" className="hist-session" onClick={() => useStore.getState().set({ historySession: s.id, historySeq: null })}>
               <span className="hist-session-main">
                 <ProviderBadge provider={s.provider} />
                 <span className="hist-session-title">{sessionTitle(s)}</span>
               </span>
               <span className="meta faint hist-session-meta">{metaLine(s, accounts)}</span>
             </button>
+            <SessionSummaryCard
+              sid={s.id}
+              summary={s.summary}
+              compact
+              onChanged={(next) => setItems((prev) => prev.map((x) => (x.id === s.id ? { ...x, summary: next } : x)))}
+            />
           </li>
         ))}
       </ul>

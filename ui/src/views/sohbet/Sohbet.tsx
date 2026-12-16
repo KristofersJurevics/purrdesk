@@ -207,6 +207,7 @@ export function Sohbet() {
   const requestSeq = useRef(0);
   const detailSeq = useRef(0);
   const prevIndexing = useRef(false);
+  const sohbetTarget = useStore((s) => s.sohbetTarget);
 
   const loadDurum = useCallback(async () => {
     try {
@@ -296,13 +297,13 @@ export function Sohbet() {
     }
   };
 
-  const openSession = useCallback(async (id: string, fromIdx = 0) => {
+  const openSession = useCallback(async (id: string, fromIdx = 0, forceHighlight = false) => {
     const start = messagePageStart(fromIdx);
     const seq = ++detailSeq.current;
     msgLoadingRef.current = false; setMsgLoading(false);
     setSelected(id); setDetail(null); setDetailError(""); setDetailLoading(true);
     setMsgNext(start); setMsgPrevEnd(start); setMsgGap(null);
-    setHighlightIdx(fromIdx > 0 ? fromIdx : null);
+    setHighlightIdx(forceHighlight || fromIdx > 0 ? fromIdx : null);
     setDeleteTarget(null); setNotice(""); setDeleteError(""); setExportError("");
     try {
       const d = await client.request("sohbet.get", { id, offset: start, limit: MSG_PAGE });
@@ -317,6 +318,17 @@ export function Sohbet() {
       if (seq === detailSeq.current) setDetailLoading(false);
     }
   }, [copy]);
+
+  // 0.6.0 #14: küresel aramadan gelen sohbet arşivi sonucu ilgili mesaja atlar.
+  useEffect(() => {
+    if (!sohbetTarget) return;
+    const target = sohbetTarget;
+    const t = setTimeout(() => {
+      useStore.getState().set({ sohbetTarget: null });
+      void openSession(target.sessionId, target.idx, true);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [sohbetTarget, openSession]);
 
   useEffect(() => {
     if (highlightIdx == null || !detail) return;

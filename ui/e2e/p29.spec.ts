@@ -35,11 +35,12 @@ async function mockDaemon(page: Page) {
             profiles: [{ name: "pwsh", label: "PowerShell" }, { name: "claude", label: "Claude Code" }],
           });
           break;
-        case "history.search":
+        case "search.global":
           reply({
-            hits: [{ session_id: SID, seq: 0, ts: now - 3600_000, title: SESSION.title, project: "masa", account: "h2",
-              provider: "claude", snippet: [{ text: "<b>", hit: false }, { text: "Islak", hit: true }, { text: " zemin testini yaz", hit: false }] }],
-            more: false, indexing: false,
+            results: [{ kind: "turn", id: `turn:${SID}:0`, title: SESSION.title, subtitle: "hesap2",
+              snippet: [{ text: "<b>", hit: false }, { text: "Islak", hit: true }, { text: " zemin testini yaz", hit: false }],
+              provider: "claude", project: "masa", account: "h2", ts: now - 3600_000, session_id: SID, seq: 0, origin: "history" }],
+            more: false, indexing: false, counts: { turn: 1, session: 0, template: 0, file: 0, project: 0 },
           });
           break;
         case "history.sessions":
@@ -74,10 +75,10 @@ test("P29: palette Geçmiş bölümü, tur penceresi ve Devam et", async ({ page
   await input.fill("ISLAK");
   const hit = page.getByRole("option", { name: /Islak zemin testini yaz/ });
   await expect(hit).toBeVisible();
-  await expect(page.locator(".palette-section")).toHaveText("Geçmiş");
+  await expect(page.locator(".palette-section").first()).toHaveText(/^(Sonuçlar|Results)$/);
   await expect(hit.locator("mark")).toHaveText("Islak");
   await expect(hit).toContainText("<b>"); // HTML yorumlanmaz, düz metin
-  expect(calls.find((c) => c.cmd === "history.search")?.data).toEqual({ query: "ISLAK", limit: 8 });
+  expect(calls.find((c) => c.cmd === "search.global")?.data).toEqual({ query: "ISLAK", limit: 30 });
   await shot(page, "p29-1-palet-gecmis");
   await hit.click();
   const dlg = page.getByRole("dialog", { name: "Oturum geçmişi" });
@@ -98,7 +99,7 @@ test("P29: tek karakterde geçmiş araması yapılmaz", async ({ page }) => {
   await page.keyboard.press("Control+KeyK");
   await page.getByRole("combobox", { name: "Komut ara" }).fill("a");
   await page.waitForTimeout(400);
-  expect(calls.some((c) => c.cmd === "history.search")).toBe(false);
+  expect(calls.some((c) => c.cmd === "search.global")).toBe(false);
 });
 
 test("P29: proje sayfasında Geçmiş sekmesi", async ({ page }) => {

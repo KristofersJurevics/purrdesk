@@ -572,6 +572,14 @@ describe("saha(e): WebView2 sekme açılamama yönlendirmesi", () => {
     expect(expired.tur).toBe("sertifika-suresi");
     expect(expired.neden).toContain("süresi dolmuş");
     expect(tarayiciSayfaHatasi("sayfa yüklenemedi (5)")!.sertifika).toBe(true);
+    const clientCert = tarayiciSayfaHatasi("sayfa yüklenemedi (3)")!;
+    expect(clientCert.tur).toBe("istemci-sertifikasi");
+    expect(clientCert.sertifika).toBe(true);
+    expect(clientCert.neden).toContain("istemci sertifikası");
+    const revoked = tarayiciSayfaHatasi("sayfa yüklenemedi (4)", "en")!;
+    expect(revoked.tur).toBe("sertifika-iptal");
+    expect(revoked.sertifika).toBe(true);
+    expect(revoked.neden).toContain("revoked");
     const dns = tarayiciSayfaHatasi("sayfa yüklenemedi (13)")!;
     expect(dns.tur).toBe("alan-adi-yok");
     expect(dns.sertifika).toBe(false);

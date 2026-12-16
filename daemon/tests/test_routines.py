@@ -1,0 +1,504 @@
+"""0.6.0 / #12: zamanlanmış rutinler — migration, cron, güvenlik, zamanlayıcı, kilit, zaman aşımı, kill-switch, API."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import time
+from datetime import datetime, timedelta, tzinfo
+from pathlib import Path
+
+import pytest
+from starlette.testclient import TestClient
+
+from masa_daemon import config, protocol as p
+from masa_daemon.app import create_app
+from masa_daemon.db import Database
+from masa_daemon.routines import RoutineService, fold_component, is_closed_path, mask_output, validate_command, validate_cwd
+from masa_daemon.routines.cron import CronError, next_cron_time, parse_cron
+from masa_daemon.routines.service import _clean_cron
+from masa_daemon.ws_control import ControlError
+
+ROOT = Path(__file__).resolve().parents[2]
+TOKEN = "rutin-test"
+HOST = "127.0.0.1:8770"
+
+
+def make_db(tmp_path: Path) -> Database:
+    return Database(tmp_path / "masa.db", ROOT / "migrations", tmp_path / "backups")
+
+
+def make_cfg(tmp_path: Path, **extra):
+    (tmp_path / "masa.toml").write_text(
+        '[paths]\nvault_root = "vault"\ndata_dir = "data"\ncode_root = "."\n'
+        '[profiles.ajan-test]\ncommand = "' + sys.executable.replace("\\", "\\\\") + '"\n'
+        'args = ["-c", "print(1)"]\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "vault").mkdir(exist_ok=True)
+    return config.load_config(tmp_path, 8770)
+
+
+def make_svc(tmp_path: Path):
+    db = make_db(tmp_path)
+    cfg = make_cfg(tmp_path)
+    return RoutineService(cfg, db), db, cfg
+
+
+def script(tmp_path: Path, name: str, body: str) -> Path:
+    path = tmp_path / name
+    path.write_text(body, encoding="utf-8")
+    return path
+
+
+def cmd_routine(svc: RoutineService, tmp_path: Path, *args: str, **kw) -> p.Routine:
+    params = {
+        "name": kw.pop("name", "t"),
+        "schedule": kw.pop("schedule", "interval"),
+        "interval_s": kw.pop("interval_s", 3600),
+        "action": "command",
+        "command": sys.executable,
+        "args": [str(a) for a in args],
+        **kw,
+    }
+    return svc.create(p.RoutineCreateParams(**params))
+
+
+def wait_done(svc: RoutineService, run_id: str, timeout: float = 10.0) -> p.RoutineRun:
+    run = svc.wait_for_run(run_id, timeout)
+    assert run is not None and run.status != "running", run
+    return run
+
+
+# --- migration ---
+
+def test_migration_0019_tablolari_ve_tek_aktif_kilit_indeksi(tmp_path):
+    db = make_db(tmp_path)
+    assert db.safe_mode is None
+    with db.with_conn(lambda c: c, write=False) as conn:
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        assert {"routines", "routine_runs"} <= tables
+        idx = {r[1] for r in conn.execute("PRAGMA index_list(routine_runs)")}
+        assert "routine_runs_single_active" in idx
+        assert conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 20
+    db.close()
+
+
+# --- cron ---
+
+def test_cron_ayristirma_ve_sonraki_an():
+    mins, hours, doms, months, dows, dw, ww = parse_cron("*/15 9-10 * * 1-5")
+    assert sorted(mins) == [0, 15, 30, 45] and sorted(hours) == [9, 10] and dw and not ww
+    base = int(time.mktime((2026, 12, 16, 9, 7, 0, 0, 0, -1)) * 1000)
+    nxt = next_cron_time("*/15 9-10 * * 1-5", base)
+    assert nxt == int(time.mktime((2026, 12, 16, 9, 15, 0, 0, 0, -1)) * 1000)
+    # Pazar 7 ve 0 aynı; gün aralığı dışındaki cumartesiyi atlar
+    sat = int(time.mktime((2026, 12, 19, 10, 50, 0, 0, 0, -1)) * 1000)
+    mon = next_cron_time("0 9 * * 1-5", sat)
+    assert time.localtime(mon / 1000).tm_wday == 0
+    for bad in ("", "* * * *", "60 * * * *", "* 24 * * *", "*/0 * * * *", "a b c d e", "5-2 * * * *"):
+        with pytest.raises(CronError):
+            parse_cron(bad)
+
+
+# --- cwd güvenliği ---
+
+def test_cwd_ozel_ve_depolar_varyantlari_fail_closed(tmp_path):
+    cfg = make_cfg(tmp_path)
+    vault = tmp_path / "vault"
+    for name in ("ozel", "özel", "o\u200bzel", "o\u0308zel", ".depolar", "depolar"):
+        path = vault / name if name != "depolar" else vault / ".depolar" / "depolar"
+        path.mkdir(parents=True, exist_ok=True)
+        with pytest.raises(ControlError) as exc:
+            validate_cwd(str(path), cfg)
+        assert exc.value.code == "forbidden_cwd", name
+    safe = vault / "projeler"
+    safe.mkdir(parents=True, exist_ok=True)
+    assert validate_cwd(str(safe), cfg) == safe.resolve()
+    # alt dizinden .. ile özele giriş de reddedilir
+    with pytest.raises(ControlError):
+        validate_cwd(str(safe / ".." / "özel"), cfg)
+    assert fold_component(" Ö\u200bZEL. ") == "ozel"
+    assert is_closed_path(str(vault / "a" / "o\u0308zel" / "b"))
+    assert not is_closed_path(str(safe))
+    for bad in ("\\\\127.0.0.1\\paylasim", str(safe) + "\\..\\..\\", str(safe) + "\\x:stream"):
+        with pytest.raises(ControlError):
+            validate_cwd(bad, cfg)
+    with pytest.raises(ControlError):
+        validate_cwd(str(tmp_path / "yok-boyle-yer"), cfg)
+
+
+def test_cwd_junction_ozel_hedefine_reddedilir(tmp_path):
+    cfg = make_cfg(tmp_path)
+    real = tmp_path / "vault" / "ozel"
+    real.mkdir(parents=True)
+    link = tmp_path / "vault" / "projeler" / "kisayol"
+    link.parent.mkdir(parents=True, exist_ok=True)
+    if sys.platform == "win32":
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(real)], check=True, capture_output=True)
+    else:
+        os.symlink(real, link, target_is_directory=True)
+    try:
+        with pytest.raises(ControlError) as exc:
+            validate_cwd(str(link), cfg)
+        assert exc.value.code == "forbidden_cwd"
+    finally:
+        if link.exists():
+            subprocess.run(["cmd", "/c", "rmdir", str(link)], capture_output=True) if sys.platform == "win32" else link.unlink()
+
+
+# --- komut güvenliği ve maskeleme ---
+
+def test_komut_ve_arguman_enjeksiyonu_reddedilir():
+    for bad in ("cmd", "cmd.exe", "pwsh", "powershell.exe", "bash", "x && calc", "python;calc", "python|more", "a>b", "a`b", "$(calc)"):
+        with pytest.raises(ControlError):
+            validate_command(bad, [])
+    with pytest.raises(ControlError):
+        validate_command("x/y.exe", [])
+    exe, args = validate_command(sys.executable, ["-c", "print(1)", "a & b; c"])
+    assert Path(exe).name.lower() in (Path(sys.executable).name.lower(), "python.exe", "python")
+    assert args == ["-c", "print(1)", "a & b; c"]
+    with pytest.raises(ControlError):
+        validate_command(sys.executable, ["ok\x00", "x"])
+    with pytest.raises(ControlError):
+        validate_command(sys.executable, ["satir\nsonu"])
+
+
+def test_cikti_ozeti_sirlari_ve_ozel_yolu_maskeler(tmp_path):
+    cfg = make_cfg(tmp_path)
+    raw = "Authorization: Bearer abcdefgh12345678 password=hunter2 C:\\x\\ozel\\gizli.md mail kisi@example.org"
+    out = mask_output(raw, cfg)
+    for secret in ("abcdefgh12345678", "hunter2", "ozel", "kisi@example.org"):
+        assert secret not in out
+    assert "***" in out
+
+
+# --- servis: CRUD, doğrulama ---
+
+def test_crud_dogrulama_ve_gecmis(tmp_path):
+    svc, db, _ = make_svc(tmp_path)
+    r = cmd_routine(svc, tmp_path, "-c", "print('merhaba')", timeout_s=20)
+    assert r.enabled and r.next_run_at is not None and r.action == "command"
+    assert [x.id for x in svc.list().routines] == [r.id]
+    up = svc.update(p.RoutineUpdateParams(id=r.id, enabled=False, name="yeni ad"))
+    assert not up.enabled and up.next_run_at is None and up.name == "yeni ad"
+    up2 = svc.update(p.RoutineUpdateParams(id=r.id, enabled=True))
+    assert up2.enabled and up2.next_run_at is not None
+    with pytest.raises(ControlError) as exc:
+        svc.update(p.RoutineUpdateParams(id="yok", name="x"))
+    assert exc.value.code == "not_found"
+    with pytest.raises(ControlError):
+        svc.create(p.RoutineCreateParams(name="x", schedule="interval", interval_s=60, action="command", command="cmd"))
+    with pytest.raises(ControlError):
+        svc.create(p.RoutineCreateParams(name="x", schedule="cron", cron="bozuk", action="command", command=sys.executable))
+    with pytest.raises(ControlError) as exc:
+        svc.create(p.RoutineCreateParams(name="x", schedule="interval", interval_s=60, action="command",
+                                         command=sys.executable, cwd=str(tmp_path / "vault" / "ozel")))
+    assert exc.value.code == "forbidden_cwd"
+    with pytest.raises(ControlError) as exc:
+        svc.create(p.RoutineCreateParams(name="x", schedule="interval", interval_s=60, action="agent", profile="yok", prompt="m"))
+    assert exc.value.code == "forbidden_profile"
+    svc.delete(p.RoutineIdParams(id=r.id))
+    with pytest.raises(ControlError) as exc:
+        svc.delete(p.RoutineIdParams(id=r.id))
+    assert exc.value.code == "not_found"
+    db.close()
+
+
+def test_calistir_cikti_gecmisi_ve_hata_sayaci(tmp_path):
+    svc, db, _ = make_svc(tmp_path)
+    ok = cmd_routine(svc, tmp_path, "-c", "print('selam')")
+    run = svc.run_now(p.RoutineIdParams(id=ok.id))
+    done = wait_done(svc, run.id)
+    assert done.status == "ok" and done.exit_code == 0 and "selam" in done.output_summary
+    runs = svc.runs(p.RoutineRunsParams(id=ok.id)).runs
+    assert len(runs) == 1 and runs[0].id == done.id and runs[0].trigger == "manual"
+    fail = cmd_routine(svc, tmp_path, "-c", "import sys; sys.exit(3)", max_failures=2)
+    d1 = wait_done(svc, svc.run_now(p.RoutineIdParams(id=fail.id)).id)
+    assert d1.status == "error" and d1.exit_code == 3
+    mid = svc.list().routines
+    f1 = next(x for x in mid if x.id == fail.id)
+    assert f1.failure_count == 1 and f1.enabled
+    d2 = wait_done(svc, svc.run_now(p.RoutineIdParams(id=fail.id)).id)
+    assert d2.status == "error"
+    f2 = next(x for x in svc.list().routines if x.id == fail.id)
+    assert f2.failure_count == 2 and not f2.enabled and "otomatik kapat" in (f2.last_error or "")
+    # başarılı çalışma sayacı sıfırlar
+    ok2 = cmd_routine(svc, tmp_path, "-c", "print('ok')")
+    wait_done(svc, svc.run_now(p.RoutineIdParams(id=ok2.id)).id)
+    assert next(x for x in svc.list().routines if x.id == ok2.id).failure_count == 0
+    db.close()
+
+
+def test_tekil_calisma_kilidi_overlap_engeli(tmp_path):
+    svc, db, _ = make_svc(tmp_path)
+    slow = cmd_routine(svc, tmp_path, "-c", "import time; time.sleep(0.8); print('bitti')", timeout_s=20)
+    first = svc.run_now(p.RoutineIdParams(id=slow.id))
+    assert first.status == "running"
+    with pytest.raises(ControlError) as exc:
+        svc.run_now(p.RoutineIdParams(id=slow.id))
+    assert exc.value.code == "busy"
+    # zamanlanmış tur da çalışanı ikinci kez başlatmaz
+    assert svc.tick(now_ms=int(time.time() * 1000) + 10_000_000) == []
+    with pytest.raises(ControlError) as exc:
+        svc.delete(p.RoutineIdParams(id=slow.id))
+    assert exc.value.code == "busy"
+    done = wait_done(svc, first.id)
+    assert done.status == "ok"
+    assert len(svc.runs(p.RoutineRunsParams(id=slow.id)).runs) == 1
+    db.close()
+
+
+def test_zaman_asimi_sureci_oldurur(tmp_path):
+    svc, db, _ = make_svc(tmp_path)
+    r = cmd_routine(svc, tmp_path, "-c", "import time; time.sleep(10)", timeout_s=1)
+    t0 = time.monotonic()
+    done = wait_done(svc, svc.run_now(p.RoutineIdParams(id=r.id)).id, timeout=8)
+    assert done.status == "timeout" and "zaman aşımı" in (done.error or "")
+    assert time.monotonic() - t0 < 7
+    db.close()
+
+
+def test_kill_switch_ve_durdurma(tmp_path):
+    svc, db, _ = make_svc(tmp_path)
+    r = cmd_routine(svc, tmp_path, "-c", "import time; time.sleep(5)", timeout_s=20)
+    run = svc.run_now(p.RoutineIdParams(id=r.id))
+    assert svc.set_kill_switch(True) is True
+    done = wait_done(svc, run.id, timeout=8)
+    assert done.status == "cancelled"
+    assert svc.list().kill_switch is True
+    with pytest.raises(ControlError) as exc:
+        svc.run_now(p.RoutineIdParams(id=r.id))
+    assert exc.value.code == "busy"
+    r2 = cmd_routine(svc, tmp_path, "-c", "print('x')")
+    assert svc.tick(now_ms=int(time.time() * 1000) + 10_000_000) == []
+    svc.set_kill_switch(False)
+    assert svc.list().kill_switch is False
+    due = svc.tick(now_ms=int(time.time() * 1000) + 10_000_000)
+    assert r2.id in due
+    for rid in due:
+        first_run = svc.runs(p.RoutineRunsParams(id=rid)).runs[0]
+        wait_done(svc, first_run.id, timeout=8)
+    db.close()
+
+
+def test_zamanlayici_interval_cron_ve_once(tmp_path):
+    svc, db, _ = make_svc(tmp_path)
+    now = int(time.time() * 1000)
+    r_int = svc.create(p.RoutineCreateParams(
+        name="aralik", schedule="interval", interval_s=60, action="command", command=sys.executable,
+        args=["-c", "print('i')"]))
+    started = svc.tick(now_ms=r_int.next_run_at)
+    assert started == [r_int.id]
+    runs = svc.runs(p.RoutineRunsParams(id=r_int.id)).runs
+    done = wait_done(svc, runs[0].id)
+    assert done.status == "ok" and done.trigger == "schedule"
+    after = next(x for x in svc.list().routines if x.id == r_int.id)
+    assert after.next_run_at >= r_int.next_run_at + 60_000
+    # henüz vadesi gelmeyen aralık tekrar çalışmaz
+    assert svc.tick(now_ms=r_int.next_run_at + 1000) == [] or r_int.id not in svc.tick(now_ms=r_int.next_run_at + 1000)
+    r_once = svc.create(p.RoutineCreateParams(
+        name="tek", schedule="once", run_at=now + 5000, action="command", command=sys.executable,
+        args=["-c", "print('bir')"]))
+    assert r_once.next_run_at == now + 5000
+    assert r_once.id not in svc.tick(now_ms=now + 4999)
+    assert svc.tick(now_ms=now + 5000) == [r_once.id]
+    wait_done(svc, svc.runs(p.RoutineRunsParams(id=r_once.id)).runs[0].id)
+    finished = next(x for x in svc.list().routines if x.id == r_once.id)
+    assert finished.enabled is False and finished.next_run_at is None and finished.last_status == "ok"
+    r_cron = svc.create(p.RoutineCreateParams(
+        name="cron", schedule="cron", cron="0 9 * * *", action="command", command=sys.executable,
+        args=["-c", "print('c')"]))
+    assert r_cron.next_run_at is not None
+    db.close()
+
+
+def test_ajan_rutini_profil_ve_istem_env_ile_calisir(tmp_path):
+    cfg = make_cfg(tmp_path)
+    out = tmp_path / "ajan-cikti.txt"
+    script_path = script(tmp_path, "ajan.py", "import os, pathlib, sys\npathlib.Path(sys.argv[1]).write_text(os.environ.get('MASA_FIRST_PROMPT', ''), encoding='utf-8')\n")
+    spec = cfg.profiles["ajan-test"]
+    spec["args"] = [str(script_path), str(out)]
+    db = make_db(tmp_path)
+    svc = RoutineService(cfg, db)
+    r = svc.create(p.RoutineCreateParams(name="ajan", schedule="interval", interval_s=60, action="agent",
+                                         profile="ajan-test", prompt="günlük özet çıkar"))
+    done = wait_done(svc, svc.run_now(p.RoutineIdParams(id=r.id)).id)
+    assert done.status == "ok", done
+    assert out.read_text(encoding="utf-8") == "günlük özet çıkar"
+    with pytest.raises(ControlError):
+        svc.create(p.RoutineCreateParams(name="ajan", schedule="interval", interval_s=60, action="agent",
+                                         profile="ajan-test", prompt="-bayrak"))
+    db.close()
+
+
+# --- API ---
+
+def connect(client: TestClient):
+    ws = client.websocket_connect("/ws/control", headers={"origin": "http://tauri.localhost", "host": HOST})
+    ws.__enter__()
+    ws.send_text(json.dumps({"v": 1, "id": "h", "cmd": "hello", "data": {"token": TOKEN, "protocol_version": 1}}))
+    assert ws.receive_json()["ok"] is True
+    return ws
+
+
+def call(ws, cmd: str, data: dict, rid: str = "1") -> dict:
+    ws.send_text(json.dumps({"v": 1, "id": rid, "cmd": cmd, "data": data}))
+    while True:
+        msg = ws.receive_json()
+        if "event" in msg:
+            continue
+        assert msg["id"] == rid
+        return msg
+
+
+def test_api_rutinler_komutlari_ve_ayarlar_kill_switch(tmp_path):
+    make_cfg(tmp_path)
+    app = create_app(config.load_config(tmp_path, 8770), TOKEN)
+    with TestClient(app, base_url=f"http://{HOST}") as client:
+        ws = connect(client)
+        r = call(ws, "routines.list", {}, "a")
+        assert r["ok"] and r["data"] == {"routines": [], "kill_switch": False}
+        c = call(ws, "routines.create", {"name": "api", "schedule": "interval", "interval_s": 30,
+                                         "action": "command", "command": sys.executable, "args": ["-c", "print('api')"]}, "b")
+        assert c["ok"], c
+        rid = c["data"]["id"]
+        assert c["data"]["next_run_at"] is not None
+        u = call(ws, "routines.update", {"id": rid, "enabled": False}, "c")
+        assert u["ok"] and u["data"]["enabled"] is False
+        run = call(ws, "routines.run_now", {"id": rid}, "d")
+        assert run["ok"] and run["data"]["status"] == "running"
+        server = app.state.routines.wait_for_run(run["data"]["id"], 10)
+        assert server is not None and server.status == "ok"
+        runs = call(ws, "routines.runs", {"id": rid, "limit": 10}, "e")
+        assert runs["ok"] and len(runs["data"]["runs"]) == 1
+        assert runs["data"]["runs"][0]["status"] == "ok" and "api" in runs["data"]["runs"][0]["output_summary"]
+        bad = call(ws, "routines.create", {"name": "k", "schedule": "interval", "interval_s": 10,
+                                           "command": "cmd"}, "f")
+        assert bad["ok"] is False and bad["error"]["code"] == "bad_request"
+        call(ws, "settings.set", {"key": "routines_kill_switch", "value": True}, "g")
+        assert call(ws, "routines.list", {}, "h")["data"]["kill_switch"] is True
+        d = call(ws, "routines.delete", {"id": rid}, "i")
+        assert d["ok"] and d["data"]["deleted"] is True
+        assert call(ws, "routines.runs", {"id": rid}, "j")["error"]["code"] == "not_found"
+        ws.__exit__(None, None, None)
+
+
+# --- Tur 1 kırmızı düzeltmeleri ---
+
+class _GeriSaatTz(tzinfo):
+    """2026-11-01 ABD doğu: 02:00 EDT → 01:00 EST geri dönüşü (01:00-01:59 belirsiz)."""
+
+    _GECIS_UTC = datetime(2026, 11, 1, 6, 0)
+    _BIR = datetime(2026, 11, 1, 1, 0)
+    _IKI = datetime(2026, 11, 1, 2, 0)
+
+    def utcoffset(self, dt):
+        if dt is None:
+            return timedelta(hours=-5)
+        naive = dt.replace(tzinfo=None)
+        day = naive.date()
+        if day < self._BIR.date():
+            return timedelta(hours=-4)
+        if day > self._BIR.date():
+            return timedelta(hours=-5)
+        if naive < self._BIR:
+            return timedelta(hours=-4)
+        if naive < self._IKI:
+            return timedelta(hours=-4 if dt.fold == 0 else -5)
+        return timedelta(hours=-5)
+
+    def dst(self, dt):
+        return timedelta(hours=1) if self.utcoffset(dt) == timedelta(hours=-4) else timedelta(0)
+
+    def tzname(self, dt):
+        return "test"
+
+    def fromutc(self, dt):
+        utc = dt.replace(tzinfo=None)
+        if utc < self._GECIS_UTC:
+            local, fold = utc + timedelta(hours=-4), 0
+        else:
+            local = utc + timedelta(hours=-5)
+            fold = 1 if self._BIR <= local < self._IKI else 0
+        return local.replace(tzinfo=self, fold=fold)
+
+
+def test_once_elle_calistirilinca_etkin_ve_planli_kalir(tmp_path):
+    svc, db, _ = make_svc(tmp_path)
+    now = int(time.time() * 1000)
+    run_at = now + 60_000
+    r = svc.create(p.RoutineCreateParams(
+        name="tek-eller", schedule="once", run_at=run_at, action="command", command=sys.executable,
+        args=["-c", "print('bir')"]))
+    assert r.enabled and r.next_run_at == run_at
+    done = wait_done(svc, svc.run_now(p.RoutineIdParams(id=r.id)).id)
+    assert done.status == "ok" and done.trigger == "manual"
+    cur = next(x for x in svc.list().routines if x.id == r.id)
+    assert cur.enabled is True and cur.next_run_at == run_at and cur.last_status == "ok"
+    db.close()
+
+
+def test_cron_dst_geri_donusunde_after_ms_ten_buyuk_uretilir():
+    tz = _GeriSaatTz()
+    # 01:15 EST (ikinci tekrar) = 06:15 UTC; eski kod 01:30 için 05:30 UTC (geçmiş) döndürüyordu
+    after_ms = int(datetime(2026, 11, 1, 1, 15, tzinfo=tz, fold=1).timestamp() * 1000)
+    nxt = next_cron_time("30 1 * * *", after_ms, tz=tz)
+    beklenen = int(datetime(2026, 11, 1, 1, 30, tzinfo=tz, fold=1).timestamp() * 1000)
+    assert nxt == beklenen and nxt > after_ms
+    # İlk tekrardan sonra ilk 01:30 (EDT) gelir
+    first = int(datetime(2026, 11, 1, 1, 15, tzinfo=tz, fold=0).timestamp() * 1000)
+    nxt0 = next_cron_time("30 1 * * *", first, tz=tz)
+    assert nxt0 == int(datetime(2026, 11, 1, 1, 30, tzinfo=tz, fold=0).timestamp() * 1000)
+
+
+def test_tick_gecmis_next_at_ile_tekrar_tetiklenmez(tmp_path, monkeypatch):
+    svc, db, _ = make_svc(tmp_path)
+    r = svc.create(p.RoutineCreateParams(
+        name="cron-tekrar", schedule="cron", cron="0 9 * * *", action="command", command=sys.executable,
+        args=["-c", "print('c')"]))
+    now = r.next_run_at
+    assert now is not None
+    import masa_daemon.routines.service as service_mod
+
+    monkeypatch.setattr(service_mod, "next_cron_time", lambda expr, after: after)
+    assert svc.tick(now_ms=now) == [r.id]
+    run = svc.runs(p.RoutineRunsParams(id=r.id)).runs[0]
+    assert wait_done(svc, run.id).status == "ok"
+    cur = next(x for x in svc.list().routines if x.id == r.id)
+    assert cur.next_run_at is None or cur.next_run_at > now
+    assert svc.tick(now_ms=now) == []
+    db.close()
+
+
+def test_settings_set_kill_switch_calisan_sureci_hemen_durdurur(tmp_path):
+    make_cfg(tmp_path)
+    app = create_app(config.load_config(tmp_path, 8770), TOKEN)
+    svc = app.state.routines
+    r = cmd_routine(svc, tmp_path, "-c", "import time; time.sleep(30)", timeout_s=60)
+    run = svc.run_now(p.RoutineIdParams(id=r.id))
+    assert run.status == "running"
+    try:
+        app.state.hub.handlers["settings.set"](p.SettingsSetParams(key="routines_kill_switch", value=True))
+        assert svc.is_kill_switch() is True
+        done = svc.wait_for_run(run.id, timeout=3)
+        assert done is not None and done.status == "cancelled"
+    finally:
+        svc.stop_all("temizlik")
+        svc.wait_for_run(run.id, timeout=3)
+        app.state.db.close()
+
+
+def test_cron_gecersiz_adim_ve_uzun_ifade_reddedilir(tmp_path):
+    for bad in ("*/60 * * * *", "*/61 * * * *", "* */24 * * *", "* * */31 * *", "* * * */12 *"):
+        with pytest.raises(CronError):
+            parse_cron(bad)
+    assert sorted(parse_cron("*/59 * * * *")[0]) == [0, 59]
+    long_expr = "0 9 " + ",".join(["1"] * 80) + " * *"
+    assert len(long_expr) > 128
+    with pytest.raises(ControlError) as exc:
+        _clean_cron(long_expr)
+    assert exc.value.code == "bad_request"
+    assert _clean_cron(" 0 9 * * * ") == "0 9 * * *"

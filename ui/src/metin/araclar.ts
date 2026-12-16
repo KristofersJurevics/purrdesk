@@ -51,6 +51,37 @@ export type AraclarCopy = {
   mcpBos: string;
   mcpUygulandi: string;
   mcpBasarisiz: string;
+  disMcpBaslik: string;
+  disMcpAciklama: string;
+  disMcpNot: string;
+  disMcpYenile: string;
+  disMcpFormBaslik: string;
+  disMcpAd: string;
+  disMcpTasima: string;
+  disMcpKomut: string;
+  disMcpArgumanlar: string;
+  disMcpArgumanIpucu: string;
+  disMcpUrl: string;
+  disMcpEtkin: string;
+  disMcpEnv: string;
+  disMcpEnvIpucu: string;
+  disMcpEkle: string;
+  disMcpBos: string;
+  disMcpPasif: string;
+  disMcpTest: string;
+  disMcpAracKes: string;
+  disMcpSil: string;
+  disMcpSilOnay: string;
+  disMcpEvetSil: string;
+  disMcpVazgec: string;
+  disMcpAraclarBaslik: (ad: string) => string;
+  disMcpAracYok: string;
+  disMcpKesildi: string;
+  disMcpTestDurum: Record<"ok" | "error" | "timeout" | "disabled", string>;
+  disMcpTestSonuc: (durum: string, ms: number) => string;
+  disMcpKaydedildi: string;
+  disMcpSilindi: string;
+  disMcpHata: string;
 };
 
 const TR: AraclarCopy = {
@@ -105,6 +136,37 @@ const TR: AraclarCopy = {
   mcpBos: "Masa MCP hedefi bulunamadı.",
   mcpUygulandi: "Uygulandı. Ajanı yeniden başlatınca etkinleşir.",
   mcpBasarisiz: "MCP bağlama işlemi başarısız oldu; çıktıya bak.",
+  disMcpBaslik: "Dış MCP sunucuları",
+  disMcpAciklama: "Masa'nın bağlanacağı harici MCP sunucuları (stdio ya da yerel SSE). Sunucu ekle, bağlantıyı test et, keşfedilen araçlardan izin verilenleri seç.",
+  disMcpNot: "Alt süreçlere yalnız burada açıkça izin verdiğin ortam değişkeni adları geçirilir; token/anahtar/şifre adları kabul edilmez. İzinli araç listesi boşsa hiçbir araç izinli sayılmaz.",
+  disMcpYenile: "Sunucuları yenile",
+  disMcpFormBaslik: "Dış MCP sunucusu ekle",
+  disMcpAd: "Sunucu adı",
+  disMcpTasima: "Taşıma",
+  disMcpKomut: "Komut",
+  disMcpArgumanlar: "Argümanlar (her satır bir argüman)",
+  disMcpArgumanIpucu: "Her satır bir argüman; .env ve ozel/ yolları reddedilir.",
+  disMcpUrl: "SSE adresi (yalnız 127.0.0.1/localhost/::1)",
+  disMcpEtkin: "Etkin",
+  disMcpEnv: "İzinli ortam değişkenleri (virgülle)",
+  disMcpEnvIpucu: "Yalnız anahtar adları; değerler kaydedilmez. Örn. SAFE_DIR",
+  disMcpEkle: "Sunucuyu ekle",
+  disMcpBos: "Kayıtlı dış MCP sunucusu yok.",
+  disMcpPasif: "pasif",
+  disMcpTest: "Test et",
+  disMcpAracKes: "Araçları keşfet",
+  disMcpSil: "Sil",
+  disMcpSilOnay: "Bu sunucu kaydı silinsin mi?",
+  disMcpEvetSil: "Evet, sil",
+  disMcpVazgec: "Vazgeç",
+  disMcpAraclarBaslik: (ad) => `${ad} · keşfedilen araçlar (izin için işaretle)`,
+  disMcpAracYok: "Sunucu araç bildirmedi.",
+  disMcpKesildi: "Liste üst sınırda kesildi.",
+  disMcpTestDurum: { ok: "Sağlıklı", error: "Hata", timeout: "Zaman aşımı", disabled: "Pasif" },
+  disMcpTestSonuc: (durum, ms) => `${durum} · ${ms} ms`,
+  disMcpKaydedildi: "Kaydedildi.",
+  disMcpSilindi: "Silindi.",
+  disMcpHata: "Dış MCP işlemi başarısız oldu.",
 };
 
 const EN: AraclarCopy = {
@@ -159,6 +221,37 @@ const EN: AraclarCopy = {
   mcpBos: "No Masa MCP target found.",
   mcpUygulandi: "Applied. Restart the agent to activate it.",
   mcpBasarisiz: "The MCP link operation failed; check the output.",
+  disMcpBaslik: "External MCP servers",
+  disMcpAciklama: "External MCP servers Masa connects to (stdio or local SSE). Add a server, test the connection and pick which discovered tools are allowed.",
+  disMcpNot: "Child processes receive only the environment variable names you explicitly allow here; token/key/password names are rejected. An empty allowed-tools list means no tool is allowed.",
+  disMcpYenile: "Refresh servers",
+  disMcpFormBaslik: "Add external MCP server",
+  disMcpAd: "Server name",
+  disMcpTasima: "Transport",
+  disMcpKomut: "Command",
+  disMcpArgumanlar: "Arguments (one per line)",
+  disMcpArgumanIpucu: "One argument per line; .env and ozel/ paths are rejected.",
+  disMcpUrl: "SSE address (127.0.0.1/localhost/::1 only)",
+  disMcpEtkin: "Enabled",
+  disMcpEnv: "Allowed environment variables (comma separated)",
+  disMcpEnvIpucu: "Names only; values are never stored. E.g. SAFE_DIR",
+  disMcpEkle: "Add server",
+  disMcpBos: "No external MCP server registered.",
+  disMcpPasif: "disabled",
+  disMcpTest: "Test",
+  disMcpAracKes: "Discover tools",
+  disMcpSil: "Remove",
+  disMcpSilOnay: "Remove this server record?",
+  disMcpEvetSil: "Yes, remove",
+  disMcpVazgec: "Cancel",
+  disMcpAraclarBaslik: (ad) => `${ad} · discovered tools (check to allow)`,
+  disMcpAracYok: "The server reported no tools.",
+  disMcpKesildi: "The list was truncated at the limit.",
+  disMcpTestDurum: { ok: "Healthy", error: "Error", timeout: "Timeout", disabled: "Disabled" },
+  disMcpTestSonuc: (durum, ms) => `${durum} · ${ms} ms`,
+  disMcpKaydedildi: "Saved.",
+  disMcpSilindi: "Removed.",
+  disMcpHata: "The external MCP operation failed.",
 };
 
 export const araclarCopy = (lang: string | null | undefined = kasaLang()): AraclarCopy => (lang == null || lang.toLowerCase().startsWith("tr") ? TR : EN);

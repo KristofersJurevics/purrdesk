@@ -14,6 +14,7 @@ import type {
 } from "../../lib/protocol.gen";
 import { useNow } from "../../lib/useNow";
 import { araclarCopy } from "../../metin/araclar";
+import { ExternalMcpSection } from "./ExternalMcpSection";
 
 export function ToolsSection() {
   const t = araclarCopy();
@@ -218,6 +219,8 @@ export function ToolsSection() {
         {mcpOutput && <pre className="mono meta">{mcpOutput}</pre>}
         <p className="meta faint">{t.mcpNot}</p>
       </section>
+
+      <ExternalMcpSection />
 
       <section className="box" aria-label={t.obscuraBaslik}>
         <h2 className="section-label">{t.obscuraBaslik}</h2>

@@ -14,6 +14,7 @@ import { splitTasks, TaskBoard } from "../../components/TaskBoard";
 import { PANEL_ICON, openTasks } from "../home/Home";
 import { IdeasPage } from "./IdeasPage";
 import { LimitPage } from "./LimitPage";
+import { Routines } from "../routines/Routines";
 
 function Tasks() {
   const tasks = useStore((s) => s.tasks);
@@ -110,6 +111,7 @@ export function PanelPage() {
   const panelId = useStore((s) => s.panelId);
   const def = panelById(panelId);
   if (!def) return <div className="view-pad"><h1 className="page-title">Panel bulunamadı</h1></div>;
+  if (def.id === "automation") return <Routines />;
   return (
     <div className="view-pad" data-tour={`panel-${def.id}`}>
       <div className="page-head">

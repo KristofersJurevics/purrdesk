@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "704",
+  "cmd": "routines.delete",
+  "data": {
+    "id": "r-1a2b3c4d5e6f"
+  }
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { araclarCopy } from "../metin/araclar";
-import { findTool, isAbsoluteDir, mcpAyrilabilir, mcpBaglanabilir, planExpired, toolUsable } from "./araclar";
+import { findTool, isAbsoluteDir, mcpAyrilabilir, mcpBaglanabilir, parseArgsText, parseListText, planExpired, toolUsable } from "./araclar";
 import type { ExternalToolList } from "./protocol.gen";
 
 const list: ExternalToolList = {
@@ -71,5 +71,17 @@ describe("araclar yardımcıları", () => {
     expect(tr.mcpOzetBaslik("Claude Code", true)).toContain("bağlama");
     expect(en.mcpOzetBaslik("Claude Code", false)).toContain("unlink");
     expect(en.mcpGuncelle).toBe("Update");
+  });
+
+  it("dış MCP yardımcıları: argüman satırları ve env/araç listesi ayrıştırma; TR/EN metinler eşleşir", () => {
+    expect(parseArgsText("--a\r\n  --b  \n\n\"x y\"")).toEqual(["--a", "--b", "\"x y\""]);
+    expect(parseListText("SAFE_DIR, OTHER ,, SAFE_DIR\nX")).toEqual(["SAFE_DIR", "OTHER", "X"]);
+    const tr = araclarCopy("tr");
+    const en = araclarCopy("en");
+    expect(Object.keys(tr.disMcpTestDurum).sort()).toEqual(Object.keys(en.disMcpTestDurum).sort());
+    expect(tr.disMcpNot).toContain("token");
+    expect(en.disMcpNot.toLowerCase()).toContain("environment");
+    expect(tr.disMcpBaslik).toBe("Dış MCP sunucuları");
+    expect(en.disMcpBaslik).toBe("External MCP servers");
   });
 });

@@ -1,0 +1,20 @@
+{
+  "v": 1,
+  "id": "2401",
+  "ok": true,
+  "data": {
+    "servers": [
+      {
+        "id": "yerel-dosya",
+        "name": "Yerel Dosya",
+        "transport": "stdio",
+        "command": "C:\\Araclar\\mcp-sunucu.exe",
+        "args": ["--stdio"],
+        "url": "",
+        "enabled": true,
+        "allowed_tools": ["dosya_oku"],
+        "env_keys": ["SAFE_DIR"]
+      }
+    ]
+  }
+}

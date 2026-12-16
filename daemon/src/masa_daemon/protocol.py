@@ -768,6 +768,18 @@ class HistorySearchResult(M):
     indexing: bool  # ilk dizin sürüyor: sonuçlar eksik olabilir
 
 
+# 0.6.0 #13: yerel/deterministik oturum özeti (devir kartı). Gizli/özel oturumlar için üretilmez.
+class SessionSummary(M):
+    session_id: Id
+    goal: str
+    done: list[str]
+    files: list[str]
+    open_decision: str
+    next_step: str
+    turn_count: Annotated[int, Field(ge=0)]
+    generated_at: Ms
+
+
 class HistorySessionSummary(M):
     id: Id
     provider: str
@@ -778,6 +790,7 @@ class HistorySessionSummary(M):
     last_ctx_tokens: Annotated[int, Field(ge=0)] | None = None
     started: Ms | None = None
     ended: Ms | None = None
+    summary: SessionSummary | None = None  # 0.6.0 #13: varsa saklı/devir kartı
 
 
 class HistorySessionsParams(M):
@@ -813,6 +826,57 @@ class HistorySessionDetail(M):
 
 class HistoryContinueParams(M):
     id: Id
+
+
+# --- 0.6.0 #14: küresel arama (tur / oturum / şablon / dosya / çalışma alanı) ---
+
+SearchGlobalKind = Literal["turn", "session", "template", "file", "project"]
+
+
+class SearchGlobalParams(M):
+    query: Annotated[str, Field(min_length=1, max_length=512)]
+    kind: SearchGlobalKind | None = None
+    provider: Annotated[str, Field(max_length=128)] | None = None
+    since: Ms | None = None
+    until: Ms | None = None
+    offset: Annotated[int, Field(ge=0, le=100000)] = 0
+    limit: Annotated[int, Field(ge=1, le=100)] = 30
+
+
+class SearchGlobalResult(M):
+    kind: SearchGlobalKind
+    id: Id
+    title: str
+    subtitle: str | None = None
+    snippet: list[HistorySnip]
+    provider: str | None = None
+    project: str | None = None
+    account: str | None = None
+    ts: Ms | None = None
+    session_id: Id | None = None
+    seq: Annotated[int, Field(ge=0)] | None = None
+    origin: Literal["history", "archive"] | None = None  # tur sonucu: geçmiş dizini ya da sohbet arşivi
+
+
+class SearchGlobalResponse(M):
+    results: list[SearchGlobalResult]
+    more: bool
+    indexing: bool
+    counts: dict[str, Annotated[int, Field(ge=0)]]
+
+
+# --- 0.6.0 #13: oturum özeti ---
+
+class SessionSummarizeParams(M):
+    id: Id
+
+
+class SessionSummaryGetParams(M):
+    id: Id
+
+
+class SessionSummaryResult(M):
+    summary: SessionSummary
 
 
 # --- 0.5.0: sohbet arşivi (sağlayıcıdan bağımsız tam kayıt + geriye dönük içe alma) ---
@@ -1295,6 +1359,9 @@ COMMANDS: dict[str, tuple[type[M], type[M]]] = {
     "history.sessions": (HistorySessionsParams, HistorySessionList),
     "history.session": (HistorySessionParams, HistorySessionDetail),
     "history.continue": (HistoryContinueParams, Terminal),
+    "search.global": (SearchGlobalParams, SearchGlobalResponse),
+    "session.summarize": (SessionSummarizeParams, SessionSummaryResult),
+    "session.summary.get": (SessionSummaryGetParams, SessionSummaryResult),
     "sohbet.durum": (Empty, SohbetDurum),
     "sohbet.list": (SohbetListParams, SohbetList),
     "sohbet.ara": (SohbetAraParams, SohbetAraResult),
@@ -2435,7 +2502,85 @@ class McpApplyResult(M):
     durum: McpDurum
 
 
+# Dış MCP sunucuları (0.6.0 #11): Masa'nın stdio / yerel SSE MCP sunucularına güvenli istemci kaydı.
+McpExternalId = Annotated[str, Field(min_length=1, max_length=64, pattern=r"^[a-z0-9][a-z0-9_-]*$")]
+McpExternalTransport = Literal["stdio", "sse"]
+McpExternalStatus = Literal["ok", "error", "timeout", "disabled"]
+McpExternalArg = Annotated[str, Field(max_length=4096)]
+McpExternalEnvKey = Annotated[str, Field(max_length=128)]
+
+
+class McpExternalServer(M):
+    id: McpExternalId
+    name: Annotated[str, Field(min_length=1, max_length=64)]
+    transport: McpExternalTransport
+    command: Annotated[str, Field(max_length=260)] = ""
+    args: Annotated[list[McpExternalArg], Field(max_length=64)] = Field(default_factory=list)
+    url: Annotated[str, Field(max_length=1024)] = ""
+    enabled: bool = True
+    allowed_tools: Annotated[list[Annotated[str, Field(min_length=1, max_length=128)]], Field(max_length=500)] = Field(default_factory=list)
+    env_keys: Annotated[list[McpExternalEnvKey], Field(max_length=64)] = Field(default_factory=list)
+
+
+class McpExternalList(M):
+    servers: list[McpExternalServer]
+
+
+class McpExternalAddParams(M):
+    name: Annotated[str, Field(min_length=1, max_length=64)]
+    transport: McpExternalTransport = "stdio"
+    command: Annotated[str, Field(max_length=260)] = ""
+    args: Annotated[list[McpExternalArg], Field(max_length=64)] = Field(default_factory=list)
+    url: Annotated[str, Field(max_length=1024)] = ""
+    enabled: bool = True
+    allowed_tools: Annotated[list[Annotated[str, Field(min_length=1, max_length=128)]], Field(max_length=500)] = Field(default_factory=list)
+    env_keys: Annotated[list[McpExternalEnvKey], Field(max_length=64)] = Field(default_factory=list)
+
+
+class McpExternalRemoveParams(M):
+    id: McpExternalId
+
+
+class McpExternalTestParams(M):
+    id: McpExternalId
+
+
+class McpExternalTestResult(M):
+    id: McpExternalId
+    ok: bool
+    status: McpExternalStatus
+    message: Annotated[str, Field(max_length=300)] = ""
+    duration_ms: Annotated[int, Field(ge=0)] = 0
+    server_name: Annotated[str, Field(max_length=128)] = ""
+    protocol_version: Annotated[str, Field(max_length=32)] = ""
+    tool_count: Annotated[int, Field(ge=0)] = 0
+
+
+class McpExternalTool(M):
+    name: Annotated[str, Field(min_length=1, max_length=128)]
+    description: Annotated[str, Field(max_length=1000)] = ""
+    allowed: bool = False
+    input_schema: dict[str, JsonValue] = Field(default_factory=dict)
+
+
+class McpExternalToolsParams(M):
+    id: McpExternalId
+
+
+class McpExternalToolsResult(M):
+    id: McpExternalId
+    tools: list[McpExternalTool]
+    server_name: Annotated[str, Field(max_length=128)] = ""
+    protocol_version: Annotated[str, Field(max_length=32)] = ""
+    truncated: bool = False
+
+
 COMMANDS.update({
+    "mcp.external.list": (Empty, McpExternalList),
+    "mcp.external.add": (McpExternalAddParams, McpExternalList),
+    "mcp.external.remove": (McpExternalRemoveParams, McpExternalList),
+    "mcp.external.test": (McpExternalTestParams, McpExternalTestResult),
+    "mcp.external.tools": (McpExternalToolsParams, McpExternalToolsResult),
     "arac.list": (Empty, ExternalToolList),
     "arac.fastsh.plan": (FastshPlanParams, FastshPlan),
     "arac.fastsh.apply": (FastshApplyParams, FastshApplyResult),
@@ -2575,6 +2720,127 @@ COMMANDS.update({
     "diag.report": (DiagReportParams, DiagReportResult),
     "diag.export": (DiagExportParams, DiagExportResult),
     "diag.clear": (DiagClearParams, DiagClearResult),
+})
+
+
+# --- 0.6.0 / #12: zamanlanmış rutinler (otomasyonlar) ---
+# Rutinler yerel SQLite'ta tutulur; komut rutinleri kabuk olmadan argv listesiyle, ajan rutinleri ise
+# masa.toml profilindeki komutla (istem ortam değişkeniyle) çalışır. Çalışma dizini ozel/.depolar için
+# fail-closed doğrulanır; çıktı özeti ve hata metinleri maskelenir.
+RoutineSchedule = Literal["interval", "cron", "once"]
+RoutineAction = Literal["command", "agent"]
+RoutineRunStatus = Literal["running", "ok", "error", "timeout", "cancelled", "overlap"]
+RoutineTrigger = Literal["schedule", "manual"]
+RoutineArg = Annotated[str, Field(max_length=4000)]
+
+
+class Routine(M):
+    id: Id
+    name: Annotated[str, Field(min_length=1, max_length=120)]
+    description: Annotated[str, Field(max_length=500)] = ""
+    schedule: RoutineSchedule
+    interval_s: Annotated[int, Field(ge=1, le=31_536_000)] | None = None
+    cron: Annotated[str, Field(max_length=128)] | None = None
+    run_at: Ms | None = None
+    action: RoutineAction = "command"
+    command: Annotated[str, Field(max_length=1000)] | None = None
+    args: Annotated[list[RoutineArg], Field(max_length=64)] = Field(default_factory=list)
+    profile: Annotated[str, Field(max_length=80)] | None = None
+    prompt: Annotated[str, Field(max_length=16_000)] | None = None
+    cwd: Annotated[str, Field(max_length=1024)] | None = None
+    timeout_s: Annotated[int, Field(ge=1, le=86_400)] = 300
+    enabled: bool = True
+    failure_count: Annotated[int, Field(ge=0)] = 0
+    max_failures: Annotated[int, Field(ge=1, le=20)] = 3
+    next_run_at: Ms | None = None
+    last_run_at: Ms | None = None
+    last_status: RoutineRunStatus | None = None
+    last_error: str | None = None
+    running: bool = False
+    created_at: Ms
+    updated_at: Ms
+
+
+class RoutineRun(M):
+    id: Id
+    routine_id: Id
+    trigger: RoutineTrigger
+    status: RoutineRunStatus
+    started_at: Ms
+    finished_at: Ms | None = None
+    exit_code: int | None = None
+    duration_ms: Ms | None = None
+    output_summary: str = ""
+    error: str | None = None
+
+
+class RoutineList(M):
+    routines: list[Routine]
+    kill_switch: bool = False
+
+
+class RoutineCreateParams(M):
+    name: Annotated[str, Field(min_length=1, max_length=120)]
+    description: Annotated[str, Field(max_length=500)] = ""
+    schedule: RoutineSchedule
+    interval_s: Annotated[int, Field(ge=1, le=31_536_000)] | None = None
+    cron: Annotated[str, Field(max_length=128)] | None = None
+    run_at: Ms | None = None
+    action: RoutineAction = "command"
+    command: Annotated[str, Field(max_length=1000)] | None = None
+    args: Annotated[list[RoutineArg], Field(max_length=64)] = Field(default_factory=list)
+    profile: Annotated[str, Field(max_length=80)] | None = None
+    prompt: Annotated[str, Field(max_length=16_000)] | None = None
+    cwd: Annotated[str, Field(max_length=1024)] | None = None
+    timeout_s: Annotated[int, Field(ge=1, le=86_400)] = 300
+    enabled: bool = True
+    max_failures: Annotated[int, Field(ge=1, le=20)] = 3
+
+
+class RoutineUpdateParams(M):
+    id: Id
+    name: Annotated[str, Field(min_length=1, max_length=120)] | None = None
+    description: Annotated[str, Field(max_length=500)] | None = None
+    schedule: RoutineSchedule | None = None
+    interval_s: Annotated[int, Field(ge=1, le=31_536_000)] | None = None
+    cron: Annotated[str, Field(max_length=128)] | None = None
+    run_at: Ms | None = None
+    action: RoutineAction | None = None
+    command: Annotated[str, Field(max_length=1000)] | None = None
+    args: Annotated[list[RoutineArg], Field(max_length=64)] | None = None
+    profile: Annotated[str, Field(max_length=80)] | None = None
+    prompt: Annotated[str, Field(max_length=16_000)] | None = None
+    cwd: Annotated[str, Field(max_length=1024)] | None = None
+    timeout_s: Annotated[int, Field(ge=1, le=86_400)] | None = None
+    enabled: bool | None = None
+    max_failures: Annotated[int, Field(ge=1, le=20)] | None = None
+
+
+class RoutineIdParams(M):
+    id: Id
+
+
+class RoutineDeleteResult(M):
+    id: Id
+    deleted: bool
+
+
+class RoutineRunsParams(M):
+    id: Id
+    limit: Annotated[int, Field(ge=1, le=200)] = 50
+
+
+class RoutineRunsResult(M):
+    runs: list[RoutineRun]
+
+
+COMMANDS.update({
+    "routines.list": (Empty, RoutineList),
+    "routines.create": (RoutineCreateParams, Routine),
+    "routines.update": (RoutineUpdateParams, Routine),
+    "routines.delete": (RoutineIdParams, RoutineDeleteResult),
+    "routines.run_now": (RoutineIdParams, RoutineRun),
+    "routines.runs": (RoutineRunsParams, RoutineRunsResult),
 })
 
 

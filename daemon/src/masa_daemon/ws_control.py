@@ -10,6 +10,7 @@ import json
 import logging
 import time
 import traceback
+import unicodedata
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -47,6 +48,16 @@ def _err(rid: str, code: str, message: str) -> dict[str, Any]:
 
 # Salt-okuma (MCP) token'ına yayınlanmayan olaylar: restore düzeni, kullanıcı notları, hesaplar (e-posta), terminal kaydı durumu
 READ_ONLY_BLOCKED_EVENTS = frozenset({"restore.changed", "note.changed", "note.deleted", "accounts.changed", "termlog.state"})
+SEARCH_GLOBAL_KINDS = ("turn", "session", "template", "file", "project")
+
+
+def _fold_ident(text: str) -> str:
+    """vault.gate.fold_part ile aynı katlama: NFKC, Cf silme, Türkçe harf, işaret atma."""
+    t = unicodedata.normalize("NFKC", text)
+    t = "".join(c for c in t if unicodedata.category(c) != "Cf")
+    t = t.replace("İ", "i").replace("I", "i").replace("ı", "i").casefold()
+    t = "".join(c for c in unicodedata.normalize("NFD", t) if not unicodedata.combining(c))
+    return t.strip().rstrip(". ")
 
 
 class Client:
@@ -88,6 +99,7 @@ class ControlHub:
         # P30 (K21): gizli terminal/oturum kimlikleri; salt-okuma (MCP) istemcisine hiç gösterilmez
         self.hidden_terminals: Callable[[], set[str]] = set
         self.hidden_sessions: Callable[[], set[str]] = set
+        self.hidden_projects: Callable[[], set[str]] = set
         self.register("snapshot", self._snapshot)
         self.register("daemon.shutdown", self._shutdown)
 
@@ -186,6 +198,50 @@ class ControlHub:
                 if not isinstance(sess, dict) or hide(sess.get("id")):
                     return {"session": None, "turns": []}  # üst veri de (id, hesap, tur sayısı) gitmez
             return result
+        if cmd == "search.global":
+            # Salt-okuma istemcisi: gizli oturum/terminal, şablon (prompt snippet'i kapsam dışı) ve gizli proje çıkar;
+            # süzgeç hatası fail-closed. Sayaçlar ve `more` süzgeçten sonra yeniden hesaplanır (varlık/sayı sızmaz).
+            zero_counts = {k: 0 for k in SEARCH_GLOBAL_KINDS}
+            if "*" in terms or "*" in sids:
+                return {**result, "results": [], "counts": zero_counts, "more": False}
+            folded = {s.casefold() for s in sids if isinstance(s, str)}
+            try:
+                hidden_proj = {_fold_ident(str(x)) for x in self.hidden_projects()}
+                proj_fail = False
+            except Exception:  # süzgeç hatası: proje sonuçları fail-closed düşer
+                LOG.exception("gizli proje süzgeci başarısız")
+                hidden_proj, proj_fail = set(), True
+
+            def keep_global(item: Any) -> bool:
+                if not isinstance(item, dict) or self._is_secret(item, terms, sids):
+                    return False
+                kind = item.get("kind")
+                if kind == "template":
+                    return False  # template.list salt-okuma kapsamında değil; snippet prompt sızdırmasın
+                sid = item.get("session_id")
+                if isinstance(sid, str) and sid.casefold() in folded:
+                    return False
+                if kind == "project":
+                    if proj_fail or "*" in hidden_proj:
+                        return False
+                    pid = item.get("project")
+                    rid = item.get("id")
+                    if isinstance(rid, str) and rid.startswith("project:"):
+                        rid = rid[len("project:"):]
+                    for val in (pid, item.get("title"), rid):
+                        if isinstance(val, str) and val and _fold_ident(val) in hidden_proj:
+                            return False
+                return True
+
+            original = result.get("results") or []
+            kept = [r for r in original if keep_global(r)]
+            counts = {k: 0 for k in SEARCH_GLOBAL_KINDS}
+            for r in kept:
+                kind = r.get("kind")
+                if isinstance(kind, str):
+                    counts[kind] = counts.get(kind, 0) + 1
+            more = bool(result.get("more")) and len(kept) == len(original)
+            return {**result, "results": kept, "counts": counts, "more": more}
         if cmd == "activity.list" and isinstance(result.get("items"), list):
             return {**result, "items": keep(result["items"])}
         return result
