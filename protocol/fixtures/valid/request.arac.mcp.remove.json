@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "2303",
+  "cmd": "arac.mcp.remove",
+  "data": {
+    "plan_id": "mcp-ayir-123"
+  }
+}

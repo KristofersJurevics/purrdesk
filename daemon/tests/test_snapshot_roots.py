@@ -2,10 +2,13 @@
 
 import json
 
+import pytest
 from starlette.testclient import TestClient
 
 from masa_daemon import config
 from masa_daemon.app import create_app
+
+pytestmark = pytest.mark.smoke
 
 
 def test_snapshot_includes_roots_and_safe_profiles(tmp_path):
@@ -38,7 +41,7 @@ def test_profil_ozeti_komut_arguman_ve_ortam_sizdirmaz():
     }
     out = [s.model_dump() for s in profile_summaries(raw)]
     assert out == [
-        {"name": "claude-devam", "label": "Claude (devam)", "available": True, "first_prompt": False},
-        {"name": "ozel", "label": "Özel", "available": True, "first_prompt": False},  # P24: yalnız PATH durumu eklendi
+        {"name": "claude-devam", "label": "Claude (devam)", "available": True, "first_prompt": False, "plan_mode": False},
+        {"name": "ozel", "label": "Özel", "available": True, "first_prompt": False, "plan_mode": False},  # P24: yalnız PATH durumu eklendi
     ]
     assert "SIR" not in json.dumps(out)

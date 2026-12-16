@@ -546,4 +546,93 @@ def test_gate_alt_modul_yamasi_kapi_davranisini_degistirir(monkeypatch):
     assert yaml_gate._yaml_error_logged is True
 
 
+# --- Denetim tur 1 (A1 + A2): yaml_gate yükleme yarışı ve doğrudan _yaml ataması ---
+
+def test_a1_ilk_yukleme_surerken_ikinci_iplik_yaml_missing_demez(monkeypatch):
+    import builtins
+    import threading
+
+    real_import = builtins.__import__
+    started = threading.Event()
+    release = threading.Event()
+
+    def slow_import(name, *args, **kwargs):
+        if name == "yaml" and not release.is_set():
+            started.set()
+            assert release.wait(10.0)
+        return real_import(name, *args, **kwargs)
+
+    had = "_yaml" in yaml_gate.__dict__
+    orig = yaml_gate.__dict__.get("_yaml")
+    yaml_gate.__dict__.pop("_yaml", None)
+    monkeypatch.setattr(yaml_gate, "_YAML_IMPORT_ERR", None)
+    monkeypatch.setattr(yaml_gate, "_yaml_checked", False)
+    monkeypatch.setattr(yaml_gate, "_yaml_error_logged", False)
+    monkeypatch.setattr(builtins, "__import__", slow_import)
+
+    results: dict[str, object] = {}
+    errors: list[BaseException] = []
+    text = "---\nsensitivity: E2\n---\n"
+
+    def worker_a() -> None:
+        try:
+            results["A"] = gate.evaluate_text(text)
+        except BaseException as exc:  # noqa: BLE001
+            errors.append(exc)
+
+    b_done = threading.Event()
+
+    def worker_b() -> None:
+        try:
+            results["B"] = gate.evaluate_text(text)
+        except BaseException as exc:  # noqa: BLE001
+            errors.append(exc)
+        finally:
+            b_done.set()
+
+    try:
+        ta = threading.Thread(target=worker_a)
+        ta.start()
+        assert started.wait(10.0), "yavaş import başlamadı"
+        tb = threading.Thread(target=worker_b)
+        tb.start()
+        b_erken_bitti = b_done.wait(0.3)
+        release.set()
+        ta.join(10.0)
+        tb.join(10.0)
+        assert not ta.is_alive() and not tb.is_alive()
+        assert errors == []
+        assert b_erken_bitti is False, "B, A yüklemesi bitmeden döndü"
+        assert results["A"].visible is True
+        assert results["B"].visible is True
+        assert yaml_gate._yaml_error_logged is False
+    finally:
+        release.set()
+        if had:
+            yaml_gate.__dict__["_yaml"] = orig
+        else:
+            yaml_gate.__dict__.pop("_yaml", None)
+
+
+def test_a2_dogrudan_yaml_none_atamasi_ilk_yuklemede_ezilmez(monkeypatch):
+    had = "_yaml" in yaml_gate.__dict__
+    orig = yaml_gate.__dict__.get("_yaml")
+    yaml_gate.__dict__.pop("_yaml", None)
+    monkeypatch.setattr(yaml_gate, "_YAML_IMPORT_ERR", "ModuleNotFoundError: enjekte")
+    monkeypatch.setattr(yaml_gate, "_yaml_checked", False)
+    monkeypatch.setattr(yaml_gate, "_yaml_error_logged", False)
+    try:
+        yaml_gate._yaml = None
+        assert "_yaml" in yaml_gate.__dict__
+        assert yaml_gate._load_yaml() is None
+        assert yaml_gate.__dict__["_yaml"] is None
+        res = gate.evaluate_text("---\nsensitivity: E2\n---\n")
+        assert res.visible is False and res.reason == "yaml_missing"
+    finally:
+        if had:
+            yaml_gate.__dict__["_yaml"] = orig
+        else:
+            yaml_gate.__dict__.pop("_yaml", None)
+
+
 

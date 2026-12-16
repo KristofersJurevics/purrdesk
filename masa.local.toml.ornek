@@ -76,3 +76,11 @@ code_root = "C:/Users/kullanici/Documents/code"
 # pmd_stil = "%USERPROFILE%\\araclar\\pdf-stil.css"   # boşsa sistemdeki Arial (Türkçe harfler)
 # obscura_serve = true                               # "obscura" bileşeni (CDP, yalnız 127.0.0.1); istenince başlar
 # obscura_ports = [9330, 9349]
+
+# Günlük ve tanılama (0.5.0): seviye, saklama günü, dosya boyutu, yedek sayısı, yavaş işlem eşiği (ms).
+# [log]
+# level = "INFO"
+# days = 14
+# file_mib = 1
+# backup_count = 4
+# slow_ms = 500

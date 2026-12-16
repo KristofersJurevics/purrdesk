@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "id": "d3",
+  "cmd": "diag.report",
+  "data": {
+    "source": "ui",
+    "level": "error",
+    "message": "Bu görünüm açılamadı",
+    "stack": "Error: Bu görünüm açılamadı\n    at View (App.tsx:1:1)",
+    "component": "ViewBoundary",
+    "count": 1
+  }
+}

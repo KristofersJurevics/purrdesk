@@ -1,0 +1,48 @@
+{
+  "v": 1,
+  "id": "300",
+  "ok": true,
+  "data": {
+    "enabled": true,
+    "indexing": false,
+    "paused": false,
+    "sessions": 1,
+    "messages": 4,
+    "raw_bytes": 1024,
+    "db_bytes": 4096,
+    "export_dir": "C:\\data\\sohbet-disa",
+    "last_ingest_at": 1794384000000,
+    "last_ingest": {
+      "files": 1,
+      "sessions": 1,
+      "messages": 4,
+      "bad": 0,
+      "unknown": 0,
+      "skipped_private": 0,
+      "removed": 0,
+      "opencode": 0,
+      "masa": 0,
+      "duration_ms": 25
+    },
+    "retention_days": 0,
+    "max_gb": 0.0,
+    "providers": [
+      {
+        "provider": "claude",
+        "supported": true,
+        "sessions": 1,
+        "messages": 4,
+        "raw_bytes": 1024,
+        "note": null
+      },
+      {
+        "provider": "agy",
+        "supported": false,
+        "sessions": 0,
+        "messages": 0,
+        "raw_bytes": 0,
+        "note": "desteklenmiyor"
+      }
+    ]
+  }
+}

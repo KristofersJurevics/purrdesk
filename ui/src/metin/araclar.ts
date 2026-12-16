@@ -40,6 +40,17 @@ export type AraclarCopy = {
   pdfTamam: (adet: number, yol: string) => string;
   pdfYerlesikUyari: string;
   pdfAracYok: string;
+  mcpBaslik: string;
+  mcpAciklama: string;
+  mcpNot: string;
+  mcpDurum: Record<"bagli" | "bagli_degil" | "bayat" | "bozuk", string>;
+  mcpDeneysel: string;
+  mcpDeneyselNot: string;
+  mcpGuncelle: string;
+  mcpOzetBaslik: (etiket: string, bagla: boolean) => string;
+  mcpBos: string;
+  mcpUygulandi: string;
+  mcpBasarisiz: string;
 };
 
 const TR: AraclarCopy = {
@@ -83,6 +94,17 @@ const TR: AraclarCopy = {
   pdfTamam: (adet, yol) => `${adet} not PDF'e aktarıldı: ${yol}`,
   pdfYerlesikUyari: "Sistemde Arial bulunamadı; Türkçe harfler eksik görünebilir.",
   pdfAracYok: "pmd kurulu değil (Ayarlar > Araçlar).",
+  mcpBaslik: "Masa MCP köprüsü",
+  mcpAciklama: "Masa'nın salt-okuma MCP sunucusunu (masa_* araçları) ajan ayar dosyalarına bağlar ya da ayırır. Yalnız masa girdisi eklenir/güncellenir; diğer ayarlar korunur ve yazımdan önce zaman damgalı yedek alınır.",
+  mcpNot: "Token veya şifre ayar dosyasına yazılmaz; MCP yalnız 127.0.0.1'e salt-okuma bağlanır. Değişiklik ajanı yeniden başlatınca etkinleşir.",
+  mcpDurum: { bagli: "Bağlı", bagli_degil: "Bağlı değil", bayat: "Bayat (eski komut/betik yolu)", bozuk: "Bozuk dosya (dokunulmadı)" },
+  mcpDeneysel: "deneysel",
+  mcpDeneyselNot: "Codex bu makinede kurulu değil; ayar biçimi canlı doğrulanmadı (deneysel).",
+  mcpGuncelle: "Güncelle",
+  mcpOzetBaslik: (etiket, bagla) => `${etiket}: ${bagla ? "bağlama" : "ayırma"} planı (henüz bir şey değişmedi)`,
+  mcpBos: "Masa MCP hedefi bulunamadı.",
+  mcpUygulandi: "Uygulandı. Ajanı yeniden başlatınca etkinleşir.",
+  mcpBasarisiz: "MCP bağlama işlemi başarısız oldu; çıktıya bak.",
 };
 
 const EN: AraclarCopy = {
@@ -126,6 +148,17 @@ const EN: AraclarCopy = {
   pdfTamam: (n, yol) => `${n} notes exported to PDF: ${yol}`,
   pdfYerlesikUyari: "Arial was not found; Turkish letters may be missing.",
   pdfAracYok: "pmd is not installed (Settings > Tools).",
+  mcpBaslik: "Masa MCP bridge",
+  mcpAciklama: "Connects or disconnects Masa's read-only MCP server (masa_* tools) in each agent's config file. Only the masa entry is added/updated; other settings are preserved and a timestamped backup is taken before writing.",
+  mcpNot: "No token or secret is written to the config; MCP only connects read-only to 127.0.0.1. Restart the agent to activate the change.",
+  mcpDurum: { bagli: "Linked", bagli_degil: "Not linked", bayat: "Stale (old command/script path)", bozuk: "Broken file (untouched)" },
+  mcpDeneysel: "experimental",
+  mcpDeneyselNot: "Codex is not installed on this machine; the config format was not verified live (experimental).",
+  mcpGuncelle: "Update",
+  mcpOzetBaslik: (label, connect) => `${label}: ${connect ? "link" : "unlink"} plan (nothing changed yet)`,
+  mcpBos: "No Masa MCP target found.",
+  mcpUygulandi: "Applied. Restart the agent to activate it.",
+  mcpBasarisiz: "The MCP link operation failed; check the output.",
 };
 
 export const araclarCopy = (lang: string | null | undefined = kasaLang()): AraclarCopy => (lang == null || lang.toLowerCase().startsWith("tr") ? TR : EN);

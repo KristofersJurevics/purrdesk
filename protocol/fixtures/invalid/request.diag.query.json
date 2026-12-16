@@ -1,0 +1,11 @@
+{
+  "expect": "less_than_equal",
+  "message": {
+    "v": 1,
+    "id": "d6",
+    "cmd": "diag.query",
+    "data": {
+      "limit": 500
+    }
+  }
+}

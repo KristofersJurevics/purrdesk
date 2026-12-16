@@ -20,7 +20,7 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, Webview, WindowEvent};
 use tauri_plugin_notification::NotificationExt;
 
 use crate::browser::{ensure_main_webview, Browser};
-use crate::daemon::{ensure_daemon, env, log, DaemonInfo, StartError};
+use crate::daemon::{ensure_daemon, env, DaemonInfo, StartError};
 use crate::debounce::Debouncer;
 use crate::tray::{cancel_pending_quit, setup_tray};
 pub use crate::url::validate_http_url;
@@ -123,6 +123,7 @@ fn send_notification(
 }
 
 pub fn run() {
+    daemon::install_panic_hook();
     static SHOWN: AtomicBool = AtomicBool::new(false);
     static SAVER: OnceLock<Debouncer> = OnceLock::new();
     static TRAY_OK: AtomicBool = AtomicBool::new(false);
@@ -183,11 +184,11 @@ pub fn run() {
                     let _ = notif_app.emit_to("main", "masa://notification-click", n.extra());
                 }
             }) {
-                log(&format!("bildirim eylem kancası kurulamadı: {e}"));
+                daemon::log_hata(&format!("bildirim eylem kancası kurulamadı: {e}"));
             }
             match setup_tray(app) {
                 Ok(()) => TRAY_OK.store(true, Ordering::SeqCst),
-                Err(e) => log(&format!("tepsi simgesi oluşturulamadı: {e}")), // X artık gizlemez
+                Err(e) => daemon::log_hata(&format!("tepsi simgesi oluşturulamadı: {e}")), // X artık gizlemez
             }
             std::thread::spawn(|| {
                 let _ = ensure_daemon(); // ısınma; hata arayüze daemon_info ile ulaşır

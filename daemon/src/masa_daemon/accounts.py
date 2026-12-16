@@ -9,6 +9,7 @@ Kimlik/oturum verileri (FORBIDDEN_ITEMS) yeni hesap dizinine asla bağlanmaz/kop
 from __future__ import annotations
 
 import contextlib
+import logging
 import os
 import re
 import shutil
@@ -23,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[3]  # depo kökü (daemon/src/masa_daemon/accounts.py)
+LOG = logging.getLogger("masa.accounts")
 VALID_TOOLS = ("claude", "agy", "codex", "opencode")
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
@@ -667,6 +669,7 @@ def remove_account(root: Path, acc_id: str) -> tuple[Any, ...]:
         elif s == len(lines) and s > 0 and not lines[s - 1].strip():
             del lines[s - 1]
         accounts = _commit(root, lines)
+        LOG.info("hesap silindi: %s (kalan %d)", acc_id, len(accounts))
         return accounts
 
 
@@ -690,6 +693,7 @@ def rename_account(root: Path, acc_id: str, label: str) -> tuple[Any, ...]:
         if next((a.label for a in accounts if a.id == acc_id), None) != lbl:
             raise ValueError(_MANUAL_MSG)  # çok satırlı etiket gibi tanınmayan biçim: yazma
         write_local_toml(root, text)
+        LOG.info("hesap adlandırıldı: %s", acc_id)
         return accounts
 
 
@@ -714,6 +718,7 @@ def set_default_account(root: Path, acc_id: str) -> tuple[Any, ...]:
         if [a.id for a in accounts if a.tool == tool and a.default] != [acc_id]:
             raise ValueError(_MANUAL_MSG)
         write_local_toml(root, text)
+        LOG.info("hesap varsayılan yapıldı: %s (%s)", acc_id, tool)
         return accounts
 
 
@@ -757,6 +762,7 @@ def add_ui_account(root: Path, tool: str, label: str | None, *, home: Path | Non
             if tool == "opencode":
                 _check_opencode_dirs_unique(accounts, plan.account_id, home=home)
             write_local_toml(root, new_text)
+            LOG.info("hesap eklendi: %s (%s)", plan.account_id, tool)
         except Exception:
             if plan.target_created and plan.target_dir is not None:
                 with contextlib.suppress(OSError):
@@ -963,6 +969,7 @@ def set_switch(root: Path, auto: bool, threshold_pct: int, caps: dict[str, int])
         if _load_blocks_text_ids(text) != _load_blocks_text_ids(new_text):
             raise ValueError(_MANUAL_MSG)
         write_local_toml(root, new_text)
+        LOG.info("hesap geçiş ayarı kaydedildi: auto=%s eşik=%s", bool(auto), int(threshold_pct))
         return accounts, parsed
 
 
@@ -1031,6 +1038,7 @@ def add_api_account(root: Path, provider: str, label: str | None, base_url: str 
             except credstore.CredStoreError:
                 pass
             raise
+        LOG.info("API hesabı eklendi: %s (%s)", acc_id, prov)
         return acc_id, accounts, warns
 
 

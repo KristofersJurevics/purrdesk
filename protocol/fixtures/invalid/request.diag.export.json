@@ -1,0 +1,11 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "d9",
+    "cmd": "diag.export",
+    "data": {
+      "hedef": "C:\\"
+    }
+  }
+}

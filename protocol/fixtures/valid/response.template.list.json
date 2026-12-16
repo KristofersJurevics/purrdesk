@@ -7,9 +7,10 @@
       {
         "id": "sef-ac",
         "label": "Bu projede şef aç",
-        "profile": "claude-ilk",
+        "profile": "claude-plan-ilk",
         "where": "project",
         "prompt": "Bu oturumda {proje} projesinin şefisin.",
+        "role": "plan",
         "builtin": true
       },
       {

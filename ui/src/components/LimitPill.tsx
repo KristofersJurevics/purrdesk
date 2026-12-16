@@ -6,6 +6,9 @@ import { formatPct } from "../lib/format";
 import { accountsWithUsage, limitSummary } from "../lib/limitView";
 import { lastErrorText, poolCell, usageCells } from "../lib/quota";
 import { QuotaValue } from "./QuotaValue";
+import { KotaSeridi } from "./KotaSeridi";
+import { yerelOzet, useYerelKullanim } from "../lib/kotaSeridi";
+import { kotaCopy } from "../metin/kota";
 import { TR } from "../metin/tr";
 import type { AccountSummary } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
@@ -46,6 +49,8 @@ export function AccountLimitTable({ list, mainId, now }: { list: readonly Accoun
 }
 
 export function LimitPill() {
+  useYerelKullanim();
+  const copy = kotaCopy();
   const accounts = useStore((s) => s.accounts);
   const selected = useStore((s) => s.selectedAccounts);
   const limit = useStore((s) => s.limit);
@@ -67,7 +72,8 @@ export function LimitPill() {
   useEffect(() => () => clearTimeout(hoverTimer.current), []);
 
   const sum = limitSummary(accounts, selected, limit, now);
-  if (sum.source === "none") {
+  const local = yerelOzet(quota);
+  if (sum.source === "none" && !local) {
     return (
       <div className="limit-wrap">
         <button
@@ -101,9 +107,15 @@ export function LimitPill() {
         <span>Hft <QuotaValue cell={cells.week} /></span>
         <span className="meta mono">{time}</span>
         {stale && <span className="limit-stale">eski ölçüm</span>}
+        {local && (
+          <span className="meta limit-local" data-testid="limit-yerel-ozet" title={copy.yerelAciklama}>
+            {local.costText ? `${copy.toplamMaliyet(local.costText)} (${copy.kesinlik.estimated})` : copy.maliyetBilinmiyor}
+          </span>
+        )}
       </button>
       {open && (
         <div className="limit-pop" role="dialog" aria-label="Hesap limitleri">
+          <KotaSeridi />
           {list.length === 0 ? (
             <span className="meta">Hesap başına veri yok; yalnız tek ölçüm var (5s {formatPct(sum.fivePct)}, Hft {formatPct(sum.weekPct)}).</span>
           ) : (

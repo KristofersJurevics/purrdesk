@@ -14,6 +14,7 @@ import { Sidebar, TopBar } from "../components/Shell";
 import { useSideMode } from "../components/side/sideMode";
 import { Button, Dialog, EmptyState } from "../components/ui";
 import { insideTauri } from "../lib/daemon";
+import { installGlobalErrorHandlers, reportUiError } from "../lib/hataRaporu";
 import { isStarting, STARTUP_GRACE_MS } from "../lib/startup";
 import { useStore } from "../lib/store";
 import { FONT_SIZE_KEY, GLASS_KEY, THEME_KEY, parseFontSize, useTheme } from "../lib/theme";
@@ -31,6 +32,7 @@ import { Onboarding } from "../onboarding/Onboarding";
 
 const Chiefs = lazy(() => import("../views/chiefs/Chiefs").then((m) => ({ default: m.Chiefs })));
 const Notes = lazy(() => import("../views/notes/Notes").then((m) => ({ default: m.Notes })));
+const Sohbet = lazy(() => import("../views/sohbet/Sohbet").then((m) => ({ default: m.Sohbet })));
 const PanelPage = lazy(() => import("../views/panel/PanelPage").then((m) => ({ default: m.PanelPage })));
 const Panels = lazy(() => import("../views/panels/Panels").then((m) => ({ default: m.Panels })));
 const ProjectPage = lazy(() => import("../views/projects/ProjectPage").then((m) => ({ default: m.ProjectPage })));
@@ -49,6 +51,7 @@ export class ViewBoundary extends Component<
   static getDerivedStateFromError() { return { failed: true }; }
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error(`[Purrdesk] ${this.props.label ?? "Görünüm"} hatası:`, error, info.componentStack);
+    void reportUiError(error, { component: this.props.label ?? "Görünüm", stack: info.componentStack || undefined, kind: "boundary" });
   }
   componentDidUpdate(prev: { resetKey: string }) {
     if (this.state.failed && prev.resetKey !== this.props.resetKey) this.setState({ failed: false });
@@ -80,6 +83,7 @@ export class DialogBoundary extends Component<
   static getDerivedStateFromError() { return { failed: true }; }
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error(`[Purrdesk] Diyalog hatası (${this.props.label}):`, error, info.componentStack);
+    void reportUiError(error, { component: `Diyalog:${this.props.label}`, stack: info.componentStack || undefined, kind: "dialog" });
   }
   private dismiss = () => {
     this.setState({ failed: false });
@@ -120,6 +124,7 @@ function View() {
     case "terminals": node = <Terminals />; break;
     case "chiefs": node = <Chiefs />; break;
     case "notes": node = <Notes />; break;
+    case "sohbet": node = <Sohbet />; break;
     case "settings": node = <Settings />; break;
   }
   return <Suspense fallback={<ViewFallback />}>{node}</Suspense>;
@@ -189,6 +194,7 @@ export function App() {
     client.start();
     return () => client.stop();
   }, []);
+  useEffect(() => installGlobalErrorHandlers(), []);
   useEffect(() => {
     // Başlatılıyor süresi dolunca hata ekranına geçmek için bir kez yeniden çiz.
     if (everOnline) return;

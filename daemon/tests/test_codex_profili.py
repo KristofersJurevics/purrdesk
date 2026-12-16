@@ -3,12 +3,15 @@
 import tomllib
 from pathlib import Path
 
+import pytest
 from starlette.testclient import TestClient
 
 from conftest import write_term_toml
 from masa_daemon import config, wiring
 from masa_daemon.app import create_app
 from masa_daemon.terminal import profiles
+
+pytestmark = pytest.mark.smoke
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -42,7 +45,7 @@ def test_available_path_denetimi(monkeypatch):
     assert seen == ["codex", "olmayan-arac"]
     assert out["codex"].label == "Codex"
     dumped = out["codex"].model_dump()
-    assert set(dumped) == {"name", "label", "available", "first_prompt"}  # komut ve ortam sızmaz
+    assert set(dumped) == {"name", "label", "available", "first_prompt", "plan_mode"}  # komut ve ortam sızmaz
 
 
 def _call(ws, rid: str, cmd: str, data: dict) -> dict:

@@ -1,0 +1,26 @@
+{
+  "v": 1,
+  "id": "d1",
+  "ok": true,
+  "data": {
+    "source": "events",
+    "items": [
+      {
+        "id": 1,
+        "ts": 1794380400000,
+        "level": "WARNING",
+        "category": "command",
+        "name": "snapshot",
+        "duration_ms": 540,
+        "ok": true,
+        "error_class": "slow",
+        "message": "yavaş komut (540 ms)",
+        "detail": {
+          "slow": true
+        }
+      }
+    ],
+    "total": 1,
+    "has_more": false
+  }
+}

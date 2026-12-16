@@ -31,6 +31,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from . import agy_quota, auth
+from . import local_usage
 from . import protocol as p
 from .account_info import claude_config_dir
 from .hook_api import _extract_token, _read_limited
@@ -54,6 +55,9 @@ POOL_URL_TTL_MS = 30_000
 POOL_URL_TIMEOUT_S = 3.0
 AGY_TTL_MS = 30_000
 REFRESH_S = 60.0
+LOCAL_SCAN_MIN_GAP_MS = 5_000   # arayüz art arda istese de yerel kullanım taraması en çok bu sıklıkta
+LOCAL_STORE_HEARTBEAT_MS = 5 * 60 * 1000
+LOCAL_RETENTION_MS = 30 * 24 * 3600 * 1000
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
 
 
@@ -156,6 +160,16 @@ class QuotaService:
         self._url_stat: dict[str, Any] = {"requests": 0, "ok": None, "err": None, "reason": "henüz yoklanmadı"}
         self._agy_cache: tuple[int, p.AgyQuota] | None = None
         self._lock = threading.RLock()  # ingest iş parçacığında koşabilir: latest/_stored tek yazıcı
+        root = getattr(cfg, "root", None)
+        vault_name = getattr(getattr(cfg, "vault_root", None), "name", "") or ""
+        self._local = local_usage.LocalUsageCollector(
+            home, getattr(cfg, "accounts", ()), root if isinstance(root, Path) else None,
+            now_fn=self.now_fn, vault_name=vault_name if isinstance(vault_name, str) else "")
+        self._local_rows: list[p.LocalUsage] = []
+        self._local_note: str | None = None
+        self._local_scanned_at: int | None = None
+        self._local_last_store: tuple[Any, ...] | None = None
+        self._local_last_store_at = 0
         self.load()
 
     # --- depolama ---
@@ -177,6 +191,71 @@ class QuotaService:
             s = Sample(pct, reset, ts, cert)
             self.latest[(prov, acc, win)] = s
             self._stored[(prov, acc, win)] = s
+        self._load_local()
+
+    def _load_local(self) -> None:
+        """Açılışta son yerel kullanım örneklerini geri yükler (yeni tarama gelene kadar gösterge boş kalmasın)."""
+        rows = self._sql(lambda c: c.execute(
+            "SELECT provider, window, pct, cost_usd, tokens_in, tokens_out, certainty, cost_certainty, measured_at "
+            "FROM local_usage_samples l WHERE id = (SELECT id FROM local_usage_samples "
+            "WHERE provider=l.provider AND window=l.window ORDER BY ts DESC, id DESC LIMIT 1)").fetchall()) or []
+        out: list[p.LocalUsage] = []
+        for prov, win, pct, cost, tin, tout, cert, ccert, measured in rows:
+            if prov not in local_usage.PROVIDERS or win not in ("5h", "7d", "30d"):
+                continue
+            try:
+                out.append(p.LocalUsage(provider=prov, window=win, pct=pct, cost_usd=cost, tokens_in=tin,
+                                        tokens_out=tout, certainty=cert, cost_certainty=ccert, measured_at=measured))
+            except ValueError:
+                continue  # eski/bozuk satır göstergeyi düşürmez
+        order_p = {name: i for i, name in enumerate(local_usage.PROVIDERS)}
+        order_w = {name: i for i, (name, _) in enumerate(local_usage.WINDOWS)}
+        out.sort(key=lambda r: (order_p[r.provider], order_w[r.window]))
+        self._local_rows = out
+
+    def _store_local(self, rows: list[p.LocalUsage], now: int) -> None:
+        sig = tuple((r.provider, r.window, r.pct, r.cost_usd, r.tokens_in, r.tokens_out, r.measured_at) for r in rows)
+        if sig == self._local_last_store and now - self._local_last_store_at < LOCAL_STORE_HEARTBEAT_MS:
+            return
+
+        def write(c: sqlite3.Connection) -> None:
+            if not rows:
+                c.execute("DELETE FROM local_usage_samples")
+                return
+            c.execute("DELETE FROM local_usage_samples WHERE ts < ?", (now - LOCAL_RETENTION_MS,))
+            for r in rows:
+                c.execute(
+                    "INSERT INTO local_usage_samples(ts, provider, window, pct, cost_usd, tokens_in, tokens_out, "
+                    "certainty, cost_certainty, measured_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    (now, r.provider, r.window, r.pct, r.cost_usd, r.tokens_in, r.tokens_out, r.certainty,
+                     r.cost_certainty, r.measured_at))
+
+        self._sql(write)
+        self._local_last_store = sig
+        self._local_last_store_at = now
+
+    def refresh_local(self) -> p.QuotaLocalResult:
+        """Yerel kullanım kaynaklarını (Claude/Codex/OpenCode) artımlı tarar ve normalize satırları yayına hazırlar."""
+        now = self.now_fn()
+        with self._lock:
+            if self._local_scanned_at is not None and now - self._local_scanned_at < LOCAL_SCAN_MIN_GAP_MS:
+                return self.local_result()
+        rows, note = self._local.scan()
+        with self._lock:
+            now = self.now_fn()
+            self._local_rows, self._local_note, self._local_scanned_at = rows, note, now
+            self._store_local(rows, now)
+            if rows:
+                LOG.info("yerel kullanım tarandı: %d satır", len(rows))
+            return self.local_result()
+
+    def local_result(self) -> p.QuotaLocalResult:
+        with self._lock:
+            return p.QuotaLocalResult(local_usage=list(self._local_rows), local_usage_note=self._local_note,
+                                      scanned_at=self._local_scanned_at)
+
+    def local_scanned(self) -> bool:
+        return self._local_scanned_at is not None
 
     def _store(self, key: Key, s: Sample) -> None:
         last = self._stored.get(key)
@@ -400,10 +479,13 @@ class QuotaService:
         agy = self.agy()
         errs = [t for t in (err.measured_at if err else None, agy.last_error_at) if t is not None]
         pool = self.pool()
+        with self._lock:
+            local_rows, local_note = list(self._local_rows), self._local_note
         return p.QuotaState(antigravity_last_error_at=max(errs) if errs else None, pool=pool,
                             pool_configured=getattr(self.cfg, "quota_pool_file", None) is not None
                             or bool(getattr(self.cfg, "quota_pool_url", "")),
-                            antigravity=agy, pool_status=self.pool_status(pool))
+                            antigravity=agy, pool_status=self.pool_status(pool),
+                            local_usage=local_rows, local_usage_note=local_note)
 
 
 def setup(app: FastAPI, hub: ControlHub, token: str, home: Path | None = None) -> QuotaService:
@@ -430,6 +512,16 @@ def setup(app: FastAPI, hub: ControlHub, token: str, home: Path | None = None) -
         await svc.ingest_claude_async(payload)
         return JSONResponse({}, status_code=200)
 
+    async def quota_local(params: p.QuotaLocalParams) -> p.QuotaLocalResult:
+        """Yerel kullanım/maliyet şeridi: istenirse kaynakları artımlı tarar ve quota.updated yayınlar."""
+        if params.refresh:
+            res = await asyncio.to_thread(svc.refresh_local)
+            await svc.changed_async()
+            return res
+        return svc.local_result()
+
+    hub.register("quota.local", quota_local)
+
     async def _prune() -> None:
         svc.prune(force=True)
 
@@ -440,6 +532,8 @@ def setup(app: FastAPI, hub: ControlHub, token: str, home: Path | None = None) -
         while True:
             await asyncio.sleep(REFRESH_S)
             try:
+                if svc.local_scanned():  # yerel kullanım yalnız bir kez istendiyse tazelenir (ilk tarama kullanıcı/arayüz tetikler)
+                    await asyncio.to_thread(svc.refresh_local)
                 svc._publish_state(await asyncio.to_thread(svc.view))
             except Exception:
                 LOG.exception("kota tazeleme başarısız")

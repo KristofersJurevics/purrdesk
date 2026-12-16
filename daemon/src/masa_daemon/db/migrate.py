@@ -37,8 +37,10 @@ def _discover(directory: Path) -> list[tuple[int, str, str, str]]:
         sql = path.read_text(encoding="utf-8")
         found.append((int(m.group(1)), m.group(2), sql, hashlib.sha256(sql.encode("utf-8")).hexdigest()))
     versions = [v for v, *_ in found]
-    if versions != list(range(1, len(versions) + 1)):
-        raise MigrationError(f"migration sürümleri 1'den ardışık olmalı: {versions}")
+    # Sürümler 1'den başlayan, artan ve benzersiz olmalı (0.5.0: 0001..0016 ardışık).
+    # Uygulanmış bir sürümün dosyası silinirse hata verilir.
+    if versions != sorted(set(versions)) or (versions and versions[0] != 1):
+        raise MigrationError(f"migration sürümleri 1 ile başlayan benzersiz artan dizi olmalı: {versions}")
     return found
 
 
@@ -66,14 +68,20 @@ def migrate(conn: sqlite3.Connection, directory: Path, backup_dir: Path | None) 
         applied = {v: sha for v, sha in conn.execute("SELECT version, sha256 FROM schema_migrations")}
     except sqlite3.Error as e:
         raise MigrationError(f"sürüm tablosu okunamadı: {e}") from e
-    if applied and max(applied) > len(available):
-        raise MigrationError(f"veritabanı sürümü ({max(applied)}) bu daemon'dan yeni ({len(available)})")
+    available_versions = [v for v, *_ in available]
+    newest = available_versions[-1] if available_versions else 0
+    if applied:
+        if max(applied) > newest:
+            raise MigrationError(f"veritabanı sürümü ({max(applied)}) bu daemon'dan yeni ({newest})")
+        missing = sorted(set(applied) - set(available_versions))
+        if missing:
+            raise MigrationError(f"veritabanındaki migration dosyaları eksik: {missing}")
     for version, _name, _sql, sha in available:
         if version in applied and applied[version] != sha and applied[version] not in LEGACY_SHA256.get(version, ()):
             raise MigrationError(f"uygulanmış migration değişmiş: {version:04d}")
     pending = [m for m in available if m[0] not in applied]
     if not pending:
-        return len(available)
+        return newest
     if applied and backup_dir is not None:
         LOG.info("migration öncesi yedek: %s", _backup(conn, backup_dir, max(applied)).name)
     for version, name, sql, sha in pending:
@@ -87,4 +95,4 @@ def migrate(conn: sqlite3.Connection, directory: Path, backup_dir: Path | None) 
                 pass  # işlem zaten kapanmış
             raise MigrationError(f"migration {version:04d} başarısız: {e}") from e
         LOG.info("migration uygulandı: %04d_%s", version, name)
-    return len(available)
+    return newest

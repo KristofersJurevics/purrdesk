@@ -1,7 +1,7 @@
 // Küçük hash yönlendirici: kütüphane yok. Adres `#/panel/limit` biçimindedir; geri dönüş History API ile.
 import { dataPageById, panelById } from "./panels";
 
-export type ViewId = "home" | "projects" | "project" | "terminals" | "panels" | "panel" | "chiefs" | "notes" | "settings";
+export type ViewId = "home" | "projects" | "project" | "terminals" | "panels" | "panel" | "chiefs" | "notes" | "sohbet" | "settings";
 
 export interface Route {
   view: ViewId;
@@ -31,6 +31,7 @@ export function routeToHash(r: Route): string {
     case "panel": return r.panelId ? `#/panel/${encodeURIComponent(r.panelId)}` : "#/paneller";
     case "chiefs": return "#/sefler";
     case "notes": return "#/notlar";
+    case "sohbet": return "#/sohbet";
     // Ayarlar sekmesi (#/ayarlar/<sekme>) Settings görünümünde replaceState ile yazılır: store'daki panelSub paneller
     // sayfasına ait olduğundan burada kullanılmaz (bayat alt sekme ayarlar adresine taşınmasın).
     case "settings": return "#/ayarlar";
@@ -55,6 +56,7 @@ export function hashToRoute(hash: string): Route {
       }
       case "sefler": return { view: "chiefs" };
       case "notlar": return { view: "notes" };
+      case "sohbet": return { view: "sohbet" };
       // v0.3: Worktree sekmesi kalktı; eski bağlantı projenin sayfasına (worktree listesi orada) ya da Projelere düşer.
       case "worktree": return arg ? { view: "project", projectId: seg(arg) } : { view: "projects" };
       case "ayarlar": return arg ? { view: "settings", sub: seg(arg) } : { view: "settings" };
@@ -66,7 +68,7 @@ export function hashToRoute(hash: string): Route {
 }
 
 export const UI_STATE_KEY = "ui_state";
-const VALID_VIEWS = new Set<ViewId>(["home", "projects", "project", "terminals", "panels", "panel", "chiefs", "notes", "settings"]);
+const VALID_VIEWS = new Set<ViewId>(["home", "projects", "project", "terminals", "panels", "panel", "chiefs", "notes", "sohbet", "settings"]);
 
 export interface PersistedUiState {
   view: ViewId;

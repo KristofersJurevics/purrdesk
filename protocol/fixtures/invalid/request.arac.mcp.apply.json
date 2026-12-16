@@ -1,0 +1,11 @@
+{
+  "expect": "string_too_short",
+  "message": {
+    "v": 1,
+    "id": "23021",
+    "cmd": "arac.mcp.apply",
+    "data": {
+      "plan_id": ""
+    }
+  }
+}

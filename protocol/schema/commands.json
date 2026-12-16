@@ -185,6 +185,14 @@
         "$ref": "#/$defs/ApiUsageResult"
       }
     },
+    "quota.local": {
+      "params": {
+        "$ref": "#/$defs/QuotaLocalParams"
+      },
+      "result": {
+        "$ref": "#/$defs/QuotaLocalResult"
+      }
+    },
     "terminal.continue": {
       "params": {
         "$ref": "#/$defs/TerminalContinueParams"
@@ -319,6 +327,62 @@
       },
       "result": {
         "$ref": "#/$defs/Terminal"
+      }
+    },
+    "sohbet.durum": {
+      "params": {
+        "$ref": "#/$defs/Empty"
+      },
+      "result": {
+        "$ref": "#/$defs/SohbetDurum"
+      }
+    },
+    "sohbet.list": {
+      "params": {
+        "$ref": "#/$defs/SohbetListParams"
+      },
+      "result": {
+        "$ref": "#/$defs/SohbetList"
+      }
+    },
+    "sohbet.ara": {
+      "params": {
+        "$ref": "#/$defs/SohbetAraParams"
+      },
+      "result": {
+        "$ref": "#/$defs/SohbetAraResult"
+      }
+    },
+    "sohbet.get": {
+      "params": {
+        "$ref": "#/$defs/SohbetGetParams"
+      },
+      "result": {
+        "$ref": "#/$defs/SohbetSessionDetail"
+      }
+    },
+    "sohbet.sil": {
+      "params": {
+        "$ref": "#/$defs/SohbetSilParams"
+      },
+      "result": {
+        "$ref": "#/$defs/SohbetSilResult"
+      }
+    },
+    "sohbet.export": {
+      "params": {
+        "$ref": "#/$defs/SohbetExportParams"
+      },
+      "result": {
+        "$ref": "#/$defs/SohbetExportResult"
+      }
+    },
+    "sohbet.ingest": {
+      "params": {
+        "$ref": "#/$defs/SohbetIngestParams"
+      },
+      "result": {
+        "$ref": "#/$defs/SohbetIngestResult"
       }
     },
     "worktree.list": {
@@ -975,6 +1039,78 @@
       },
       "result": {
         "$ref": "#/$defs/NoteExportPdfResult"
+      }
+    },
+    "arac.mcp.durum": {
+      "params": {
+        "$ref": "#/$defs/Empty"
+      },
+      "result": {
+        "$ref": "#/$defs/McpDurum"
+      }
+    },
+    "arac.mcp.plan": {
+      "params": {
+        "$ref": "#/$defs/McpPlanParams"
+      },
+      "result": {
+        "$ref": "#/$defs/McpPlan"
+      }
+    },
+    "arac.mcp.apply": {
+      "params": {
+        "$ref": "#/$defs/McpApplyParams"
+      },
+      "result": {
+        "$ref": "#/$defs/McpApplyResult"
+      }
+    },
+    "arac.mcp.remove": {
+      "params": {
+        "$ref": "#/$defs/McpRemoveParams"
+      },
+      "result": {
+        "$ref": "#/$defs/McpApplyResult"
+      }
+    },
+    "diag.query": {
+      "params": {
+        "$ref": "#/$defs/DiagQueryParams"
+      },
+      "result": {
+        "$ref": "#/$defs/DiagQueryResult"
+      }
+    },
+    "diag.stats": {
+      "params": {
+        "$ref": "#/$defs/Empty"
+      },
+      "result": {
+        "$ref": "#/$defs/DiagStats"
+      }
+    },
+    "diag.report": {
+      "params": {
+        "$ref": "#/$defs/DiagReportParams"
+      },
+      "result": {
+        "$ref": "#/$defs/DiagReportResult"
+      }
+    },
+    "diag.export": {
+      "params": {
+        "$ref": "#/$defs/DiagExportParams"
+      },
+      "result": {
+        "$ref": "#/$defs/DiagExportResult"
+      }
+    },
+    "diag.clear": {
+      "params": {
+        "$ref": "#/$defs/DiagClearParams"
+      },
+      "result": {
+        "$ref": "#/$defs/DiagClearResult"
       }
     }
   },
@@ -2971,6 +3107,130 @@
         "data"
       ],
       "title": "AracListRequest",
+      "type": "object"
+    },
+    "AracMcpApplyRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "arac.mcp.apply",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/McpApplyParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "AracMcpApplyRequest",
+      "type": "object"
+    },
+    "AracMcpDurumRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "arac.mcp.durum",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "AracMcpDurumRequest",
+      "type": "object"
+    },
+    "AracMcpPlanRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "arac.mcp.plan",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/McpPlanParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "AracMcpPlanRequest",
+      "type": "object"
+    },
+    "AracMcpRemoveRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "arac.mcp.remove",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/McpRemoveParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "AracMcpRemoveRequest",
       "type": "object"
     },
     "AracObscuraFetchRequest": {
@@ -5067,6 +5327,771 @@
       "title": "DataPanelList",
       "type": "object"
     },
+    "DiagClearParams": {
+      "additionalProperties": false,
+      "properties": {
+        "confirm": {
+          "title": "Confirm",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "confirm"
+      ],
+      "title": "DiagClearParams",
+      "type": "object"
+    },
+    "DiagClearRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "diag.clear",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/DiagClearParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "DiagClearRequest",
+      "type": "object"
+    },
+    "DiagClearResult": {
+      "additionalProperties": false,
+      "properties": {
+        "deleted": {
+          "minimum": 0,
+          "title": "Deleted",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "deleted"
+      ],
+      "title": "DiagClearResult",
+      "type": "object"
+    },
+    "DiagCommandStat": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "count": {
+          "minimum": 0,
+          "title": "Count",
+          "type": "integer"
+        },
+        "errors": {
+          "minimum": 0,
+          "title": "Errors",
+          "type": "integer"
+        },
+        "p50_ms": {
+          "minimum": 0,
+          "title": "P50 Ms",
+          "type": "number"
+        },
+        "p95_ms": {
+          "minimum": 0,
+          "title": "P95 Ms",
+          "type": "number"
+        },
+        "max_ms": {
+          "minimum": 0,
+          "title": "Max Ms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "count",
+        "errors",
+        "p50_ms",
+        "p95_ms",
+        "max_ms"
+      ],
+      "title": "DiagCommandStat",
+      "type": "object"
+    },
+    "DiagEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minimum": 0,
+          "title": "Id",
+          "type": "integer"
+        },
+        "ts": {
+          "minimum": 0,
+          "title": "Ts",
+          "type": "integer"
+        },
+        "level": {
+          "enum": [
+            "DEBUG",
+            "INFO",
+            "WARNING",
+            "ERROR"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "category": {
+          "maxLength": 64,
+          "title": "Category",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "title": "Name",
+          "type": "string"
+        },
+        "duration_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration Ms"
+        },
+        "ok": {
+          "default": true,
+          "title": "Ok",
+          "type": "boolean"
+        },
+        "error_class": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Class"
+        },
+        "message": {
+          "default": "",
+          "title": "Message",
+          "type": "string"
+        },
+        "detail": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Detail",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "level",
+        "category",
+        "name"
+      ],
+      "title": "DiagEvent",
+      "type": "object"
+    },
+    "DiagExportParams": {
+      "additionalProperties": false,
+      "properties": {
+        "out_dir": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Out Dir"
+        }
+      },
+      "title": "DiagExportParams",
+      "type": "object"
+    },
+    "DiagExportRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "diag.export",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/DiagExportParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "DiagExportRequest",
+      "type": "object"
+    },
+    "DiagExportResult": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "bytes": {
+          "minimum": 0,
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "generated_at": {
+          "minimum": 0,
+          "title": "Generated At",
+          "type": "integer"
+        },
+        "event_count": {
+          "minimum": 0,
+          "title": "Event Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "bytes",
+        "generated_at",
+        "event_count"
+      ],
+      "title": "DiagExportResult",
+      "type": "object"
+    },
+    "DiagFileSize": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "bytes": {
+          "minimum": 0,
+          "title": "Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "bytes"
+      ],
+      "title": "DiagFileSize",
+      "type": "object"
+    },
+    "DiagQueryParams": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "default": "events",
+          "enum": [
+            "events",
+            "shell"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "level": {
+          "anyOf": [
+            {
+              "enum": [
+                "DEBUG",
+                "INFO",
+                "WARNING",
+                "ERROR"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Level"
+        },
+        "category": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Category"
+        },
+        "since": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Since"
+        },
+        "until": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Until"
+        },
+        "query": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Query"
+        },
+        "slow_only": {
+          "default": false,
+          "title": "Slow Only",
+          "type": "boolean"
+        },
+        "errors_only": {
+          "default": false,
+          "title": "Errors Only",
+          "type": "boolean"
+        },
+        "offset": {
+          "default": 0,
+          "maximum": 100000,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "limit": {
+          "default": 50,
+          "maximum": 200,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "title": "DiagQueryParams",
+      "type": "object"
+    },
+    "DiagQueryRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "diag.query",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/DiagQueryParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "DiagQueryRequest",
+      "type": "object"
+    },
+    "DiagQueryResult": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "default": "events",
+          "enum": [
+            "events",
+            "shell"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/DiagEvent"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "total": {
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        },
+        "has_more": {
+          "default": false,
+          "title": "Has More",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "items",
+        "total"
+      ],
+      "title": "DiagQueryResult",
+      "type": "object"
+    },
+    "DiagReportParams": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "default": "ui",
+          "enum": [
+            "ui",
+            "shell"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "level": {
+          "default": "error",
+          "enum": [
+            "warning",
+            "error"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "message": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        },
+        "stack": {
+          "default": "",
+          "maxLength": 8000,
+          "title": "Stack",
+          "type": "string"
+        },
+        "component": {
+          "default": "",
+          "maxLength": 120,
+          "title": "Component",
+          "type": "string"
+        },
+        "count": {
+          "default": 1,
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "title": "DiagReportParams",
+      "type": "object"
+    },
+    "DiagReportRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "diag.report",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/DiagReportParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "DiagReportRequest",
+      "type": "object"
+    },
+    "DiagReportResult": {
+      "additionalProperties": false,
+      "properties": {
+        "accepted": {
+          "title": "Accepted",
+          "type": "boolean"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "reason": {
+          "default": "",
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "accepted"
+      ],
+      "title": "DiagReportResult",
+      "type": "object"
+    },
+    "DiagStats": {
+      "additionalProperties": false,
+      "properties": {
+        "total": {
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        },
+        "errors": {
+          "minimum": 0,
+          "title": "Errors",
+          "type": "integer"
+        },
+        "warnings": {
+          "minimum": 0,
+          "title": "Warnings",
+          "type": "integer"
+        },
+        "failures": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Failures",
+          "type": "integer"
+        },
+        "commands": {
+          "items": {
+            "$ref": "#/$defs/DiagCommandStat"
+          },
+          "title": "Commands",
+          "type": "array"
+        },
+        "slow": {
+          "items": {
+            "$ref": "#/$defs/DiagEvent"
+          },
+          "title": "Slow",
+          "type": "array"
+        },
+        "recent_errors": {
+          "items": {
+            "$ref": "#/$defs/DiagEvent"
+          },
+          "title": "Recent Errors",
+          "type": "array"
+        },
+        "files": {
+          "items": {
+            "$ref": "#/$defs/DiagFileSize"
+          },
+          "title": "Files",
+          "type": "array"
+        },
+        "logs_bytes": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Logs Bytes",
+          "type": "integer"
+        },
+        "db_bytes": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Db Bytes",
+          "type": "integer"
+        },
+        "startup_ms": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Startup Ms",
+          "type": "integer"
+        },
+        "uptime_ms": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Uptime Ms",
+          "type": "integer"
+        },
+        "memory_mb": {
+          "default": 0.0,
+          "minimum": 0,
+          "title": "Memory Mb",
+          "type": "number"
+        },
+        "cpu_pct": {
+          "default": 0.0,
+          "minimum": 0,
+          "title": "Cpu Pct",
+          "type": "number"
+        },
+        "ws_clients": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Ws Clients",
+          "type": "integer"
+        },
+        "retention_days": {
+          "default": 14,
+          "minimum": 1,
+          "title": "Retention Days",
+          "type": "integer"
+        },
+        "slow_ms": {
+          "default": 500,
+          "minimum": 1,
+          "title": "Slow Ms",
+          "type": "integer"
+        },
+        "log_level": {
+          "default": "INFO",
+          "enum": [
+            "DEBUG",
+            "INFO",
+            "WARNING",
+            "ERROR"
+          ],
+          "title": "Log Level",
+          "type": "string"
+        },
+        "auth": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Auth",
+          "type": "object"
+        }
+      },
+      "required": [
+        "total",
+        "errors",
+        "warnings"
+      ],
+      "title": "DiagStats",
+      "type": "object"
+    },
+    "DiagStatsRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "diag.stats",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "DiagStatsRequest",
+      "type": "object"
+    },
     "Empty": {
       "additionalProperties": false,
       "properties": {},
@@ -6176,6 +7201,18 @@
           ],
           "default": null,
           "title": "Project"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provider"
         },
         "offset": {
           "default": 0,
@@ -9285,6 +10322,23 @@
           "title": "Prompt",
           "type": "string"
         },
+        "role": {
+          "anyOf": [
+            {
+              "enum": [
+                "plan",
+                "uygula",
+                "incele"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Role"
+        },
         "builtin": {
           "default": false,
           "title": "Builtin",
@@ -9392,6 +10446,342 @@
         "data"
       ],
       "title": "LimitUpdatedEvent",
+      "type": "object"
+    },
+    "LocalUsage": {
+      "additionalProperties": false,
+      "description": "0.5.0 Fırsat #4: Claude/Codex/OpenCode yerel kullanım dosyalarından YALNIZ token, maliyet ve zaman damgası.\nMesaj içeriği okunmaz. pct = penceredeki yerel token payı; cost_usd = fiyat tablosundan tahmin (yoksa None).",
+      "properties": {
+        "provider": {
+          "enum": [
+            "claude",
+            "codex",
+            "opencode"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "window": {
+          "enum": [
+            "5h",
+            "7d",
+            "30d"
+          ],
+          "title": "Window",
+          "type": "string"
+        },
+        "pct": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pct"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cost Usd"
+        },
+        "tokens_in": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Tokens In",
+          "type": "integer"
+        },
+        "tokens_out": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Tokens Out",
+          "type": "integer"
+        },
+        "certainty": {
+          "default": "measured",
+          "enum": [
+            "official",
+            "measured",
+            "estimated"
+          ],
+          "title": "Certainty",
+          "type": "string"
+        },
+        "cost_certainty": {
+          "default": "estimated",
+          "enum": [
+            "official",
+            "measured",
+            "estimated"
+          ],
+          "title": "Cost Certainty",
+          "type": "string"
+        },
+        "measured_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Measured At"
+        }
+      },
+      "required": [
+        "provider",
+        "window"
+      ],
+      "title": "LocalUsage",
+      "type": "object"
+    },
+    "McpApplyParams": {
+      "additionalProperties": false,
+      "properties": {
+        "plan_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Plan Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "plan_id"
+      ],
+      "title": "McpApplyParams",
+      "type": "object"
+    },
+    "McpApplyResult": {
+      "additionalProperties": false,
+      "properties": {
+        "ok": {
+          "title": "Ok",
+          "type": "boolean"
+        },
+        "summary": {
+          "maxLength": 8000,
+          "title": "Summary",
+          "type": "string"
+        },
+        "durum": {
+          "$ref": "#/$defs/McpDurum"
+        }
+      },
+      "required": [
+        "ok",
+        "summary",
+        "durum"
+      ],
+      "title": "McpApplyResult",
+      "type": "object"
+    },
+    "McpDurum": {
+      "additionalProperties": false,
+      "properties": {
+        "hedefler": {
+          "items": {
+            "$ref": "#/$defs/McpHedef"
+          },
+          "title": "Hedefler",
+          "type": "array"
+        }
+      },
+      "required": [
+        "hedefler"
+      ],
+      "title": "McpDurum",
+      "type": "object"
+    },
+    "McpHedef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "agent": {
+          "enum": [
+            "claude",
+            "agy",
+            "codex",
+            "opencode"
+          ],
+          "title": "Agent",
+          "type": "string"
+        },
+        "etiket": {
+          "maxLength": 160,
+          "title": "Etiket",
+          "type": "string"
+        },
+        "hesap": {
+          "maxLength": 64,
+          "title": "Hesap",
+          "type": "string"
+        },
+        "yol": {
+          "maxLength": 1024,
+          "title": "Yol",
+          "type": "string"
+        },
+        "durum": {
+          "enum": [
+            "bagli",
+            "bagli_degil",
+            "bayat",
+            "bozuk"
+          ],
+          "title": "Durum",
+          "type": "string"
+        },
+        "neden": {
+          "default": "",
+          "maxLength": 300,
+          "title": "Neden",
+          "type": "string"
+        },
+        "deneysel": {
+          "default": false,
+          "title": "Deneysel",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "agent",
+        "etiket",
+        "hesap",
+        "yol",
+        "durum"
+      ],
+      "title": "McpHedef",
+      "type": "object"
+    },
+    "McpPlan": {
+      "additionalProperties": false,
+      "properties": {
+        "plan_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Plan Id",
+          "type": "string"
+        },
+        "hedef": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Hedef",
+          "type": "string"
+        },
+        "agent": {
+          "enum": [
+            "claude",
+            "agy",
+            "codex",
+            "opencode"
+          ],
+          "title": "Agent",
+          "type": "string"
+        },
+        "etiket": {
+          "maxLength": 160,
+          "title": "Etiket",
+          "type": "string"
+        },
+        "action": {
+          "enum": [
+            "bagla",
+            "ayir"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 8000,
+          "title": "Summary",
+          "type": "string"
+        },
+        "deneysel": {
+          "title": "Deneysel",
+          "type": "boolean"
+        },
+        "expires_at": {
+          "minimum": 0,
+          "title": "Expires At",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "plan_id",
+        "hedef",
+        "agent",
+        "etiket",
+        "action",
+        "summary",
+        "deneysel",
+        "expires_at"
+      ],
+      "title": "McpPlan",
+      "type": "object"
+    },
+    "McpPlanParams": {
+      "additionalProperties": false,
+      "properties": {
+        "hedef": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Hedef",
+          "type": "string"
+        },
+        "action": {
+          "enum": [
+            "bagla",
+            "ayir"
+          ],
+          "title": "Action",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hedef",
+        "action"
+      ],
+      "title": "McpPlanParams",
+      "type": "object"
+    },
+    "McpRemoveParams": {
+      "additionalProperties": false,
+      "properties": {
+        "plan_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Plan Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "plan_id"
+      ],
+      "title": "McpRemoveParams",
       "type": "object"
     },
     "Note": {
@@ -10536,6 +11926,11 @@
           "default": false,
           "title": "First Prompt",
           "type": "boolean"
+        },
+        "plan_mode": {
+          "default": false,
+          "title": "Plan Mode",
+          "type": "boolean"
         }
       },
       "required": [
@@ -10881,6 +12276,89 @@
       "title": "ProjectsChangedEvent",
       "type": "object"
     },
+    "QuotaLocalParams": {
+      "additionalProperties": false,
+      "properties": {
+        "refresh": {
+          "default": true,
+          "title": "Refresh",
+          "type": "boolean"
+        }
+      },
+      "title": "QuotaLocalParams",
+      "type": "object"
+    },
+    "QuotaLocalRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "quota.local",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/QuotaLocalParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "QuotaLocalRequest",
+      "type": "object"
+    },
+    "QuotaLocalResult": {
+      "additionalProperties": false,
+      "properties": {
+        "local_usage": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/LocalUsage"
+          },
+          "title": "Local Usage",
+          "type": "array"
+        },
+        "local_usage_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Local Usage Note"
+        },
+        "scanned_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scanned At"
+        }
+      },
+      "title": "QuotaLocalResult",
+      "type": "object"
+    },
     "QuotaPool": {
       "additionalProperties": false,
       "description": "P33: ücretsiz API havuzunun tek göstergesi ([quota] pool_file); yapılandırma yoksa QuotaState.pool null.",
@@ -10987,6 +12465,26 @@
             }
           ],
           "default": null
+        },
+        "local_usage": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/LocalUsage"
+          },
+          "title": "Local Usage",
+          "type": "array"
+        },
+        "local_usage_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Local Usage Note"
         }
       },
       "title": "QuotaState",
@@ -12367,6 +13865,1200 @@
       "title": "SnapshotRequest",
       "type": "object"
     },
+    "SohbetAraParams": {
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Query",
+          "type": "string"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provider"
+        },
+        "project": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Session Id"
+        },
+        "since": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Since"
+        },
+        "until": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Until"
+        },
+        "offset": {
+          "default": 0,
+          "maximum": 100000,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "limit": {
+          "default": 20,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "title": "SohbetAraParams",
+      "type": "object"
+    },
+    "SohbetAraRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "sohbet.ara",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/SohbetAraParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "SohbetAraRequest",
+      "type": "object"
+    },
+    "SohbetAraResult": {
+      "additionalProperties": false,
+      "properties": {
+        "hits": {
+          "items": {
+            "$ref": "#/$defs/SohbetHit"
+          },
+          "title": "Hits",
+          "type": "array"
+        },
+        "more": {
+          "title": "More",
+          "type": "boolean"
+        },
+        "indexing": {
+          "title": "Indexing",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "hits",
+        "more",
+        "indexing"
+      ],
+      "title": "SohbetAraResult",
+      "type": "object"
+    },
+    "SohbetDurum": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "indexing": {
+          "title": "Indexing",
+          "type": "boolean"
+        },
+        "paused": {
+          "default": false,
+          "title": "Paused",
+          "type": "boolean"
+        },
+        "sessions": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Sessions",
+          "type": "integer"
+        },
+        "messages": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Messages",
+          "type": "integer"
+        },
+        "raw_bytes": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Raw Bytes",
+          "type": "integer"
+        },
+        "db_bytes": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Db Bytes",
+          "type": "integer"
+        },
+        "export_dir": {
+          "default": "",
+          "title": "Export Dir",
+          "type": "string"
+        },
+        "last_ingest_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Ingest At"
+        },
+        "last_ingest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SohbetIngestStats"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "retention_days": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Retention Days",
+          "type": "integer"
+        },
+        "max_gb": {
+          "default": 0.0,
+          "minimum": 0,
+          "title": "Max Gb",
+          "type": "number"
+        },
+        "providers": {
+          "items": {
+            "$ref": "#/$defs/SohbetProviderInfo"
+          },
+          "title": "Providers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "enabled",
+        "indexing",
+        "providers"
+      ],
+      "title": "SohbetDurum",
+      "type": "object"
+    },
+    "SohbetDurumRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "sohbet.durum",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "SohbetDurumRequest",
+      "type": "object"
+    },
+    "SohbetExportParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "format": {
+          "default": "markdown",
+          "enum": [
+            "json",
+            "markdown"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "out_dir": {
+          "default": "",
+          "maxLength": 4096,
+          "title": "Out Dir",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "SohbetExportParams",
+      "type": "object"
+    },
+    "SohbetExportRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "sohbet.export",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/SohbetExportParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "SohbetExportRequest",
+      "type": "object"
+    },
+    "SohbetExportResult": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "size": {
+          "minimum": 0,
+          "title": "Size",
+          "type": "integer"
+        },
+        "format": {
+          "enum": [
+            "json",
+            "markdown"
+          ],
+          "title": "Format",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "size",
+        "format"
+      ],
+      "title": "SohbetExportResult",
+      "type": "object"
+    },
+    "SohbetGetParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "offset": {
+          "default": 0,
+          "maximum": 1000000,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "limit": {
+          "default": 200,
+          "maximum": 500,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "SohbetGetParams",
+      "type": "object"
+    },
+    "SohbetGetRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "sohbet.get",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/SohbetGetParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "SohbetGetRequest",
+      "type": "object"
+    },
+    "SohbetHit": {
+      "additionalProperties": false,
+      "properties": {
+        "session_id": {
+          "minLength": 1,
+          "title": "Session Id",
+          "type": "string"
+        },
+        "idx": {
+          "minimum": 0,
+          "title": "Idx",
+          "type": "integer"
+        },
+        "ts": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ts"
+        },
+        "role": {
+          "title": "Role",
+          "type": "string"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "project": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project"
+        },
+        "provider": {
+          "title": "Provider",
+          "type": "string"
+        },
+        "account_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Account Id"
+        },
+        "snippet": {
+          "items": {
+            "$ref": "#/$defs/HistorySnip"
+          },
+          "title": "Snippet",
+          "type": "array"
+        }
+      },
+      "required": [
+        "session_id",
+        "idx",
+        "role",
+        "kind",
+        "provider",
+        "snippet"
+      ],
+      "title": "SohbetHit",
+      "type": "object"
+    },
+    "SohbetIngestParams": {
+      "additionalProperties": false,
+      "properties": {
+        "full": {
+          "default": false,
+          "title": "Full",
+          "type": "boolean"
+        }
+      },
+      "title": "SohbetIngestParams",
+      "type": "object"
+    },
+    "SohbetIngestRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "sohbet.ingest",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/SohbetIngestParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "SohbetIngestRequest",
+      "type": "object"
+    },
+    "SohbetIngestResult": {
+      "additionalProperties": false,
+      "properties": {
+        "started": {
+          "title": "Started",
+          "type": "boolean"
+        },
+        "already_running": {
+          "title": "Already Running",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "started",
+        "already_running"
+      ],
+      "title": "SohbetIngestResult",
+      "type": "object"
+    },
+    "SohbetIngestStats": {
+      "additionalProperties": false,
+      "properties": {
+        "files": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Files",
+          "type": "integer"
+        },
+        "sessions": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Sessions",
+          "type": "integer"
+        },
+        "messages": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Messages",
+          "type": "integer"
+        },
+        "bad": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Bad",
+          "type": "integer"
+        },
+        "unknown": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Unknown",
+          "type": "integer"
+        },
+        "skipped_private": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Skipped Private",
+          "type": "integer"
+        },
+        "removed": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Removed",
+          "type": "integer"
+        },
+        "opencode": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Opencode",
+          "type": "integer"
+        },
+        "masa": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Masa",
+          "type": "integer"
+        },
+        "duration_ms": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Duration Ms",
+          "type": "integer"
+        }
+      },
+      "title": "SohbetIngestStats",
+      "type": "object"
+    },
+    "SohbetList": {
+      "additionalProperties": false,
+      "properties": {
+        "sessions": {
+          "items": {
+            "$ref": "#/$defs/SohbetSessionSummary"
+          },
+          "title": "Sessions",
+          "type": "array"
+        },
+        "more": {
+          "title": "More",
+          "type": "boolean"
+        },
+        "indexing": {
+          "title": "Indexing",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "sessions",
+        "more",
+        "indexing"
+      ],
+      "title": "SohbetList",
+      "type": "object"
+    },
+    "SohbetListParams": {
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "anyOf": [
+            {
+              "maxLength": 512,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Query"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provider"
+        },
+        "project": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project"
+        },
+        "since": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Since"
+        },
+        "until": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Until"
+        },
+        "order": {
+          "default": "newest",
+          "enum": [
+            "newest",
+            "oldest"
+          ],
+          "title": "Order",
+          "type": "string"
+        },
+        "offset": {
+          "default": 0,
+          "maximum": 100000,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "limit": {
+          "default": 30,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "title": "SohbetListParams",
+      "type": "object"
+    },
+    "SohbetListRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "sohbet.list",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/SohbetListParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "SohbetListRequest",
+      "type": "object"
+    },
+    "SohbetMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "idx": {
+          "minimum": 0,
+          "title": "Idx",
+          "type": "integer"
+        },
+        "role": {
+          "title": "Role",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "tool_call",
+            "tool_result",
+            "thinking"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "ts": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ts"
+        },
+        "text": {
+          "default": "",
+          "title": "Text",
+          "type": "string"
+        },
+        "tool_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tool Name"
+        },
+        "tool_input_json": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tool Input Json"
+        },
+        "tool_output_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tool Output Text"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tokens"
+        }
+      },
+      "required": [
+        "idx",
+        "role",
+        "kind"
+      ],
+      "title": "SohbetMessage",
+      "type": "object"
+    },
+    "SohbetProviderInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "title": "Provider",
+          "type": "string"
+        },
+        "supported": {
+          "title": "Supported",
+          "type": "boolean"
+        },
+        "sessions": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Sessions",
+          "type": "integer"
+        },
+        "messages": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Messages",
+          "type": "integer"
+        },
+        "raw_bytes": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Raw Bytes",
+          "type": "integer"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        }
+      },
+      "required": [
+        "provider",
+        "supported"
+      ],
+      "title": "SohbetProviderInfo",
+      "type": "object"
+    },
+    "SohbetSessionDetail": {
+      "additionalProperties": false,
+      "properties": {
+        "session": {
+          "$ref": "#/$defs/SohbetSessionSummary"
+        },
+        "messages": {
+          "items": {
+            "$ref": "#/$defs/SohbetMessage"
+          },
+          "title": "Messages",
+          "type": "array"
+        },
+        "total": {
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        },
+        "more": {
+          "title": "More",
+          "type": "boolean"
+        },
+        "truncated": {
+          "default": false,
+          "title": "Truncated",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "session",
+        "messages",
+        "total",
+        "more"
+      ],
+      "title": "SohbetSessionDetail",
+      "type": "object"
+    },
+    "SohbetSessionSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "provider": {
+          "title": "Provider",
+          "type": "string"
+        },
+        "account_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Account Id"
+        },
+        "project": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "started_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Started At"
+        },
+        "ended_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ended At"
+        },
+        "message_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Message Count",
+          "type": "integer"
+        },
+        "tool_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Tool Count",
+          "type": "integer"
+        },
+        "tokens_input": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Tokens Input",
+          "type": "integer"
+        },
+        "tokens_output": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Tokens Output",
+          "type": "integer"
+        },
+        "cost_estimate": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cost Estimate"
+        },
+        "source_kind": {
+          "default": "file",
+          "title": "Source Kind",
+          "type": "string"
+        },
+        "hidden": {
+          "default": false,
+          "title": "Hidden",
+          "type": "boolean"
+        },
+        "deleted": {
+          "default": false,
+          "title": "Deleted",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "provider"
+      ],
+      "title": "SohbetSessionSummary",
+      "type": "object"
+    },
+    "SohbetSilParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "SohbetSilParams",
+      "type": "object"
+    },
+    "SohbetSilRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "sohbet.sil",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/SohbetSilParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "SohbetSilRequest",
+      "type": "object"
+    },
+    "SohbetSilResult": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "deleted": {
+          "title": "Deleted",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "deleted"
+      ],
+      "title": "SohbetSilResult",
+      "type": "object"
+    },
     "TanismaCategory": {
       "additionalProperties": false,
       "properties": {
@@ -13367,6 +16059,23 @@
           "maxLength": 1500,
           "title": "Prompt",
           "type": "string"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "enum": [
+                "plan",
+                "uygula",
+                "incele"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Role"
         }
       },
       "required": [

@@ -7,6 +7,7 @@ import { TR } from "../../metin/tr";
 import { AccountsSection } from "./AccountsSection";
 import { AppLogsSection, confirmQuitApplication, VersionRow, VersionRowView } from "./AppLogsSection";
 import { BrowserSection } from "./BrowserSection";
+import { DiagnosticsSection } from "./DiagnosticsSection";
 import { KasaSection } from "./KasaSection";
 import { PreferencesSection } from "./PreferencesSection";
 import { SwitchSection } from "./SwitchSection";
@@ -21,6 +22,7 @@ export const SETTINGS_TABS = [
   { id: "hesaplar", label: TR.ayarlar.ajanlar },
   { id: "kasa", label: TR.ayarlar.kasa },
   { id: "araclar", label: TR.ayarlar.araclar },
+  { id: "tanilama", label: TR.ayarlar.tanilama },
   { id: "gelismis", label: TR.ayarlar.gelismis },
 ] as const;
 export type SettingsTabId = (typeof SETTINGS_TABS)[number]["id"];
@@ -88,6 +90,7 @@ export function Settings({ tab: first }: { tab?: SettingsTabId }) {
         )}
         {tab === "kasa" && <KasaSection />}
         {tab === "araclar" && <ToolsSection />}
+        {tab === "tanilama" && <DiagnosticsSection />}
         {tab === "gelismis" && (
           <>
             <SystemSection />

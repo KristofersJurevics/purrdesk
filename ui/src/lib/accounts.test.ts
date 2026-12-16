@@ -163,6 +163,21 @@ describe("accounts yardımcıları", () => {
     expect(nextAccountForTerminal(mkTerminal({ profile: "agy", account_id: "agy1" }), ACCOUNTS)).toBeNull();
     expect(resumeProfileForTerminal(mkTerminal(), useStore.getState().profiles)).toBe("claude-devam");
   });
+
+  it("plan profili sürdürmede claude-plan-surdur'a gider, tam yetkili claude-devam'a yükselmez", () => {
+    const withS = [
+      { name: "claude", label: "Claude" },
+      { name: "claude-devam", label: "Claude devam" },
+      { name: "claude-plan-surdur", label: "Claude (plan, sürdür)", plan_mode: true },
+      { name: "claude-plan-ilk", label: "Claude (plan)", plan_mode: true },
+    ];
+    expect(resumeProfileForTerminal({ profile: "claude-plan-ilk" }, withS)).toBe("claude-plan-surdur");
+    expect(resumeProfileForTerminal({ profile: "claude-plan-surdur" }, withS)).toBe("claude-plan-surdur");
+    const noS = withS.filter((p) => p.name !== "claude-plan-surdur");
+    expect(resumeProfileForTerminal({ profile: "claude-plan-ilk" }, noS)).toBe("claude-plan-ilk");
+    expect(resumeProfileForTerminal({ profile: "claude-plan-ilk" }, [])).toBe("claude-plan-surdur");
+    expect(resumeProfileForTerminal({ profile: "claude-plan-ilk" }, [{ name: "claude", label: "Claude" }])).toBe("claude-plan-ilk");
+  });
 });
 
 describe("continueWithNextAccount ve openTerminal", () => {

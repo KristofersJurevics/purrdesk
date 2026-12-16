@@ -1,0 +1,12 @@
+{
+  "expect": "greater_than_equal",
+  "message": {
+    "v": 1,
+    "id": "d8",
+    "cmd": "diag.report",
+    "data": {
+      "message": "hata",
+      "count": 0
+    }
+  }
+}

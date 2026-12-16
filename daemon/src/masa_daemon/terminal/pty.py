@@ -5,13 +5,25 @@ ctypes ConPTY'ye geçilirse (K2) değişen tek dosya budur. pywinpty read() meti
 burada UTF-8 bayta çevrilir, soket bayt taşır.
 """
 
+from __future__ import annotations
+
 import ctypes
+import sys
 import threading
 import time
-
-from winpty import PtyProcess
+from typing import Any
 
 _K32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+
+def __getattr__(name: str) -> Any:
+    # pywinpty yalnız ilk spawn'da yüklenir (daemon/test toplama açılışında değil); testler PtyProcess'e
+    # monkeypatch.setattr ile eriştiğinde de aynı modül özniteliği döner.
+    if name == "PtyProcess":
+        from winpty import PtyProcess
+        globals()["PtyProcess"] = PtyProcess
+        return PtyProcess
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 _SPAWN_LOCK = threading.Lock()
 _ctrl_c_ignored: bool = True
 
@@ -71,10 +83,11 @@ def spawn(argv: list[str], cwd: str, env: dict[str, str], cols: int, rows: int) 
     # "Ctrl+C'yi yok say" özniteliği çocuklara miras geçer. Daemon yeni süreç grubuyla (kopuk)
     # başlatılınca bu öznitelik açık gelir ve terminalde Ctrl+C çalışmaz. Bayrak süreç geneli olduğundan
     # yalnız başlatma anında, kilit altında kapatılır; dönünce (hata dahil) önceki durum geri yüklenir.
+    proc_cls = getattr(sys.modules[__name__], "PtyProcess")  # monkeypatch edilmiş olabilir
     with _SPAWN_LOCK:
         prev_ignored = get_ctrl_c_ignored()
         _K32.SetConsoleCtrlHandler(None, False)
         try:
-            return Pty(PtyProcess.spawn(argv, cwd=cwd, env=env, dimensions=(rows, cols)))
+            return Pty(proc_cls.spawn(argv, cwd=cwd, env=env, dimensions=(rows, cols)))
         finally:
             _K32.SetConsoleCtrlHandler(None, prev_ignored)

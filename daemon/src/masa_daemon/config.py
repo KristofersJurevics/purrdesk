@@ -88,6 +88,32 @@ class TermLogConfig:
     quota_mib: int = 2048  # toplam disk kotası
 
 
+LOG_LEVELS = ("INFO", "DEBUG", "WARNING", "ERROR")
+
+
+@dataclass(frozen=True)
+class LogConfig:
+    """`[log]`: yapılandırılmış günlük ve tanılama olayları ayarı. Bozuk değer açılışı engellemez, varsayılana düşer."""
+    level: str = "INFO"  # INFO | DEBUG | WARNING | ERROR
+    days: int = 14  # diagnostic_events saklama süresi (gün)
+    file_mib: int = 1  # daemon.log / events.jsonl döndürme boyutu (MiB)
+    backup_count: int = 4  # döndürülen yedek dosya sayısı
+    slow_ms: int = 500  # bu süreyi aşan komut/araç yavaş sayılır (uyarı + işaret)
+
+
+def _log(raw: Any) -> LogConfig:
+    raw = raw if isinstance(raw, dict) else {}
+    lvl = raw.get("level", "INFO")
+    level = lvl.strip().upper() if isinstance(lvl, str) and lvl.strip().upper() in LOG_LEVELS else "INFO"
+    return LogConfig(
+        level=level,
+        days=int(_num(raw, "days", 14, 1, 365)),
+        file_mib=int(_num(raw, "file_mib", 1, 1, 64)),
+        backup_count=int(_num(raw, "backup_count", 4, 0, 10)),
+        slow_ms=int(_num(raw, "slow_ms", 500, 10, 600_000)),
+    )
+
+
 @dataclass(frozen=True)
 class NoteMediaConfig:
     """Paket C `[notes]`: notlara eklenen resim/video boyut üst sınırları (MB). Bozuk değer varsayılana düşer."""
@@ -593,6 +619,7 @@ class Config:
     quota_pool_file: Path | None = None  # P33: [quota] pool_file (ücretsiz havuz göstergesi; yoksa bilinmiyor)
     quota_pool_url: str = ""  # W1-D: [quota] pool_url (yalnız loopback; pool_file ile aynı JSON sözleşmesi)
     terminal_log: TermLogConfig = TermLogConfig()  # P32: [terminal_log]
+    log: LogConfig = LogConfig()  # 0.5.0: [log] yapılandırılmış günlük + tanılama
     note_media: NoteMediaConfig = NoteMediaConfig()  # Paket C: [notes]
     components: tuple[ComponentConfig, ...] = ()  # U7: [components.<ad>]
     araclar: AraclarConfig = AraclarConfig()  # [araclar]: fastsh, Obscura, pmd
@@ -623,6 +650,10 @@ class Config:
     @property
     def notes_media_dir(self) -> Path:
         return self.data_dir / "notes-media"
+
+    @property
+    def reports_dir(self) -> Path:
+        return self.data_dir / "raporlar"
 
 
 def _merge(base: dict[str, Any], over: dict[str, Any]) -> dict[str, Any]:
@@ -722,6 +753,7 @@ def load_config(root: Path | None = None, port: int | None = None) -> Config:
         seal_timeout_s=seal_timeout,
         templates=tuple(t for t in (raw.get("templates") or []) if isinstance(t, dict)),
         terminal_log=_termlog(raw.get("terminal_log")),
+        log=_log(raw.get("log")),
         note_media=_note_media(raw.get("notes")),
         vault_board=_board_rel(paths.get("vault_board")),
         idea_sources=_idea_sources(raw.get("ideas")),

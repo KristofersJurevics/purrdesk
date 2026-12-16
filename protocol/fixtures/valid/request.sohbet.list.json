@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "id": "301",
+  "cmd": "sohbet.list",
+  "data": {
+    "provider": "claude",
+    "query": "ıslak",
+    "order": "newest",
+    "limit": 30
+  }
+}

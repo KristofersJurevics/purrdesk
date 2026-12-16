@@ -4,9 +4,12 @@ Yalnız üst veri alınır: prompt metni, araç girdisi/çıktısı, mesaj metni
 Bilinmeyen olay ya da bilinmeyen bildirim türü yok sayılır (K7: kanıt yoksa durum uydurulmaz).
 """
 
+import logging
 import re
 
 from .. import protocol as p
+
+LOG = logging.getLogger("masa.agents.claude")
 
 EVENTS: dict[str, p.AgentEventKind] = {
     "SessionStart": "session.start",
@@ -82,5 +85,11 @@ def to_event(payload: object, ts: int) -> p.AgentEvent | None:
             detail[key] = value
     if kind == "turn.error":
         detail["reason"] = _error_reason(payload)
+    if kind in ("turn.error", "tool.error"):
+        LOG.warning("Claude ajan olayı hata: tür=%s neden=%s", kind, detail.get("reason") or "-",
+                    extra={"category": "agent", "diag_name": "claude.event", "ok": False,
+                           "error_class": str(detail.get("reason") or kind)})
+    else:
+        LOG.debug("Claude ajan olayı: tür=%s", kind, extra={"category": "agent", "diag_name": "claude.event"})
     return p.AgentEvent(ts=ts, provider="claude", kind=kind, source="hook", confidence="external",
                         session_id=session_id, detail=detail)

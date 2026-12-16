@@ -16,6 +16,7 @@ from .db.store import Database
 from .config import Config
 from .git import GitError, GitPoller, list_worktrees
 from .git.poller import INTERVAL_S
+from .terminal import profiles as terminal_profiles
 from .terminal.manager import TerminalManager
 from .vault.poller import Poller
 from .ws_control import ControlError
@@ -116,7 +117,11 @@ _PROFILE_LABELS = {
     "claude": "Claude Code",
     "claude-devam": "Claude (devam)",
     "claude-surdur": "Claude (başka hesapta sürdür)",
+    "claude-ilk": "Claude (ilk mesaj)",
+    "claude-plan-ilk": "Claude (plan)",
+    "claude-plan-surdur": "Claude (plan, sürdür)",
     "agy": "Antigravity",
+    "agy-plan-ilk": "Antigravity (plan)",
     "codex": "Codex",
     "codex-giris": "Codex (giriş)",
     "opencode": "OpenCode",
@@ -145,6 +150,7 @@ def profile_summaries(raw_profiles: dict[str, dict[str, Any]]) -> list[p.Profile
             label=str(spec.get("label") or _PROFILE_LABELS.get(name) or name.replace("-", " ").title()),
             available=_available(spec),
             first_prompt=_first_prompt(spec),
+            plan_mode=terminal_profiles.plan_mode(spec),
         )
         for name, spec in raw_profiles.items()
     ]
@@ -386,6 +392,9 @@ def wire(app: FastAPI) -> None:
     from .history.service import setup_history
 
     setup_history(app)  # P29: oturum geçmişi ve arama
+    from .sohbet.service import setup_sohbet
+
+    setup_sohbet(app)  # 0.5.0: sağlayıcıdan bağımsız sohbet arşivi
     from .panels import setup_panels
 
     setup_panels(app)  # F3-1: toplayıcı panelleri
@@ -416,6 +425,9 @@ def wire(app: FastAPI) -> None:
     from .araclar.servis import setup_araclar
 
     setup_araclar(app)  # dış araçlar: fastsh, Obscura, pmd (hepsi isteğe bağlı)
+    from .araclar.mcp_servis import setup_mcp
+
+    setup_mcp(app)  # 0.5.0: Masa MCP köprüsü (arac.mcp.durum/plan/apply/remove)
     # uvicorn'un kendi kapanışında (daemon.shutdown kancası çalışmadan) da açık kalan kayıtlar kapanır
     app.router.add_event_handler("shutdown", app.state.terminals.close_runs)
 

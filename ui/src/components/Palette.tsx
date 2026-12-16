@@ -1,6 +1,6 @@
 // Komut paleti: bulanık arama, klavye gezinmesi, projeye/terminale/devire gitme ve ajan açma eylemleri.
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { openBrowserPage, openTerminal } from "../app/actions";
+import { launchTemplate, openBrowserPage, openTerminal } from "../app/actions";
 import { client } from "../app/connection";
 import type { AgentProfile } from "../app/actions";
 import { paneIdForPage } from "../terminal/layout";
@@ -14,7 +14,10 @@ import { comboOf } from "../lib/shortcuts";
 import { useStore } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import type { LaunchTarget } from "../lib/store";
-import { Snippet } from "./History";
+import { kasaLang } from "../metin/kasa";
+import { sablonPaletHint, sablonProfilEngeli, sablonRolEtiket, sablonSefKlasoru } from "../metin/sablon";
+import { ProviderBadge, Snippet } from "./History";
+import { loadTemplates, templateAccountFor, useTemplateStore } from "./Templates";
 import { Dialog, Kbd } from "./ui";
 
 const PALETTE_CAP = 50;
@@ -38,10 +41,32 @@ function useCommands(): Command[] {
   const projectId = useStore((s) => s.projectId);
   const asideOpen = useStore((s) => s.asideOpen);
   const profiles = useStore((s) => s.profiles);
+  const accounts = useStore((s) => s.accounts);
+  const selectedAccounts = useStore((s) => s.selectedAccounts);
+  const templateItems = useTemplateStore((s) => s.items);
+  const templatesLoaded = useTemplateStore((s) => s.loaded);
   const { go, set } = useStore.getState();
   return useMemo(() => {
     const activeProject = projects.find((p) => p.id === projectId) ?? projects[0];
     const ocDisabled = profileUnavailable(profiles, "opencode") ?? undefined;
+    const lang = kasaLang();
+    const launchTpl = (tpl: (typeof templateItems)[number], target: LaunchTarget, accountId: string | null) => {
+      void launchTemplate(tpl, target, { accountId }).catch((e: Error) =>
+        useStore.getState().set({ notice: e.message || "Şablon açılamadı" }));
+    };
+    const tplCmd = (tpl: (typeof templateItems)[number], target: LaunchTarget, whereText: string) => {
+      const role = tpl.role ? `[${sablonRolEtiket(tpl.role, lang)}] ` : "";
+      const acc = templateAccountFor(tpl.profile, accounts, selectedAccounts, lang);
+      const blocked = sablonProfilEngeli(tpl.profile, profiles, lang, tpl.role) ?? acc.blocked
+        ?? (target.kind === "project" ? (() => {
+          const p = projects.find((x) => x.id === target.projectId);
+          return p ? launchBlockReason(p) : null;
+        })() : null);
+      return {
+        id: `tp.${tpl.where}.${tpl.id}`, label: `${role}${tpl.label} — ${whereText}`, hint: sablonPaletHint(lang),
+        disabled: blocked ?? undefined, run: () => launchTpl(tpl, target, acc.accountId),
+      };
+    };
     const cmds: Command[] = [
       { id: "v.home", label: "Ana ekran", run: () => go("home") },
       { id: "v.terminals", label: "Ajanlar ve terminaller", run: () => go("terminals") },
@@ -60,9 +85,16 @@ function useCommands(): Command[] {
           run: () => launch(profile, { kind: "project", projectId: activeProject.id }),
         })),
       ] : []),
+      ...(templatesLoaded ? [
+        ...templateItems.filter((t) => t.where === "chief")
+          .map((t) => tplCmd(t, { kind: "chief" }, sablonSefKlasoru(lang))),
+        ...(activeProject ? templateItems.filter((t) => t.where === "project")
+          .map((t) => tplCmd(t, { kind: "project", projectId: activeProject.id }, activeProject.name)) : []),
+      ] : []),
       { id: "v.panels", label: "Paneller", run: () => go("panels") },
       { id: "v.chiefs", label: "Şefler", run: () => go("chiefs") },
       { id: "v.notes", label: "Notlar", run: () => go("notes") },
+      { id: "v.sohbet", label: "Sohbet Geçmişi", run: () => go("sohbet") },
       { id: "v.settings", label: "Ayarlar", run: () => go("settings") },
       { id: "note", label: "Hızlı not al (Vault inbox)", run: () => set({ paletteOpen: false, noteOpen: true }) },
       { id: "handoff", label: "Devir notunu göster",
@@ -91,11 +123,17 @@ function useCommands(): Command[] {
         run: () => go("terminals", { terminalId: paneIdForPage(p.id) }),
       }));
     return cmds;
-  }, [projects, terminals, browserPages, projectId, asideOpen, profiles, go, set]);
+  }, [projects, terminals, browserPages, projectId, asideOpen, profiles, accounts, selectedAccounts, templateItems,
+      templatesLoaded, go, set]);
 }
 
 export function Palette() {
   const open = useStore((s) => s.paletteOpen);
+  useEffect(() => {
+    if (!open) return;
+    // B7: ilk okuma başarısız olduysa palet yeniden açılışta zorla yeniden dener
+    void (useTemplateStore.getState().failed ? loadTemplates(true) : loadTemplates());
+  }, [open]);
   const close = () => useStore.getState().set({ paletteOpen: false });
   return (
     <Dialog open={open} onClose={close} title="Komut paleti" hideTitle className="palette">
@@ -187,7 +225,10 @@ function PaletteBody() {
               <div id={`pc-${c.id}`} role="option" tabIndex={-1} className="palette-item palette-hist"
                 aria-selected={i === active} onMouseMove={() => setIndex(i)} onClick={() => runCommand(c)}>
                 <span className="palette-hist-text">
-                  <span className="palette-hist-title">{c.label}</span>
+                  <span className="palette-hist-title">
+                    <ProviderBadge provider={c.hit.provider} />
+                    <span className="palette-hist-name">{c.label}</span>
+                  </span>
                   <Snippet parts={c.hit.snippet} />
                 </span>
                 {c.hint && <span className="meta faint">{c.hint}</span>}

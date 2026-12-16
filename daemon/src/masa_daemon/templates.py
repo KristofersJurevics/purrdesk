@@ -11,14 +11,18 @@ from typing import Any
 from pydantic import ValidationError
 
 from . import protocol as p
+from .terminal.profiles import plan_mode
 from .ws_control import ControlError
 
 LOG = logging.getLogger("masa.templates")
 SETTING_KEY = "launch_templates"
 MAX_USER = 20
+# 0.5.0: plan/incele rolleri yalnız plan modundaki profille (claude --permission-mode plan / agy --mode plan) kaydedilir/açılır.
+_PLAN_ROLES = frozenset({"plan", "incele"})
 # İlk mesaj MASA_FIRST_PROMPT ile kabuğa ortam değişkeni olarak geçer. `.cmd`/cmd.exe shim'i (BatBadBut) kullanan
-# profillerde tırnak, %, &, |, <, >, backtick ve $( reddedilir. `.cmd`'yi reddeden güvenli OpenCode yolu (exe/ps1)
-# pwsh 7'de bu karakterleri tek argüman olarak taşır; yalnız PowerShell 5.1'de argümanı bölebilen `"` reddedilir.
+# profillerde tırnak, %, &, |, <, >, backtick ve $( reddedilir. `.exe`/`.ps1` çözen güvenli profillerde (opencode,
+# claude*, agy*) pwsh 7 bu karakterleri tek argüman taşır; PowerShell 5.1 geri dönüşünde gömülü `"` bayrağa
+# dönüşebildiği için çift tırnak tüm MASA_FIRST_PROMPT profillerinde reddedilir.
 _TEHLIKELI_PROMPT = re.compile(r'["%&|<>`]|\$\(')
 _PROMPT_QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
 _PROMPT_TOKEN = re.compile(r"[^\s;|&(){},]+")
@@ -43,7 +47,7 @@ def parse_builtin(raw: Any) -> list[p.LaunchTemplate]:
             out.append(p.LaunchTemplate(
                 id=str(rec.get("id", "")), label=clean_text(str(rec.get("label", ""))),
                 profile=str(rec.get("profile", "")), where=rec.get("where", "project"),
-                prompt=clean_text(str(rec.get("prompt", ""))), builtin=True))
+                prompt=clean_text(str(rec.get("prompt", ""))), role=rec.get("role"), builtin=True))
         except ValidationError:
             LOG.warning("masa.toml şablonu geçersiz, atlandı")
     seen: set[str] = set()
@@ -71,7 +75,7 @@ def _prompt_mode(profile: str, spec: Any) -> str | None:
             for arg in args:
                 if _cmd_call(arg):
                     return "cmd"
-    if str(profile).lower().startswith("opencode"):
+    if str(profile).lower().startswith("opencode") or supports_prompt(spec):
         return "quote"
     return None
 
@@ -109,13 +113,19 @@ class TemplateService:
     def _persist(self, users: list[p.LaunchTemplate]) -> None:
         self.db.set_setting(SETTING_KEY, [t.model_dump(exclude={"builtin"}) for t in users])
 
-    def _validate(self, label: str, profile: str, prompt: str) -> tuple[str, str]:
+    def _check_role(self, role: str | None, profile: str, spec: Any) -> None:
+        """plan/incele rolü plan modundaki profille eşleşmeli; değilse tam yetkili profille kaydedilip açılamaz."""
+        if role in _PLAN_ROLES and not plan_mode(spec):
+            raise ControlError("bad_request", "plan/incele rolü plan modundaki bir profil gerektirir")
+
+    def _validate(self, label: str, profile: str, prompt: str, role: str | None = None) -> tuple[str, str]:
         label, prompt = clean_text(label), clean_text(prompt)
         if not label:
             raise ControlError("bad_request", "şablon adı boş")
         spec = self.cfg.profiles.get(profile)
         if spec is None:
             raise ControlError("forbidden_profile", "profil izinli değil")
+        self._check_role(role, profile, spec)
         if prompt and not supports_prompt(spec):
             raise ControlError("bad_request", "bu profil ilk mesajı desteklemiyor")
         if prompt.startswith("-"):  # `claude $env:MASA_FIRST_PROMPT`: tireyle başlayan değer bayrak sayılır
@@ -127,20 +137,22 @@ class TemplateService:
         return p.TemplateList(items=self.items())
 
     async def save(self, params: p.TemplateSaveParams) -> p.TemplateList:
-        label, prompt = self._validate(params.label, params.profile, params.prompt)
+        label, prompt = self._validate(params.label, params.profile, params.prompt, params.role)
         users = self.user_items()
         if params.id is None:
             if len(users) >= MAX_USER:
                 raise ControlError("limit_reached", f"en çok {MAX_USER} kendi şablonun olabilir")
             tid = f"u-{secrets.token_hex(4)}"
-            users.append(p.LaunchTemplate(id=tid, label=label, profile=params.profile, where=params.where, prompt=prompt))
+            users.append(p.LaunchTemplate(id=tid, label=label, profile=params.profile, where=params.where, prompt=prompt,
+                                          role=params.role))
         else:
             if any(t.id == params.id for t in self.builtin):
                 raise ControlError("bad_request", "hazır şablon değiştirilemez")
             i = next((k for k, t in enumerate(users) if t.id == params.id), None)
             if i is None:
                 raise ControlError("not_found", "şablon yok")
-            users[i] = p.LaunchTemplate(id=params.id, label=label, profile=params.profile, where=params.where, prompt=prompt)
+            users[i] = p.LaunchTemplate(id=params.id, label=label, profile=params.profile, where=params.where, prompt=prompt,
+                                        role=params.role)
         self._persist(users)
         return p.TemplateList(items=self.items())
 
@@ -178,6 +190,7 @@ class TemplateService:
         spec = self.cfg.profiles.get(tpl.profile)
         if spec is None:
             raise ControlError("forbidden_profile", "profil izinli değil")
+        self._check_role(tpl.role, tpl.profile, spec)
         prompt = self.render(tpl, Path(root) if root else None)
         if prompt and not supports_prompt(spec):
             raise ControlError("bad_request", "bu profil ilk mesajı desteklemiyor")

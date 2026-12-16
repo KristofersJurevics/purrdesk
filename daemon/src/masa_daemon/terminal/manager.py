@@ -18,8 +18,6 @@ import psutil
 
 from .. import account_info, paths, protocol as p
 from ..config import AccountConfig, Config
-from ..history.ingest import DISPLAY_TITLE_LEN, clean_title, read_session_title, truncate_title
-from ..setup.pathenv import refresh_process_path
 from ..ws_control import ControlError, ControlHub
 from . import profiles
 from . import pty as ptymod
@@ -278,6 +276,7 @@ class TerminalManager:
         return cmd in _SHELL_NAMES
 
     def _default_title(self, profile_name: str, project_id: str | None, cwd: Path, hidden: bool) -> str:
+        from ..history.ingest import DISPLAY_TITLE_LEN, truncate_title
         spec = self.cfg.profiles.get(profile_name) or {}
         tool = format_tool_label(profile_name, spec)
         if hidden or self.default_hidden(cwd):
@@ -301,6 +300,7 @@ class TerminalManager:
 
     async def refresh_title(self, tid: str, *, force: bool = False) -> bool:
         """Canlı Claude terminalinin başlığını oturum jsonl'inden tazeler (öncelik: custom-title > summary > ilk istem)."""
+        from ..history.ingest import read_session_title
         term = self.terminals.get(tid)
         if term is None or not self._can_auto_title(term):
             return False
@@ -585,17 +585,32 @@ class TerminalManager:
         (oturum o hesabın dizininde)."""
         profile_name = item.profile
         extra: dict[str, str] = {}
+        item_plan = profiles.plan_mode(self.cfg.profiles.get(item.profile) or {}) or item.profile.startswith("claude-plan")
         if resume_sid:
-            resume_profile = next((n for n in RESUME_PROFILES if n in self.cfg.profiles and n != "claude"
-                                   and n != "claude-devam"), "")
-            if resume_profile:
-                profile_name = resume_profile
-                extra["MASA_RESUME_ID"] = resume_sid
-            elif "claude" in self.cfg.profiles:
-                profile_name = "claude"
-                resume_sid = None
+            if item_plan:
+                # 0.5.0: plan modu geri yüklemede sürdürme profiliyle korunur; claude-surdur'a yükselmez
+                rp = "claude-plan-surdur" if "claude-plan-surdur" in self.cfg.profiles else (
+                    profile_name if profiles.plan_mode(self.cfg.profiles.get(profile_name) or {}) else
+                    next((n for n, s in self.cfg.profiles.items() if profiles.plan_mode(s)), ""))
+                if rp == "claude-plan-surdur":
+                    profile_name = rp
+                    extra["MASA_RESUME_ID"] = resume_sid
+                elif rp:
+                    profile_name = rp
+                    resume_sid = None  # plan modlu taze oturum; tam yetkili profile düşülmez
+                else:
+                    raise ControlError("forbidden_profile", "plan sürdürme profili yok")
             else:
-                raise ControlError("forbidden_profile", "sürdürme profili yok")
+                resume_profile = next((n for n in RESUME_PROFILES if n in self.cfg.profiles and n != "claude"
+                                       and n != "claude-devam"), "")
+                if resume_profile:
+                    profile_name = resume_profile
+                    extra["MASA_RESUME_ID"] = resume_sid
+                elif "claude" in self.cfg.profiles:
+                    profile_name = "claude"
+                    resume_sid = None
+                else:
+                    raise ControlError("forbidden_profile", "sürdürme profili yok")
         elif profile_name in ("claude-surdur", "claude-ilk") and "claude" in self.cfg.profiles:
             profile_name = "claude"
         profile = self.cfg.profiles.get(profile_name)
@@ -659,7 +674,12 @@ class TerminalManager:
         extra: dict[str, str] = {}
         profile_name = src.profile
         if tool == "claude":
-            profile_name = next((n for n in RESUME_PROFILES if n in self.cfg.profiles), src.profile)
+            src_spec = self.cfg.profiles.get(src.profile) or {}
+            if profiles.plan_mode(src_spec) or str(src.profile).startswith("claude-plan"):
+                # 0.5.0: plan oturumu sürdürmede plan modunda kalır (claude-surdur tam yetkiye yükseltmez)
+                profile_name = "claude-plan-surdur" if "claude-plan-surdur" in self.cfg.profiles else src.profile
+            else:
+                profile_name = next((n for n in RESUME_PROFILES if n in self.cfg.profiles), src.profile)
             sid = src.last_session_id
             copied = False
             if sid:  # hesapsız terminal (cur None) ev dizinindeki ~/.claude'u kullanmıştır
@@ -780,6 +800,7 @@ class TerminalManager:
                      account: AccountConfig | None = None, extra_env: dict[str, str] | None = None) -> p.Terminal:
         tid, launch_id = uuid.uuid4().hex[:12], uuid.uuid4().hex
         with contextlib.suppress(Exception):  # bayat PATH: Masa dışında sonradan kurulan claude/codex/opencode bulunsun
+            from ..setup.pathenv import refresh_process_path
             refresh_process_path()
         env = profiles.build_env(
             tid, launch_id, params.project_id, self.hook_url,
@@ -912,6 +933,7 @@ class TerminalManager:
             await asyncio.gather(*list(self._closing_tasks), return_exceptions=True)
 
     async def rename(self, params: p.TerminalRenameParams) -> p.Terminal:
+        from ..history.ingest import clean_title
         term = self._require(params.id)
         cleaned = clean_title(params.title, vault_name=Path(self.cfg.vault_root).name, max_len=80)
         term.title = cleaned or params.title.strip()[:80] or term.title

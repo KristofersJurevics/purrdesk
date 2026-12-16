@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "id": "2301",
+  "ok": true,
+  "data": {
+    "plan_id": "mcp-abc123",
+    "hedef": "claude:ana",
+    "agent": "claude",
+    "etiket": "Claude Code (Ana)",
+    "action": "bagla",
+    "summary": "Ajan: Claude Code (Ana)\nDosya: C:\\Users\\kullanici\\.claude.json\nIslem: mcpServers.masa ekle",
+    "deneysel": false,
+    "expires_at": 1794380300000
+  }
+}

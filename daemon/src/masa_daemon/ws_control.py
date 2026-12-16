@@ -8,6 +8,8 @@ import asyncio
 import inspect
 import json
 import logging
+import time
+import traceback
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -15,6 +17,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 from pydantic import TypeAdapter, ValidationError
 
 from . import auth
+from . import loglama
 from . import protocol as p
 
 LOG = logging.getLogger("masa.control")
@@ -80,6 +83,8 @@ class ControlHub:
         self.shutdown_hooks: list[Callable[[bool], Any]] = []
         self.request_exit: Callable[[], None] = lambda: None
         self.managed = False  # kabuk başlattıysa True (`--managed`): kapanınca kabuk yeniden başlatır
+        self.diag: Any = None  # 0.5.0: tanilama.Diagnostics (create_app bağlar; yoksa yalnız günlük)
+        self.slow_ms = 500  # yavaş komut eşiği (ms); config [log] slow_ms
         # P30 (K21): gizli terminal/oturum kimlikleri; salt-okuma (MCP) istemcisine hiç gösterilmez
         self.hidden_terminals: Callable[[], set[str]] = set
         self.hidden_sessions: Callable[[], set[str]] = set
@@ -213,29 +218,83 @@ class ControlHub:
         asyncio.get_running_loop().call_later(0.2, self.request_exit)  # yanıt önce gitsin
         return {}
 
+    def _diag(self, level: str, cmd: str, *, duration_ms: int, ok: bool, error_class: str | None = None,
+              message: str = "", detail: dict[str, Any] | None = None, rate_limit: int = 100) -> None:
+        """Komut sonucunu tanılama tablosuna yazar (argüman/gövde yazılmaz). Hata tanılamayı düşürmez."""
+        if self.diag is None:
+            return
+        try:
+            self.diag.record(level, "command", cmd, message=message, duration_ms=duration_ms, ok=ok,
+                             error_class=error_class, detail=detail, rate_limit=rate_limit)
+        except Exception:  # noqa: BLE001
+            LOG.debug("tanılama kaydı yazılamadı", exc_info=True)
+
     async def _dispatch(self, req: Any) -> dict[str, Any]:
         handler = self.handlers.get(req.cmd)
+        t0 = time.monotonic()
         if handler is None:
+            dur = int((time.monotonic() - t0) * 1000)
+            self._diag("WARNING", req.cmd, duration_ms=dur, ok=False, error_class="not_found",
+                       message="komut yok")
             return _err(req.id, "not_found", f"komut henüz yok: {req.cmd}")
+        rid_token = loglama.request_id_var.set(f"{req.cmd}:{str(req.id)[:64]}")
         try:
             result = handler(req.data)
             if inspect.isawaitable(result):
                 result = await result
             if hasattr(result, "model_dump"):
                 result = result.model_dump(mode="json")
+            dur = int((time.monotonic() - t0) * 1000)
+            slow = dur >= self.slow_ms
+            if slow:
+                LOG.warning("yavaş komut: %s %d ms", req.cmd, dur, extra=loglama.log_ek(
+                    category="command", diag_name=req.cmd, duration_ms=dur, ok=True,
+                    error_class="slow", detail={"slow": True}, diag_recorded=True))
+            # diag.clear sonrası tablo boş kalsın; diag.query/stats ise hata/yavaş değilse kendini kaydetmesin
+            # (canlı UI yoklaması günde on binlerce gürültü satırı üretmesin).
+            skip_self = req.cmd == "diag.clear" or (req.cmd in ("diag.query", "diag.stats") and not slow)
+            if not skip_self:
+                self._diag("WARNING" if slow else "INFO", req.cmd, duration_ms=dur, ok=True,
+                           error_class="slow" if slow else None, message=(
+                               f"yavaş komut ({dur} ms)" if slow else ""),
+                           detail={"slow": True} if slow else None)
             return {"v": 1, "id": req.id, "ok": True, "data": result if result is not None else {}}
         except ControlError as e:
+            dur = int((time.monotonic() - t0) * 1000)
+            expected_info = e.code in ("bad_request", "not_found", "confirm_required", "forbidden_profile")
+            lvl = "INFO" if expected_info else "WARNING"
+            LOG.log(logging.INFO if expected_info else logging.WARNING, "komut reddedildi: %s (%s)", req.cmd,
+                    e.code, extra=loglama.log_ek(
+                        category="command", diag_name=req.cmd, duration_ms=dur, ok=False, error_class=e.code,
+                        diag_recorded=True))
+            safe_msg = (self.diag.clean(e.message, 300) if self.diag is not None
+                        else loglama.maskele(e.message)[:300])
+            self._diag(lvl, req.cmd, duration_ms=dur, ok=False, error_class=e.code,
+                       message=safe_msg)
             return _err(req.id, e.code, e.message)
-        except Exception:
-            LOG.exception("komut başarısız: %s", req.cmd)
+        except Exception as e:  # noqa: BLE001 - beklenmeyen hata: traceback süzgeçten geçerek diag'a gider
+            dur = int((time.monotonic() - t0) * 1000)
+            tb = traceback.format_exc()
+            # Önce maskele, sonra kırp: ws_control kırpmaz; diag.record/_safe_detail maskeler ve tail keser.
+            LOG.error("komut başarısız: %s", req.cmd, exc_info=True, extra=loglama.log_ek(
+                category="command", diag_name=req.cmd, duration_ms=dur, ok=False,
+                error_class=type(e).__name__, detail={"traceback": tb}, diag_recorded=True))
+            safe_err = (self.diag.clean(str(e), 300) if self.diag is not None
+                        else loglama.maskele(str(e))[:300])
+            self._diag("ERROR", req.cmd, duration_ms=dur, ok=False, error_class=type(e).__name__,
+                       message=safe_err, detail={"traceback": tb})
             return _err(req.id, "internal", "iç hata")
+        finally:
+            loglama.request_id_var.reset(rid_token)
 
     async def _handshake(self, ws: WebSocket) -> bool | str:
         """Başarıda "write" ya da "read" (kapsam), başarısızlıkta False."""
         try:
             raw = await asyncio.wait_for(ws.receive_text(), timeout=self.handshake_timeout)
         except TimeoutError:
-            LOG.warning("hello zaman aşımı: bağlantı kapatılıyor")
+            auth.record_login(False, "timeout")
+            LOG.warning("hello zaman aşımı: bağlantı kapatılıyor", extra=loglama.log_ek(
+                category="auth", diag_name="hello", ok=False, error_class="timeout"))
             await ws.close(code=1008)
             return False
         try:
@@ -243,6 +302,9 @@ class ControlHub:
         except ValidationError:
             req = None
         if req is None or req.cmd != "hello":
+            auth.record_login(False, "bad_request")
+            LOG.warning("hello reddedildi: ilk mesaj hello olmalı", extra=loglama.log_ek(
+                category="auth", diag_name="hello", ok=False, error_class="bad_request"))
             rid = "0"
             try:
                 rid = str(json.loads(raw).get("id", "0"))
@@ -251,20 +313,37 @@ class ControlHub:
             await ws.send_json(_err(rid, "bad_request", "ilk mesaj hello olmalı"))
         elif not (auth.token_ok(req.data.token, self.token)
                   or (self.read_token and auth.token_ok(req.data.token, self.read_token))):
-            LOG.warning("hello reddedildi: token geçersiz")
+            auth.record_login(False, "invalid_token")
+            LOG.warning("hello reddedildi: token geçersiz", extra=loglama.log_ek(
+                category="auth", diag_name="hello", ok=False, error_class="unauthorized"))
             await ws.send_json(_err(req.id, "unauthorized", "token geçersiz"))
         elif req.data.protocol_version != p.PROTOCOL_VERSION or req.v != p.PROTOCOL_VERSION:
+            auth.record_login(False, "version_mismatch")
+            LOG.warning("hello reddedildi: protokol sürümü uyuşmuyor", extra=loglama.log_ek(
+                category="auth", diag_name="hello", ok=False, error_class="version_mismatch"))
             await ws.send_json(_err(req.id, "version_mismatch", f"daemon protokol {p.PROTOCOL_VERSION}"))
         else:
             await ws.send_json({"v": 1, "id": req.id, "ok": True, "data": {
                 "protocol_version": p.PROTOCOL_VERSION, "daemon_version": self.daemon_version}})
-            return "write" if auth.token_ok(req.data.token, self.token) else "read"
+            scope = "write" if auth.token_ok(req.data.token, self.token) else "read"
+            auth.record_login(True, scope)
+            LOG.info("hello kabul edildi: kapsam=%s", scope, extra=loglama.log_ek(
+                category="auth", diag_name="hello", ok=True))
+            return scope
         await ws.close(code=1008)
         return False
 
     async def serve(self, ws: WebSocket) -> None:
-        if not (auth.host_ok(ws.headers, self.hosts) and auth.origin_ok(ws.headers)):
-            LOG.warning("kontrol soketi reddedildi: Host/Origin")
+        if not auth.host_ok(ws.headers, self.hosts):
+            auth.record_login(False, "host_rejected")
+            LOG.warning("kontrol soketi reddedildi: Host", extra=loglama.log_ek(
+                category="auth", diag_name="host_guard", ok=False, error_class="host_rejected"))
+            await ws.close(code=1008)
+            return
+        if not auth.origin_ok(ws.headers):
+            auth.record_login(False, "origin_rejected")
+            LOG.warning("kontrol soketi reddedildi: Origin", extra=loglama.log_ek(
+                category="auth", diag_name="host_guard", ok=False, error_class="origin_rejected"))
             await ws.close(code=1008)
             return
         await ws.accept()
@@ -289,7 +368,8 @@ class ControlHub:
                     client.push(_err(req.id, "bad_request", "zaten hello yapıldı"))
                     continue
                 if client.read_only and req.cmd not in auth.READ_COMMANDS:
-                    LOG.warning("salt-okuma token'ı yazma komutu denedi: %s", req.cmd)
+                    LOG.warning("salt-okuma token'ı yazma komutu denedi: %s", req.cmd, extra=loglama.log_ek(
+                        category="auth", diag_name="read_only", ok=False, error_class="unauthorized"))
                     client.push(_err(req.id, "unauthorized", "salt-okuma token'ı: bu komut yasak"))
                     continue
                 resp = await self._dispatch(req)

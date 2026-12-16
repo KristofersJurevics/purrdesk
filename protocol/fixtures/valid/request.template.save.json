@@ -4,8 +4,9 @@
   "cmd": "template.save",
   "data": {
     "label": "Temiz",
-    "profile": "claude-ilk",
+    "profile": "claude-plan-ilk",
     "where": "project",
-    "prompt": "/start-project-session"
+    "prompt": "/start-project-session",
+    "role": "plan"
   }
 }

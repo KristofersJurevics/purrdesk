@@ -585,7 +585,7 @@ def test_migration_upgrade_from_9_and_checksum(tmp_path: Path):
     for f in sorted(MIGRATIONS_DIR.glob("*.sql")):
         if int(f.name[:4]) <= 9:  # yalnız 0001-0009 (sonraki migration'lar eklendikçe test kırılmasın)
             shutil.copy(f, old_dir / f.name)
-    latest = len(list(MIGRATIONS_DIR.glob("*.sql")))
+    versions = sorted(int(f.name[:4]) for f in MIGRATIONS_DIR.glob("*.sql"))  # paralel dal boşluğu olabilir (0012-0014)
     path = tmp_path / "up.db"
     d = Database(path, old_dir)
     d.set_setting("x", 1)
@@ -593,7 +593,7 @@ def test_migration_upgrade_from_9_and_checksum(tmp_path: Path):
     d = Database(path, MIGRATIONS_DIR)  # 9 -> 10 yükseltme
     try:
         rows = d.with_conn(lambda c: c.execute("SELECT version, sha256 FROM schema_migrations ORDER BY version").fetchall())
-        assert [r[0] for r in rows] == list(range(1, latest + 1))
+        assert [r[0] for r in rows] == versions
         sql = (MIGRATIONS_DIR / "0010_browser_visits.sql").read_text(encoding="utf-8")
         assert rows[9][1] == hashlib.sha256(sql.encode("utf-8")).hexdigest()
         assert d.settings()["x"] == 1

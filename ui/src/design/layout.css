@@ -175,7 +175,7 @@
 .limit-pill[data-empty="true"] { background: var(--stale-bg); color: var(--text-2); }
 .limit-stale { color: var(--attn-text); }
 .quota-cert { margin-left: var(--sp-1); padding: 0 var(--sp-1); border-radius: var(--radius-card); font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-2); border: 1px solid var(--line); }
-.quota-cert[data-certainty="resmî"] { color: var(--ok-text); }
+.quota-cert[data-certainty="resmî"], .quota-cert[data-certainty="official"] { color: var(--ok-text); }
 .quota-extra { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); }
 .quota-unknown { font-weight: 500; font-style: italic; color: var(--text-2); }
 /* İçerik alanı: kenarları yuvarlak kaydırma kabı; içerik düz katmanlarda (kartlar --surface). */

@@ -12,6 +12,8 @@ from ctypes import wintypes
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
+from .loglama import JsonlFormatter, _Redact
+
 LOG = logging.getLogger("masa")
 _job_handle: int | None = None  # süreç boyunca açık kalmalı; kapanınca alt süreçler ölür
 _instance_lock = None  # süreç boyunca açık kalmalı; süreç ölünce işletim sistemi kilidi bırakır
@@ -235,46 +237,30 @@ def remove_daemon_json(path: Path) -> None:
         pass
 
 
-class _Redact(logging.Filter):
-    """Savunma katmanı: ana token, `read_token` ve ek sırlar mesajda ve biçimlenmiş traceback'te (exc_text/stack_info)
-    günlüğe geçmesin."""
-
-    def __init__(self, secret: str, *extra: str | None) -> None:
-        super().__init__()
-        self.secret = secret
-        self.secrets = tuple(s for s in (secret, *extra) if s)
-
-    def _mask(self, text: str) -> str:
-        for s in self.secrets:
-            text = text.replace(s, "***")
-        return text
-
-    def filter(self, record: logging.LogRecord) -> bool:
-        if not self.secrets:
-            return True
-        msg = record.getMessage()
-        if any(s in msg for s in self.secrets):
-            record.msg = self._mask(msg)
-            record.args = None
-        if record.exc_info and not record.exc_text:
-            record.exc_text = logging.Formatter().formatException(record.exc_info)  # biçimleyici önbelleği yeniden kullanır
-        if record.exc_text:
-            record.exc_text = self._mask(record.exc_text)
-        if record.stack_info:
-            record.stack_info = self._mask(record.stack_info)
-        return True
-
-
-def setup_logging(logs_dir: Path, secret: str, *extra_secrets: str | None) -> None:
+def setup_logging(logs_dir: Path, secret: str, *extra_secrets: str | None, log_cfg=None,
+                  vault_root: Path | None = None) -> None:
+    """İki günlük: insan okunur `daemon.log` (mevcut biçim korunur) ve tek satır JSON `events.jsonl`.
+    İkisi de döndürmeli; tüm kayıtlar `_Redact` süzgecinden geçer. `log_cfg`: config.LogConfig (yoksa varsayılan)."""
     logs_dir.mkdir(parents=True, exist_ok=True)
-    handler = RotatingFileHandler(
-        logs_dir / "daemon.log", maxBytes=1024 * 1024, backupCount=4, encoding="utf-8")
-    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
-    handler.addFilter(_Redact(secret, *extra_secrets))
+    level = getattr(logging, getattr(log_cfg, "level", "INFO"), logging.INFO)
+    # Config tam sayı MiB verir; testler için kesirli değer de kabul edilir (en az 1 KiB).
+    max_bytes = max(1024, int(float(getattr(log_cfg, "file_mib", 1)) * 1024 * 1024))
+    backups = int(getattr(log_cfg, "backup_count", 4))
+    human = RotatingFileHandler(logs_dir / "daemon.log", maxBytes=max_bytes, backupCount=backups, encoding="utf-8")
+    human.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+    human.addFilter(_Redact(secret, *extra_secrets, vault_root=vault_root))
+    structured = RotatingFileHandler(logs_dir / "events.jsonl", maxBytes=max_bytes, backupCount=backups, encoding="utf-8")
+    structured.setFormatter(JsonlFormatter((secret, *[s for s in extra_secrets if s]), vault_root))
+    structured.addFilter(_Redact(secret, *extra_secrets, vault_root=vault_root))
     for name in ("masa", "uvicorn", "uvicorn.error"):
         lg = logging.getLogger(name)
-        lg.handlers = [handler]
-        lg.setLevel(logging.INFO)
+        for old in lg.handlers:
+            try:
+                old.close()
+            except Exception:  # noqa: BLE001 - eski tanıtıcı zaten kapalı olabilir
+                pass
+        lg.handlers = [human, structured]
+        lg.setLevel(level)
         lg.propagate = False
 
 

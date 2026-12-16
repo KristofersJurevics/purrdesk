@@ -1,0 +1,43 @@
+{
+  "v": 1,
+  "id": "d2",
+  "ok": true,
+  "data": {
+    "total": 42,
+    "errors": 2,
+    "warnings": 5,
+    "failures": 7,
+    "commands": [
+      {
+        "name": "snapshot",
+        "count": 20,
+        "errors": 0,
+        "p50_ms": 12.0,
+        "p95_ms": 45.0,
+        "max_ms": 120
+      }
+    ],
+    "slow": [],
+    "recent_errors": [],
+    "files": [
+      {
+        "name": "daemon.log",
+        "bytes": 4096
+      }
+    ],
+    "logs_bytes": 4096,
+    "db_bytes": 65536,
+    "startup_ms": 850,
+    "uptime_ms": 3600000,
+    "memory_mb": 84.5,
+    "cpu_pct": 1.2,
+    "ws_clients": 1,
+    "retention_days": 14,
+    "slow_ms": 500,
+    "log_level": "INFO",
+    "auth": {
+      "ok": 3,
+      "fail": 1
+    }
+  }
+}

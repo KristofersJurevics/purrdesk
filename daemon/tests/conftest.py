@@ -29,6 +29,12 @@ def _temiz_masa_ortami(monkeypatch, tmp_path_factory):
     yok = tmp_path_factory.getbasetemp() / "yok"
     monkeypatch.setenv("MASA_AGY_ROOT", str(yok / "agy"))
     monkeypatch.setenv("CODEX_HOME", str(yok / "codex"))
+    # 0.5.0: sohbet arşivi açılışta sağlayıcı dizinlerini tarar; testler gerçek ~/.claude, ~/.codex ve
+    # OpenCode verisini okuyup yavaşlamasın/dokunmasın diye ev dizini de boş geçici klasöre yönlendirilir.
+    ev = yok / "ev"
+    ev.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("USERPROFILE", str(ev))
+    monkeypatch.setenv("HOME", str(ev))
 
 
 @pytest.fixture(autouse=True)
@@ -194,7 +200,8 @@ class Live:
         self.app = create_app(self.cfg, TERM_TOKEN)
         self.manager = self.app.state.terminals
         self.server = uvicorn.Server(uvicorn.Config(
-            self.app, host="127.0.0.1", port=self.cfg.port, log_config=None, log_level="warning"))
+            self.app, host="127.0.0.1", port=self.cfg.port, log_config=None, log_level="warning",
+            ws_ping_interval=None, ws_ping_timeout=None))  # ham soketli yavas-istemci testi ping'e yanit vermez
         self.app.state.hub.request_exit = lambda: setattr(self.server, "should_exit", True)
         self.conns = contextlib.ExitStack()  # açılan bütün soketler sonda kapanır
         self.thread = threading.Thread(target=self.server.run, daemon=True)

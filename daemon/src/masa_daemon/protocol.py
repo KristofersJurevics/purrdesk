@@ -264,6 +264,8 @@ class ProfileSummary(M):
     available: bool = True
     # P34: profil MASA_FIRST_PROMPT ortam değişkenini ilk mesaj olarak okur (şablon ilk mesajı için)
     first_prompt: bool = False
+    # 0.5.0: profil plan modunda çalışıyor (claude --permission-mode plan / agy --mode plan)
+    plan_mode: bool = False
 
 
 class AccountUsage(M):
@@ -307,6 +309,34 @@ class PoolStatus(M):
     reason: str
 
 
+LocalUsageProvider = Literal["claude", "codex", "opencode"]
+LocalUsageWindow = Literal["5h", "7d", "30d"]
+
+
+class LocalUsage(M):
+    """0.5.0 Fırsat #4: Claude/Codex/OpenCode yerel kullanım dosyalarından YALNIZ token, maliyet ve zaman damgası.
+    Mesaj içeriği okunmaz. pct = penceredeki yerel token payı; cost_usd = fiyat tablosundan tahmin (yoksa None)."""
+    provider: LocalUsageProvider
+    window: LocalUsageWindow
+    pct: Annotated[float, Field(ge=0, le=100)] | None = None
+    cost_usd: Annotated[float, Field(ge=0)] | None = None
+    tokens_in: Annotated[int, Field(ge=0)] = 0
+    tokens_out: Annotated[int, Field(ge=0)] = 0
+    certainty: QuotaCertainty = "measured"  # token'lar yerel dosyadan okundu
+    cost_certainty: QuotaCertainty = "estimated"  # maliyet fiyat tablosundan tahmin
+    measured_at: Ms | None = None
+
+
+class QuotaLocalParams(M):
+    refresh: bool = True  # true: yerel kullanımdan artımlı tarama yapar; false: son bilinen sonucu döner
+
+
+class QuotaLocalResult(M):
+    local_usage: list[LocalUsage] = []  # 0.5.0 Fırsat #4: birleşik yerel kullanım/maliyet satırları
+    local_usage_note: str | None = None  # kaynak yoksa/okunamazsa dürüst neden (yol/içerik içermez)
+    scanned_at: Ms | None = None
+
+
 class QuotaState(M):
     """P33: Claude hesap kullanımı AccountUsage'da; burada yalnız Antigravity son kota hatası ve havuz göstergesi."""
     antigravity_last_error_at: Ms | None = None
@@ -315,6 +345,8 @@ class QuotaState(M):
     pool_configured: bool = False
     antigravity: AgyQuota | None = None  # W1-D
     pool_status: PoolStatus | None = None  # W1-D
+    local_usage: list[LocalUsage] = []  # 0.5.0 Fırsat #4: birleşik yerel kullanım/maliyet
+    local_usage_note: str | None = None  # kaynak yoksa/okunamazsa dürüst neden
 
 
 ApiBudgetState = Literal["none", "ok", "warn", "over"]
@@ -750,6 +782,7 @@ class HistorySessionSummary(M):
 
 class HistorySessionsParams(M):
     project: str | None = None
+    provider: str | None = None
     offset: Annotated[int, Field(ge=0, le=100000)] = 0
     limit: Annotated[int, Field(ge=1, le=100)] = 30
 
@@ -780,6 +813,167 @@ class HistorySessionDetail(M):
 
 class HistoryContinueParams(M):
     id: Id
+
+
+# --- 0.5.0: sohbet arşivi (sağlayıcıdan bağımsız tam kayıt + geriye dönük içe alma) ---
+
+class SohbetIngestStats(M):
+    files: Annotated[int, Field(ge=0)] = 0
+    sessions: Annotated[int, Field(ge=0)] = 0
+    messages: Annotated[int, Field(ge=0)] = 0
+    bad: Annotated[int, Field(ge=0)] = 0
+    unknown: Annotated[int, Field(ge=0)] = 0
+    skipped_private: Annotated[int, Field(ge=0)] = 0
+    removed: Annotated[int, Field(ge=0)] = 0
+    opencode: Annotated[int, Field(ge=0)] = 0
+    masa: Annotated[int, Field(ge=0)] = 0
+    duration_ms: Annotated[int, Field(ge=0)] = 0
+
+
+class SohbetProviderInfo(M):
+    provider: str
+    supported: bool
+    sessions: Annotated[int, Field(ge=0)] = 0
+    messages: Annotated[int, Field(ge=0)] = 0
+    raw_bytes: Annotated[int, Field(ge=0)] = 0
+    note: str | None = None
+
+
+class SohbetDurum(M):
+    enabled: bool
+    indexing: bool
+    paused: bool = False
+    sessions: Annotated[int, Field(ge=0)] = 0
+    messages: Annotated[int, Field(ge=0)] = 0
+    raw_bytes: Annotated[int, Field(ge=0)] = 0
+    db_bytes: Annotated[int, Field(ge=0)] = 0
+    export_dir: str = ""
+    last_ingest_at: Ms | None = None
+    last_ingest: SohbetIngestStats | None = None
+    retention_days: Annotated[int, Field(ge=0)] = 0
+    max_gb: Annotated[float, Field(ge=0)] = 0.0
+    providers: list[SohbetProviderInfo]
+
+
+class SohbetListParams(M):
+    query: Annotated[str, Field(max_length=512)] | None = None
+    provider: Annotated[str, Field(max_length=128)] | None = None
+    project: Annotated[str, Field(max_length=128)] | None = None
+    since: Ms | None = None
+    until: Ms | None = None
+    order: Literal["newest", "oldest"] = "newest"
+    offset: Annotated[int, Field(ge=0, le=100000)] = 0
+    limit: Annotated[int, Field(ge=1, le=100)] = 30
+
+
+class SohbetSessionSummary(M):
+    id: Id
+    provider: str
+    account_id: str | None = None
+    project: str | None = None
+    title: str | None = None
+    started_at: Ms | None = None
+    ended_at: Ms | None = None
+    message_count: Annotated[int, Field(ge=0)] = 0
+    tool_count: Annotated[int, Field(ge=0)] = 0
+    tokens_input: Annotated[int, Field(ge=0)] = 0
+    tokens_output: Annotated[int, Field(ge=0)] = 0
+    cost_estimate: Annotated[float, Field(ge=0)] | None = None
+    source_kind: str = "file"
+    hidden: bool = False
+    deleted: bool = False
+
+
+class SohbetList(M):
+    sessions: list[SohbetSessionSummary]
+    more: bool
+    indexing: bool
+
+
+class SohbetAraParams(M):
+    query: Annotated[str, Field(min_length=1, max_length=512)]
+    provider: Annotated[str, Field(max_length=128)] | None = None
+    project: Annotated[str, Field(max_length=128)] | None = None
+    session_id: Annotated[str, Field(min_length=1, max_length=256)] | None = None
+    since: Ms | None = None
+    until: Ms | None = None
+    offset: Annotated[int, Field(ge=0, le=100000)] = 0
+    limit: Annotated[int, Field(ge=1, le=100)] = 20
+
+
+class SohbetHit(M):
+    session_id: Id
+    idx: Annotated[int, Field(ge=0)]
+    ts: Ms | None = None
+    role: str
+    kind: str
+    title: str | None = None
+    project: str | None = None
+    provider: str
+    account_id: str | None = None
+    snippet: list[HistorySnip]
+
+
+class SohbetAraResult(M):
+    hits: list[SohbetHit]
+    more: bool
+    indexing: bool
+
+
+class SohbetGetParams(M):
+    id: Annotated[str, Field(min_length=1, max_length=256)]
+    offset: Annotated[int, Field(ge=0, le=1000000)] = 0
+    limit: Annotated[int, Field(ge=1, le=500)] = 200
+
+
+class SohbetMessage(M):
+    idx: Annotated[int, Field(ge=0)]
+    role: str
+    kind: Literal["text", "tool_call", "tool_result", "thinking"]
+    ts: Ms | None = None
+    text: str = ""
+    tool_name: str | None = None
+    tool_input_json: str | None = None
+    tool_output_text: str | None = None
+    tokens: Annotated[int, Field(ge=0)] | None = None
+
+
+class SohbetSessionDetail(M):
+    session: SohbetSessionSummary
+    messages: list[SohbetMessage]
+    total: Annotated[int, Field(ge=0)]
+    more: bool
+    truncated: bool = False  # tek mesaj bütçeyi aştığı için metin alanları kısaltıldı
+
+
+class SohbetSilParams(M):
+    id: Annotated[str, Field(min_length=1, max_length=256)]
+
+
+class SohbetSilResult(M):
+    id: Id
+    deleted: bool
+
+
+class SohbetExportParams(M):
+    id: Annotated[str, Field(min_length=1, max_length=256)]
+    format: Literal["json", "markdown"] = "markdown"
+    out_dir: Annotated[str, Field(max_length=4096)] = ""
+
+
+class SohbetExportResult(M):
+    path: str
+    size: Annotated[int, Field(ge=0)]
+    format: Literal["json", "markdown"]
+
+
+class SohbetIngestParams(M):
+    full: bool = False
+
+
+class SohbetIngestResult(M):
+    started: bool
+    already_running: bool
 
 
 # --- P30: önerili yazma (Ö12) ---
@@ -937,6 +1131,7 @@ class WorktreeDiff(M):
 
 
 TemplateWhere = Literal["project", "chief"]
+TemplateRole = Literal["plan", "uygula", "incele"]  # 0.5.0: rol etiketi (plan salt-okunur, uygula, incele)
 
 
 class LaunchTemplate(M):
@@ -945,6 +1140,7 @@ class LaunchTemplate(M):
     profile: Id
     where: TemplateWhere  # project: seçili projenin klasöründe; chief: şef klasöründe
     prompt: Annotated[str, Field(max_length=1500)] = ""  # ilk mesaj; {proje} {klasor} {yonetim} yer tutucuları
+    role: TemplateRole | None = None  # isteğe bağlı rol etiketi; eski istemciler alanı yok saymaz, göndermez
     builtin: bool = False  # masa.toml'dan gelir; silinemez
 
 
@@ -958,6 +1154,7 @@ class TemplateSaveParams(M):
     profile: Id
     where: TemplateWhere
     prompt: Annotated[str, Field(max_length=1500)] = ""
+    role: TemplateRole | None = None
 
 
 class TemplateDeleteParams(M):
@@ -1080,6 +1277,7 @@ COMMANDS: dict[str, tuple[type[M], type[M]]] = {
     "api.set_paused": (ApiPausedParams, AccountList),
     "api.ack_paid": (AccountIdParams, AccountList),
     "api.record_usage": (ApiUsageParams, ApiUsageResult),
+    "quota.local": (QuotaLocalParams, QuotaLocalResult),
     "terminal.continue": (TerminalContinueParams, Terminal),
     "terminal.seal": (TerminalSealParams, Terminal),
     "terminal.seal_cancel": (TerminalSealParams, Terminal),
@@ -1097,6 +1295,13 @@ COMMANDS: dict[str, tuple[type[M], type[M]]] = {
     "history.sessions": (HistorySessionsParams, HistorySessionList),
     "history.session": (HistorySessionParams, HistorySessionDetail),
     "history.continue": (HistoryContinueParams, Terminal),
+    "sohbet.durum": (Empty, SohbetDurum),
+    "sohbet.list": (SohbetListParams, SohbetList),
+    "sohbet.ara": (SohbetAraParams, SohbetAraResult),
+    "sohbet.get": (SohbetGetParams, SohbetSessionDetail),
+    "sohbet.sil": (SohbetSilParams, SohbetSilResult),
+    "sohbet.export": (SohbetExportParams, SohbetExportResult),
+    "sohbet.ingest": (SohbetIngestParams, SohbetIngestResult),
     "worktree.list": (WorktreeListParams, WorktreeList),
     "worktree.remove": (WorktreeRemoveParams, WorktreeRemoveResult),
     "worktree.overview": (WorktreeOverviewParams, WorktreeOverview),
@@ -2179,6 +2384,57 @@ class NoteExportPdfResult(M):
     style: Literal["ozel", "sistem", "yerlesik"]  # yerleşik: pmd'nin kendi yazı tipi (Türkçe harfler eksik olabilir)
 
 
+# MCP köprüsü (0.5.0): Masa MCP sunucusunu ajan ayar dosyalarına bağla/ayır (plan + onay).
+McpAgent = Literal["claude", "agy", "codex", "opencode"]
+McpDurumTuru = Literal["bagli", "bagli_degil", "bayat", "bozuk"]
+McpHedefId = Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_.:-]+$")]
+
+
+class McpHedef(M):
+    id: McpHedefId
+    agent: McpAgent
+    etiket: Annotated[str, Field(max_length=160)]
+    hesap: Annotated[str, Field(max_length=64)]  # "ana" ya da hesap/profil kimliği
+    yol: Annotated[str, Field(max_length=1024)]
+    durum: McpDurumTuru
+    neden: Annotated[str, Field(max_length=300)] = ""
+    deneysel: bool = False  # Codex: biçim bu makinede doğrulanmadı
+
+
+class McpDurum(M):
+    hedefler: list[McpHedef]
+
+
+class McpPlanParams(M):
+    hedef: McpHedefId  # yalnız allowlist'teki hedef kimliği; yol parametresi yok
+    action: Literal["bagla", "ayir"]
+
+
+class McpPlan(M):
+    plan_id: Annotated[str, Field(min_length=1, max_length=64)]
+    hedef: McpHedefId
+    agent: McpAgent
+    etiket: Annotated[str, Field(max_length=160)]
+    action: Literal["bagla", "ayir"]
+    summary: Annotated[str, Field(max_length=ARAC_SUMMARY_MAX)]
+    deneysel: bool
+    expires_at: Ms
+
+
+class McpApplyParams(M):
+    plan_id: Annotated[str, Field(min_length=1, max_length=64)]
+
+
+class McpRemoveParams(M):
+    plan_id: Annotated[str, Field(min_length=1, max_length=64)]  # yalnız ayir planı; onaysız kaldırma yok
+
+
+class McpApplyResult(M):
+    ok: bool
+    summary: Annotated[str, Field(max_length=ARAC_SUMMARY_MAX)]
+    durum: McpDurum
+
+
 COMMANDS.update({
     "arac.list": (Empty, ExternalToolList),
     "arac.fastsh.plan": (FastshPlanParams, FastshPlan),
@@ -2186,7 +2442,141 @@ COMMANDS.update({
     "arac.obscura.status": (Empty, ObscuraStatus),
     "arac.obscura.fetch": (ObscuraFetchParams, ObscuraFetchResult),
     "note.export_pdf": (NoteExportPdfParams, NoteExportPdfResult),
+    "arac.mcp.durum": (Empty, McpDurum),
+    "arac.mcp.plan": (McpPlanParams, McpPlan),
+    "arac.mcp.apply": (McpApplyParams, McpApplyResult),
+    "arac.mcp.remove": (McpRemoveParams, McpApplyResult),
 })
+
+# --- 0.5.0: tanılama / gözlemlenebilirlik ---
+# Yalnız üst veri: istek gövdesi/argüman, sayfa metni, not/vault içeriği, token/şifre yok. Serbest metin mesajlar
+# daemon tarafında sır süzgecinden geçirilir.
+DiagLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
+DiagSource = Literal["events", "shell"]
+DiagReportSource = Literal["ui", "shell"]
+DiagDetail = dict[str, str | int | bool | None]
+
+
+class DiagEvent(M):
+    id: Annotated[int, Field(ge=0)]
+    ts: Ms
+    level: DiagLevel
+    category: Annotated[str, Field(max_length=64)]
+    name: Annotated[str, Field(max_length=120)]
+    duration_ms: Annotated[int, Field(ge=0)] | None = None
+    ok: bool = True
+    error_class: Annotated[str, Field(max_length=120)] | None = None
+    message: str = ""
+    detail: DiagDetail = Field(default_factory=dict)
+
+
+class DiagQueryParams(M):
+    source: DiagSource = "events"  # shell: data/logs/shell.log (kabuk günlüğü; satır sayısı sınırlı)
+    level: DiagLevel | None = None
+    category: Annotated[str, Field(max_length=64)] | None = None
+    since: Ms | None = None
+    until: Ms | None = None
+    query: Annotated[str, Field(max_length=200)] | None = None
+    slow_only: bool = False  # eşik üstü (yavaş) komut/işlemler
+    errors_only: bool = False  # hata ya da başarısız işlemler
+    offset: Annotated[int, Field(ge=0, le=100000)] = 0
+    limit: Annotated[int, Field(ge=1, le=200)] = 50
+
+
+class DiagQueryResult(M):
+    source: DiagSource = "events"
+    items: list[DiagEvent]
+    total: Annotated[int, Field(ge=0)]
+    has_more: bool = False
+
+
+class DiagCommandStat(M):
+    name: str
+    count: Annotated[int, Field(ge=0)]
+    errors: Annotated[int, Field(ge=0)]
+    p50_ms: Annotated[float, Field(ge=0)]
+    p95_ms: Annotated[float, Field(ge=0)]
+    max_ms: Ms
+
+
+class DiagFileSize(M):
+    name: str
+    bytes: Annotated[int, Field(ge=0)]
+
+
+class DiagStats(M):
+    total: Annotated[int, Field(ge=0)]
+    errors: Annotated[int, Field(ge=0)]
+    warnings: Annotated[int, Field(ge=0)]
+    failures: Annotated[int, Field(ge=0)] = 0  # ok=false olaylar (beklenen kullanıcı hataları dahil)
+    commands: list[DiagCommandStat] = Field(default_factory=list)
+    slow: list[DiagEvent] = Field(default_factory=list)  # en yavaş işlemler (üst 10)
+    recent_errors: list[DiagEvent] = Field(default_factory=list)
+    files: list[DiagFileSize] = Field(default_factory=list)  # data/logs dosya adları + boyutları
+    logs_bytes: Annotated[int, Field(ge=0)] = 0
+    db_bytes: Annotated[int, Field(ge=0)] = 0
+    startup_ms: Ms = 0
+    uptime_ms: Ms = 0
+    memory_mb: Annotated[float, Field(ge=0)] = 0.0
+    cpu_pct: Annotated[float, Field(ge=0)] = 0.0
+    ws_clients: Annotated[int, Field(ge=0)] = 0
+    retention_days: Annotated[int, Field(ge=1)] = 14
+    slow_ms: Annotated[int, Field(ge=1)] = 500
+    log_level: DiagLevel = "INFO"
+    auth: dict[str, int] = Field(default_factory=dict)  # başarılı/başarısız giriş sayaçları (token yok)
+
+
+def _utf8_max_bytes(n: int):
+    """Pydantic `max_length` karakter sayar; bayt sınırı için UTF-8 bayt denetimi (1000×4B emoji reddedilir)."""
+    def check(v: str) -> str:
+        if len(v.encode("utf-8")) > n:
+            raise ValueError(f"en çok {n} UTF-8 bayt olmalı")
+        return v
+    return AfterValidator(check)
+
+
+class DiagReportParams(M):
+    source: DiagReportSource = "ui"
+    level: Literal["warning", "error"] = "error"
+    message: Annotated[str, Field(min_length=1, max_length=1000), _utf8_max_bytes(1000)]
+    stack: Annotated[str, Field(max_length=8000), _utf8_max_bytes(8000)] = ""
+    component: Annotated[str, Field(max_length=120), _utf8_max_bytes(120)] = ""
+    count: Annotated[int, Field(ge=1, le=10000)] = 1
+
+
+class DiagReportResult(M):
+    accepted: bool
+    id: Annotated[int, Field(ge=0)] | None = None
+    reason: str = ""
+
+
+class DiagExportParams(M):
+    out_dir: Annotated[str, Field(max_length=1024)] | None = None  # yoksa data/raporlar; vault dışı yerel klasör
+
+
+class DiagExportResult(M):
+    path: str
+    bytes: Annotated[int, Field(ge=0)]
+    generated_at: Ms
+    event_count: Annotated[int, Field(ge=0)]
+
+
+class DiagClearParams(M):
+    confirm: bool
+
+
+class DiagClearResult(M):
+    deleted: Annotated[int, Field(ge=0)]
+
+
+COMMANDS.update({
+    "diag.query": (DiagQueryParams, DiagQueryResult),
+    "diag.stats": (Empty, DiagStats),
+    "diag.report": (DiagReportParams, DiagReportResult),
+    "diag.export": (DiagExportParams, DiagExportResult),
+    "diag.clear": (DiagClearParams, DiagClearResult),
+})
+
 
 # --- Zarflar (§4.4) ---
 

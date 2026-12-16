@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
 import os
 import re
 import secrets
@@ -33,10 +34,13 @@ from masa_collectors import http as mhttp
 
 from .. import notes as notes_mod
 from .. import protocol as p
+from ..loglama import log_ek
 from ..setup import detect as det
 from ..vault.fs_safety import _strip_win_final_path, inside
 from ..ws_control import ControlError
 from . import bul
+
+LOG = logging.getLogger("masa.araclar")
 
 HEADLESS_READ_KEY = "headless_read_enabled"
 RUN_TIMEOUT_S = 60.0
@@ -72,7 +76,10 @@ def _drain(stream: Any, sink: bytearray) -> None:
 
 def run_tool(argv: list[str], *, cwd: Path | None = None, timeout: float = RUN_TIMEOUT_S) -> tuple[int | None, bytes, bytes]:
     """(dönüş kodu, stdout, stderr); zaman aşımında (None, b"", b"") ve süreç ağacı öldürülmüş olur.
-    Windows'ta süreç tek kullanımlık Job'a (KILL_ON_JOB_CLOSE) girer: araç çıkınca geride kalan torunlar da ölür."""
+    Windows'ta süreç tek kullanımlık Job'a (KILL_ON_JOB_CLOSE) girer: araç çıkınca geride kalan torunlar da ölür.
+    Günlük yalnız araç adı, süre ve sonuç kodudur; argüman (URL/yol) ve çıktı yazılmaz."""
+    t0 = time.monotonic()
+    tool = Path(argv[0]).stem[:40] if argv else "?"
     env = bul.scrub_env(dict(os.environ))
     env["NO_COLOR"] = "1"
     try:
@@ -80,6 +87,9 @@ def run_tool(argv: list[str], *, cwd: Path | None = None, timeout: float = RUN_T
             argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, cwd=cwd, env=env,
             shell=False, creationflags=det.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
     except (OSError, ValueError) as e:
+        dur = int((time.monotonic() - t0) * 1000)
+        LOG.warning("araç başlatılamadı: %s (%s, %d ms)", tool, type(e).__name__, dur, extra=log_ek(
+            category="arac", diag_name=tool, duration_ms=dur, ok=False, error_class=type(e).__name__))
         raise ControlError("internal", f"araç başlatılamadı: {type(e).__name__}") from None
     job = None
     if sys.platform == "win32":
@@ -111,8 +121,18 @@ def run_tool(argv: list[str], *, cwd: Path | None = None, timeout: float = RUN_T
         for stream in (proc.stdout, proc.stderr):
             with contextlib.suppress(OSError, ValueError):
                 stream.close()
+    dur = int((time.monotonic() - t0) * 1000)
     if timed_out:
+        LOG.warning("araç zaman aşımı: %s %d ms", tool, dur, extra=log_ek(
+            category="arac", diag_name=tool, duration_ms=dur, ok=False, error_class="timeout"))
         return None, b"", b""
+    ok = proc.returncode == 0
+    if ok:
+        LOG.info("araç tamam: %s %d ms", tool, dur, extra=log_ek(
+            category="arac", diag_name=tool, duration_ms=dur, ok=True))
+    else:
+        LOG.warning("araç başarısız: %s rc=%s %d ms", tool, proc.returncode, dur, extra=log_ek(
+            category="arac", diag_name=tool, duration_ms=dur, ok=False, error_class=f"rc_{proc.returncode}"))
     return proc.returncode, bytes(out), bytes(err)
 
 
@@ -361,6 +381,8 @@ class AracServisi:
             pmd_style_custom=bool(style) and (bul._expand(style) or Path("\0")).is_file(), export_dir=self.export_dir())
 
     def plan(self, params: p.FastshPlanParams) -> p.FastshPlan:
+        LOG.info("fastsh plan: %s %s", params.action, params.agent, extra=log_ek(
+            category="arac", diag_name="fastsh.plan"))
         exe = self._exe("fastsh")
         scoped = params.action == "ayir" and detach_scoped(exe)
         rc, out, err = run_tool(_fastsh_argv(exe, params.agent, params.action, scoped=scoped, dry=True), timeout=30)
@@ -395,6 +417,12 @@ class AracServisi:
         finally:
             self._apply_lock.release()
         tail = "" if rc is not None else "\n(zaman aşımı)"
+        if rc != 0:
+            LOG.warning("fastsh uygulama başarısız: %s %s rc=%s", action, agent, rc, extra=log_ek(
+                category="arac", diag_name="fastsh.apply", ok=False, error_class=f"rc_{rc}"))
+        else:
+            LOG.info("fastsh uygulandı: %s %s", action, agent, extra=log_ek(
+                category="arac", diag_name="fastsh.apply", ok=True))
         return p.FastshApplyResult(ok=rc == 0, summary=clean_output(out + err, p.ARAC_SUMMARY_MAX - 20) + tail,
                                    tools=self.list())
 
@@ -409,7 +437,13 @@ class AracServisi:
         if not self._fetch_slots.acquire(blocking=False):
             raise ControlError("busy", "aynı anda en çok iki sayfa okunur")
         try:
-            return obscura_fetch(exe, params.url, params.format, resolver=self.resolver)
+            res = obscura_fetch(exe, params.url, params.format, resolver=self.resolver)
+            LOG.info("obscura okuma: %s", res.host, extra=log_ek(category="arac", diag_name="obscura.fetch", ok=True))
+            return res
+        except ControlError as e:
+            LOG.warning("obscura okuma başarısız: %s", e.code, extra=log_ek(
+                category="arac", diag_name="obscura.fetch", ok=False, error_class=e.code))
+            raise
         finally:
             self._fetch_slots.release()
 
@@ -425,7 +459,10 @@ class AracServisi:
         if not self._pdf_lock.acquire(blocking=False):
             raise ControlError("busy", "bir PDF dışa aktarma zaten sürüyor")
         try:
-            return export_pdf(exe, list(reversed(items)), out_dir, custom_style=self.cfg.araclar.pmd_stil)
+            res = export_pdf(exe, list(reversed(items)), out_dir, custom_style=self.cfg.araclar.pmd_stil)
+            LOG.info("pmd PDF: %d not", res.count, extra=log_ek(
+                category="arac", diag_name="pmd.pdf", ok=True))
+            return res
         finally:
             self._pdf_lock.release()
 

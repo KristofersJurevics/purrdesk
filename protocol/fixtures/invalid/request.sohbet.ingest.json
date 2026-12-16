@@ -1,0 +1,12 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "399",
+    "cmd": "sohbet.ingest",
+    "data": {
+      "full": false,
+      "x": 1
+    }
+  }
+}

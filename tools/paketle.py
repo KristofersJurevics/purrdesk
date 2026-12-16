@@ -97,16 +97,38 @@ args = ["-NoLogo", "-NoExit", "-Command", "claude -c"]
 # kopyalanamazsa MASA_FIRST_PROMPT (sabit devir mesajı) ile yeni oturum açılır.
 [profiles.claude-surdur]
 command = "pwsh"
-args = ["-NoLogo", "-NoExit", "-Command", "if ($env:MASA_RESUME_ID) { claude --resume $env:MASA_RESUME_ID } elseif ($env:MASA_FIRST_PROMPT) { claude $env:MASA_FIRST_PROMPT } else { claude -c }"]
+args = ["-NoLogo", "-NoExit", "-Command", "if ($env:MASA_RESUME_ID) { claude --resume $env:MASA_RESUME_ID } elseif ($env:MASA_FIRST_PROMPT) { $cl = Get-Command claude.exe -ErrorAction SilentlyContinue; if (-not $cl) { $cl = Get-Command claude.ps1 -ErrorAction SilentlyContinue }; $s = '--'; if ($cl) { & $cl.Source $s $env:MASA_FIRST_PROMPT } else { Write-Error 'Claude exe/ps1 bulunamadi; batch shim kullanilmaz' } } else { claude -c }"]
 
 # P34: başlatma şablonları için: MASA_FIRST_PROMPT varsa ilk mesaj olarak verilir, yoksa düz yeni oturum.
+# Güvenli argüman geçişi: .cmd/.bat shim kullanılmaz (yalnız claude.exe/ps1); `--` istemi bayrak/alt-komut saymaktan korur.
 [profiles.claude-ilk]
 command = "pwsh"
-args = ["-NoLogo", "-NoExit", "-Command", "if ($env:MASA_FIRST_PROMPT) { claude $env:MASA_FIRST_PROMPT } else { claude }"]
+args = ["-NoLogo", "-NoExit", "-Command", "if ($env:MASA_FIRST_PROMPT) { $cl = Get-Command claude.exe -ErrorAction SilentlyContinue; if (-not $cl) { $cl = Get-Command claude.ps1 -ErrorAction SilentlyContinue }; $s = '--'; if ($cl) { & $cl.Source $s $env:MASA_FIRST_PROMPT } else { Write-Error 'Claude exe/ps1 bulunamadi; batch shim kullanilmaz' } } else { claude }"]
+requires = "claude"
+
+# 0.5.0 rol profili: plan modu (salt-okunur). Bayrak `claude --help` ile doğrulandı: --permission-mode plan.
+# İlk mesaj MASA_FIRST_PROMPT'tan gelir; .cmd shim reddedilir, `--` sonrası bayrak/alt-komut olamaz.
+[profiles.claude-plan-ilk]
+command = "pwsh"
+args = ["-NoLogo", "-NoExit", "-Command", "if ($env:MASA_FIRST_PROMPT) { $cl = Get-Command claude.exe -ErrorAction SilentlyContinue; if (-not $cl) { $cl = Get-Command claude.ps1 -ErrorAction SilentlyContinue }; $s = '--'; if ($cl) { & $cl.Source --permission-mode plan $s $env:MASA_FIRST_PROMPT } else { Write-Error 'Claude exe/ps1 bulunamadi; batch shim kullanilmaz' } } else { claude --permission-mode plan }"]
+requires = "claude"
+
+# 0.5.0: plan modundaki Claude oturumunu sürdürür (limit/hesap geçişi ve geri yükleme plan modunu kaybetmez).
+[profiles.claude-plan-surdur]
+command = "pwsh"
+args = ["-NoLogo", "-NoExit", "-Command", "if ($env:MASA_RESUME_ID) { claude --permission-mode plan --resume $env:MASA_RESUME_ID } elseif ($env:MASA_FIRST_PROMPT) { $cl = Get-Command claude.exe -ErrorAction SilentlyContinue; if (-not $cl) { $cl = Get-Command claude.ps1 -ErrorAction SilentlyContinue }; $s = '--'; if ($cl) { & $cl.Source --permission-mode plan $s $env:MASA_FIRST_PROMPT } else { Write-Error 'Claude exe/ps1 bulunamadi; batch shim kullanilmaz' } } else { claude --permission-mode plan }"]
+requires = "claude"
 
 [profiles.agy]
 command = "pwsh"
 args = ["-NoLogo", "-NoExit", "-Command", "agy"]
+
+# 0.5.0 rol profili: plan modu. Bayraklar `agy --help` ile doğrulandı: --mode plan; ilk mesaj --prompt-interactive.
+# .cmd/.bat shim kullanılmaz (yalnız agy.exe/ps1); çift tırnak daemon tarafından reddedilir.
+[profiles.agy-plan-ilk]
+command = "pwsh"
+args = ["-NoLogo", "-NoExit", "-Command", "if ($env:MASA_FIRST_PROMPT) { $ag = Get-Command agy.exe -ErrorAction SilentlyContinue; if (-not $ag) { $ag = Get-Command agy.ps1 -ErrorAction SilentlyContinue }; if ($ag) { & $ag.Source --mode plan --prompt-interactive $env:MASA_FIRST_PROMPT } else { Write-Error 'Antigravity exe/ps1 bulunamadi; batch shim kullanilmaz' } } else { agy --mode plan }"]
+requires = "agy"
 
 # Codex: hesabın CODEX_HOME'u hesap ortamından gelir. `requires` PATH'te yoksa arayüzde düğme pasif.
 [profiles.codex]
@@ -137,6 +159,25 @@ command = "pwsh"
 args = ["-NoLogo", "-NoExit", "-Command", "if ($env:MASA_FIRST_PROMPT) { $oc = Get-Command opencode.exe -ErrorAction SilentlyContinue; if (-not $oc) { $oc = Get-Command opencode.ps1 -ErrorAction SilentlyContinue }; if ($oc) { & $oc.Source --standalone --prompt $env:MASA_FIRST_PROMPT } else { Write-Error 'OpenCode exe/ps1 bulunamadi; batch shim kullanilmaz' } } else { opencode --standalone }"]
 requires = "opencode"
 
+# İsteğe bağlı profil ortam değişkenleri (%USERPROFILE% ve ~ desteklenir):
+# [profiles.claude.env]
+# CLAUDE_CONFIG_DIR = "%USERPROFILE%\\.claude"
+
+# Çoklu AI hesapları makineye özgüdür; masa.local.toml içinde tanımlanır (bkz. masa.local.toml.ornek).
+# [[accounts]]
+# id = "claude-ana"
+# label = "Ana"
+# tool = "claude"
+# order = 1
+#
+# [[accounts]]
+# id = "claude-hesap2"
+# label = "Hesap 2"
+# tool = "claude"
+# order = 2
+# [accounts.env]
+# CLAUDE_CONFIG_DIR = "%USERPROFILE%\\.claude-hesap2"
+
 # P34: başlatma şablonları (hazır). Kendi şablonların arayüzden eklenir (Yeni menüsü > Şablonlar).
 # where = "project": seçili projenin klasöründe · "chief": şef klasöründe. Yer tutucular: {proje} {klasor} {yonetim}.
 # Not: masa.local.toml'a [[templates]] yazarsan bu listenin yerine geçer (TOML dizileri birleşmez).
@@ -153,6 +194,31 @@ label = "Temiz oturum başlat"
 profile = "claude-ilk"
 where = "project"
 prompt = "/start-project-session"
+
+# 0.5.0 rol şablonları: role = plan (salt-okunur plan modu) | incele (plan modunda inceleme) | uygula (değişiklik).
+[[templates]]
+id = "projeyi-planla"
+label = "Projeyi planla (salt-okunur)"
+profile = "claude-plan-ilk"
+where = "project"
+role = "plan"
+prompt = "Yalnızca oku ve planla: {proje} projesinin yapısını, açık işlerini ve risklerini incele; hiçbir dosyayı değiştirme ve komut çalıştırma. Uygulanabilir bir adım listesi ve gerekçelerini yaz, sonunda onay bekle."
+
+[[templates]]
+id = "projeyi-incele"
+label = "Projeyi incele (plan modu)"
+profile = "agy-plan-ilk"
+where = "project"
+role = "incele"
+prompt = "{proje} projesini plan modunda incele: önce devir notunu ve klasör yapısını oku, kodda riskli noktaları ve eksik testleri çıkar. Hiçbir dosyayı değiştirme; bulgularını önem sırasına göre kısaca yaz."
+
+[[templates]]
+id = "plani-uygula"
+label = "Uygula (onaylı plan)"
+profile = "claude-ilk"
+where = "project"
+role = "uygula"
+prompt = "Onayladığım planı {proje} projesinde uygula: değişiklikleri yap, ilgili testleri çalıştır ve sonucu kısaca özetle. Ortada onaylanmış bir plan yoksa hiçbir dosyayı değiştirme; önce plan iste ve onay bekle."
 """
 
 

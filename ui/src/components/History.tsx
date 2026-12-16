@@ -1,12 +1,13 @@
 // P29: oturum geçmişi — vurgulu parça, oturum listesi (proje sekmesi) ve tur penceresi (Devam et).
+// Fırsat #5: sağlayıcı rozeti ve sunucu taraflı sağlayıcı filtresi (Claude / Codex / OpenCode).
 // Döküm metni yalnız React metin düğümü olarak basılır; HTML yorumlanmaz.
 import { useEffect, useState } from "react";
 import { continueHistory } from "../app/actions";
 import { client } from "../app/connection";
-import { formatToolName } from "../lib/agents";
 import { accountName, sessionTitle, shortWhen } from "../lib/history";
-import type { HistorySessionDetail, HistorySessionSummary, HistorySnip } from "../lib/protocol.gen";
+import type { HistorySessionDetail, HistorySessionSummary, HistorySessionsParams, HistorySnip } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
+import { type GecmisLang, type HistoryProviderFilter, gecmisCopy, providerFilterOptions, providerLabel } from "../metin/gecmis";
 import { Dialog, EmptyState } from "./ui";
 
 export function Snippet({ parts }: { parts: HistorySnip[] }) {
@@ -17,8 +18,42 @@ export function Snippet({ parts }: { parts: HistorySnip[] }) {
   );
 }
 
+export function ProviderBadge({ provider, lang }: { provider: string; lang?: GecmisLang }) {
+  const label = providerLabel(provider, lang);
+  const key = (provider || "").trim().toLowerCase();
+  return (
+    <span className="hist-provider" data-provider={key} title={gecmisCopy(lang).saglayiciRozetEtiket(label)}>
+      {label}
+    </span>
+  );
+}
+
+export function ProviderFilter({ value, onChange, lang }: {
+  value: HistoryProviderFilter;
+  onChange: (next: HistoryProviderFilter) => void;
+  lang?: GecmisLang;
+}) {
+  const copy = gecmisCopy(lang);
+  return (
+    <div className="hist-filter" role="group" aria-label={copy.filtreEtiket}>
+      {providerFilterOptions(lang).map((opt) => (
+        <button
+          key={opt.value || "all"}
+          type="button"
+          className="hist-filter-btn"
+          data-active={value === opt.value}
+          aria-pressed={value === opt.value}
+          onClick={() => onChange(opt.value)}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function metaLine(s: HistorySessionSummary, accounts: readonly { id: string; label: string }[]): string {
-  return [shortWhen(s.ended ?? s.started), formatToolName(s.provider), accountName(s.account, accounts), `${s.turns} tur`].filter(Boolean).join(" · ");
+  return [shortWhen(s.ended ?? s.started), accountName(s.account, accounts), `${s.turns} tur`].filter(Boolean).join(" · ");
 }
 
 export function HistoryDialog() {
@@ -59,14 +94,19 @@ function HistoryDetail({ sid }: { sid: string }) {
       : <div className="skeleton" aria-busy="true" aria-label="Oturum yükleniyor"><i /><i /><i /></div>;
   }
   const s = detail.session;
+  const canContinue = s.provider === "claude";
   return (
     <div className="hist-detail">
       <div className="hist-detail-head">
         <div className="hist-detail-title">
-          <strong title={sessionTitle(s)}>{sessionTitle(s)}</strong>
+          <div className="hist-title-row">
+            <ProviderBadge provider={s.provider} />
+            <strong title={sessionTitle(s)}>{sessionTitle(s)}</strong>
+          </div>
           <span className="meta faint">{metaLine(s, accounts)}</span>
         </div>
-        <button type="button" className="btn" data-variant="primary" autoFocus disabled={busy} onClick={() => void onContinue()}>
+        <button type="button" className="btn" data-variant="primary" autoFocus disabled={busy || !canContinue}
+          title={canContinue ? undefined : gecmisCopy().devamEdilemez} onClick={() => void onContinue()}>
           {busy ? "Açılıyor" : "Devam et"}
         </button>
       </div>
@@ -92,16 +132,19 @@ function HistoryDetail({ sid }: { sid: string }) {
 const PAGE = 30;
 interface ListState { loading: boolean; more: boolean; indexing: boolean; error: string }
 
-/** Proje sayfasının 'Geçmiş' sekmesi: son oturumlar (sayfalı) → tıklayınca tur penceresi. */
+/** Proje sayfasının 'Geçmiş' sekmesi: son oturumlar (sayfalı, sağlayıcı süzgeçli) → tıklayınca tur penceresi. */
 export function HistoryList({ projectId }: { projectId: string }) {
   const accounts = useStore((s) => s.accounts);
   const [items, setItems] = useState<HistorySessionSummary[]>([]);
   const [state, setState] = useState<ListState>({ loading: true, more: false, indexing: false, error: "" });
   const [offset, setOffset] = useState(0);
+  const [provider, setProvider] = useState<HistoryProviderFilter>("");
 
   useEffect(() => {
     let cancelled = false;
-    client.request("history.sessions", { project: projectId, offset, limit: PAGE })
+    const params: HistorySessionsParams = { project: projectId, offset, limit: PAGE };
+    if (provider) params.provider = provider;
+    client.request("history.sessions", params)
       .then((r) => {
         if (cancelled) return;
         setItems((prev) => (offset === 0 ? r.sessions : [...prev, ...r.sessions]));
@@ -111,19 +154,28 @@ export function HistoryList({ projectId }: { projectId: string }) {
         if (!cancelled) setState({ loading: false, more: false, indexing: false, error: e.message || "Geçmiş okunamadı" });
       });
     return () => { cancelled = true; };
-  }, [projectId, offset]);
+  }, [projectId, offset, provider]);
 
   const more = () => {
     setState((st) => ({ ...st, loading: true }));
     setOffset(items.length);
   };
 
+  const changeProvider = (next: HistoryProviderFilter) => {
+    if (next === provider) return;
+    setProvider(next);
+    setItems([]);
+    setOffset(0);
+    setState({ loading: true, more: false, indexing: false, error: "" });
+  };
+
   return (
     <section className="box hist-list" aria-label="Oturum geçmişi">
-      <div className="row">
+      <div className="row hist-head">
         <h2 className="section-label">Geçmiş oturumlar</h2>
         {state.indexing && <span className="meta faint">dizinleniyor…</span>}
       </div>
+      <ProviderFilter value={provider} onChange={changeProvider} />
       {state.error && <p className="meta error-text" role="alert">{state.error}</p>}
       {!state.loading && !state.error && items.length === 0 && (
         <EmptyState title="Bu projede doğrudan açılmış oturum yok"
@@ -133,7 +185,10 @@ export function HistoryList({ projectId }: { projectId: string }) {
         {items.map((s) => (
           <li key={s.id}>
             <button type="button" className="hist-session" onClick={() => useStore.getState().set({ historySession: s.id })}>
-              <span className="hist-session-title">{sessionTitle(s)}</span>
+              <span className="hist-session-main">
+                <ProviderBadge provider={s.provider} />
+                <span className="hist-session-title">{sessionTitle(s)}</span>
+              </span>
               <span className="meta faint hist-session-meta">{metaLine(s, accounts)}</span>
             </button>
           </li>

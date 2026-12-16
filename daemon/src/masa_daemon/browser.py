@@ -928,6 +928,7 @@ class BrowserService:
         if not params.shared:
             with self._lock:
                 self._shared.pop(params.page_id, None)
+            LOG.info("tarayıcı sayfa paylaşımı kaldırıldı", extra={"category": "browser", "diag_name": "page_share"})
             return p.Empty()
 
         if not params.url:
@@ -968,6 +969,9 @@ class BrowserService:
         )
         with self._lock:
             self._shared[params.page_id] = shared_page
+        # Yalnız ad/host ve boyut; sayfa metni, başlık, sorgu dizesi ve şifre loglanmaz.
+        LOG.info("tarayıcı sayfası ajanla paylaşıldı: host=%s metin=%d", san.host, len(shared_page.text),
+                 extra={"category": "browser", "diag_name": "page_share", "ok": True})
         return p.Empty()
 
     def page_shared(self, _params: p.Empty | None = None) -> p.BrowserSharedList:
@@ -1097,6 +1101,17 @@ class BrowserService:
 
     async def agent_exec(self, params: p.BrowserAgentExecParams) -> p.BrowserAgentExecResult:
         """İzin açıksa ajan tarayıcı eylemini güvenlik kapılarından geçirip arayüze iletir."""
+        t0 = time.monotonic()
+        result = await self._agent_exec_inner(params)
+        dur = int((time.monotonic() - t0) * 1000)
+        # Yalnız eylem adı, hedef host (varsa) ve süre; sayfa metni, url sorgusu, yazılan metin ve görüntü yok.
+        LOG.info("ajan tarayıcı eylemi: %s host=%s ok=%s %d ms", params.action, result.host or "-",
+                 result.ok, dur, extra={"category": "browser", "diag_name": "agent_exec",
+                                        "duration_ms": dur, "ok": bool(result.ok),
+                                        "detail": {"action": params.action, "host": result.host or ""}})
+        return result
+
+    async def _agent_exec_inner(self, params: p.BrowserAgentExecParams) -> p.BrowserAgentExecResult:
         if not self.agent_control_enabled():
             raise BrowserError(
                 "forbidden_path",

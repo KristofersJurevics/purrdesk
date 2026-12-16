@@ -1,0 +1,50 @@
+{
+  "v": 1,
+  "id": "303",
+  "ok": true,
+  "data": {
+    "session": {
+      "id": "claude:11111111-2222-3333-4444-555555555555",
+      "provider": "claude",
+      "account_id": "hesap2",
+      "project": "projeler-masa",
+      "title": "Islak zemin testini yaz",
+      "started_at": 1794380400000,
+      "ended_at": 1794384000000,
+      "message_count": 4,
+      "tool_count": 1,
+      "tokens_input": 170,
+      "tokens_output": 50,
+      "cost_estimate": 0.001,
+      "source_kind": "file",
+      "hidden": false,
+      "deleted": false
+    },
+    "messages": [
+      {
+        "idx": 0,
+        "role": "user",
+        "kind": "text",
+        "ts": 1794380400000,
+        "text": "Islak zemin testini yaz",
+        "tool_name": null,
+        "tool_input_json": null,
+        "tool_output_text": null,
+        "tokens": null
+      },
+      {
+        "idx": 1,
+        "role": "assistant",
+        "kind": "tool_call",
+        "ts": 1794380401000,
+        "text": "",
+        "tool_name": "Read",
+        "tool_input_json": "{\"file_path\": \"a.py\"}",
+        "tool_output_text": null,
+        "tokens": 120
+      }
+    ],
+    "total": 2,
+    "more": false
+  }
+}

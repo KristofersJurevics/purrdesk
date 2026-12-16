@@ -13,8 +13,11 @@ from masa_daemon.app import create_app
 from masa_daemon.db import register
 from masa_daemon.db import Database, MigrationError, SafeModeError, migrate
 
+pytestmark = pytest.mark.smoke
+
 REAL_MIGRATIONS = Path(__file__).resolve().parents[2] / "migrations"
-LAST = len(list(REAL_MIGRATIONS.glob("*.sql")))  # gerçek son sürüm; test migration'ı bundan sonra eklenir
+VERSIONS = sorted(int(p.name[:4]) for p in REAL_MIGRATIONS.glob("*.sql"))  # paralel dal boşluğu olabilir
+LAST = VERSIONS[-1]  # gerçek son sürüm; test migration'ı bundan sonra eklenir
 NEXT = f"{LAST + 1:04d}"
 TOKEN = "t0k"
 HOST = "127.0.0.1:8770"
@@ -36,9 +39,33 @@ def test_bos_veritabanindan_kurulum(tmp_path):
     assert db.safe_mode is None
     assert {"settings", "terminal_runs", "activity_events", "schema_migrations"} <= tables(tmp_path / "masa.db")
     with sqlite3.connect(tmp_path / "masa.db") as c:
-        assert c.execute("SELECT version FROM schema_migrations").fetchall() == [(v,) for v in range(1, LAST + 1)]
+        assert c.execute("SELECT version FROM schema_migrations").fetchall() == [(v,) for v in VERSIONS]
         assert c.execute("PRAGMA journal_mode").fetchone() == ("wal",)
     assert not (tmp_path / "backups").exists()  # boş veritabanında yedek gerekmez
+
+
+def test_045_den_050_yukseltme(tmp_path):
+    """0.4.5 veritabani (0011) 0.5.0'a (0016) veri kaybetmeden yukselir; yeni tablo/indeksler gelir."""
+    old = tmp_path / "mig045"
+    old.mkdir()
+    for f in sorted(REAL_MIGRATIONS.glob("*.sql")):
+        if int(f.name[:4]) <= 11:
+            shutil.copy2(f, old / f.name)
+    db = make_db(tmp_path, old)
+    db.set_setting("layout", {"cols": [1, 2]})
+    assert db.safe_mode is None
+    db.close()
+    with sqlite3.connect(tmp_path / "masa.db") as c:
+        assert c.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 11
+    db = make_db(tmp_path)
+    assert db.safe_mode is None
+    assert db.settings()["layout"] == {"cols": [1, 2]}
+    db.close()
+    with sqlite3.connect(tmp_path / "masa.db") as c:
+        assert c.execute("SELECT version FROM schema_migrations ORDER BY version").fetchall() == [(v,) for v in VERSIONS]
+        idx = {r[1] for r in c.execute("PRAGMA index_list(sessions)")}
+        assert "sessions_provider_ended" in idx
+    assert {"diagnostic_events", "local_usage_samples", "archive_sessions"} <= tables(tmp_path / "masa.db")
 
 
 def test_ikinci_acilis_migration_tekrarlamaz(tmp_path):

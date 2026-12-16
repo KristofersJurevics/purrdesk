@@ -95,7 +95,11 @@ def test_ayni_kimlikli_kayitli_sablonlar_tekillesir(tmp_path):
 
 def test_kabuk_ozel_karakterleri_oldugu_gibi_env_ile_gider(tmp_path):
     opened = []
-    prompt = 'a & b | c %PATH% ^ "q" `x` $(calc) ; \'z\''
+    # 0.5.0 (B1): tüm MASA_FIRST_PROMPT profilleri quote kipinde; gömülü çift tırnak reddedilir, kalanlar aynen taşınır.
+    prompt = "a & b | c %PATH% ^ `x` $(calc) ; 'z' < > a -> b $500"
     svc = make_templates(tmp_path, raw=[{**SEF, "prompt": "ilk " + prompt}], opened=opened)
     run(svc.launch(p.TemplateLaunchParams(template_id="sef-ac", project_id="alfa")))
     assert opened[0][1]["MASA_FIRST_PROMPT"] == "ilk " + prompt  # argv/komut satırına girmez, yalnız env
+    for bad in ('a "q" b', 'merhaba " --version " son'):
+        with pytest.raises(ControlError):
+            run(svc.save(p.TemplateSaveParams(label="x", profile="claude-ilk", where="project", prompt=bad)))

@@ -52,6 +52,7 @@ export const TR = {
     kasa: "Kasa",
     araclar: "Araçlar",
     guncelleme: "Güncelleme",
+    tanilama: "Tanılama",
     gelismis: "Gelişmiş ve günlükler",
     tema: "Tema",
     temaAciklama: "Sistem, işletim sisteminin açık/koyu ayarını izler.",

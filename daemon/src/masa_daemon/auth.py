@@ -7,6 +7,7 @@ Token yine zorunludur, yani Origin'siz istek tek başına bir yetki vermez.
 """
 
 import secrets
+import threading
 from collections.abc import Mapping
 
 ALLOWED_ORIGINS = frozenset({
@@ -32,10 +33,40 @@ READ_COMMANDS = READ_COMMANDS | {"component.list"}  # U7
 READ_COMMANDS = READ_COMMANDS | {"kasa.status", "kasa.lookup", "kasa.fill.request"}
 # Başsız sayfa okuma (Obscura): Ayarlar > Araçlar'daki izin kapalıysa daemon fail-closed reddeder
 READ_COMMANDS = READ_COMMANDS | {"arac.obscura.status", "arac.obscura.fetch"}
+# 0.5.0 Fırsat #4: yerel kullanım/maliyet yalnız üst veri (token, maliyet, zaman); salt-okuma token'ı çağırabilir
+READ_COMMANDS = READ_COMMANDS | {"quota.local"}
 
 
 def new_token() -> str:
     return secrets.token_urlsafe(32)
+
+
+# 0.5.0: giriş (hello el sıkışma) sayaçları. Token değeri hiçbir zaman saklanmaz/yazılmaz; yalnız sonuç + neden sayılır.
+_LOGIN_LOCK = threading.Lock()
+_LOGIN: dict[str, int] = {
+    "ok": 0, "fail": 0, "timeout": 0, "bad_request": 0, "invalid_token": 0, "version_mismatch": 0,
+    "host_rejected": 0, "origin_rejected": 0, "read_ok": 0, "write_ok": 0,
+}
+
+
+def record_login(ok: bool, reason: str = "") -> None:
+    """hello sonucunu sayar. `reason`: timeout/bad_request/invalid_token/version_mismatch/host_rejected/
+    origin_rejected ya da başarı için write/read (kapsam). Girdi kısa anahtara indirgenir; serbest metin saklanmaz."""
+    with _LOGIN_LOCK:
+        if ok:
+            _LOGIN["ok"] += 1
+            _LOGIN["write_ok" if reason != "read" else "read_ok"] += 1
+        else:
+            # Hem neden sayacı hem toplam başarısız giriş sayacı artar.
+            _LOGIN["fail"] += 1
+            key = reason if reason in _LOGIN and reason != "fail" else "fail"
+            if key != "fail":
+                _LOGIN[key] += 1
+
+
+def login_stats() -> dict[str, int]:
+    with _LOGIN_LOCK:
+        return dict(_LOGIN)
 
 
 def allowed_hosts(host: str, port: int) -> frozenset[str]:

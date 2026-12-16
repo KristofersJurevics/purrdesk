@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { araclarCopy } from "../metin/araclar";
-import { findTool, isAbsoluteDir, planExpired, toolUsable } from "./araclar";
+import { findTool, isAbsoluteDir, mcpAyrilabilir, mcpBaglanabilir, planExpired, toolUsable } from "./araclar";
 import type { ExternalToolList } from "./protocol.gen";
 
 const list: ExternalToolList = {
@@ -49,5 +49,27 @@ describe("araclar yardımcıları", () => {
     expect(araclarCopy("de-DE").sekme).toBe("Tools");
     expect(araclarCopy("tr-TR").sekme).toBe("Araçlar");
     expect(tr.pdfTamam(2, "C:\\x.pdf")).toContain("C:\\x.pdf");
+  });
+
+  it("MCP hedef durumuna göre bağla/ayır düğmeleri: bozuk dosyaya dokunulmaz", () => {
+    expect(mcpBaglanabilir({ durum: "bagli_degil" })).toBe(true);
+    expect(mcpBaglanabilir({ durum: "bayat" })).toBe(true);
+    expect(mcpBaglanabilir({ durum: "bagli" })).toBe(false);
+    expect(mcpBaglanabilir({ durum: "bozuk" })).toBe(false);
+    expect(mcpAyrilabilir({ durum: "bagli" })).toBe(true);
+    expect(mcpAyrilabilir({ durum: "bayat" })).toBe(true);
+    expect(mcpAyrilabilir({ durum: "bagli_degil" })).toBe(false);
+    expect(mcpAyrilabilir({ durum: "bozuk" })).toBe(false);
+  });
+
+  it("MCP metinleri TR/EN aynı anahtarlara sahip; deneysel not ve bozuk durum tanımlı", () => {
+    const tr = araclarCopy("tr");
+    const en = araclarCopy("en");
+    expect(Object.keys(tr.mcpDurum).sort()).toEqual(Object.keys(en.mcpDurum).sort());
+    expect(tr.mcpDurum.bozuk).toContain("dokunulmadı");
+    expect(en.mcpDeneyselNot).toContain("Codex");
+    expect(tr.mcpOzetBaslik("Claude Code", true)).toContain("bağlama");
+    expect(en.mcpOzetBaslik("Claude Code", false)).toContain("unlink");
+    expect(en.mcpGuncelle).toBe("Update");
   });
 });

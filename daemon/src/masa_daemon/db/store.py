@@ -119,6 +119,63 @@ class Database:
         self._exec("INSERT INTO settings (key, value_json) VALUES (?, ?) "
                    "ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json", (key, json.dumps(value, allow_nan=False)))
 
+    # --- 0.5.0: kalıcı tanılama olayları ---
+
+    def add_diag_event(self, *, ts: int, level: str, category: str, name: str, duration_ms: int | None = None,
+                       ok: bool = True, error_class: str | None = None, message: str = "",
+                       detail: dict[str, Any] | None = None, retention: int = 14) -> int | None:
+        """Tanılama olayı ekler. Hata (güvenli kip/kilit) sessizce düşer, sayılır; günlüğe tekrar yazıp döngü açmaz."""
+        payload = json.dumps(detail or {}, ensure_ascii=False, separators=(",", ":"))
+        ts_val, ret_val = int(ts), int(retention)
+        expires_at = ts_val + ret_val * 86400000
+        with self._lock:
+            try:
+                cur = self._conn.execute(
+                    "INSERT INTO diagnostic_events(ts, level, category, name, duration_ms, ok, error_class, message, "
+                    "detail_json, retention, expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    (ts_val, level, category[:64], name[:120], duration_ms, int(bool(ok)), error_class,
+                     message, payload, ret_val, expires_at))
+                return int(cur.lastrowid) if cur.lastrowid is not None else None
+            except sqlite3.Error:
+                self.dropped_quiet += 1
+                return None
+
+    def prune_diag(self, now_ms: int | None = None, limit: int = 1000) -> int:
+        """Saklama süresi dolmuş tanılama satırlarını en çok `limit` kadar siler (toplu silme sınırlı).
+        expires_at indeksi kullanılır (ts + retention aritmetiği taranmaz)."""
+        now = now_ms if now_ms is not None else _now()
+        with self._lock:
+            try:
+                cur = self._conn.execute(
+                    "DELETE FROM diagnostic_events WHERE id IN ("
+                    "SELECT id FROM diagnostic_events WHERE expires_at < ? ORDER BY expires_at LIMIT ?)",
+                    (now, max(1, int(limit))))
+                return cur.rowcount if cur.rowcount is not None and cur.rowcount > 0 else 0
+            except sqlite3.Error:
+                return 0
+
+    def trim_diag_oldest(self, limit: int) -> int:
+        """Satır kotası için en eski `limit` tanılama satırını siler (id birincil anahtar indeksi)."""
+        if limit <= 0:
+            return 0
+        with self._lock:
+            try:
+                cur = self._conn.execute(
+                    "DELETE FROM diagnostic_events WHERE id IN ("
+                    "SELECT id FROM diagnostic_events ORDER BY id ASC LIMIT ?)", (int(limit),))
+                return cur.rowcount if cur.rowcount is not None and cur.rowcount > 0 else 0
+            except sqlite3.Error:
+                return 0
+
+    def clear_diag(self) -> int:
+        """Tüm tanılama olaylarını siler; silinen satır sayısını döner."""
+        with self._lock:
+            try:
+                cur = self._conn.execute("DELETE FROM diagnostic_events")
+                return cur.rowcount if cur.rowcount is not None and cur.rowcount > 0 else 0
+            except sqlite3.Error:
+                return 0
+
     # --- P30: vault yazma denetim izi ---
 
     def add_vault_write(self, path: str, prev_sha: str, new_sha: str, actor: str, action: str,

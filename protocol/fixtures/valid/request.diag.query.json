@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "id": "d1",
+  "cmd": "diag.query",
+  "data": {
+    "source": "events",
+    "level": "ERROR",
+    "category": "command",
+    "query": "yavaş",
+    "slow_only": false,
+    "errors_only": true,
+    "offset": 0,
+    "limit": 50
+  }
+}

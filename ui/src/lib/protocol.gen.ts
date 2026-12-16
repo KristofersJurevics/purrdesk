@@ -351,6 +351,34 @@ export interface AracListRequest {
   data: Empty;
 }
 
+export interface AracMcpApplyRequest {
+  v: 1;
+  id: string;
+  cmd: "arac.mcp.apply";
+  data: McpApplyParams;
+}
+
+export interface AracMcpDurumRequest {
+  v: 1;
+  id: string;
+  cmd: "arac.mcp.durum";
+  data: Empty;
+}
+
+export interface AracMcpPlanRequest {
+  v: 1;
+  id: string;
+  cmd: "arac.mcp.plan";
+  data: McpPlanParams;
+}
+
+export interface AracMcpRemoveRequest {
+  v: 1;
+  id: string;
+  cmd: "arac.mcp.remove";
+  data: McpRemoveParams;
+}
+
 export interface AracObscuraFetchRequest {
   v: 1;
   id: string;
@@ -756,6 +784,144 @@ export interface DataPanelList {
   panels: DataPanel[];
 }
 
+export interface DiagClearParams {
+  confirm: boolean;
+}
+
+export interface DiagClearRequest {
+  v: 1;
+  id: string;
+  cmd: "diag.clear";
+  data: DiagClearParams;
+}
+
+export interface DiagClearResult {
+  deleted: number;
+}
+
+export interface DiagCommandStat {
+  name: string;
+  count: number;
+  errors: number;
+  p50_ms: number;
+  p95_ms: number;
+  max_ms: number;
+}
+
+export interface DiagEvent {
+  id: number;
+  ts: number;
+  level: "DEBUG" | "INFO" | "WARNING" | "ERROR";
+  category: string;
+  name: string;
+  duration_ms?: number | null;
+  ok?: boolean;
+  error_class?: string | null;
+  message?: string;
+  detail?: Record<string, string | number | boolean | null>;
+}
+
+export interface DiagExportParams {
+  out_dir?: string | null;
+}
+
+export interface DiagExportRequest {
+  v: 1;
+  id: string;
+  cmd: "diag.export";
+  data: DiagExportParams;
+}
+
+export interface DiagExportResult {
+  path: string;
+  bytes: number;
+  generated_at: number;
+  event_count: number;
+}
+
+export interface DiagFileSize {
+  name: string;
+  bytes: number;
+}
+
+export interface DiagQueryParams {
+  source?: "events" | "shell";
+  level?: "DEBUG" | "INFO" | "WARNING" | "ERROR" | null;
+  category?: string | null;
+  since?: number | null;
+  until?: number | null;
+  query?: string | null;
+  slow_only?: boolean;
+  errors_only?: boolean;
+  offset?: number;
+  limit?: number;
+}
+
+export interface DiagQueryRequest {
+  v: 1;
+  id: string;
+  cmd: "diag.query";
+  data: DiagQueryParams;
+}
+
+export interface DiagQueryResult {
+  source?: "events" | "shell";
+  items: DiagEvent[];
+  total: number;
+  has_more?: boolean;
+}
+
+export interface DiagReportParams {
+  source?: "ui" | "shell";
+  level?: "warning" | "error";
+  message: string;
+  stack?: string;
+  component?: string;
+  count?: number;
+}
+
+export interface DiagReportRequest {
+  v: 1;
+  id: string;
+  cmd: "diag.report";
+  data: DiagReportParams;
+}
+
+export interface DiagReportResult {
+  accepted: boolean;
+  id?: number | null;
+  reason?: string;
+}
+
+export interface DiagStats {
+  total: number;
+  errors: number;
+  warnings: number;
+  failures?: number;
+  commands?: DiagCommandStat[];
+  slow?: DiagEvent[];
+  recent_errors?: DiagEvent[];
+  files?: DiagFileSize[];
+  logs_bytes?: number;
+  db_bytes?: number;
+  startup_ms?: number;
+  uptime_ms?: number;
+  memory_mb?: number;
+  cpu_pct?: number;
+  ws_clients?: number;
+  retention_days?: number;
+  slow_ms?: number;
+  log_level?: "DEBUG" | "INFO" | "WARNING" | "ERROR";
+  auth?: Record<string, number>;
+}
+
+export interface DiagStatsRequest {
+  v: 1;
+  id: string;
+  cmd: "diag.stats";
+  data: Empty;
+}
+
 export type Empty = Record<string, never>;
 
 export interface ErrorFrame {
@@ -953,6 +1119,7 @@ export interface HistorySessionSummary {
 
 export interface HistorySessionsParams {
   project?: string | null;
+  provider?: string | null;
   offset?: number;
   limit?: number;
 }
@@ -1534,6 +1701,7 @@ export interface LaunchTemplate {
   profile: string;
   where: "project" | "chief";
   prompt?: string;
+  role?: "plan" | "uygula" | "incele" | null;
   builtin?: boolean;
 }
 
@@ -1550,6 +1718,63 @@ export interface LimitUpdatedEvent {
   seq: number;
   event: "limit.updated";
   data: Limit;
+}
+
+export interface LocalUsage {
+  provider: "claude" | "codex" | "opencode";
+  window: "5h" | "7d" | "30d";
+  pct?: number | null;
+  cost_usd?: number | null;
+  tokens_in?: number;
+  tokens_out?: number;
+  certainty?: "official" | "measured" | "estimated";
+  cost_certainty?: "official" | "measured" | "estimated";
+  measured_at?: number | null;
+}
+
+export interface McpApplyParams {
+  plan_id: string;
+}
+
+export interface McpApplyResult {
+  ok: boolean;
+  summary: string;
+  durum: McpDurum;
+}
+
+export interface McpDurum {
+  hedefler: McpHedef[];
+}
+
+export interface McpHedef {
+  id: string;
+  agent: "claude" | "agy" | "codex" | "opencode";
+  etiket: string;
+  hesap: string;
+  yol: string;
+  durum: "bagli" | "bagli_degil" | "bayat" | "bozuk";
+  neden?: string;
+  deneysel?: boolean;
+}
+
+export interface McpPlan {
+  plan_id: string;
+  hedef: string;
+  agent: "claude" | "agy" | "codex" | "opencode";
+  etiket: string;
+  action: "bagla" | "ayir";
+  summary: string;
+  deneysel: boolean;
+  expires_at: number;
+}
+
+export interface McpPlanParams {
+  hedef: string;
+  action: "bagla" | "ayir";
+}
+
+export interface McpRemoveParams {
+  plan_id: string;
 }
 
 export interface Note {
@@ -1775,6 +2000,7 @@ export interface ProfileSummary {
   label: string;
   available?: boolean;
   first_prompt?: boolean;
+  plan_mode?: boolean;
 }
 
 export interface Project {
@@ -1837,6 +2063,23 @@ export interface ProjectsChangedEvent {
   data: ProjectsChanged;
 }
 
+export interface QuotaLocalParams {
+  refresh?: boolean;
+}
+
+export interface QuotaLocalRequest {
+  v: 1;
+  id: string;
+  cmd: "quota.local";
+  data: QuotaLocalParams;
+}
+
+export interface QuotaLocalResult {
+  local_usage?: LocalUsage[];
+  local_usage_note?: string | null;
+  scanned_at?: number | null;
+}
+
 export interface QuotaPool {
   label?: string | null;
   pct: number;
@@ -1850,6 +2093,8 @@ export interface QuotaState {
   pool_configured?: boolean;
   antigravity?: AgyQuota | null;
   pool_status?: PoolStatus | null;
+  local_usage?: LocalUsage[];
+  local_usage_note?: string | null;
 }
 
 export interface QuotaUpdatedEvent {
@@ -2115,6 +2360,214 @@ export interface SnapshotRequest {
   data: Empty;
 }
 
+export interface SohbetAraParams {
+  query: string;
+  provider?: string | null;
+  project?: string | null;
+  session_id?: string | null;
+  since?: number | null;
+  until?: number | null;
+  offset?: number;
+  limit?: number;
+}
+
+export interface SohbetAraRequest {
+  v: 1;
+  id: string;
+  cmd: "sohbet.ara";
+  data: SohbetAraParams;
+}
+
+export interface SohbetAraResult {
+  hits: SohbetHit[];
+  more: boolean;
+  indexing: boolean;
+}
+
+export interface SohbetDurum {
+  enabled: boolean;
+  indexing: boolean;
+  paused?: boolean;
+  sessions?: number;
+  messages?: number;
+  raw_bytes?: number;
+  db_bytes?: number;
+  export_dir?: string;
+  last_ingest_at?: number | null;
+  last_ingest?: SohbetIngestStats | null;
+  retention_days?: number;
+  max_gb?: number;
+  providers: SohbetProviderInfo[];
+}
+
+export interface SohbetDurumRequest {
+  v: 1;
+  id: string;
+  cmd: "sohbet.durum";
+  data: Empty;
+}
+
+export interface SohbetExportParams {
+  id: string;
+  format?: "json" | "markdown";
+  out_dir?: string;
+}
+
+export interface SohbetExportRequest {
+  v: 1;
+  id: string;
+  cmd: "sohbet.export";
+  data: SohbetExportParams;
+}
+
+export interface SohbetExportResult {
+  path: string;
+  size: number;
+  format: "json" | "markdown";
+}
+
+export interface SohbetGetParams {
+  id: string;
+  offset?: number;
+  limit?: number;
+}
+
+export interface SohbetGetRequest {
+  v: 1;
+  id: string;
+  cmd: "sohbet.get";
+  data: SohbetGetParams;
+}
+
+export interface SohbetHit {
+  session_id: string;
+  idx: number;
+  ts?: number | null;
+  role: string;
+  kind: string;
+  title?: string | null;
+  project?: string | null;
+  provider: string;
+  account_id?: string | null;
+  snippet: HistorySnip[];
+}
+
+export interface SohbetIngestParams {
+  full?: boolean;
+}
+
+export interface SohbetIngestRequest {
+  v: 1;
+  id: string;
+  cmd: "sohbet.ingest";
+  data: SohbetIngestParams;
+}
+
+export interface SohbetIngestResult {
+  started: boolean;
+  already_running: boolean;
+}
+
+export interface SohbetIngestStats {
+  files?: number;
+  sessions?: number;
+  messages?: number;
+  bad?: number;
+  unknown?: number;
+  skipped_private?: number;
+  removed?: number;
+  opencode?: number;
+  masa?: number;
+  duration_ms?: number;
+}
+
+export interface SohbetList {
+  sessions: SohbetSessionSummary[];
+  more: boolean;
+  indexing: boolean;
+}
+
+export interface SohbetListParams {
+  query?: string | null;
+  provider?: string | null;
+  project?: string | null;
+  since?: number | null;
+  until?: number | null;
+  order?: "newest" | "oldest";
+  offset?: number;
+  limit?: number;
+}
+
+export interface SohbetListRequest {
+  v: 1;
+  id: string;
+  cmd: "sohbet.list";
+  data: SohbetListParams;
+}
+
+export interface SohbetMessage {
+  idx: number;
+  role: string;
+  kind: "text" | "tool_call" | "tool_result" | "thinking";
+  ts?: number | null;
+  text?: string;
+  tool_name?: string | null;
+  tool_input_json?: string | null;
+  tool_output_text?: string | null;
+  tokens?: number | null;
+}
+
+export interface SohbetProviderInfo {
+  provider: string;
+  supported: boolean;
+  sessions?: number;
+  messages?: number;
+  raw_bytes?: number;
+  note?: string | null;
+}
+
+export interface SohbetSessionDetail {
+  session: SohbetSessionSummary;
+  messages: SohbetMessage[];
+  total: number;
+  more: boolean;
+  truncated?: boolean;
+}
+
+export interface SohbetSessionSummary {
+  id: string;
+  provider: string;
+  account_id?: string | null;
+  project?: string | null;
+  title?: string | null;
+  started_at?: number | null;
+  ended_at?: number | null;
+  message_count?: number;
+  tool_count?: number;
+  tokens_input?: number;
+  tokens_output?: number;
+  cost_estimate?: number | null;
+  source_kind?: string;
+  hidden?: boolean;
+  deleted?: boolean;
+}
+
+export interface SohbetSilParams {
+  id: string;
+}
+
+export interface SohbetSilRequest {
+  v: 1;
+  id: string;
+  cmd: "sohbet.sil";
+  data: SohbetSilParams;
+}
+
+export interface SohbetSilResult {
+  id: string;
+  deleted: boolean;
+}
+
 export interface TanismaCategory {
   id: string;
   title: string;
@@ -2294,6 +2747,7 @@ export interface TemplateSaveParams {
   profile: string;
   where: "project" | "chief";
   prompt?: string;
+  role?: "plan" | "uygula" | "incele" | null;
 }
 
 export interface TemplateSaveRequest {
@@ -2848,6 +3302,7 @@ export type ControlRequest =
   | ApiSetPausedRequest
   | ApiAckPaidRequest
   | ApiRecordUsageRequest
+  | QuotaLocalRequest
   | TerminalContinueRequest
   | TerminalSealRequest
   | TerminalSealCancelRequest
@@ -2865,6 +3320,13 @@ export type ControlRequest =
   | HistorySessionsRequest
   | HistorySessionRequest
   | HistoryContinueRequest
+  | SohbetDurumRequest
+  | SohbetListRequest
+  | SohbetAraRequest
+  | SohbetGetRequest
+  | SohbetSilRequest
+  | SohbetExportRequest
+  | SohbetIngestRequest
   | WorktreeListRequest
   | WorktreeRemoveRequest
   | WorktreeOverviewRequest
@@ -2946,7 +3408,16 @@ export type ControlRequest =
   | AracFastshApplyRequest
   | AracObscuraStatusRequest
   | AracObscuraFetchRequest
-  | NoteExportPdfRequest;
+  | NoteExportPdfRequest
+  | AracMcpDurumRequest
+  | AracMcpPlanRequest
+  | AracMcpApplyRequest
+  | AracMcpRemoveRequest
+  | DiagQueryRequest
+  | DiagStatsRequest
+  | DiagReportRequest
+  | DiagExportRequest
+  | DiagClearRequest;
 
 export type ControlResponse =
   | OkResponse
@@ -3010,6 +3481,7 @@ export interface Commands {
   "api.set_paused": { params: ApiPausedParams; result: AccountList };
   "api.ack_paid": { params: AccountIdParams; result: AccountList };
   "api.record_usage": { params: ApiUsageParams; result: ApiUsageResult };
+  "quota.local": { params: QuotaLocalParams; result: QuotaLocalResult };
   "terminal.continue": { params: TerminalContinueParams; result: Terminal };
   "terminal.seal": { params: TerminalSealParams; result: Terminal };
   "terminal.seal_cancel": { params: TerminalSealParams; result: Terminal };
@@ -3027,6 +3499,13 @@ export interface Commands {
   "history.sessions": { params: HistorySessionsParams; result: HistorySessionList };
   "history.session": { params: HistorySessionParams; result: HistorySessionDetail };
   "history.continue": { params: HistoryContinueParams; result: Terminal };
+  "sohbet.durum": { params: Empty; result: SohbetDurum };
+  "sohbet.list": { params: SohbetListParams; result: SohbetList };
+  "sohbet.ara": { params: SohbetAraParams; result: SohbetAraResult };
+  "sohbet.get": { params: SohbetGetParams; result: SohbetSessionDetail };
+  "sohbet.sil": { params: SohbetSilParams; result: SohbetSilResult };
+  "sohbet.export": { params: SohbetExportParams; result: SohbetExportResult };
+  "sohbet.ingest": { params: SohbetIngestParams; result: SohbetIngestResult };
   "worktree.list": { params: WorktreeListParams; result: WorktreeList };
   "worktree.remove": { params: WorktreeRemoveParams; result: WorktreeRemoveResult };
   "worktree.overview": { params: WorktreeOverviewParams; result: WorktreeOverview };
@@ -3109,6 +3588,15 @@ export interface Commands {
   "arac.obscura.status": { params: Empty; result: ObscuraStatus };
   "arac.obscura.fetch": { params: ObscuraFetchParams; result: ObscuraFetchResult };
   "note.export_pdf": { params: NoteExportPdfParams; result: NoteExportPdfResult };
+  "arac.mcp.durum": { params: Empty; result: McpDurum };
+  "arac.mcp.plan": { params: McpPlanParams; result: McpPlan };
+  "arac.mcp.apply": { params: McpApplyParams; result: McpApplyResult };
+  "arac.mcp.remove": { params: McpRemoveParams; result: McpApplyResult };
+  "diag.query": { params: DiagQueryParams; result: DiagQueryResult };
+  "diag.stats": { params: Empty; result: DiagStats };
+  "diag.report": { params: DiagReportParams; result: DiagReportResult };
+  "diag.export": { params: DiagExportParams; result: DiagExportResult };
+  "diag.clear": { params: DiagClearParams; result: DiagClearResult };
 }
 
 export interface Events {

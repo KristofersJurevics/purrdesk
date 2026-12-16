@@ -1886,6 +1886,108 @@
       "title": "LimitUpdatedEvent",
       "type": "object"
     },
+    "LocalUsage": {
+      "additionalProperties": false,
+      "description": "0.5.0 Fırsat #4: Claude/Codex/OpenCode yerel kullanım dosyalarından YALNIZ token, maliyet ve zaman damgası.\nMesaj içeriği okunmaz. pct = penceredeki yerel token payı; cost_usd = fiyat tablosundan tahmin (yoksa None).",
+      "properties": {
+        "provider": {
+          "enum": [
+            "claude",
+            "codex",
+            "opencode"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "window": {
+          "enum": [
+            "5h",
+            "7d",
+            "30d"
+          ],
+          "title": "Window",
+          "type": "string"
+        },
+        "pct": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pct"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cost Usd"
+        },
+        "tokens_in": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Tokens In",
+          "type": "integer"
+        },
+        "tokens_out": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Tokens Out",
+          "type": "integer"
+        },
+        "certainty": {
+          "default": "measured",
+          "enum": [
+            "official",
+            "measured",
+            "estimated"
+          ],
+          "title": "Certainty",
+          "type": "string"
+        },
+        "cost_certainty": {
+          "default": "estimated",
+          "enum": [
+            "official",
+            "measured",
+            "estimated"
+          ],
+          "title": "Cost Certainty",
+          "type": "string"
+        },
+        "measured_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Measured At"
+        }
+      },
+      "required": [
+        "provider",
+        "window"
+      ],
+      "title": "LocalUsage",
+      "type": "object"
+    },
     "Note": {
       "additionalProperties": false,
       "properties": {
@@ -2580,6 +2682,26 @@
             }
           ],
           "default": null
+        },
+        "local_usage": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/LocalUsage"
+          },
+          "title": "Local Usage",
+          "type": "array"
+        },
+        "local_usage_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Local Usage Note"
         }
       },
       "title": "QuotaState",

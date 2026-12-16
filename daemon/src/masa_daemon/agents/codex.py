@@ -6,11 +6,14 @@ sınanır: ilk satır `{"type": "session_meta", "payload": {"id", "cwd"}}`, olay
 """
 
 import json
+import logging
 import os
 import re
 from pathlib import Path
 
 from .. import protocol as p
+
+LOG = logging.getLogger("masa.agents.codex")
 
 ACTIVE_WINDOW_S = 30 * 60
 STALE_S = 10 * 60
@@ -85,5 +88,9 @@ def scan(now: float, root: Path | None = None) -> list[tuple[str, str, p.AgentSt
         sid, state, cwd = got
         if state in ("running", "tool") and now - mtime > STALE_S:
             state = "ended"
+        LOG.debug("Codex oturum durumu: %s", state, extra={"category": "agent", "diag_name": "codex.state"})
+        if state == "error":
+            LOG.warning("Codex oturum hatası", extra={"category": "agent", "diag_name": "codex.state",
+                                                       "ok": False, "error_class": "codex_error"})
         out.append(("codex", sid, state, cwd))
     return out

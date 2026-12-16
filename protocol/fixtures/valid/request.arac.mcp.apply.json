@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "2302",
+  "cmd": "arac.mcp.apply",
+  "data": {
+    "plan_id": "mcp-abc123"
+  }
+}

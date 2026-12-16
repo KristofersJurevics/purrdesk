@@ -1,6 +1,6 @@
 [project]
 name = "masa-daemon"
-version = "0.4.5"
+version = "0.5.0"
 requires-python = ">=3.14"
 dependencies = [
     "pydantic>=2.14",
@@ -19,3 +19,19 @@ dev = ["pytest>=9.2"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+markers = [
+    "smoke: hızlı çekirdek testleri (kontrol-hizli.cmd; ~15-30 sn, zamanlama bağımsız)",
+]
+
+# Kalite kapısı (Fırsat #6): yalnız kritik hatalar seçilir; mevcut kod borcu (biçim, kullanılmayan import,
+# satır uzunluğu) kırılmaz. Kullanım (depo kökünden):
+#   ruff check --config daemon/pyproject.toml daemon/src daemon/tests tools
+# ruff ortamda yoksa kontrol-hizli.cmd uyarı verip bu adımı atlar.
+[tool.ruff]
+target-version = "py313"  # güvenli taban: depoda 3.14'e özgü sözdizimi yok
+line-length = 120
+extend-exclude = ["data", ".venv"]
+
+[tool.ruff.lint]
+# E9: sözdizimi/IO hatası, F63/F7: geçersiz deyim, F82: tanımsız isim (__all__)
+select = ["E9", "F63", "F7", "F82"]

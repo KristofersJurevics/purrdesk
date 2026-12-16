@@ -1,9 +1,9 @@
 {
   "$schema": "masa-yayin-manifest-v1",
-  "version": "0.4.5",
-  "tag": "v0.4.5",
+  "version": "0.5.0",
+  "tag": "v0.5.0",
   "channel": "preview",
   "denendi": false,
   "deneme_tarihi": "",
-  "notlar": "0.4.5 preview: Setup henuz elle denenmedi; Cebrail deneyince --denendi-isaretle ile true yapilir"
+  "notlar": "0.5.0 preview: Setup henuz elle denenmedi; Cebrail deneyince --denendi-isaretle ile true yapilir"
 }

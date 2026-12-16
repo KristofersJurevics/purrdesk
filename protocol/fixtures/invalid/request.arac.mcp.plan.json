@@ -1,0 +1,12 @@
+{
+  "expect": "literal_error",
+  "message": {
+    "v": 1,
+    "id": "23011",
+    "cmd": "arac.mcp.plan",
+    "data": {
+      "hedef": "claude:ana",
+      "action": "sil"
+    }
+  }
+}

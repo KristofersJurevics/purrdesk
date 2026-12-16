@@ -1,11 +1,17 @@
 // Ayarlar > Araçlar: fastsh, Obscura, pmd algısı; fastsh MCP bağla/ayır (önce kuru çalıştırma özeti + onay);
-// başsız sayfa okuma izni (varsayılan kapalı). Arayüz süreç başlatmaz: her iş daemon komutudur.
+// Masa MCP köprüsü (ajan başına bağla/plan+onay/ayır); başsız sayfa okuma izni (varsayılan kapalı).
+// Arayüz süreç başlatmaz: her iş daemon komutudur.
 import { useCallback, useEffect, useState } from "react";
 import { setSetting } from "../../app/actions";
 import { Button } from "../../components/ui";
-import { applyFastsh, HEADLESS_READ_KEY, listTools, planExpired, planFastsh } from "../../lib/araclar";
+import {
+  applyFastsh, applyMcp, HEADLESS_READ_KEY, listTools, mcpAyrilabilir, mcpBaglanabilir, mcpDurum, planExpired,
+  planFastsh, planMcp,
+} from "../../lib/araclar";
 import { openExternalUrl } from "../../lib/daemon";
-import type { ExternalToolList, FastshLink, FastshPlan } from "../../lib/protocol.gen";
+import type {
+  ExternalToolList, FastshLink, FastshPlan, McpDurum, McpHedef, McpPlan,
+} from "../../lib/protocol.gen";
 import { useNow } from "../../lib/useNow";
 import { araclarCopy } from "../../metin/araclar";
 
@@ -13,11 +19,14 @@ export function ToolsSection() {
   const t = araclarCopy();
   const now = useNow();
   const [list, setList] = useState<ExternalToolList | null>(null);
+  const [mcp, setMcp] = useState<McpDurum | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [plan, setPlan] = useState<FastshPlan | null>(null);
+  const [mcpPlan, setMcpPlan] = useState<McpPlan | null>(null);
   const [output, setOutput] = useState("");
+  const [mcpOutput, setMcpOutput] = useState("");
 
   const run = useCallback(async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -31,12 +40,24 @@ export function ToolsSection() {
     }
   }, [t.basarisiz]);
 
-  const refresh = useCallback(() => run(async () => setList(await listTools())), [run]);
+  // listTools ve mcpDurum birbirinden bağımsız yüklenir: biri hata verse de diğer bölüm çalışır.
+  const refresh = useCallback(() => run(async () => {
+    const [toolRes, mcpRes] = await Promise.allSettled([listTools(), mcpDurum()]);
+    if (toolRes.status === "fulfilled") setList(toolRes.value);
+    if (mcpRes.status === "fulfilled") setMcp(mcpRes.value);
+    setMcpPlan(null); // eski önizleme yenilemeden sonra geçersiz olabilir
+    const hata = [toolRes, mcpRes].find((r) => r.status === "rejected") as PromiseRejectedResult | undefined;
+    if (hata) throw hata.reason instanceof Error ? hata.reason : new Error(t.basarisiz);
+  }), [run, t.basarisiz]);
   useEffect(() => {
     let live = true;
-    listTools()
-      .then((l) => { if (live) setList(l); })
-      .catch((e: Error) => { if (live) setError(e.message || t.basarisiz); });
+    Promise.allSettled([listTools(), mcpDurum()]).then(([toolRes, mcpRes]) => {
+      if (!live) return;
+      if (toolRes.status === "fulfilled") setList(toolRes.value);
+      if (mcpRes.status === "fulfilled") setMcp(mcpRes.value);
+      const hata = [toolRes, mcpRes].find((r) => r.status === "rejected") as PromiseRejectedResult | undefined;
+      if (hata) setError((hata.reason as Error)?.message || t.basarisiz);
+    });
     return () => { live = false; };
   }, [t.basarisiz]);
 
@@ -63,6 +84,27 @@ export function ToolsSection() {
     await setSetting(HEADLESS_READ_KEY, next);
     setList((l) => (l ? { ...l, headless_read_enabled: next } : l));
   });
+
+  const previewMcp = (hedef: McpHedef, action: McpPlan["action"]) => void run(async () => {
+    setNote("");
+    setMcpOutput("");
+    setMcpPlan(await planMcp(hedef.id, action));
+  });
+
+  const confirmMcp = () => {
+    if (!mcpPlan) return;
+    const id = mcpPlan.plan_id;
+    setMcpPlan(null);
+    void run(async () => {
+      const res = await applyMcp(id);
+      setMcp(res.durum);
+      setMcpOutput(res.summary);
+      setNote(res.ok ? t.mcpUygulandi : "");
+      if (!res.ok) setError(t.mcpBasarisiz);
+    });
+  };
+
+  // Ayır da aynı plan + onay akışından geçer (previewMcp hedef, "ayir"); confirmMcp plan kimliğini uygular.
 
   const fastsh = list?.tools.find((x) => x.name === "fastsh");
   const fastshReady = fastsh?.state === "kurulu" || fastsh?.state === "eski";
@@ -130,6 +172,52 @@ export function ToolsSection() {
           {output && <pre className="mono meta">{output}</pre>}
         </section>
       )}
+
+      <section className="box" aria-label={t.mcpBaslik} data-testid="mcp-bolumu">
+        <div className="group-head">
+          <h2 className="section-label">{t.mcpBaslik}</h2>
+        </div>
+        <p className="meta">{t.mcpAciklama}</p>
+        {(mcp?.hedefler ?? []).map((hedef) => (
+          <div key={hedef.id} className="setting-row" data-testid={`mcp-${hedef.id}`}>
+            <div className="setting-copy">
+              <span className="launch-name">
+                {hedef.etiket}
+                {hedef.deneysel && <span className="meta faint"> · {t.mcpDeneysel}</span>}
+              </span>
+              <span className="meta">
+                {t.mcpDurum[hedef.durum]}
+                {hedef.neden && ` · ${hedef.neden}`}
+              </span>
+              <span className="meta faint mono">{hedef.yol}</span>
+            </div>
+            <div className="row">
+              {mcpBaglanabilir(hedef) && (
+                <Button disabled={busy} onClick={() => previewMcp(hedef, "bagla")}>
+                  {hedef.durum === "bayat" ? t.mcpGuncelle : t.bagla}
+                </Button>
+              )}
+              {mcpAyrilabilir(hedef) && (
+                <Button variant="ghost" disabled={busy} onClick={() => previewMcp(hedef, "ayir")}>{t.ayir}</Button>
+              )}
+            </div>
+          </div>
+        ))}
+        {mcp && mcp.hedefler.length === 0 && <p className="meta faint">{t.mcpBos}</p>}
+        {mcpPlan && (
+          <div className="box" role="region" aria-label={t.mcpOzetBaslik(mcpPlan.etiket, mcpPlan.action === "bagla")}>
+            <strong>{t.mcpOzetBaslik(mcpPlan.etiket, mcpPlan.action === "bagla")}</strong>
+            {mcpPlan.deneysel && <p className="meta faint">{t.mcpDeneyselNot}</p>}
+            <pre className="mono meta">{mcpPlan.summary}</pre>
+            <div className="row">
+              <Button variant="primary" disabled={busy || planExpired(mcpPlan, now)} onClick={confirmMcp}>{t.onayla}</Button>
+              <Button variant="ghost" onClick={() => setMcpPlan(null)}>{t.vazgec}</Button>
+            </div>
+          </div>
+        )}
+        {mcpOutput && <pre className="mono meta">{mcpOutput}</pre>}
+        <p className="meta faint">{t.mcpNot}</p>
+      </section>
 
       <section className="box" aria-label={t.obscuraBaslik}>
         <h2 className="section-label">{t.obscuraBaslik}</h2>

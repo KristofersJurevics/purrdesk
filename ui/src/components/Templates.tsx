@@ -6,10 +6,15 @@ import { create } from "zustand";
 import { launchTemplate } from "../app/actions";
 import { client } from "../app/connection";
 import { accountsForTool, defaultAccountId, profileTool } from "../lib/accounts";
-import type { LaunchTemplate, TemplateSaveParams, Terminal } from "../lib/protocol.gen";
+import type { AccountSummary, LaunchTemplate, TemplateSaveParams, Terminal } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
 import type { LaunchTarget } from "../lib/store";
 import { templatesFor } from "../lib/worktrees";
+import { kasaLang } from "../metin/kasa";
+import {
+  SABLON_ROLLER, sablonBaslik, sablonGirisGerekli, sablonPlanProfiliYok, sablonProfilEngeli, sablonRolEtiket,
+  sablonRolIpucu, sablonRolPlanGerektirir, sablonRolYok, sablonUygunProfiller, type SablonRol,
+} from "../metin/sablon";
 import { Button, Dialog, Icon, restoreDialogFocus } from "./ui";
 
 interface TplState { items: LaunchTemplate[]; loaded: boolean; failed: boolean }
@@ -30,6 +35,20 @@ export function loadTemplates(force = false): Promise<void> {
 
 const WHERE_LABEL: Record<LaunchTemplate["where"], string> = { project: "Seçili projede", chief: "Şef klasöründe" };
 
+/** Şablonun açılacağı hesap: seçili → varsayılan → ilk; girişi yoksa engel mesajı (şablon düğmesi ve palet ortak). */
+export function templateAccountFor(
+  profile: string,
+  accounts: readonly AccountSummary[],
+  selected: Record<string, string>,
+  lang = kasaLang(),
+): { accountId: string | null; blocked: string | null } {
+  const tool = profileTool(profile);
+  const accountId = defaultAccountId(accounts, tool, selected);
+  const acc = accountsForTool(accounts, tool).find((a) => a.id === accountId);
+  if (acc?.logged_in === false) return { accountId, blocked: sablonGirisGerekli(acc.label, lang) };
+  return { accountId, blocked: null };
+}
+
 export function TemplateManagerBody({
   items,
   profiles,
@@ -42,14 +61,19 @@ export function TemplateManagerBody({
   const [label, setLabel] = useState("");
   const [profile, setProfile] = useState("");
   const [where, setWhere] = useState<LaunchTemplate["where"]>("project");
+  const [role, setRole] = useState<SablonRol | "">("");
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const labelRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const lang = kasaLang();
   const usable = profiles.filter((p) => p.available !== false);
-  const chosen = usable.find((p) => p.name === profile) ?? usable[0];
+  // plan/incele rolü yalnız plan modlu profille eşleşir; uyumsuz profil seçilemez, uygun olan otomatik seçilir
+  const compatible = sablonUygunProfiller(role, usable);
+  const chosen = compatible.find((p) => p.name === profile) ?? compatible[0];
   const canPrompt = chosen?.first_prompt === true;
+  const roleBlocked = sablonRolPlanGerektirir(role) && compatible.length === 0;
 
   useEffect(() => {
     restoreDialogFocus(bodyRef.current);
@@ -70,8 +94,10 @@ export function TemplateManagerBody({
   };
   const add = async () => {
     if (!chosen) return;
-    const params: TemplateSaveParams = { label, profile: chosen.name, where, prompt: canPrompt ? prompt : "" };
-    if (await run(() => client.request("template.save", params))) { setLabel(""); setPrompt(""); }
+    const params: TemplateSaveParams = {
+      label, profile: chosen.name, where, prompt: canPrompt ? prompt : "", role: role || null,
+    };
+    if (await run(() => client.request("template.save", params))) { setLabel(""); setPrompt(""); setRole(""); }
   };
 
   return (
@@ -80,7 +106,14 @@ export function TemplateManagerBody({
         {items.map((t) => (
           <li key={t.id} className="tpl-item">
             <span className="tpl-info">
-              <span className="tpl-label">{t.label}</span>
+              <span className="tpl-head">
+                <span className="tpl-label">{t.label}</span>
+                {t.role && (
+                  <span className="tpl-role" data-role={t.role} title={sablonRolIpucu(t.role, lang)}>
+                    {sablonRolEtiket(t.role, lang)}
+                  </span>
+                )}
+              </span>
               <span className="meta faint">{WHERE_LABEL[t.where]} · {t.profile}{t.builtin ? " · hazır" : ""}</span>
               {t.prompt && <span className="meta faint tpl-prompt" title={t.prompt}>{t.prompt}</span>}
             </span>
@@ -110,13 +143,22 @@ export function TemplateManagerBody({
           onChange={(e) => setLabel(e.target.value)} />
         <div className="row tpl-selects">
           <select className="select" aria-label="Şablon profili" value={chosen?.name ?? ""} onChange={(e) => setProfile(e.target.value)}>
-            {usable.map((p) => <option key={p.name} value={p.name}>{p.label}</option>)}
+            {compatible.map((p) => <option key={p.name} value={p.name}>{p.label}</option>)}
           </select>
           <select className="select" aria-label="Şablon yeri" value={where} onChange={(e) => setWhere(e.target.value as LaunchTemplate["where"])}>
             <option value="project">{WHERE_LABEL.project}</option>
             <option value="chief">{WHERE_LABEL.chief}</option>
           </select>
+          <select className="select" aria-label="Şablon rolü" value={role}
+            onChange={(e) => setRole(e.target.value as SablonRol | "")}>
+            <option value="">{sablonRolYok(lang)}</option>
+            {SABLON_ROLLER.map((r) => (
+              <option key={r} value={r} title={sablonRolIpucu(r, lang)}>{sablonRolEtiket(r, lang)}</option>
+            ))}
+          </select>
         </div>
+        {role && <span className="meta faint tpl-role-hint">{sablonRolIpucu(role, lang)}</span>}
+        {roleBlocked && <span className="meta error-text" role="status">{sablonPlanProfiliYok(lang)}</span>}
         <textarea className="input tpl-text" aria-label="İlk mesaj" rows={3} maxLength={1500} disabled={!canPrompt}
           placeholder={canPrompt ? "İlk mesaj (tek satır). Yer tutucular: {proje} {klasor} {yonetim}" : "Bu profil ilk mesajı desteklemiyor"}
           value={canPrompt ? prompt : ""} onChange={(e) => setPrompt(e.target.value)} />
@@ -151,6 +193,8 @@ export function TemplateChips({
   const failed = useTemplateStore((s) => s.failed);
   const accounts = useStore((s) => s.accounts);
   const selected = useStore((s) => s.selectedAccounts);
+  const profiles = useStore((s) => s.profiles);
+  const lang = kasaLang();
   const [manage, setManage] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -162,10 +206,8 @@ export function TemplateChips({
 
   const start = async (tpl: LaunchTemplate) => {
     setError("");
-    const tool = profileTool(tpl.profile);
-    const accId = defaultAccountId(accounts, tool, selected);
-    const acc = accountsForTool(accounts, tool).find((a) => a.id === accId);
-    if (acc?.logged_in === false) { setError(`${acc.label}: giriş yapılmamış`); return; }
+    const { accountId: accId, blocked } = templateAccountFor(tpl.profile, accounts, selected, lang);
+    if (blocked) { setError(blocked); return; }
     setBusy(tpl.id);
     try {
       const opened = await launchTemplate(tpl, target, { stay, accountId: accId });
@@ -180,12 +222,22 @@ export function TemplateChips({
   return (
     <div className="tpl-row" data-compact={compact} role="group" aria-label="Başlatma şablonları">
       {heading && <span className="section-label tpl-heading">{heading}</span>}
-      {list.map((t) => (
-        <button key={t.id} type="button" className="btn tpl-chip" disabled={busy !== null || noTarget}
-          title={t.prompt || t.label} onClick={() => void start(t)}>
-          {busy === t.id ? "Açılıyor" : t.label}
-        </button>
-      ))}
+      {list.map((t) => {
+        const blocked = sablonProfilEngeli(t.profile, profiles, lang, t.role);
+        return (
+          <button key={t.id} type="button" className="btn tpl-chip" disabled={busy !== null || noTarget || blocked !== null}
+            title={blocked ? sablonBaslik(t, blocked, lang) : (t.prompt || sablonBaslik(t, null, lang))}
+            aria-label={sablonBaslik(t, blocked, lang)} data-role={t.role ?? undefined}
+            data-blocked={blocked ? "true" : undefined} onClick={() => void start(t)}>
+            {t.role && (
+              <span className="tpl-role" data-role={t.role} title={blocked ? undefined : sablonRolIpucu(t.role, lang)}>
+                {sablonRolEtiket(t.role, lang)}
+              </span>
+            )}
+            {busy === t.id ? "Açılıyor" : t.label}
+          </button>
+        );
+      })}
       {canManage && (
         <button type="button" className="btn" data-variant="ghost" aria-label="Şablonları düzenle" title="Şablonları düzenle"
           onClick={() => setManage(true)}>

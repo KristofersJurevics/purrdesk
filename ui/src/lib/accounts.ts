@@ -208,6 +208,13 @@ export function resumeProfileForTerminal(
 ): string {
   const tool = profileTool(terminal.profile);
   if (tool === "claude") {
+    // 0.5.0: plan modundaki oturum sürdürülürken claude-devam'a (tam yetki) yükselmez
+    const plan = terminal.profile.startsWith("claude-plan")
+      || profiles.find((p) => p.name === terminal.profile)?.plan_mode === true;
+    if (plan) {
+      if (profiles.length === 0 || profiles.some((p) => p.name === "claude-plan-surdur")) return "claude-plan-surdur";
+      return terminal.profile;
+    }
     if (profiles.length === 0 || profiles.some((p) => p.name === "claude-devam")) {
       return "claude-devam";
     }

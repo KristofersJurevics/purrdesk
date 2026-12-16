@@ -11,6 +11,7 @@
 
 import difflib
 import hashlib
+import logging
 import os
 import re
 import stat
@@ -26,6 +27,7 @@ from pathlib import Path, PureWindowsPath
 from .cards import CLOSED_DIRS, _fold, is_visible
 from .gate import read_note_bytes
 
+LOG = logging.getLogger("masa.vault.write")
 MAX_BYTES = 2_000_000
 MAX_DIFF_LINES = 300
 LOCK_WAIT_S = 5.0
@@ -344,7 +346,9 @@ class VaultWriter:
 
     def propose(self, rel: str, transform: Transform) -> Proposal:
         _real, doc = self._load(rel)
-        return self._proposal(rel, doc, transform)[0]
+        prop = self._proposal(rel, doc, transform)[0]
+        LOG.info("vault önerisi: %s (%d fark satırı, kesik=%s)", prop.path, len(prop.diff), prop.truncated)
+        return prop
 
     def apply(self, rel: str, transform: Transform, base_sha: str, actor: str, action: str) -> Applied:
         real = check_path(self.root, rel)
@@ -355,6 +359,7 @@ class VaultWriter:
                     prop = self._proposal(rel, doc, transform)[0]
                 except EditError as e:
                     return Applied("conflict", doc.sha, None, e.message)
+                LOG.warning("vault çakışması: %s (dosya bakarken değişti)", prop.path)
                 return Applied("conflict", doc.sha, prop, "dosya siz bakarken değişti")
             prop, new = self._proposal(rel, doc, transform)
             if new == doc.text:
@@ -368,7 +373,10 @@ class VaultWriter:
                     fresh = self._proposal(rel, cur, transform)[0]
                 except EditError as e:
                     return Applied("conflict", cur.sha, None, e.message)
+                LOG.warning("vault çakışması: %s (yazım sırasında değişti)", fresh.path)
                 return Applied("conflict", cur.sha, fresh, "dosya yazım sırasında değişti")
             new_sha = sha256(data)
             self.audit(prop.path, doc.sha, new_sha, actor, action)
+            # Yalnız göreli yol, eylem ve kısa sha; dosya içeriği asla loglanmaz.
+            LOG.info("vault yazıldı: %s (%s) %s→%s", prop.path, action, doc.sha[:8], new_sha[:8])
             return Applied("written", new_sha)

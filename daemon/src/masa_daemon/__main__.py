@@ -17,8 +17,7 @@ from pathlib import Path
 
 import uvicorn
 
-from . import auth, runtime
-from .app import create_app
+from . import auth, runtime, tanilama
 from .config import ensure_default_dirs, load_config
 
 LOG = logging.getLogger("masa")
@@ -39,6 +38,7 @@ class Daemon(uvicorn.Server):
 
 
 def main(argv: list[str]) -> int:
+    tanilama.note_process_start()
     ap = argparse.ArgumentParser(description="Purrdesk daemon")
     ap.add_argument("--root", type=Path)
     ap.add_argument("--port", type=int)
@@ -92,8 +92,9 @@ def main(argv: list[str]) -> int:
 
     token = auth.new_token()
     read_token = auth.new_token()
-    runtime.setup_logging(cfg.logs_dir, token, read_token)
+    runtime.setup_logging(cfg.logs_dir, token, read_token, log_cfg=cfg.log, vault_root=cfg.vault_root)
     runtime.attach_job_object()
+    from .app import create_app  # yalnız gerçekten başlatılırken (zaten çalışan/port dolu çıkışları hızlı)
     app = create_app(cfg, token)
     config = uvicorn.Config(app, log_config=None, access_log=False, log_level="warning",
                             timeout_graceful_shutdown=2)

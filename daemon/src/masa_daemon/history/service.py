@@ -34,14 +34,14 @@ FIRST_DELAY_S = 3.0
 MAX_TERMS = 12
 MAX_TERM_LEN = 64
 SNIP_RADIUS = 70
-_TERM = re.compile(r"\w+", re.UNICODE)
+_TERM = re.compile(r"[^\W_]+", re.UNICODE)
 
 
 def terms_of(query: str) -> list[str]:
     """Sorgudan güvenli terimler (katlanmış, işaretsiz, tekrarsız)."""
     out: list[str] = []
     for t in _TERM.findall(strip_marks(fold(query))):
-        t = t.replace("_", "")[:MAX_TERM_LEN]
+        t = t[:MAX_TERM_LEN]
         if t and t not in out:
             out.append(t)
     return out[:MAX_TERMS]
@@ -494,6 +494,9 @@ class HistoryStore:
         if params.project:
             where.append("project = ?")
             args.append(params.project)
+        if params.provider:
+            where.append("provider = ?")
+            args.append(params.provider)
         sql = (f"SELECT {_SUMMARY_COLS}, cwd, transcript_path FROM sessions WHERE " + " AND ".join(where)
                + " ORDER BY COALESCE(ended, started, 0) DESC")
         visible_rows: list[tuple] = []
@@ -568,6 +571,90 @@ def claude_roots(cfg: Any, home: Path | None = None) -> list[Root]:
         roots.append(Root(claude_config_dir(acc, home), acc.id))
     roots.append(Root(claude_config_dir(None, home), home_acc))
     return roots
+
+
+def codex_roots(cfg: Any, home: Path | None = None) -> list[Root]:
+    """Tüm Codex ayar dizinleri: hesapların CODEX_HOME'u, ~/.codex ve ~/.codex* klasörleri."""
+    from ..account_info import codex_home
+
+    home_dir = home if home is not None else Path(os.environ.get("USERPROFILE") or Path.home())
+    roots: list[Root] = []
+    seen: dict[str, str] = {}
+    home_acc: str | None = None
+
+    def add(directory: Path, account: str | None) -> None:
+        try:
+            key = str(directory.resolve()).lower()
+        except OSError:
+            key = str(directory).lower()
+        if key in seen:
+            if account is not None and seen[key] is None:
+                for i, r in enumerate(roots):
+                    try:
+                        if str(r.config_dir.resolve()).lower() == key:
+                            roots[i] = Root(r.config_dir, account, "codex")
+                            break
+                    except OSError:
+                        continue
+                seen[key] = account
+            return
+        seen[key] = account
+        roots.append(Root(directory, account, "codex"))
+
+    for acc in getattr(cfg, "accounts", ()) or ():
+        if getattr(acc, "tool", "") != "codex":
+            continue
+        if not (getattr(acc, "env", None) or {}).get("CODEX_HOME"):
+            home_acc = home_acc or acc.id
+            continue
+        add(codex_home(acc, home_dir), acc.id)
+    add(home_dir / ".codex", home_acc)
+    try:
+        candidates = sorted(home_dir.glob(".codex*"))
+    except OSError:
+        candidates = []
+    for d in candidates:
+        try:
+            if d.is_dir():
+                add(d, None)
+        except OSError:
+            continue
+    return roots
+
+
+def opencode_roots(cfg: Any, home: Path | None = None) -> list[Root]:
+    """OpenCode veri dizinleri: ~/.local/share/opencode ve hesapların XDG_DATA_HOME/opencode dizini."""
+    home_dir = home if home is not None else Path(os.environ.get("USERPROFILE") or Path.home())
+    roots: list[Root] = []
+    seen: set[str] = set()
+
+    def add(data: Path, account: str | None) -> None:
+        try:
+            key = str(data.resolve()).lower()
+        except OSError:
+            key = str(data).lower()
+        if key in seen:
+            return
+        seen.add(key)
+        roots.append(Root(data, account, "opencode"))
+
+    add(home_dir / ".local" / "share" / "opencode", None)
+    for acc in getattr(cfg, "accounts", ()) or ():
+        if getattr(acc, "tool", "") != "opencode":
+            continue
+        env = getattr(acc, "env", None) or {}
+        if env.get("OPENCODE_DATA_HOME"):
+            add(Path(env["OPENCODE_DATA_HOME"]) / "opencode.db", acc.id)
+        elif env.get("OPENCODE_DATA_DIR"):
+            add(Path(env["OPENCODE_DATA_DIR"]) / "opencode.db", acc.id)
+        elif env.get("XDG_DATA_HOME"):
+            add(Path(env["XDG_DATA_HOME"]) / "opencode", acc.id)
+    return roots
+
+
+def history_roots(cfg: Any, home: Path | None = None) -> list[Root]:
+    """Geçmiş dizini kaynakları: Claude + Codex + OpenCode."""
+    return [*claude_roots(cfg, home), *codex_roots(cfg, home), *opencode_roots(cfg, home)]
 
 
 def project_matcher(folders: Callable[[], dict[str, Path]]) -> Callable[[str], str | None]:
@@ -646,13 +733,14 @@ class HistoryService:
     def scan_process(self) -> None:
         """Dizinleyiciyi düşük öncelikli ayrı süreçte koşturur (GIL ve CPU daemon'dan ayrı)."""
         me = psutil.Process()
-        job = json.dumps({"parent_pid": me.pid, "parent_ctime": me.create_time(), "db": str(self.db_path), "vault_name": self.vault_name, "roots": [[str(r.config_dir), r.account] for r in self.roots()],
+        job = json.dumps({"parent_pid": me.pid, "parent_ctime": me.create_time(), "db": str(self.db_path), "vault_name": self.vault_name, "roots": [[str(r.config_dir), r.account, r.provider] for r in self.roots()],
                           "folders": {k: str(v) for k, v in self.folders().items()}})
         flags = (_BELOW_NORMAL | _NO_WINDOW) if os.name == "nt" else 0
         src = str(Path(__file__).resolve().parents[2])
         # Daemon -I ile koşar, kullanıcının PYTHON*/PIP_* ortamı burada da işçiyi etkilemesin (allowlist); -P: cwd gölge modülü yok.
         env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("PYTHON", "PIP_"))}
         env.update(PYTHONPATH=src, PYTHONNOUSERSITE="1", PYTHONUTF8="1")
+        t0 = time.monotonic()
         self._proc = subprocess.Popen([sys.executable, "-P", "-B", "-m", "masa_daemon.history.worker"], stdin=subprocess.PIPE,
                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=flags, env=env)
         try:
@@ -660,15 +748,25 @@ class HistoryService:
         except subprocess.TimeoutExpired:
             kill_tree(self._proc)
             self._proc.communicate()
-            LOG.warning("geçmiş: dizinleyici zaman aşımı")
+            LOG.warning("geçmiş: dizinleyici zaman aşımı", extra={"category": "history", "diag_name": "worker",
+                                                                  "duration_ms": int((time.monotonic() - t0) * 1000),
+                                                                  "ok": False, "error_class": "timeout"})
             return
         finally:
             code = self._proc.returncode
             self._proc = None
+        dur = int((time.monotonic() - t0) * 1000)
         if code != 0:
-            LOG.warning("geçmiş: dizinleyici çıkış kodu %s (%s)", code, err.decode("utf-8", "replace")[-300:])
+            # Önce maskele, sonra son 300 karakteri al (sınırda bölünen sır sızmasın).
+            from ..loglama import maskele  # noqa: PLC0415
+            err_text = maskele(err.decode("utf-8", "replace"))
+            LOG.warning("geçmiş: dizinleyici çıkış kodu %s (%d ms, %s)", code, dur,
+                        err_text[-300:],
+                        extra={"category": "history", "diag_name": "worker", "duration_ms": dur,
+                               "ok": False, "error_class": f"rc_{code}"})
         elif out.strip():
-            LOG.info("geçmiş: %s", out.decode("utf-8", "replace").strip()[:300])
+            LOG.info("geçmiş: %s (%d ms)", out.decode("utf-8", "replace").strip()[:300], dur,
+                     extra={"category": "history", "diag_name": "worker", "duration_ms": dur, "ok": True})
 
     async def _loop(self) -> None:
         await asyncio.sleep(self.first_delay)  # açılış UI'yı kilitlemesin
@@ -733,7 +831,7 @@ def setup_history(app: Any, home: Path | None = None) -> HistoryService | None:
         restricted_fn = True
     svc = HistoryService(
         st.db.path,
-        lambda: claude_roots(cfg, home),
+        lambda: history_roots(cfg, home),
         st.vault.folders,
         vault_name=cfg.vault_root.name,
         filter_snapshot=filter_snapshot,
@@ -776,6 +874,8 @@ def setup_history(app: Any, home: Path | None = None) -> HistoryService | None:
         r = await asyncio.to_thread(svc.store.row, params.id)
         if r is None:
             raise ControlError("not_found", "oturum yok")
+        if r[1] != "claude":
+            raise ControlError("bad_request", "yalnız Claude oturumları buradan sürdürülebilir")
         sid, project, account, transcript = r[0], r[3], r[2], Path(r[9])
         accounts = {a.id: a for a in getattr(cfg, "accounts", ())}
         acc = accounts.get(account) if account else None

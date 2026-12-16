@@ -1,0 +1,53 @@
+{
+  "v": 1,
+  "id": "2303",
+  "ok": true,
+  "data": {
+    "ok": true,
+    "summary": "silindi",
+    "durum": {
+      "hedefler": [
+        {
+          "id": "claude:ana",
+          "agent": "claude",
+          "etiket": "Claude Code (Ana)",
+          "hesap": "ana",
+          "yol": "C:\\Users\\kullanici\\.claude.json",
+          "durum": "bagli",
+          "neden": "",
+          "deneysel": false
+        },
+        {
+          "id": "agy:hesap2",
+          "agent": "agy",
+          "etiket": "Antigravity · Hesap 2",
+          "hesap": "hesap2",
+          "yol": "C:\\Users\\kullanici\\.agy-hesap2\\.gemini\\config\\mcp_config.json",
+          "durum": "bayat",
+          "neden": "girdi beklenen komut/betik yoluyla uyusmuyor",
+          "deneysel": false
+        },
+        {
+          "id": "opencode:ana",
+          "agent": "opencode",
+          "etiket": "OpenCode (Ana)",
+          "hesap": "ana",
+          "yol": "C:\\Users\\kullanici\\.config\\opencode\\opencode.json",
+          "durum": "bagli_degil",
+          "neden": "",
+          "deneysel": false
+        },
+        {
+          "id": "codex:ana",
+          "agent": "codex",
+          "etiket": "Codex (Ana) · deneysel",
+          "hesap": "ana",
+          "yol": "C:\\Users\\kullanici\\.codex\\config.toml",
+          "durum": "bozuk",
+          "neden": "config.toml BOM'lu; dokunulmadi",
+          "deneysel": true
+        }
+      ]
+    }
+  }
+}

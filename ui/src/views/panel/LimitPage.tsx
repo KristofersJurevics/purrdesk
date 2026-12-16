@@ -9,8 +9,11 @@ import { lastErrorText, poolCell, type QuotaCell } from "../../lib/quota";
 import { useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
 import { AccountLimitTable } from "../../components/LimitPill";
+import { KotaSeridi } from "../../components/KotaSeridi";
 import { QuotaValue } from "../../components/QuotaValue";
 import { TR } from "../../metin/tr";
+import { kotaCopy } from "../../metin/kota";
+import { useYerelKullanim } from "../../lib/kotaSeridi";
 import { Meter } from "../home/Home";
 
 const SOURCE_TEXT = {
@@ -44,6 +47,8 @@ function SectionHead({ title, note }: { title: string; note?: string }) {
 }
 
 export function LimitPage() {
+  useYerelKullanim();
+  const copy = kotaCopy();
   const accounts = useStore((s) => s.accounts);
   const selected = useStore((s) => s.selectedAccounts);
   const limit = useStore((s) => s.limit);
@@ -62,6 +67,13 @@ export function LimitPage() {
 
   return (
     <div className="limit-page">
+      <section className="group" aria-label={copy.seritBaslik}>
+        <SectionHead title={copy.seritBaslik} note={copy.yerelAciklama} />
+        <div className="box" data-testid="limit-birlesik-serit">
+          <KotaSeridi bosGoster />
+        </div>
+      </section>
+
       <section className="group" aria-label="Claude">
         <SectionHead title="Claude"
           note={sum.source === "none" ? "Ölçüm yok" : `${sum.who ? `${sum.who} · ` : ""}ölçüm ${sum.time}${sum.measuredAt != null ? ` (${agoText(sum.measuredAt, now)})` : ""}`} />

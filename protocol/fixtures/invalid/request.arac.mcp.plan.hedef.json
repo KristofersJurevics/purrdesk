@@ -1,0 +1,12 @@
+{
+  "expect": "string_pattern_mismatch",
+  "message": {
+    "v": 1,
+    "id": "23012",
+    "cmd": "arac.mcp.plan",
+    "data": {
+      "hedef": "C:\\Ornek\\x\\.claude.json",
+      "action": "bagla"
+    }
+  }
+}

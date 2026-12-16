@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+import threading
 import unicodedata
 from collections.abc import Callable
 from pathlib import Path
@@ -47,22 +48,53 @@ _BAD_FM_CHARS = frozenset("\r\x00\x0b\x0c\x85\u2028\u2029\ufeff\ufffd")
 _BAD_TEXT_CHARS = ("\x00", "\x85", "\u2028", "\u2029")
 _TAB_NORM_KEYS = ("sensitivity:", "id:")
 
-try:
-    import yaml as _yaml
-except Exception as _exc:  # noqa: BLE001
-    _yaml = None
-    _YAML_IMPORT_ERR: str | None = f"{type(_exc).__name__}: {_exc}"
-else:
-    _YAML_IMPORT_ERR = None
+# PyYAML yalnız ilk frontmatter değerlendirmesinde içe aktarılır; daemon açılışı boşuna yüklemez.
+# `_yaml` globals'a ancak içe aktarma (veya hata -> None) tamamlandıktan sonra yayınlanır; çift kontrollü
+# başlatma `_yaml_lock` ile serileştirilir. Modülde `_yaml` tanımlı değildir: `__getattr__` ilk erişimi
+# yükler, doğrudan `yaml_gate._yaml = ...` ataması ise globals'ta görünür ve `_load_yaml` bunu ezmez.
+_UNSET = object()
+_yaml_lock = threading.Lock()
+_yaml_checked = False
+_YAML_IMPORT_ERR: str | None = None
 
 _yaml_error_logged = False
 _loader_cache: dict[int, type] = {}
 
 
+def _load_yaml() -> Any | None:
+    global _yaml_checked, _YAML_IMPORT_ERR
+    cached = globals().get("_yaml", _UNSET)
+    if cached is not _UNSET:
+        return cached
+    with _yaml_lock:
+        cached = globals().get("_yaml", _UNSET)
+        if cached is not _UNSET:
+            return cached
+        try:
+            import yaml as y
+        except Exception as exc:  # noqa: BLE001
+            _YAML_IMPORT_ERR = f"{type(exc).__name__}: {exc}"
+            globals()["_yaml"] = None
+            _yaml_checked = True
+            return None
+        _YAML_IMPORT_ERR = None
+        globals()["_yaml"] = y
+        _yaml_checked = True
+        return y
+
+
+def __getattr__(name: str) -> Any:
+    # Testler/kapı `_yaml`ı doğrudan okur; ilk erişimde gerçek modülü ver.
+    if name == "_yaml":
+        return _load_yaml()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 def _require_yaml() -> Any | None:
     global _yaml_error_logged
-    if _yaml is not None:
-        return _yaml
+    yaml_mod = _load_yaml()
+    if yaml_mod is not None:
+        return yaml_mod
     if not _yaml_error_logged:
         _yaml_error_logged = True
         LOG.error(

@@ -2,7 +2,7 @@
 import { flushSync } from "react-dom";
 import { create } from "zustand";
 import type {
-  AccountSummary, AccountSwitch, ActivityItem, Agent, AttentionItem, BrowserExclusions, DailyBrief, Events, Limit, Note, ProfileSummary, Project, ProjectDetail, QuotaState, RestoreOffer, Snapshot, Task, Terminal,
+  AccountSummary, AccountSwitch, ActivityItem, Agent, AttentionItem, BrowserExclusions, DailyBrief, Events, Limit, Note, ProfileSummary, Project, ProjectDetail, QuotaLocalResult, QuotaState, RestoreOffer, Snapshot, Task, Terminal,
 } from "./protocol.gen";
 import type { BrowserBlockedKind } from "../browser/ipc";
 import { sortAttention } from "./agents";
@@ -304,6 +304,8 @@ export interface Store extends ServerData, UiState {
   setConn(conn: ConnState, detail?: string): void;
   setSnapshot(snap: Snapshot): void;
   pushEvent<K extends keyof Events>(name: K, data: Events[K]): void;
+  /** 0.5.0 Fırsat #4: quota.local yanıtını mevcut kota durumunu bozmadan birleştirir. */
+  applyQuotaLocal(res: QuotaLocalResult): void;
   go(view: ViewId, opts?: { projectId?: string; terminalId?: string; panelId?: string; sub?: string }): void;
   back(): void;
   touchTab(tabId: string, validTabIds: readonly string[], cap?: number): void;
@@ -372,6 +374,13 @@ export const useStore = create<Store>((set) => ({
       if (d.state === "failed") set({ notice: TR.kayit.durdu(d.message ?? "disk") });  // daemon bir kez yollar
     }
   },
+  applyQuotaLocal: (res) => set((s) => ({
+    quota: {
+      ...(s.quota ?? { antigravity_last_error_at: null }),
+      local_usage: res.local_usage ?? [],
+      local_usage_note: res.local_usage_note ?? null,
+    },
+  })),
   go: (view, opts) => {
     const cur = useStore.getState();
     let nextTerminalId = cur.terminalId;

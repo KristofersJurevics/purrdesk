@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "d5",
+  "cmd": "diag.clear",
+  "data": {
+    "confirm": true
+  }
+}

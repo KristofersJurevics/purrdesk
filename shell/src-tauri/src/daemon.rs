@@ -109,8 +109,10 @@ pub(crate) fn parse_port(raw: Option<&toml::Value>) -> Result<Option<u16>, Strin
     }
 }
 
+static ENV: OnceLock<Result<Env, String>> = OnceLock::new();
+static SHELL_LOG_LOCK: Mutex<()> = Mutex::new(());
+
 pub(crate) fn env() -> Result<&'static Env, String> {
-    static ENV: OnceLock<Result<Env, String>> = OnceLock::new();
     ENV.get_or_init(|| {
         let root = find_root().ok_or("depo kökü bulunamadı (masa.toml yok; MASA_ROOT ayarla)")?;
         let data = root.join(
@@ -128,15 +130,346 @@ pub(crate) fn env() -> Result<&'static Env, String> {
     .map_err(Clone::clone)
 }
 
-/// Kabuk günlüğü: yalnız olay metni (token ve içerik asla).
-pub(crate) fn log(msg: &str) {
-    if let Ok(e) = env() {
-        let _ = std::fs::create_dir_all(e.data.join("logs"));
-        let t = std::time::UNIX_EPOCH.elapsed().map(|d| d.as_secs()).unwrap_or(0);
-        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(e.data.join("logs/shell.log")) {
-            let _ = writeln!(f, "{t} {msg}");
+/// Kabuk günlüğü üst sınırı (bayt); aşılınca `shell.log.1`e döndürülür.
+const SHELL_LOG_MAX: u64 = 512 * 1024;
+const SHELL_LOG_MAX_CHARS: usize = 1000;
+const SECRET_KEYS: &[&str] = &[
+    "password", "passwd", "pwd", "passcode", "passphrase", "parola", "şifre", "sifre", "secret",
+    "secret_key", "client_secret", "token", "access_token", "refresh_token", "id_token", "api_key",
+    "apikey", "api-key", "export_password", "new_password", "old_password", "authorization", "cookie",
+    "set-cookie",
+];
+
+fn kirp_noktalama(s: &str) -> &str {
+    s.trim_matches(|c: char| c.is_whitespace() || "\"'\\{}[](),;:".contains(c))
+}
+
+fn sir_anahtari(k: &str) -> bool {
+    // Rust 'İ'.to_lowercase() = "i\u{307}"; birleşik noktayı sil ki ŞİFRE/SİFRE eşleşsin.
+    let low = kirp_noktalama(k).to_lowercase().replace('\u{307}', "");
+    !low.is_empty() && SECRET_KEYS.iter().any(|s| low.contains(s))
+}
+
+/// Yaygın token önekleri (ghp_, sk-, sk_live_, hf_, glpat- ...) içeren token'lar.
+fn token_gizle(tok: &str) -> bool {
+    const PREFIXES: &[&str] = &[
+        "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "sk-", "sk_live_", "rk_live_", "hf_",
+        "glpat-", "xoxb-", "xoxp-", "AKIA", "AIza",
+    ];
+    for pat in PREFIXES {
+        if let Some(idx) = tok.find(pat) {
+            let before = tok[..idx].chars().last();
+            let boundary = before.is_none_or(|c| !(c.is_ascii_alphanumeric() || c == '_'));
+            let rest = &tok[idx + pat.len()..];
+            let enough = rest
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
+                .count()
+                >= 8;
+            if boundary && enough {
+                return true;
+            }
         }
     }
+    false
+}
+
+/// URL'de `://user:pass@host` userinfo'sunu ve `?query`/`%3Fquery`/`#fragment` kısmını temizler.
+fn url_temizle(tok: &str) -> String {
+    let Some(pos) = tok.find("://") else {
+        return tok.to_string();
+    };
+    let scheme = &tok[..pos + 3];
+    let rest = &tok[pos + 3..];
+    let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let authority = &rest[..authority_end];
+    let cleaned_authority = if let Some(at) = authority.rfind('@') {
+        format!("***@{}", &authority[at + 1..])
+    } else {
+        authority.to_string()
+    };
+    let combined = format!("{scheme}{cleaned_authority}{}", &rest[authority_end..]);
+    let bytes = combined.as_bytes();
+    let mut cut = combined.len();
+    for (i, b) in bytes.iter().enumerate() {
+        if *b == b'?' || *b == b'#' {
+            cut = i;
+            break;
+        }
+        if i + 2 < bytes.len() && bytes[i] == b'%' {
+            let a = bytes[i + 1].to_ascii_lowercase();
+            let c = bytes[i + 2].to_ascii_lowercase();
+            if (a == b'3' && c == b'f') || (a == b'2' && c == b'3') {
+                cut = i;
+                break;
+            }
+        }
+    }
+    combined[..cut].to_string()
+}
+
+/// Digest başlığındaki tırnaklı değerin token'lar arasında açık kalıp kalmadığını izler.
+fn digest_tirnak_guncelle(tok: &str, quote: &mut bool) {
+    let mut kacis = false;
+    for ch in tok.chars() {
+        if *quote {
+            if kacis {
+                kacis = false;
+            } else if ch == '\\' {
+                kacis = true;
+            } else if ch == '"' {
+                *quote = false;
+            }
+        } else if ch == '"' {
+            *quote = true;
+        }
+    }
+}
+
+/// Rust tarafı sır süzgeci: token/password=, Authorization/Bearer, çerez, PEM, token önekleri, URL userinfo ve
+/// sorgu parametreleri maskelenir.
+fn maske_metin(msg: &str) -> String {
+    let mut out: Vec<String> = Vec::new();
+    let mut mask_next = false;
+    let mut digest_mode = false;
+    let mut digest_param_seen = false;
+    let mut digest_quote = false;
+    let mut digest_value_bekliyor = false;
+    let mut digest_esittir_bekliyor = false;
+    let mut pem_mode = false;
+    let mut pem_end = false;
+    let tokens: Vec<&str> = msg.split_whitespace().collect();
+    for (idx, raw) in tokens.iter().copied().enumerate() {
+        let sonraki = tokens.get(idx + 1).copied();
+        if pem_mode {
+            if raw.contains("-----END") {
+                pem_end = true;
+            }
+            if pem_end && raw.contains("KEY-----") {
+                pem_mode = false;
+                pem_end = false;
+            }
+            continue;
+        }
+        if raw.contains("-----BEGIN") {
+            if !(raw.contains("-----END") && raw.contains("KEY-----")) {
+                pem_mode = true;
+                pem_end = false;
+            }
+            out.push("***".to_string());
+            continue;
+        }
+        let tok_owned = url_temizle(raw);
+        let tok = tok_owned.as_str();
+        let low = tok.to_lowercase().replace('\u{307}', "");
+        let trimmed = kirp_noktalama(tok).to_lowercase().replace('\u{307}', "");
+        if mask_next {
+            if matches!(trimmed.as_str(), "bearer" | "basic" | "token" | "digest" | "apikey" | "negotiate") {
+                if trimmed == "digest" {
+                    digest_mode = true;
+                    digest_param_seen = false;
+                    digest_quote = false;
+                    digest_value_bekliyor = false;
+                    digest_esittir_bekliyor = false;
+                }
+                out.push(tok.to_string());
+                continue;
+            }
+            if digest_mode {
+                if !digest_quote && tok.chars().all(|c| c == ',' || c == ';') {
+                    out.push(tok.to_string());
+                    continue;
+                }
+                let anahtar_esittir = sonraki.is_some_and(|n| n.starts_with('='));
+                let devam = digest_quote
+                    || digest_value_bekliyor
+                    || digest_esittir_bekliyor
+                    || tok.contains('=')
+                    || anahtar_esittir;
+                if devam {
+                    let tirnak_icindeydi = digest_quote;
+                    out.push("***".to_string());
+                    digest_tirnak_guncelle(tok, &mut digest_quote);
+                    if !tirnak_icindeydi {
+                        if tok.contains('=') {
+                            digest_param_seen = true;
+                            digest_value_bekliyor = tok.ends_with('=');
+                            digest_esittir_bekliyor = false;
+                        } else if digest_esittir_bekliyor {
+                            digest_param_seen = true;
+                            digest_value_bekliyor = tok == "=" || tok.ends_with('=');
+                            digest_esittir_bekliyor = false;
+                        } else if anahtar_esittir {
+                            digest_param_seen = true;
+                            digest_esittir_bekliyor = true;
+                        } else {
+                            digest_value_bekliyor = false;
+                        }
+                    }
+                    continue;
+                }
+                if digest_param_seen {
+                    // Digest parametreleri bitti; sonraki başlığı/kelimeyi mask_next sızdırmasın.
+                    digest_mode = false;
+                    mask_next = false;
+                } else {
+                    // Şemasız tek Digest değeri (ör. `Authorization: Digest CustomDigest666`).
+                    out.push("***".to_string());
+                    digest_mode = false;
+                    mask_next = false;
+                    continue;
+                }
+            } else {
+                let keep = tok.ends_with(';');
+                out.push("***".to_string());
+                mask_next = keep;
+                continue;
+            }
+        }
+        if matches!(trimmed.as_str(), "bearer" | "basic") {
+            out.push(tok.to_string());
+            mask_next = true;
+            continue;
+        }
+        if token_gizle(tok) {
+            out.push("***".to_string());
+            continue;
+        }
+        let sep_at = tok.find(['=', ':']);
+        if let Some(idx) = sep_at {
+            let key = &tok[..idx];
+            let rest = &tok[idx + 1..];
+            if sir_anahtari(key) {
+                let rest_trimmed = kirp_noktalama(rest).to_lowercase().replace('\u{307}', "");
+                if rest.is_empty()
+                    || rest_trimmed.is_empty()
+                    || matches!(
+                        rest_trimmed.as_str(),
+                        "bearer" | "basic" | "token" | "digest" | "apikey" | "negotiate"
+                    )
+                {
+                    out.push(tok.to_string());
+                    mask_next = true;
+                    if rest_trimmed == "digest" {
+                        digest_mode = true;
+                        digest_param_seen = false;
+                        digest_quote = false;
+                        digest_value_bekliyor = false;
+                        digest_esittir_bekliyor = false;
+                    }
+                } else {
+                    let sep = &tok[idx..=idx];
+                    out.push(format!("{key}{sep}***"));
+                }
+                continue;
+            }
+        }
+        // Anahtar önekli/JSON parçalı token (ör. `json={"token":` ya da `{"token":"abc"}`):
+        // sır anahtarı adı geçiyorsa değeri (aynı token içindeyse) maskele, ayırıcıyla bitiyorsa sonraki token'ı maskele.
+        if !low.is_empty() && sir_anahtari(tok) {
+            if tok.ends_with(':') || tok.ends_with('=') {
+                out.push(tok.to_string());
+                mask_next = true;
+            } else {
+                out.push("***".to_string());
+            }
+            continue;
+        }
+        out.push(tok.to_string());
+    }
+    out.join(" ")
+}
+
+/// Günlük satırı: `epoch LEVEL mesaj` (önce sır/URL sorgusu maskelenir; tek satır, denetim karakterleri temiz,
+/// uzunluk sınırlı).
+fn format_log_line(t: u64, level: &str, msg: &str) -> String {
+    let lvl = match level {
+        "ERROR" | "WARNING" | "DEBUG" | "INFO" => level,
+        _ => "INFO",
+    };
+    let masked = maske_metin(msg);
+    let clean: String = masked
+        .chars()
+        .map(|c| if c == '\r' || c == '\n' || c == '\t' || c.is_control() { ' ' } else { c })
+        .take(SHELL_LOG_MAX_CHARS)
+        .collect();
+    format!("{t} {lvl} {}", clean.trim_end())
+}
+
+/// Boyut sınırı aşıldıysa eski günlüğü `.1`e taşır (std ile basit rotasyon; eski `.1` ezilir).
+fn rotate_if_needed(path: &Path, max_bytes: u64) {
+    if max_bytes == 0 || !std::fs::metadata(path).is_ok_and(|m| m.len() > max_bytes) {
+        return;
+    }
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("shell.log");
+    let backup = path.with_file_name(format!("{name}.1"));
+    let _ = std::fs::remove_file(&backup);
+    let _ = std::fs::rename(path, &backup);
+}
+
+fn append_log_line(path: &Path, line: &str) {
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(f, "{line}");
+    }
+}
+
+fn write_shell_line(path: &Path, level: &str, msg: &str) {
+    rotate_if_needed(path, SHELL_LOG_MAX);
+    let t = std::time::UNIX_EPOCH.elapsed().map(|d| d.as_secs()).unwrap_or(0);
+    append_log_line(path, &format_log_line(t, level, msg));
+}
+
+fn log_seviye(level: &str, msg: &str) {
+    if let Ok(e) = env() {
+        let path = e.data.join("logs").join("shell.log");
+        let _guard = SHELL_LOG_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        write_shell_line(&path, level, msg);
+    }
+}
+
+/// Panik kancası için bloklamayan günlük: `env()` çağırmaz (OnceLock re-entrancy deadlock yok), `try_lock` kullanır.
+fn log_seviye_panik(level: &str, msg: &str) {
+    if let Some(Ok(e)) = ENV.get() {
+        if let Ok(_guard) = SHELL_LOG_LOCK.try_lock() {
+            let path = e.data.join("logs").join("shell.log");
+            write_shell_line(&path, level, msg);
+        }
+    }
+}
+
+/// Kabuk günlüğü: yalnız olay metni + seviye (token ve içerik asla).
+pub(crate) fn log(msg: &str) {
+    log_seviye("INFO", msg);
+}
+
+/// Hata/uyarı düzeyinde kabuk günlüğü.
+pub(crate) fn log_hata(msg: &str) {
+    log_seviye("WARNING", msg);
+}
+
+/// Panik mesajı ve konumunu shell.log'a yazar; önceki panik kancası da çalışmaya devam eder.
+pub(crate) fn install_panic_hook() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            let loc = info
+                .location()
+                .map(|l| format!("{}:{}", l.file(), l.line()))
+                .unwrap_or_else(|| "bilinmiyor".to_string());
+            let payload = info
+                .payload()
+                .downcast_ref::<&str>()
+                .map(|s| (*s).to_string())
+                .or_else(|| info.payload().downcast_ref::<String>().cloned())
+                .unwrap_or_else(|| "panik mesajı yok".to_string());
+            log_seviye_panik("ERROR", &format!("panic {loc}: {payload}"));
+            previous(info);
+        }));
+    });
 }
 
 fn connect(port: u16) -> Option<TcpStream> {
@@ -348,7 +681,7 @@ fn ensure_with(e: &Env, child: &mut Option<Child>, limit: Duration) -> Result<Da
     if !alive(child) {
         *child = None;
         if !daemon_lock_held(e) {
-            *child = Some(spawn_daemon(e).inspect_err(|m| log(&m.reason))?);
+            *child = Some(spawn_daemon(e).inspect_err(|m| log_hata(&m.reason))?);
         }
     }
     let start = Instant::now();
@@ -360,7 +693,7 @@ fn ensure_with(e: &Env, child: &mut Option<Child>, limit: Duration) -> Result<Da
         if let Some(status) = exited {
             *child = None;
             let code = status.code();
-            log(&format!("daemon erken çıktı kod={code:?}"));
+            log_hata(&format!("daemon erken çıktı kod={code:?}"));
             if code == Some(0) {
                 // 0: bu kurulumun daemon'u zaten çalışıyor/açılıyor (kilit onda) ya da daemon kendini kapattı
                 // (sihirbaz sonrası yeniden başlatma). Kilit boşsa yeni ayarlarla başlat, değilse hazır olmasını bekle.
@@ -369,7 +702,7 @@ fn ensure_with(e: &Env, child: &mut Option<Child>, limit: Duration) -> Result<Da
                     return Ok(i);
                 }
                 if !daemon_lock_held(e) {
-                    *child = Some(spawn_daemon(e).inspect_err(|m| log(&m.reason))?);
+                    *child = Some(spawn_daemon(e).inspect_err(|m| log_hata(&m.reason))?);
                 }
                 continue;
             }
@@ -379,13 +712,13 @@ fn ensure_with(e: &Env, child: &mut Option<Child>, limit: Duration) -> Result<Da
         }
         if child.is_none() && !daemon_lock_held(e) {
             // Kendini yeniden başlatan (sihirbaz sonrası) ya da çöken eski daemon kilidi bıraktı: yenisini başlat.
-            *child = Some(spawn_daemon(e).inspect_err(|m| log(&m.reason))?);
+            *child = Some(spawn_daemon(e).inspect_err(|m| log_hata(&m.reason))?);
             continue;
         }
         std::thread::sleep(Duration::from_millis(150));
     }
     let msg = format!("Daemon {} sn içinde hazır olmadı. Tekrar deneyebilirsin; sürerse günlüğe bak.", limit.as_secs());
-    log(&msg);
+    log_hata(&msg);
     Err(StartError::with_log(msg, e))
 }
 
@@ -675,6 +1008,135 @@ mod tests {
         assert!(err.reason.contains("boş port bulunamadı"), "{}", err.reason);
         assert!(err.tail.iter().any(|l| l.contains("bos port")), "{:?}", err.tail);
         let _ = std::fs::remove_dir_all(&e.root);
+    }
+
+    #[test]
+    fn test_format_log_line_seviye_ve_temizlik() {
+        assert_eq!(format_log_line(1700000000, "WARNING", "a\nb\tc"), "1700000000 WARNING a b c");
+        assert_eq!(format_log_line(1, "saçma", "x"), "1 INFO x");
+        let uzun = "ş".repeat(SHELL_LOG_MAX_CHARS + 50);
+        let line = format_log_line(2, "ERROR", &uzun);
+        assert!(line.starts_with("2 ERROR "));
+        assert_eq!(line.chars().count(), "2 ERROR ".len() + SHELL_LOG_MAX_CHARS);
+    }
+
+    #[test]
+    fn test_maske_metin_sir_ve_url_sorgusu() {
+        let raw = "password=hunter2 Authorization: Bearer TOK123 https://ornek.test/a?token=SECRET&x=1 \
+                   {\"token\": \"JsonTok456\"} {'password': 'PyPass111'} Şifre: Turkce456 \
+                   https://x.test/b%3Ftoken%3DENC999";
+        let out = maske_metin(raw);
+        for secret in ["hunter2", "TOK123", "SECRET", "JsonTok456", "PyPass111", "Turkce456", "ENC999"] {
+            assert!(!out.contains(secret), "sızdı: {secret} -> {out}");
+        }
+        assert!(out.contains("https://ornek.test/a"), "{out}");
+        assert!(out.contains("https://x.test/b"), "{out}");
+        assert!(out.contains("***"), "{out}");
+        // günlük satırında da maske + tek satır
+        let line = format_log_line(5, "ERROR", "panic password=abc123\n\u{0007} devam");
+        assert!(line.starts_with("5 ERROR panic password=***"));
+        assert!(!line.contains("abc123") && !line.contains('\u{0007}'));
+    }
+
+    #[test]
+    fn test_y2_turkce_buyuk_harf_json_auth_userinfo_pem_ve_token_onekleri() {
+        let begin = ["-----BEGIN", " RSA ", "PRIVATE KEY-----"].concat();
+        let end = ["-----END", " RSA ", "PRIVATE KEY-----"].concat();
+        let ghp = ["ghp_", "RustGhp55"].concat();
+        let sk = ["sk-", "proj-RustSk6"].concat();
+        let live = ["sk_live_", "RustLive7"].concat();
+        let hf = ["hf_", "RustHf88"].concat();
+        let glpat = ["glpat-", "RustGlpat9"].concat();
+        let raw = format!(
+            "{{\"Authorization\": \"Bearer RustQuotedBearer999\"}} \
+             {{\"Authorization\": \"Basic RustQuotedBasic111\"}} \
+             ŞİFRE=RustTrUpperI222 SİFRE=RustTrSI333 \
+             https://alice:RustUrlPass777@x.test/p \
+             {begin} MIIEowRustPem444 {end} {ghp} {sk} {live} {hf} {glpat}"
+        );
+        let out = maske_metin(&raw);
+        for secret in [
+            "RustQuotedBearer999", "RustQuotedBasic111", "RustTrUpperI222", "RustTrSI333",
+            "RustUrlPass777", "MIIEowRustPem444", "RustGhp55", "RustSk6", "RustLive7", "RustHf88",
+            "RustGlpat9",
+        ] {
+            assert!(!out.contains(secret), "sızdı: {secret} -> {out}");
+        }
+        assert!(out.contains("https://***@x.test/p"), "{out}");
+        assert!(out.contains("***"), "{out}");
+        assert_eq!(format_log_line(5, "ERROR", &raw).contains("RustQuotedBearer999"), false);
+    }
+
+    #[test]
+    fn test_t3_rust_kompakt_json_auth_ve_onekli_pem_maskelenir() {
+        let compact_bearer = ["{\"Authorization\":\"Bearer ", "RustCompactLeak123\"}"].concat();
+        let compact_basic = ["{\"Authorization\":\"Basic ", "RustCompactBasic456\"}"].concat();
+        let colon_bearer = ["Authorization:Bearer ", "RustNoSpaceAfterColon321"].concat();
+        let pem = ["pem=-----BEGIN RSA PRIVATE KEY----- ", "MIIEowRustPem444", " -----END RSA PRIVATE KEY-----"].concat();
+        let raw = format!("{compact_bearer} {compact_basic} {colon_bearer} {pem}");
+        let out = maske_metin(&raw);
+        for secret in [
+            "RustCompactLeak123", "RustCompactBasic456", "RustNoSpaceAfterColon321", "MIIEowRustPem444",
+        ] {
+            assert!(!out.contains(secret), "sızdı: {secret} -> {out}");
+        }
+        assert!(!format_log_line(5, "ERROR", &raw).contains("RustCompactLeak123"));
+        assert!(!format_log_line(5, "ERROR", &raw).contains("MIIEowRustPem444"));
+    }
+
+    #[test]
+    fn test_t4_rust_digest_parametreleri_maskelenir() {
+        let raw = "Authorization: Digest username=\"Mufasa\", response=\"RustDigestLeak555\"";
+        let out = maske_metin(raw);
+        assert!(!out.contains("Mufasa"), "sızdı: {out}");
+        assert!(!out.contains("RustDigestLeak555"), "sızdı: {out}");
+        assert!(out.contains("***"), "{out}");
+        let line = format_log_line(5, "ERROR", raw);
+        assert!(!line.contains("RustDigestLeak555"), "sızdı: {line}");
+        assert!(!line.contains("Mufasa"), "sızdı: {line}");
+    }
+
+    #[test]
+    fn test_t5_rust_digest_tirnakli_bosluklu_parametreler_maskelenir() {
+        let raw = "Authorization: Digest realm=\"Test Realm\", username=\"Mufasa\", response=\"RustDigestLeak555\"";
+        let out = maske_metin(raw);
+        for secret in ["Mufasa", "RustDigestLeak555"] {
+            assert!(!out.contains(secret), "sızdı: {secret} -> {out}");
+        }
+        assert!(out.contains("***"), "{out}");
+        let raw2 = "Authorization: Digest username=\"Mu fasa\", response=\"RustDigestLeak555\"";
+        let out2 = maske_metin(raw2);
+        for secret in ["Mu fasa", "RustDigestLeak555"] {
+            assert!(!out2.contains(secret), "sızdı: {secret} -> {out2}");
+        }
+        let line = format_log_line(5, "ERROR", raw);
+        assert!(!line.contains("RustDigestLeak555"), "sızdı: {line}");
+    }
+
+    #[test]
+    fn test_shell_log_rotasyonu_ve_seviyeli_satir() {
+        let dir = std::env::temp_dir().join(format!("masa_shell_log_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("shell.log");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(&path, b"eski icerik\n").unwrap();
+        rotate_if_needed(&path, 4);
+        assert!(dir.join("shell.log.1").is_file());
+        assert!(!path.exists(), "boyut aşılınca eski dosya .1'e taşınır");
+        // ilk .1 korunmaz, yeni rotasyon eskisini ezer
+        append_log_line(&path, &format_log_line(10, "INFO", "yeni"));
+        std::fs::write(&path, b"daha yeni\n").unwrap();
+        rotate_if_needed(&path, 4);
+        let yedek = std::fs::read_to_string(dir.join("shell.log.1")).unwrap();
+        assert_eq!(yedek.trim(), "daha yeni");
+        // sınır altındayken döndürmez
+        std::fs::write(&path, b"kucuk\n").unwrap();
+        rotate_if_needed(&path, 100);
+        assert!(path.is_file() && std::fs::metadata(&path).unwrap().len() == 6);
+        append_log_line(&path, &format_log_line(11, "ERROR", "hata"));
+        let icerik = std::fs::read_to_string(&path).unwrap();
+        assert!(icerik.contains("11 ERROR hata"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

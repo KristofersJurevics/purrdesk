@@ -1,20 +1,35 @@
 // W1-D: API bütçe uyarıları. Ana ekranda dikkat satırı (%80 ve %100) ve eşik aşılınca tek seferlik bildirim.
 import { useEffect, useRef } from "react";
 import { Dot } from "../../components/ui";
+import { KotaSeridi } from "../../components/KotaSeridi";
 import { alertText, budgetAlerts, newAlerts } from "../../lib/apiAccounts";
+import { kotaCopy } from "../../metin/kota";
 import { useStore } from "../../lib/store";
 
 export function BudgetStrip() {
   const accounts = useStore((s) => s.accounts);
+  const quota = useStore((s) => s.quota);
   const go = useStore((s) => s.go);
   const alerts = budgetAlerts(accounts);
-  if (alerts.length === 0) return null;
+  const hasLocal = (quota?.local_usage?.length ?? 0) > 0;
+  if (alerts.length === 0 && !hasLocal) return null;
+  const copy = kotaCopy();
   return (
-    <button type="button" className="comp-badge" data-testid="butce-satiri" onClick={() => go("panel", { panelId: "limit" })}
-      aria-label={`API bütçe uyarısı: ${alerts.map(alertText).join("; ")}. Limit sayfasını aç`}>
-      <Dot tone={alerts.some((a) => a.state === "over") ? "red" : "violet"} shape="square" />
-      <span>{alerts.map(alertText).join(" · ")}</span>
-    </button>
+    <div className="budget-strip-wrap" data-testid="butce-ve-kota-serit">
+      {alerts.length > 0 && (
+        <button type="button" className="comp-badge" data-testid="butce-satiri" onClick={() => go("panel", { panelId: "limit" })}
+          aria-label={`API bütçe uyarısı: ${alerts.map(alertText).join("; ")}. Limit sayfasını aç`}>
+          <Dot tone={alerts.some((a) => a.state === "over") ? "red" : "violet"} shape="square" />
+          <span>{alerts.map(alertText).join(" · ")}</span>
+        </button>
+      )}
+      {hasLocal && (
+        <section className="kota-seridi-kart" aria-label={copy.seritBaslik} data-testid="home-kota-seridi">
+          <span className="meta faint">{copy.seritBaslik}</span>
+          <KotaSeridi />
+        </section>
+      )}
+    </div>
   );
 }
 

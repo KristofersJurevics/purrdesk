@@ -14,6 +14,8 @@ FX = ROOT / "protocol" / "fixtures"
 sys.path.insert(0, str(ROOT / "tools"))
 import gen_protocol  # noqa: E402
 
+pytestmark = pytest.mark.smoke
+
 REQ = TypeAdapter(p.ControlRequest)
 EVT = TypeAdapter(p.ControlEvent)
 RESP = TypeAdapter(p.ControlResponse)

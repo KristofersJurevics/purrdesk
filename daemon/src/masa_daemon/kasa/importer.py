@@ -14,6 +14,7 @@ import hashlib
 import hmac
 import io
 import json
+import logging
 import re
 import zipfile
 from dataclasses import dataclass, field
@@ -27,6 +28,7 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDFExpand
 
 from ..browser import normalize_host
 
+LOG = logging.getLogger("masa.kasa")
 MAX_IMPORT_BYTES = 32 * 1024 * 1024
 MAX_ITEMS = 50_000
 MAX_URLS_PER_ITEM = 20
@@ -631,17 +633,23 @@ def parse_file(path: Path, fmt: str = "auto", *, export_password: str | None = N
             else:
                 fmt = _detect_csv_format(text)
     if fmt == "1password_1pux":
-        return parse_1pux(raw)
-    text = _text(raw)
-    if fmt in ("bitwarden_json", "bitwarden_encrypted_json"):
-        return parse_json(text, export_password=export_password)
-    if fmt == "bitwarden_csv":
-        return parse_csv(text)
-    if fmt == "1password_csv":
-        return parse_1password_csv(text)
-    if fmt == "chrome_csv":
-        return parse_chrome_csv(text)
-    raise ImportError_("bilinmeyen biçim")
+        parsed = parse_1pux(raw)
+    else:
+        text = _text(raw)
+        if fmt in ("bitwarden_json", "bitwarden_encrypted_json"):
+            parsed = parse_json(text, export_password=export_password)
+        elif fmt == "bitwarden_csv":
+            parsed = parse_csv(text)
+        elif fmt == "1password_csv":
+            parsed = parse_1password_csv(text)
+        elif fmt == "chrome_csv":
+            parsed = parse_chrome_csv(text)
+        else:
+            raise ImportError_("bilinmeyen biçim")
+    # Yalnız biçim ve sayaçlar; kayıt adı/kullanıcı/şifre/not asla loglanmaz.
+    LOG.info("kasa içe aktarma ayrıştırıldı: biçim=%s toplam=%d giriş=%d atlanan=%d geçersiz=%d",
+             fmt, parsed.total, len(parsed.entries), parsed.skipped_non_login, parsed.skipped_invalid)
+    return parsed
 
 
 def dedupe_key(entry: dict[str, Any]) -> tuple[str, str, str, str]:

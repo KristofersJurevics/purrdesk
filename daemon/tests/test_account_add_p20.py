@@ -3,11 +3,14 @@
 import tomllib
 from pathlib import Path
 
+import pytest
 from starlette.testclient import TestClient
 
 from conftest import write_term_toml
 from masa_daemon import config
 from masa_daemon.app import create_app
+
+pytestmark = pytest.mark.smoke
 
 
 def _call(ws, rid: str, cmd: str, data: dict) -> dict:

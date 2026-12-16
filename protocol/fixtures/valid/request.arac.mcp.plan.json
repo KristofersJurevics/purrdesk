@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "2301",
+  "cmd": "arac.mcp.plan",
+  "data": {
+    "hedef": "claude:ana",
+    "action": "bagla"
+  }
+}

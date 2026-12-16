@@ -291,7 +291,12 @@ class AgentRegistry:
                 e.subagent_ids.discard(aid)
             e.subagents = max(0, e.subagents - 1)
 
+        prev_state = e.state
         e.state, e.updated_at, e.last_sig = new_state, ev.ts, sig
+        if new_state != prev_state:
+            # Yalnız durum geçişi (sağlayıcı, önce→sonra, olay türü); prompt/araç içeriği yok.
+            LOG.debug("ajan durumu: %s %s→%s (%s)", ev.provider, prev_state, new_state, ev.kind,
+                      extra={"category": "agent", "diag_name": f"{ev.provider}.state"})
         if ev.source == "hook":
             e.last_hook_at = ev.ts
         if ev.kind == "turn.error":
@@ -470,6 +475,9 @@ class AgentRegistry:
         prev = self.attention()
         old = e.state
         e.state, e.updated_at = target, now
+        if target != old:
+            LOG.debug("ajan durumu (yoklama): %s %s→%s", provider, old, target,
+                      extra={"category": "agent", "diag_name": f"{provider}.state"})
         if target in state.ATTENTION and old not in state.ATTENTION and old != "unknown" and not e.desktop:
             e.attention, e.attention_since = True, now
         elif target not in state.ATTENTION:

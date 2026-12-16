@@ -16,6 +16,7 @@ from .yalitim import daemon_python_izini_ayikla, sirlari_ayikla
 PS_INIT = "chcp 65001 > $null; [Console]::OutputEncoding=[Text.Encoding]::UTF8"
 _PWSH = {"pwsh", "pwsh.exe", "powershell", "powershell.exe"}
 _TOOL_RE = re.compile(r"(?:^|[^a-z0-9])(claude|agy|codex|opencode)(?:$|[^a-z0-9])")
+_PLAN_FLAG_RE = re.compile(r"--permission-mode(?:=|\s+)plan\b|--mode(?:=|\s+)plan\b")
 _ENV_TOOL_RE = re.compile(r"(?:^|[^a-z0-9])(claude|agy|codex|opencode|gemini)(?:$|[^a-z0-9])")
 _ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_]|\x1bc")
 # P26: yalnız Claude Code / Codex'in kendi limit iletileri. Genel "rate limit reached/exceeded" ve "rate_limit_error"
@@ -50,6 +51,17 @@ def profile_tool(name: str, profile: Mapping[str, Any]) -> str | None:
     parts = [name.lower(), str(profile.get("command", "")).lower(), *(str(a).lower() for a in profile.get("args", []))]
     m = _TOOL_RE.search(" ".join(parts))
     return m.group(1) if m else None
+
+
+def plan_mode(spec: Any) -> bool:
+    """0.5.0: profil plan modunda mı? Argümanlarda doğrulanmış bayrak aranır (claude `--permission-mode plan`,
+    agy `--mode plan`); profil adına güvenilmez (kullanıcı profili aynı adı taşıyabilir)."""
+    if not isinstance(spec, Mapping):
+        return False
+    args = spec.get("args")
+    if not isinstance(args, list):
+        return False
+    return bool(_PLAN_FLAG_RE.search(" ".join(str(a) for a in args)))
 
 
 def env_tool(name: str, profile: Mapping[str, Any], account_tool: str | None = None) -> str | None:

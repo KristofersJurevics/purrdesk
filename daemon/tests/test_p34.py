@@ -420,7 +420,10 @@ def test_masa_toml_hazir_sablonlari_gecerli():
 
     cfg = load_config(Path(__file__).resolve().parents[2], 8770)
     items = parse_builtin(cfg.templates)
-    assert {t.id for t in items} == {"sef-ac", "temiz-oturum"}
+    assert {t.id for t in items} == {"sef-ac", "temiz-oturum", "projeyi-planla", "projeyi-incele", "plani-uygula"}
+    roles = {t.id: t.role for t in items}
+    assert roles["projeyi-planla"] == "plan" and roles["projeyi-incele"] == "incele" and roles["plani-uygula"] == "uygula"
+    assert roles["sef-ac"] is None and roles["temiz-oturum"] is None
     for t in items:
         assert t.profile in cfg.profiles and t.where == "project"
         assert "MASA_FIRST_PROMPT" in " ".join(cfg.profiles[t.profile]["args"])
