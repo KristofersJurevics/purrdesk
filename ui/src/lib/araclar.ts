@@ -3,7 +3,6 @@ import { client } from "../app/connection";
 import type {
   ExternalTool, ExternalToolList, FastshApplyResult, FastshPlan, McpApplyResult, McpDurum,
   McpExternalAddParams, McpExternalList, McpExternalTestResult, McpExternalToolsResult, McpHedef, McpPlan,
-  NoteExportPdfResult,
 } from "./protocol.gen";
 
 export const HEADLESS_READ_KEY = "headless_read_enabled";
@@ -43,9 +42,6 @@ export function parseListText(text: string): string[] {
   }
   return out;
 }
-
-export const exportNotesPdf = (outDir: string, onlyOpen: boolean): Promise<NoteExportPdfResult> =>
-  client.request("note.export_pdf", onlyOpen ? { out_dir: outDir.trim(), status: "acik" } : { out_dir: outDir.trim() });
 
 /** Araç çalıştırılabilir mi (kurulu ya da eski; eskide işlem denenir, uyarı gösterilir). */
 export function toolUsable(t: ExternalTool | undefined): boolean {

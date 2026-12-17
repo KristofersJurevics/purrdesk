@@ -2,7 +2,7 @@
 import { flushSync } from "react-dom";
 import { create } from "zustand";
 import type {
-  AccountSummary, AccountSwitch, ActivityItem, Agent, AttentionItem, BrowserExclusions, DailyBrief, Events, Limit, Note, ProfileSummary, Project, ProjectDetail, QuotaLocalResult, QuotaState, RestoreOffer, Snapshot, Task, Terminal,
+  AccountSummary, AccountSwitch, ActivityItem, Agent, AttentionItem, BrowserExclusions, Events, Limit, ProfileSummary, Project, ProjectDetail, QuotaLocalResult, QuotaState, RestoreOffer, Snapshot, Task, Terminal,
 } from "./protocol.gen";
 import type { BrowserBlockedKind } from "../browser/ipc";
 import { sortAttention } from "./agents";
@@ -11,11 +11,9 @@ import type {
 } from "./protocol.gen";
 import { applyProgress } from "./setup";
 import type { WizardStepId } from "./setup";
-import { briefFromPanel, upsertPanel } from "./dataPanels";
+import { upsertPanel } from "./dataPanels";
 import type { TermlogViewerTarget } from "./termlog";
-import type { WeatherPendingBaseline } from "./weather";
 import { TR } from "../metin/tr";
-import { upsertNote } from "./notes";
 import { hashToRoute, readUiState, routeToHash } from "./route";
 import type { Route, ViewId } from "./route";
 import type { StartError } from "./daemon";
@@ -71,7 +69,6 @@ export interface ServerData {
   attention: AttentionItem[];
   limit: Limit | null;
   quota: QuotaState | null;
-  dailyBrief: DailyBrief | null;
   settings: Record<string, unknown>;
   vaultRoot: string;
   codeRoot: string;
@@ -80,7 +77,6 @@ export interface ServerData {
   /** P26: otomatik hesap geçişi ayarı (masa.local.toml); eski daemon'da null. */
   accountSwitch: AccountSwitch | null;
   safeMode: boolean;
-  notes: Note[];
   /** P27: önceki çalışmanın son düzeni (geri yükleme önerisi); yoksa null. */
   restore: RestoreOffer | null;
   details: Record<string, ProjectDetail>;
@@ -103,8 +99,8 @@ export interface ServerData {
 }
 
 export const emptyServerData = (): ServerData => ({
-  projects: [], terminals: [], agents: [], tasks: [], attention: [], limit: null, quota: null, dailyBrief: null,
-  settings: {}, vaultRoot: "", codeRoot: "", profiles: [], accounts: [], accountSwitch: null, safeMode: false, notes: [], restore: null, details: {}, activity: [], loaded: false, snapshotSeq: 0,
+  projects: [], terminals: [], agents: [], tasks: [], attention: [], limit: null, quota: null,
+  settings: {}, vaultRoot: "", codeRoot: "", profiles: [], accounts: [], accountSwitch: null, safeMode: false, restore: null, details: {}, activity: [], loaded: false, snapshotSeq: 0,
   panels: [], components: [], setup: null, kasa: null, kasaFillPrompts: [], browserAgentRequest: null,
 });
 
@@ -117,7 +113,7 @@ export function applySnapshot(s: ServerData, snap: Snapshot): ServerData {
   return {
     ...s,
     projects: snap.projects, terminals: snap.terminals, agents: snap.agents, tasks: snap.tasks,
-    attention: snap.attention, limit: snap.limit ?? null, quota: snap.quota ?? null, dailyBrief: snap.daily_brief ?? null,
+    attention: snap.attention, limit: snap.limit ?? null, quota: snap.quota ?? null,
     settings: snap.settings,
     vaultRoot: snap.vault_root ?? s.vaultRoot,
     codeRoot: snap.code_root ?? s.codeRoot,
@@ -125,7 +121,6 @@ export function applySnapshot(s: ServerData, snap: Snapshot): ServerData {
     accounts: snap.accounts ?? s.accounts,
     accountSwitch: snap.account_switch ?? s.accountSwitch,
     safeMode: snap.safe_mode ?? false,
-    notes: snap.notes ?? [],
     restore: snap.restore ?? null,
     panels: snap.panels ?? [],
     components: snap.components ?? [],
@@ -179,14 +174,9 @@ export function applyEvent<K extends keyof Events>(s: ServerData, name: K, data:
       return { ...s, activity: [d as ActivityItem, ...s.activity].slice(0, ACTIVITY_CAP) };
     case "setup.progress": return { ...s, setup: applyProgress(s.setup, d as SetupProgress) };
     case "restore.changed": return { ...s, restore: (d as Events["restore.changed"]).offer ?? null };
-    case "note.changed": return { ...s, notes: upsertNote(s.notes, d as Note) };
-    case "note.deleted": {
-      const id = (d as Events["note.deleted"]).id;
-      return { ...s, notes: s.notes.filter((n) => n.id !== id) };
-    }
     case "panel.updated": {
       const panel = d as DataPanel;
-      return { ...s, panels: upsertPanel(s.panels, panel), dailyBrief: briefFromPanel(panel) ?? s.dailyBrief };
+      return { ...s, panels: upsertPanel(s.panels, panel) };
     }
     default: return s;
   }
@@ -270,12 +260,6 @@ interface UiState {
   /** v0.3 (6): ajan tarayıcıda işlem yürütürken görünür şerit + Esc durdurma durumu. */
   browserAgentActivity: { requestId: string; pageId: string | null; action: string } | null;
   reduceMotion: boolean;
-  /** Paket D: hava için seçilen yeni şehir; panel verisi bu konuma dönene kadar "yenileniyor" gösterilir. */
-  weatherPending: string | null;
-  /** Hava şehir değişikliğinin başlatıldığı zaman (ms); hata/yenileme karşılaştırmasında kullanılır. */
-  weatherPendingAt: number | null;
-  /** Hava şehir değişikliği anındaki panel durumu; hata/yenileme farkını ölçer. */
-  weatherBaseline: WeatherPendingBaseline | null;
   /** Ayarlar > Sürüm: hello yanıtından; bağlanmadan önce null. */
   daemonVersion: { daemon: string; protocol: number } | null;
   /** Paket C: yerel medya HTTP URL'leri için daemon portu; bağlanmadan önce null. */
@@ -341,7 +325,7 @@ export const useStore = create<Store>((set) => ({
   conn: "connecting", connDetail: "", everOnline: false, startError: null,
   view: initial.view, projectId: initial.projectId ?? null, terminalId: initial.terminalId ?? null, recentTabs: [], recentProjectTerms: [], panelId: initial.panelId ?? null, panelSub: initial.sub ?? null,
   launchOpen: false, launchOwner: null, notice: "", launchTarget: readLaunchTarget(), selectedAccounts: {},
-  asideOpen: true, paletteOpen: false, noteOpen: false, setupOpen: false, setupReady: false, setupInitialStep: null, tanismaOpen: false, tanismaIntent: "resume", tanismaAutoOpened: false, tanismaDismissWarningOpen: false, tanismaStatus: null, importerOpen: false, quitConfirmOpen: false, historySession: null, historySeq: null, sohbetTarget: null, termlogViewer: null, browserPages: [], browserHistoryOpen: false, browserExclusions: null, browserDomOverlay: false, browserAgentActivity: null, reduceMotion: false, weatherPending: null, weatherPendingAt: null, weatherBaseline: null, daemonVersion: null, daemonPort: null,
+  asideOpen: true, paletteOpen: false, noteOpen: false, setupOpen: false, setupReady: false, setupInitialStep: null, tanismaOpen: false, tanismaIntent: "resume", tanismaAutoOpened: false, tanismaDismissWarningOpen: false, tanismaStatus: null, importerOpen: false, quitConfirmOpen: false, historySession: null, historySeq: null, sohbetTarget: null, termlogViewer: null, browserPages: [], browserHistoryOpen: false, browserExclusions: null, browserDomOverlay: false, browserAgentActivity: null, reduceMotion: false, daemonVersion: null, daemonPort: null,
   setConn: (conn, connDetail = "") =>
     set((s) => ({ conn, connDetail, everOnline: s.everOnline || conn === "online" })),
   setSnapshot: (snap) => set((s) => {

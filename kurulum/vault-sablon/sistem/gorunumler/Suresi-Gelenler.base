@@ -1,0 +1,11 @@
+filters:
+  and:
+    - 'review_by != null'
+views:
+  - type: table
+    name: Süresi Gelenler
+    order:
+      - file.name
+      - review_by
+      - status
+      - guncelleme

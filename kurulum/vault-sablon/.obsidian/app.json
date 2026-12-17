@@ -1,0 +1,11 @@
+{
+  "userIgnoreFilters": [
+    "araclar/",
+    "skills/scripts/",
+    ".runtime/"
+  ],
+  "alwaysUpdateLinks": true,
+  "newFileLocation": "folder",
+  "newFileFolderPath": "02-notlar",
+  "attachmentFolderPath": "03-kaynaklar"
+}

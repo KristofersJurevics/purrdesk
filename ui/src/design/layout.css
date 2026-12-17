@@ -1,10 +1,12 @@
-/* Yerleşim (v0.3 "Katman"): pencere zemini üstünde yüzen sol panel + üst çubuk (cam, üst katman) ve düz içerik
-   katmanı. Sol panel üç durumlu: tam / yalnız ikon (rail) / gizli; geçiş ızgara sütunu ile kayar (--dur-side).
+/* Yerleşim (v2 "1px Dikişli Kabuk"): sessiz --shell-frame zemininde 1px dikişli düz sol panel + üst çubuk ve
+   yuvarlatılmış içerik kartı (--shell-card-radius). Cam/bulanıklık yalnız açılır katmanlarda (overlay/modal).
+   Sol panel üç durumlu: tam / yalnız ikon (rail) / gizli; geçiş ızgara sütunu ile kayar (--dur-side).
    ≤980 px'te "tam" kendiliğinden ikon görünümüne iner (Ctrl+B yine gizler). Yalnız token kullanır. */
 .app {
   --sw: var(--side-w);
   display: grid; grid-template-columns: var(--sw) minmax(0, 1fr); height: 100%;
   padding: var(--shell-gap); column-gap: var(--shell-gap);
+  background: var(--shell-frame);
   transition: grid-template-columns var(--dur-side) var(--ease-glide), column-gap var(--dur-side) var(--ease-glide);
 }
 .app[data-side="rail"] { --sw: var(--side-w-narrow); }
@@ -12,11 +14,11 @@
 @media (max-width: 980px) { .app[data-side="full"] { --sw: var(--side-w-narrow); } .app { transition: none; } }
 @media (max-width: 640px) { .app { padding: var(--sp-1); column-gap: var(--sp-1); } }
 
-/* ---------- Sol panel: yüzen cam katman ---------- */
+/* ---------- Sol panel: 1px dikişli düz kabuk ---------- */
 .side {
   position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden;
-  background: var(--glass); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
-  border: var(--hairline) solid var(--edge); border-radius: var(--radius-overlay); box-shadow: var(--shadow-2);
+  background: var(--shell-frame);
+  border: var(--hairline) solid var(--edge); border-radius: var(--shell-card-radius); box-shadow: none;
   transition: opacity var(--dur-side) var(--ease-out), translate var(--dur-side) var(--ease-glide);
 }
 .app[data-side="hidden"] .side { opacity: 0; translate: calc(var(--sp-5) * -1) 0; pointer-events: none; }
@@ -136,12 +138,12 @@
   .app[data-side="full"] .side-badge { position: absolute; top: 4px; right: 6px; min-width: 9px; width: 9px; height: 9px; padding: 0; font-size: 0; }
 }
 
-/* ---------- İçerik sütunu: üst çubuk (cam) + düz içerik ---------- */
+/* ---------- İçerik sütunu: 1px dikişli üst çubuk + yuvarlak içerik kartı ---------- */
 .main { display: grid; grid-template-rows: var(--topbar-h) minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); row-gap: var(--shell-gap); min-width: 0; min-height: 0; }
 .topbar {
   display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-2); min-width: 0; overflow: visible; position: relative; z-index: 5;
-  background: var(--glass); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
-  border: var(--hairline) solid var(--edge); border-radius: var(--radius-overlay); box-shadow: var(--shadow-1);
+  background: var(--pane-header);
+  border: var(--hairline) solid var(--edge); border-radius: var(--shell-card-radius); box-shadow: var(--shadow-xs);
   -webkit-app-region: drag; user-select: none;
 }
 .crumbs { display: flex; align-items: center; gap: var(--sp-2); padding-left: var(--sp-1); color: var(--text-3); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
@@ -178,8 +180,11 @@
 .quota-cert[data-certainty="resmî"], .quota-cert[data-certainty="official"] { color: var(--ok-text); }
 .quota-extra { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); }
 .quota-unknown { font-weight: 500; font-style: italic; color: var(--text-2); }
-/* İçerik alanı: kenarları yuvarlak kaydırma kabı; içerik düz katmanlarda (kartlar --surface). */
-.view { overflow: auto; min-width: 0; min-height: 0; border-radius: var(--radius-overlay); scrollbar-gutter: stable; }
+/* İçerik alanı: 1px dikişli yuvarlak içerik kartı (--shell-card-radius). */
+.view {
+  overflow: auto; min-width: 0; min-height: 0; scrollbar-gutter: stable;
+  background: var(--surface); border: var(--hairline) solid var(--edge); border-radius: var(--shell-card-radius);
+}
 .view-pad { padding: var(--sp-5) var(--sp-5) var(--sp-7); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); max-width: var(--content-max); margin-inline: auto; min-width: 0; align-content: start; }
 @media (min-width: 1280px) { .view-pad { padding-inline: var(--sp-6); gap: var(--sp-6); } }
 @media (max-width: 640px) { .view-pad { padding: var(--sp-3) var(--sp-3) var(--sp-6); } }
@@ -225,3 +230,14 @@
 .limit-table tr[data-main] .limit-acc { color: var(--text-strong); font-weight: var(--fw-medium); }
 .limit-table tr[data-stale] td { color: var(--stale-text); }
 .limit-acc, .limit-email { display: block; overflow-wrap: anywhere; }
+
+/* Bölünmüş panel ayraçları: görsel çizgi 1px, ::before ile ±7px görünmez tutma alanı. */
+.split-divider {
+  position: relative; flex: none; width: var(--hairline); background: var(--line); cursor: col-resize;
+}
+.split-divider[data-dir="rows"] { width: auto; height: var(--hairline); cursor: row-resize; }
+.split-divider::before {
+  content: ""; position: absolute; inset: 0 calc(var(--divider-grab-reach, 7px) * -1); z-index: 4;
+}
+.split-divider[data-dir="rows"]::before { inset: calc(var(--divider-grab-reach, 7px) * -1) 0; }
+.split-divider:hover, .split-divider[data-dragging="true"] { background: var(--accent-text); }

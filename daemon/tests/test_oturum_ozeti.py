@@ -163,8 +163,8 @@ def test_komutlar_ve_gizli_oturum_reddi(db, tmp_path):
 
 def test_gizlilik_sir_maskeleme_ve_ozel_dosyalar(db, tmp_path):
     cfg = tmp_path / "claude"
-    prompt = "API anahtarım sk-ant-abcdefghijklmnopqrstuvwx ve password=SUPERSIR123 dosyada"
-    reply = "ghp_abcdefghijklmnopqrstuvwxyz123456 kullanıldı."
+    prompt = "API anahtarım sk-ant-" "abcdefghijklmnopqrstuvwx ve password=SUPERSIR123 dosyada"
+    reply = "ghp_" "abcdefghijklmnopqrstuvwxyz123456 kullanıldı."
     body = (prompt and _user(prompt)
             + _assistant(reply, [("Read", {"file_path": "ozel/gizli.txt"}),
                                  ("Edit", {"file_path": "C:\\Users\\kullanici\\ornek-vault\\.depolar\\not.txt"}),
@@ -176,14 +176,14 @@ def test_gizlilik_sir_maskeleme_ve_ozel_dosyalar(db, tmp_path):
         got = store.summarize(SID)
         assert got is not None
         blob = json.dumps(got.model_dump(), ensure_ascii=False)
-        for secret in ("SUPERSIR123", "sk-ant-abcdefghijklmnopqrstuvwx",
-                       "ghp_abcdefghijklmnopqrstuvwxyz123456", "ozel", ".depolar"):
+        for secret in ("SUPERSIR123", "sk-ant-" "abcdefghijklmnopqrstuvwx",
+                       "ghp_" "abcdefghijklmnopqrstuvwxyz123456", "ozel", ".depolar"):
             assert secret not in blob, secret
         assert "***" in got.goal and got.files == ["gunluk.txt"]
         with sqlite3.connect(db.path) as c:
             stored = " ".join(str(x) for row in c.execute("SELECT * FROM session_summaries") for x in row)
-        for secret in ("SUPERSIR123", "sk-ant-abcdefghijklmnopqrstuvwx",
-                       "ghp_abcdefghijklmnopqrstuvwxyz123456", "ozel", ".depolar"):
+        for secret in ("SUPERSIR123", "sk-ant-" "abcdefghijklmnopqrstuvwx",
+                       "ghp_" "abcdefghijklmnopqrstuvwxyz123456", "ozel", ".depolar"):
             assert secret not in stored, secret
     finally:
         store.close()

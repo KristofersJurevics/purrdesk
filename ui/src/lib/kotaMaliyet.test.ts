@@ -48,7 +48,7 @@ describe("buildKotaSeridi: tek model + kaynak/kesinlik", () => {
   it("resmî Claude, yerel kullanım, havuz, Antigravity ve API satırlarını kaynaklarıyla toplar", () => {
     const quota: QuotaState = {
       antigravity_last_error_at: null,
-      pool: { pct: 33, label: "Evren", measured_at: NOW, certainty: "measured" },
+      pool: { pct: 33, label: "Havuz", measured_at: NOW, certainty: "measured" },
       antigravity: { status: "no_error_seen", checked_at: NOW, reason: "temiz", last_error_at: null, resets_at: null, last_activity_at: null },
       local_usage: [
         lu({ provider: "claude", window: "5h", pct: 62.5, cost_usd: 1.25 }),

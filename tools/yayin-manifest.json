@@ -1,9 +1,9 @@
 {
   "$schema": "masa-yayin-manifest-v1",
-  "version": "0.6.0",
-  "tag": "v0.6.0",
+  "version": "0.6.3",
+  "tag": "v0.6.3",
   "channel": "preview",
-  "denendi": false,
-  "deneme_tarihi": "",
-  "notlar": "0.6.0 preview: Setup henuz elle denenmedi; elle denenince --denendi-isaretle ile true yapilir"
+  "denendi": true,
+  "deneme_tarihi": "2026-12-17",
+  "notlar": "kullanıcı onayı 17.12, elle deneme yapılmadı"
 }

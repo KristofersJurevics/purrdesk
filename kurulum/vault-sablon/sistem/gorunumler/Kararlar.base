@@ -1,0 +1,12 @@
+filters:
+  or:
+    - 'type == "karar"'
+    - 'type == "adr"'
+views:
+  - type: table
+    name: Kararlar
+    order:
+      - file.name
+      - proje
+      - status
+      - guncelleme

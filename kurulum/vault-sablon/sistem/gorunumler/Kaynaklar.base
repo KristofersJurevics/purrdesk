@@ -1,0 +1,11 @@
+filters:
+  and:
+    - 'file.inFolder("03-kaynaklar")'
+views:
+  - type: table
+    name: Kaynaklar
+    order:
+      - file.name
+      - type
+      - categories
+      - guncelleme

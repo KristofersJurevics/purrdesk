@@ -1,7 +1,6 @@
 // W2-E madde 3: yan panelin orta bölümü. Veri store'da hazır (yeni daemon komutu yok); bölümler daraltılabilir.
 // Dar pencerede (≤960 px) yalnız ikonlu kısayollar kalır (.side-sec gizlenir). Metinler yalnız React metin düğümü.
-import { ChevronDown, ChevronRight, Lightbulb } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { agentDisplayName, isFinishedAgent, readTabNames, sortAgents } from "../../lib/agents";
@@ -184,17 +183,8 @@ function LimitMini() {
   );
 }
 
-function Shortcut({ icon, label, onClick, tone }: { icon: LucideIcon; label: string; onClick(): void; tone?: "rose" }) {
-  return (
-    <button type="button" className="side-btn" title={label} aria-label={label} onClick={onClick} data-tone={tone}>
-      <Icon as={icon} size={18} /><span className="side-label">{label}</span>
-    </button>
-  );
-}
-
 /** Gezinme düğmeleriyle Ayarlar arasındaki dolgu: ajanlar, görevler, son projeler, limit, kısayollar. */
 export function SideSections() {
-  const go = useStore((s) => s.go);
   return (
     <div className="side-sections">
       <SideSection id="agents" title="Aktif ajanlar"><ActiveAgents /></SideSection>
@@ -202,7 +192,6 @@ export function SideSections() {
       <SideSection id="projects" title="Son projeler"><QuickProjects /></SideSection>
       <SideSection id="limit" title="Limit"><LimitMini /></SideSection>
       <div className="side-shortcuts">
-        <Shortcut icon={Lightbulb} label="Fikirler" tone="rose" onClick={() => go("panel", { panelId: "ideas" })} />
         <ObsidianButton variant="side" label="Obsidian'da aç" />
       </div>
     </div>

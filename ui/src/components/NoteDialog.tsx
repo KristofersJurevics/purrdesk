@@ -1,5 +1,4 @@
 // "Hızlı not (Vault inbox)": vault'taki inbox.md dosyasına tek satır ekler (inbox.append, plan K20).
-// Ajanlara bırakılan link/metin kuyruğu ayrıdır (#/notlar -> note.add).
 import { useState } from "react";
 import { client } from "../app/connection";
 import { useStore } from "../lib/store";
@@ -8,19 +7,14 @@ import { Button, Dialog, Input } from "./ui";
 export function NoteDialog() {
   const open = useStore((s) => s.noteOpen);
   const close = () => useStore.getState().set({ noteOpen: false });
-  const goNotes = () => {
-    const s = useStore.getState();
-    s.set({ noteOpen: false });
-    s.go("notes");
-  };
   return (
     <Dialog open={open} onClose={close} title="Hızlı not (Vault inbox)">
-      <NoteForm onDone={close} onOpenNotes={goNotes} />
+      <NoteForm onDone={close} />
     </Dialog>
   );
 }
 
-function NoteForm({ onDone, onOpenNotes }: { onDone(): void; onOpenNotes(): void }) {
+function NoteForm({ onDone }: { onDone(): void }) {
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -40,13 +34,12 @@ function NoteForm({ onDone, onOpenNotes }: { onDone(): void; onOpenNotes(): void
     <form onSubmit={submit}>
       <div className="dialog-body stack">
         <span className="meta faint">
-          Vault inbox dosyasına tek satır ekler. Ajan kuyruğuna link veya iş bırakmak için Notlar sayfasını kullan.
+          Vault inbox dosyasına tek satır ekler.
         </span>
         <Input aria-label="Not metni" placeholder="Vault inbox için tek satır not" value={text} onChange={(e) => setText(e.target.value)} />
         {error && <span className="meta error-text" role="alert">Kaydedilemedi: {error}</span>}
       </div>
       <div className="dialog-actions">
-        <Button variant="ghost" onClick={onOpenNotes}>Notlar'a git</Button>
         <Button variant="ghost" onClick={onDone}>Vazgeç</Button>
         <Button variant="primary" type="submit" disabled={busy || !text.trim()}>Kaydet</Button>
       </div>

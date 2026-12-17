@@ -12,7 +12,6 @@ export const DEFAULT_EXCLUSION_PATTERNS: readonly string[] = [
   "mhrs.gov.tr",
   "gib.gov.tr",
   "sgk.gov.tr",
-  "uyap.gov.tr",
   "*bank*",
   "garantibbva.com.tr",
   "isbank.com.tr",

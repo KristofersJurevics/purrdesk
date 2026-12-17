@@ -24,7 +24,6 @@ from masa_collectors.panel import PanelError, check, discover, load_spec
 from masa_daemon import protocol as p
 from masa_daemon.config import load_config
 from masa_daemon.panels import PanelService, collector_command, panel_settings
-from masa_daemon.vault.daily_brief import DailyBriefReader, read_panel_brief
 from masa_daemon.ws_control import ControlError
 
 from conftest import free_port
@@ -589,74 +588,6 @@ def test_toplayici_komutu_vault_ve_token_icermez(tmp_path):
     assert not any(k.startswith("MASA_") for k in runner.clean_env())
 
 
-# ---------------- Günlük Bakış taşınması ----------------
-
-def _gunluk_bakis():
-    spec = importlib.util.spec_from_file_location("gb_test", REPO / "panels" / "gunluk-bakis" / "collect.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-class FakeHttp:
-    def __init__(self, routes):
-        self.routes, self.calls = routes, []
-
-    def get(self, url, headers=None, timeout=None):
-        self.calls.append(url)
-        for key, body in self.routes.items():
-            if key in url:
-                return body
-        raise HttpError("ağ yok")
-
-
-YAHOO = json.dumps({"chart": {"result": [{"meta": {"regularMarketPrice": 10000.0, "previousClose": 9900.0}}]}}).encode()
-TRUNCGIL = json.dumps({"USD": {"Satış": "34,50", "Değişim": "%0,10"}, "EUR": {"Satış": "37,10", "Değişim": "%-0,20"},
-                       "gram-altin": {"Satış": "3.050,25", "Değişim": "%1,00"}}, ensure_ascii=False).encode()
-
-
-def test_gunluk_bakis_toplayicisi_sema_ve_okuyucu(tmp_path, monkeypatch):
-    mod = _gunluk_bakis()
-    monkeypatch.setattr(mod.db, "http_get", mod.db.http_get)  # test sonunda modül geneli geri gelir
-    ctx = SimpleNamespace(http=FakeHttp({"yahoo": YAHOO, "truncgil": TRUNCGIL}), previous=None,
-                          settings={"ahbar_path": str(tmp_path / "yok.json"), "market_4": "EUR/TRY"},
-                          now=lambda: __import__("datetime").datetime.now(__import__("datetime").UTC))
-    data = mod.collect(ctx)
-    spec = load_spec(REPO / "panels" / "gunluk-bakis", REPO / "panels")
-    assert check(spec.schema, data) is None
-    assert [m["key"] for m in data["markets"]] == ["bist100", "usd_try", "gram_altin", "eur_try"]
-    assert not any(m["stale"] for m in data["markets"])
-    path = tmp_path / "gunluk-bakis.json"
-    runner.atomic_write(path, {"panel": "gunluk-bakis", "generated_at": NOW_MS, "data": data})
-    brief = read_panel_brief(path)
-    assert brief is not None and brief.stale is False and brief.markets[1].value == 34.5
-
-
-def test_gunluk_bakis_ag_yokken_hata_verir_son_veri_kalir(tmp_path, monkeypatch):
-    mod = _gunluk_bakis()
-    monkeypatch.setattr(mod.db, "http_get", mod.db.http_get)
-    ctx = SimpleNamespace(http=FakeHttp({}), previous=None, settings={"ahbar_path": str(tmp_path / "yok.json")},
-                          now=lambda: __import__("datetime").datetime.now(__import__("datetime").UTC))
-    with pytest.raises(RuntimeError, match="ulaşılamadı"):
-        mod.collect(ctx)
-
-
-def test_okuyucu_once_panel_sonra_eski_dosya(tmp_path):
-    base = {"generated_at": "2026-11-17T08:00:00+00:00", "expires_at": "2099-01-01T00:00:00+00:00", "news": [],
-            "markets": [{"key": k, "label": k, "value": 1.0, "change_pct": 0.0, "as_of": "x", "stale": False}
-                        for k in ("a", "b", "c", "d")]}
-    legacy, panel = tmp_path / "daily-brief.json", tmp_path / "panels" / "gunluk-bakis.json"
-    reader = DailyBriefReader(legacy, panel)
-    assert reader.read() is None
-    legacy.write_text(json.dumps(base), "utf-8")
-    assert reader.read().markets[0].key == "a"
-    runner.atomic_write(panel, {"panel": "gunluk-bakis", "generated_at": NOW_MS,
-                                "data": {**base, "markets": [{**m, "key": "p" + m["key"]} for m in base["markets"]]}})
-    assert reader.read().markets[0].key == "pa"
-    panel.write_text("{bozuk", "utf-8")
-    assert reader.read().markets[0].key == "a"  # panel bozuk: eski dosya
-
-
 # ---------------- uçtan uca: gerçek daemon + toplayıcı süreci ----------------
 
 def _children(pid):
@@ -763,13 +694,6 @@ def test_denetim_nan_ve_asiri_ic_ice_veri_son_iyi_veriyi_korur(tmp_path, body):
     for panel in svc.poll_once() + svc.panels():
         json.dumps(panel.model_dump(mode="json"), allow_nan=False)  # tarayıcı JSON.parse'ı kırılmaz
     assert svc.build("t").data == {"v": NOW_MS}
-
-
-def test_denetim_gunluk_bakis_asiri_ic_ice_dosya(tmp_path):
-    from masa_daemon.vault.daily_brief import read_daily_brief, read_panel_brief
-    f = tmp_path / "g.json"
-    f.write_text("[" * 100_000 + "]" * 100_000, "utf-8")
-    assert read_daily_brief(f) is None and read_panel_brief(f) is None
 
 
 @pytest.fixture(autouse=True)

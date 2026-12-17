@@ -1,19 +1,15 @@
 // Küçük hash yönlendirici: kütüphane yok. Adres `#/panel/limit` biçimindedir; geri dönüş History API ile.
 import { dataPageById, panelById } from "./panels";
 
-export type ViewId = "home" | "projects" | "project" | "terminals" | "panels" | "panel" | "chiefs" | "notes" | "sohbet" | "routines" | "settings";
+export type ViewId = "home" | "projects" | "project" | "terminals" | "panels" | "panel" | "chiefs" | "sohbet" | "routines" | "settings";
 
 export interface Route {
   view: ViewId;
   projectId?: string | null;
   panelId?: string | null;
   terminalId?: string | null;
-  /** W1-C: veri paneli sayfasının sekmesi (#/paneller/haber/yurtici → panelId "haber", sub "yurtici"). */
   sub?: string | null;
 }
-
-/** Paket D: eski iskelet paneller gerçek veri paneli oldu; W1-C'den beri eski bağlantılar panelin kendi sayfasına gider. */
-const LEGACY_PANELS: Record<string, string> = { markets: "piyasa", news: "haber", weather: "hava" };
 
 const seg = (s: string | undefined) => (s ? decodeURIComponent(s) : null);
 
@@ -30,7 +26,6 @@ export function routeToHash(r: Route): string {
     }
     case "panel": return r.panelId ? `#/panel/${encodeURIComponent(r.panelId)}` : "#/paneller";
     case "chiefs": return "#/sefler";
-    case "notes": return "#/notlar";
     case "sohbet": return "#/sohbet";
     case "routines": return "#/rutinler";
     // Ayarlar sekmesi (#/ayarlar/<sekme>) Settings görünümünde replaceState ile yazılır: store'daki panelSub paneller
@@ -52,11 +47,9 @@ export function hashToRoute(hash: string): Route {
       }
       case "panel": {
         const id = seg(arg);
-        if (id && LEGACY_PANELS[id]) return { view: "panels", panelId: LEGACY_PANELS[id] };
         return id ? { view: "panel", panelId: id } : { view: "panels" };
       }
       case "sefler": return { view: "chiefs" };
-      case "notlar": return { view: "notes" };
       case "sohbet": return { view: "sohbet" };
       case "rutinler": return { view: "routines" };
       // v0.3: Worktree sekmesi kalktı; eski bağlantı projenin sayfasına (worktree listesi orada) ya da Projelere düşer.
@@ -70,7 +63,7 @@ export function hashToRoute(hash: string): Route {
 }
 
 export const UI_STATE_KEY = "ui_state";
-const VALID_VIEWS = new Set<ViewId>(["home", "projects", "project", "terminals", "panels", "panel", "chiefs", "notes", "sohbet", "routines", "settings"]);
+const VALID_VIEWS = new Set<ViewId>(["home", "projects", "project", "terminals", "panels", "panel", "chiefs", "sohbet", "routines", "settings"]);
 
 export interface PersistedUiState {
   view: ViewId;
@@ -98,7 +91,6 @@ export function readUiState(settings: Record<string, unknown>, projectIds: reado
     if (!projectId || !projectIds.includes(projectId)) return { view: "projects" };
     return { view: "project", projectId, panelId };
   }
-  if (view === "panel" && panelId && LEGACY_PANELS[panelId]) return { view: "panels", panelId: LEGACY_PANELS[panelId] };
   if (view === "panel" && !panelById(panelId)) return { view: "home" };
   if (view === "panels") return { view, projectId: null, panelId: panelId && dataPageById(panelId) ? panelId : null };
   return {

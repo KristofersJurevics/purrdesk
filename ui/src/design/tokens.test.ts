@@ -238,3 +238,59 @@ describe("etkin gezinme öğesi ve yumuşak açık tema (paket D)", () => {
     expect(layout).toMatch(/\.side-btn\[aria-current="page"\]::after\s*\{[^}]*--nav-active-bar/);
   });
 });
+
+describe("Purrdesk Tasarım v2 (Orca temeli ve WCAG AA)", () => {
+  const block = tokens.match(/:root\[data-theme="light"\]\s*\{([^}]*)\}/)?.[1] ?? "";
+  const light = (name: string): string => {
+    const m = block.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})\\s*;`));
+    if (!m) throw new Error(`açık temada hex token yok: --${name}`);
+    return m[1].toLowerCase();
+  };
+
+  it("nötr kabuk, güvenlik yüzeyi, bildirim, küçük tipografi ve 3 kademeli yükselti token'ları tanımlıdır", () => {
+    for (const n of [
+      "shell-frame", "pane-header", "shell-card-radius", "divider-grab-reach",
+      "security-bg", "security-fg", "security-border",
+      "notice-surface", "notice-border", "notice-description",
+      "dot-unread", "fs-2xs", "fs-3xs",
+      "elevation-hairline", "shadow-xs", "shadow-floating",
+    ]) {
+      expect(has(n), n).toBe(true);
+    }
+    expect(tokens).toMatch(/\.theme-transition-disabled\b/);
+  });
+
+  it("güvenlik yüzeyi ve okunmamış durum noktası iki temada da WCAG AA kontrastını sağlar", () => {
+    for (const [get, theme] of [[hex, "koyu"], [light, "açık"]] as const) {
+      expect(contrast(get("security-fg"), get("security-bg")), `${theme} security fg/bg`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(get("security-border"), get("security-bg")), `${theme} security border/bg`).toBeGreaterThanOrEqual(3);
+      for (const g of ["bg", "surface", "raised"]) {
+        expect(contrast(get("dot-unread"), get(g)), `${theme} dot-unread/${g}`).toBeGreaterThanOrEqual(3);
+      }
+      const distinct = ["dot-green", "attn", "dot-unread", "dot-red", "dot-gray", "accent"].map(get);
+      expect(new Set(distinct).size, `${theme} 6 renk ayrımı`).toBe(distinct.length);
+    }
+  });
+
+  it("layout.css 1px dikişli kabuk + split-divider ±7px tutma alanı taşır, side/topbar blur içermez", () => {
+    const layout = read("layout.css");
+    const sideBlock = layout.match(/\.side\s*\{[^}]*\}/)?.[0] ?? "";
+    const topbarBlock = layout.match(/\.topbar\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(sideBlock).not.toMatch(/backdrop-filter/);
+    expect(topbarBlock).not.toMatch(/backdrop-filter/);
+    expect(sideBlock).toContain("--shell-frame");
+    expect(layout).toMatch(/\.split-divider::before\s*\{[^}]*--divider-grab-reach/);
+  });
+
+  it("components.css 4 durumlu gösterge, steps() shimmer, inset odak halkası ve ghost kapat/iptal kuralı taşır", () => {
+    const comp = read("components.css");
+    expect(comp).toContain('[data-state="working"]');
+    expect(comp).toContain('[data-state="needs-you"]');
+    expect(comp).toContain('[data-state="unread"]');
+    expect(comp).toContain('[data-state="error"]');
+    expect(comp).toMatch(/steps\(8,\s*end\)/);
+    expect(comp).toContain("outline-offset: -2px");
+    expect(comp).toContain('.btn[data-variant="ghost"][data-role="cancel"]');
+    expect(comp).toMatch(/\.overlay\s*\{[^}]*backdrop-filter:\s*var\(--glass-blur\)/);
+  });
+});

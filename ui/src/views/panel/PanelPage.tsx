@@ -1,10 +1,8 @@
 // Panel sayfası: görev panosu, limit ve inbox gerçek veriden; diğerleri "henüz bağlı değil" iskeleti.
 import { useState } from "react";
-import { Button, EmptyState, Icon } from "../../components/ui";
+import { Button, Icon } from "../../components/ui";
 import { VaultWriteDialog } from "../../components/VaultWriteDialog";
 import { TR } from "../../metin/tr";
-import { ago, shortTitle } from "../../lib/format";
-import { visibleNotes } from "../../lib/notes";
 import type { VaultEditParams } from "../../lib/protocol.gen";
 import { panelById } from "../../lib/panels";
 import type { PanelId } from "../../lib/panels";
@@ -12,7 +10,6 @@ import { useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
 import { splitTasks, TaskBoard } from "../../components/TaskBoard";
 import { PANEL_ICON, openTasks } from "../home/Home";
-import { IdeasPage } from "./IdeasPage";
 import { LimitPage } from "./LimitPage";
 import { Routines } from "../routines/Routines";
 
@@ -53,11 +50,7 @@ function Tasks() {
 }
 
 function InboxPanel() {
-  const notes = useStore((s) => s.notes);
   const set = useStore((s) => s.set);
-  const go = useStore((s) => s.go);
-  const now = useNow();
-  const openNotes = visibleNotes(notes, "acik");
   return (
     <div className="stack">
       <section className="box" aria-label="Vault inbox hızlı not">
@@ -65,32 +58,11 @@ function InboxPanel() {
           <h2 className="section-label">Vault inbox</h2>
         </div>
         <p className="meta" style={{ margin: 0 }}>
-          Vault&apos;taki inbox notuna tek satırlık hızlı fikir veya görev ekler.
+          Vault&apos;taki inbox notuna tek satırlık hızlı not veya görev ekler.
         </p>
         <div>
           <Button variant="primary" onClick={() => set({ noteOpen: true })}>Vault inbox&apos;a not ekle</Button>
         </div>
-      </section>
-
-      <section className="box" aria-label="Açık ajan notları">
-        <div className="group-head">
-          <h2 className="section-label">Açık ajan notları</h2>
-          <span className="meta faint">{openNotes.length}</span>
-          <span className="note-spacer" />
-          <Button variant="ghost" onClick={() => go("notes")}>Notlar sayfasını aç</Button>
-        </div>
-        {openNotes.length === 0 ? (
-          <EmptyState title="Açık ajan notu yok" hint="Ajan kuyruğuna link veya metin bırakmak için Notlar sayfasını açabilirsin." />
-        ) : (
-          <ul className="inbox-panel-list">
-            {openNotes.slice(0, 5).map((n) => (
-              <li key={n.id} className="inbox-panel-item">
-                <span className="inbox-panel-text" title={n.text}>{shortTitle(n.text, 100).text}</span>
-                <span className="meta faint mono">{ago(n.created_at, now)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
       </section>
     </div>
   );
@@ -121,7 +93,7 @@ export function PanelPage() {
         </div>
         <Icon as={PANEL_ICON[def.id]} size={20} />
       </div>
-      {def.id === "tasks" ? <Tasks /> : def.id === "limit" ? <LimitPage /> : def.id === "inbox" ? <InboxPanel /> : def.id === "ideas" ? <IdeasPage /> : <Pending id={def.id} />}
+      {def.id === "tasks" ? <Tasks /> : def.id === "limit" ? <LimitPage /> : def.id === "inbox" ? <InboxPanel /> : <Pending id={def.id} />}
     </div>
   );
 }

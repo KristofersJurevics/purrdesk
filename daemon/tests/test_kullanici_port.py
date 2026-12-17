@@ -471,20 +471,17 @@ def test_durum_satiri_kilit_bosken_bayat_kayda_istek_gondermez(tmp_path, daemon_
         fake.close()
 
 
-def test_mcp_ve_notlar_kilit_bosken_bayat_kayda_baglanmaz(tmp_path, daemon_lock, monkeypatch):
+def test_mcp_kilit_bosken_bayat_kayda_baglanmaz(tmp_path, daemon_lock, monkeypatch):
     import sys as _sys
 
     monkeypatch.syspath_prepend(str(DAEMON_SRC.parents[1] / "tools"))
     mcp = _tool("masa_mcp")
-    notlar = _tool("notlar")
     dj = tmp_path / "runtime" / "daemon.json"
     dj.parent.mkdir()
     dj.write_text(json.dumps({"port": 9, "pid": 4321, "token": "t", "read_token": "r"}), encoding="utf-8")
     monkeypatch.setenv("MASA_DAEMON_JSON", str(dj))
     with pytest.raises(mcp.ToolError, match="bayat"):
         mcp._read_daemon_json()
-    with pytest.raises(notlar.Unreachable, match="bayat"):
-        notlar._daemon_call(tmp_path, "notes.list", {})
     daemon_lock(dj)
     assert mcp._read_daemon_json() == (9, "r")
     assert "masa_hook" in _sys.modules

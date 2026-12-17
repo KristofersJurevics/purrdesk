@@ -1047,11 +1047,12 @@ mod tests {
         let live = ["sk_live_", "RustLive7"].concat();
         let hf = ["hf_", "RustHf88"].concat();
         let glpat = ["glpat-", "RustGlpat9"].concat();
+        let url = ["https://alice:", "RustUrlPass777@x.test/p"].concat();
         let raw = format!(
             "{{\"Authorization\": \"Bearer RustQuotedBearer999\"}} \
              {{\"Authorization\": \"Basic RustQuotedBasic111\"}} \
              ŞİFRE=RustTrUpperI222 SİFRE=RustTrSI333 \
-             https://alice:RustUrlPass777@x.test/p \
+             {url} \
              {begin} MIIEowRustPem444 {end} {ghp} {sk} {live} {hf} {glpat}"
         );
         let out = maske_metin(&raw);
@@ -1064,7 +1065,7 @@ mod tests {
         }
         assert!(out.contains("https://***@x.test/p"), "{out}");
         assert!(out.contains("***"), "{out}");
-        assert_eq!(format_log_line(5, "ERROR", &raw).contains("RustQuotedBearer999"), false);
+        assert!(!format_log_line(5, "ERROR", &raw).contains("RustQuotedBearer999"));
     }
 
     #[test]
@@ -1072,7 +1073,7 @@ mod tests {
         let compact_bearer = ["{\"Authorization\":\"Bearer ", "RustCompactLeak123\"}"].concat();
         let compact_basic = ["{\"Authorization\":\"Basic ", "RustCompactBasic456\"}"].concat();
         let colon_bearer = ["Authorization:Bearer ", "RustNoSpaceAfterColon321"].concat();
-        let pem = ["pem=-----BEGIN RSA PRIVATE KEY----- ", "MIIEowRustPem444", " -----END RSA PRIVATE KEY-----"].concat();
+        let pem = ["pem=-----BEGIN RSA ", "PRIVATE KEY----- ", "MIIEowRustPem444", " -----END RSA ", "PRIVATE KEY-----"].concat();
         let raw = format!("{compact_bearer} {compact_basic} {colon_bearer} {pem}");
         let out = maske_metin(&raw);
         for secret in [

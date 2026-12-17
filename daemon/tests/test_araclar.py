@@ -9,7 +9,6 @@ import os
 import sys
 import threading
 import time
-from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -36,11 +35,6 @@ def _exe(folder: Path, name: str) -> Path:
     f = folder / bul.exe_name(name)
     f.write_bytes(b"")
     return f
-
-
-def _note(i: int, text: str = "metin", status: str = "acik") -> p.Note:
-    return p.Note(id=i, text=text, kind="metin", status=status, source="masa", created_at=1765700000000 + i,
-                  updated_at=1765700000000 + i)
 
 
 # --- algı ---
@@ -274,106 +268,6 @@ def test_run_tool_zaman_asiminda_oldurur_ve_ortami_temizler(monkeypatch):
     assert rc == 0 and servis.clean_output(out, 100).startswith("None None")
 
 
-# --- PDF ---
-
-def test_markdown_gorsel_etkisiz_ve_sira():
-    md = servis.notes_markdown([_note(1, "![x](../../gizli.png) ve ğüş"), _note(2, "ikinci")], datetime(2026, 12, 14))
-    assert "!\\[x]" in md and "![" not in md.replace("!\\[", "")
-    # ters eğik çizgiyle kaçış denemesi de görsele dönüşmez (köşeli parantez her zaman kaçışlı)
-    md2 = servis.notes_markdown([_note(3, "\\![a](C:/gizli.png) \\\\![b][r]")], datetime(2026, 12, 14))
-    assert "![" not in md2 and "](../../gizli.png)" in md and md.index("#1") < md.index("#2")
-    assert "2 not" in md
-
-
-def test_sistem_stili(tmp_path):
-    assert servis.system_style(tmp_path) is None
-    (tmp_path / "arial.ttf").write_bytes(b"")
-    (tmp_path / "arialbd.ttf").write_bytes(b"")
-    css = servis.system_style(tmp_path)
-    assert css and css.count("@font-face") == 2 and (tmp_path / "arial.ttf").as_posix() in css
-
-
-def test_cikti_klasoru_denetimi(tmp_path):
-    vault = tmp_path / "vault"
-    (vault / "alt").mkdir(parents=True)
-    out = tmp_path / "çıktı klasörü"
-    out.mkdir()
-    assert servis.check_out_dir(str(out), vault) == out.resolve()
-    for raw, code in [(str(vault / "alt"), "forbidden_path"), ("göreli", "bad_request"),
-                      (str(tmp_path / "yok"), "not_found")]:
-        with pytest.raises(ControlError) as e:
-            servis.check_out_dir(raw, vault)
-        assert e.value.code == code
-
-
-def _fake_pmd(fail_pdf: bool = False):
-    calls: list[list[str]] = []
-
-    def run(argv, cwd=None, timeout=0):
-        calls.append(argv)
-        if argv[1] == "pdf":
-            if fail_pdf:
-                return 1, b"", b"hata"
-            Path(argv[3]).write_bytes(b"%PDF-1.7")
-        return 0, b"", b""
-
-    return run, calls
-
-
-def test_pdf_disa_aktarma_benzersiz_ad_ve_temizlik(tmp_path, monkeypatch):
-    out = tmp_path / "çıktı"
-    out.mkdir()
-    run, calls = _fake_pmd()
-    monkeypatch.setattr(servis, "run_tool", run)
-    fonts = tmp_path / "fonts"
-    fonts.mkdir()
-    (fonts / "arial.ttf").write_bytes(b"")
-    now = datetime(2026, 12, 14, 10, 0, 0)
-    r1 = servis.export_pdf(Path("pmd.exe"), [_note(1)], out, fonts_dir=fonts, now=now)
-    r2 = servis.export_pdf(Path("pmd.exe"), [_note(1)], out, fonts_dir=fonts, now=now)
-    assert r1.style == "sistem" and r1.path != r2.path and Path(r2.path).name.endswith("-2.pdf")
-    assert sorted(f.name for f in out.iterdir()) == sorted([Path(r1.path).name, Path(r2.path).name])
-    assert calls[0][1] == "compile" and calls[0][-1].endswith("stil.css")
-    css = tmp_path / "benim.css"
-    css.write_text("body{}", encoding="utf-8")
-    assert servis.export_pdf(Path("pmd.exe"), [_note(1)], out, custom_style=str(css), now=now).style == "ozel"
-    assert servis.export_pdf(Path("pmd.exe"), [_note(1)], out, fonts_dir=tmp_path / "yok", now=now).style == "yerlesik"
-    # pmd başarısızsa ayrılan ad ve geçici dosya kalmaz
-    bad, _ = _fake_pmd(fail_pdf=True)
-    monkeypatch.setattr(servis, "run_tool", bad)
-    before = set(os.listdir(out))
-    with pytest.raises(ControlError):
-        servis.export_pdf(Path("pmd.exe"), [_note(1)], out, now=datetime(2026, 12, 14, 11, 0, 0))
-    assert set(os.listdir(out)) == before
-
-
-def test_pdf_eszamanli_ikinci_istek_mesgul(tmp_path, monkeypatch):
-    exe = _exe(tmp_path / "bin", "pmd")
-    out = tmp_path / "out"
-    out.mkdir()
-    svc = _svc(tmp_path, klasor=str(exe.parent))
-    monkeypatch.setattr(servis.notes_mod, "list_notes", lambda _c, _s=None: [_note(1), _note(2, status="bitti")])
-    gate, release = threading.Event(), threading.Event()
-
-    def slow(*_a, **_k):
-        gate.set()
-        release.wait(5)
-        return p.NoteExportPdfResult(path="x", count=1, style="sistem")
-
-    monkeypatch.setattr(servis, "export_pdf", slow)
-    th = threading.Thread(target=svc.export_notes, args=(p.NoteExportPdfParams(out_dir=str(out)),))
-    th.start()
-    assert gate.wait(5)
-    with pytest.raises(ControlError) as e:
-        svc.export_notes(p.NoteExportPdfParams(out_dir=str(out)))
-    assert e.value.code == "busy"
-    release.set()
-    th.join(5)
-    with pytest.raises(ControlError) as e:  # seçilen kimlik yoksa
-        svc.export_notes(p.NoteExportPdfParams(out_dir=str(out), ids=[99]))
-    assert e.value.code == "not_found"
-
-
 # --- MCP aracı: masa_sayfa_oku ---
 
 def _mcp():
@@ -490,78 +384,6 @@ def test_mesgul_apply_plani_yakmaz_ve_plan_sayisi_sinirli(tmp_path, monkeypatch)
 # --- düzeltme turu 1 (agy-denetim1 bulguları) ---
 
 WIN = sys.platform == "win32"
-
-
-@pytest.mark.skipif(not WIN, reason="Windows yol biçimleri")
-@pytest.mark.parametrize("fmt", ["\\\\?\\{v}", "\\\\?\\{v}\\alt", "\\\\.\\{v}", "{v}\\..\\vault\\ALT", "//?/{v}", "\\/?\\{v}",
-                                 "\\\\192.0.2.1\\share", "//192.0.2.1/share", "\\/192.0.2.1/share", "/\\192.0.2.1/share",
-                                 "{v}\x00x"])
-def test_b1_cikti_klasoru_unc_extended_ve_vault_atlatmasi(tmp_path, fmt):
-    vault = tmp_path / "vault"
-    (vault / "alt").mkdir(parents=True)
-    with pytest.raises(ControlError) as e:
-        servis.check_out_dir(fmt.format(v=str(vault)), vault)
-    assert e.value.code in ("forbidden_path", "bad_request", "not_found")
-    assert e.value.code != "not_found" or "\\\\" not in fmt  # UNC/extended asla "bulunamadı" ile sızmaz
-
-
-@pytest.mark.skipif(not WIN, reason="Windows 8.3 kısa ad ve junction")
-def test_b1_83_kisa_ad_vault_icini_gizleyemez(tmp_path):
-    import ctypes
-
-    vault = tmp_path / "UzunVaultKlasoru"
-    (vault / "alt").mkdir(parents=True)
-    buf = ctypes.create_unicode_buffer(32768)
-    n = ctypes.windll.kernel32.GetShortPathNameW(str(vault), buf, len(buf))
-    kisa = Path(buf.value) if 0 < n < len(buf) else vault
-    if "~" not in kisa.name:
-        pytest.skip("8.3 kısa ad bu diskte üretilmiyor (8dot3 kapalı)")
-    with pytest.raises(ControlError) as e:
-        servis.check_out_dir(str(kisa / "alt"), vault)
-    assert e.value.code == "forbidden_path"
-
-
-@pytest.mark.skipif(not WIN, reason="Windows NTFS junction")
-def test_b1_junction_vault_icini_gizleyemez(tmp_path):
-    import subprocess
-
-    vault = tmp_path / "UzunVaultKlasoru"
-    (vault / "alt").mkdir(parents=True)
-    dis = tmp_path / "dis"
-    dis.mkdir()
-    baglanti = dis / "vault-link"  # dışarıdan vault'a bakan NTFS junction
-    r = subprocess.run(["cmd", "/c", "mklink", "/J", str(baglanti), str(vault)], capture_output=True, text=True)
-    assert r.returncode == 0, r.stderr
-    with pytest.raises(ControlError) as e2:
-        servis.check_out_dir(str(baglanti / "alt"), vault)
-    assert e2.value.code == "forbidden_path"
-    # vault_root'un kendisi junction: gerçek hedefin içi yine vault sayılır
-    with pytest.raises(ControlError) as e3:
-        servis.check_out_dir(str(vault / "alt"), baglanti)
-    assert e3.value.code == "forbidden_path"
-
-
-@pytest.mark.skipif(not WIN, reason="Windows yol biçimleri")
-def test_b1_vault_buyuk_kucuk_harf_ve_hata_fail_closed(tmp_path, monkeypatch):
-    vault = tmp_path / "vault"
-    (vault / "alt").mkdir(parents=True)
-    with pytest.raises(ControlError) as e:
-        servis.check_out_dir(str(vault / "ALT").upper(), vault)
-    assert e.value.code == "forbidden_path"
-    # vault kökü çözümlenemiyorsa izin verilmez (OSError yutulmaz)
-    real_resolve = Path.resolve
-
-    def boom(self, strict=False):
-        if self.name == "vault":
-            raise OSError("erişim yok")
-        return real_resolve(self, strict=strict)
-
-    monkeypatch.setattr(Path, "resolve", boom)
-    out = tmp_path / "cikti"
-    out.mkdir()
-    with pytest.raises(ControlError) as e2:
-        servis.check_out_dir(str(out), vault)
-    assert e2.value.code == "forbidden_path"
 
 
 def test_b2_env_yasaklari_harf_duyarsiz(tmp_path, monkeypatch):
@@ -815,22 +637,6 @@ def test_b5_bos_dns_cevabi_fail_closed():
     assert e.value.code in ("forbidden_path", "bad_request")
 
 
-def test_b6_ham_html_etiketleri_etkisiz():
-    n = _note(1, '<img src="file:///C:/gizli.png"> <IMG src=x> </p> <!-- x --> <?php 1 < 2 a<b')
-    n.project = '<img src="file:///C:/gizli.png"> <IMG src=x> <!-- x --> <?php ![a](../gizli.png)'
-    md = servis.notes_markdown([n], datetime(2026, 12, 14))
-    for bad in ("<img", "<IMG", "</p", "<!--", "<?php", "<b", "!["):
-        assert bad not in md
-    assert "1 < 2" in md or "1 &lt; 2" in md
-
-
-def test_n1_proje_basligi_gorsel_ve_html_etkisiz():
-    n = _note(1, "govde")
-    n.project = "![x](../a.png) <img src=x>"
-    md = servis.notes_markdown([n], datetime(2026, 12, 14))
-    assert "![" not in md and "<img" not in md
-
-
 def test_n2_run_tool_borulari_kapatir(monkeypatch):
     procs = []
     real = servis.subprocess.Popen
@@ -871,33 +677,6 @@ def test_b8_detach_scoped_yalniz_gercek_bayrak(tmp_path, monkeypatch):
                        ("Note: [--only] is not supported\n", False), ("See also: fastsh install [--only <AGENT>]\n", False)]:
         monkeypatch.setattr(servis, "run_tool", lambda *_a, _t=text, **_k: (0, _t.encode(), b""))
         assert servis.detach_scoped(tmp_path / "fastsh.exe") is want, text
-
-
-def test_b9_reserve_oserror_kontrollu(tmp_path):
-    (tmp_path / "d").mkdir()
-    real_open = Path.open
-
-    def deny(self, *a, **k):
-        if self.suffix == ".pdf":
-            raise PermissionError("salt okunur")
-        return real_open(self, *a, **k)
-
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(Path, "open", deny)
-        with pytest.raises(ControlError) as e:
-            servis._reserve(tmp_path / "d", datetime(2026, 12, 14))
-    assert e.value.code in ("forbidden_path", "bad_request")
-
-
-def test_b9_pmd_stil_unc_reddedilir_ve_css_url_kacisi(tmp_path, monkeypatch):
-    called: list[str] = []
-    monkeypatch.setattr(servis, "run_tool", lambda argv, **_k: (called.append(" ".join(argv)) or 1, b"", b""))
-    exe = tmp_path / "pmd.exe"
-    exe.write_bytes(b"")
-    with pytest.raises(ControlError):
-        servis.export_pdf(exe, [_note(1)], tmp_path, custom_style="\\/192.0.2.1/s/s.css", fonts_dir=tmp_path)
-    assert "192.0.2.1" not in " ".join(called)
-    assert servis._css_str('a"b\\c\n') == 'a\\"b\\\\c '
 
 
 def test_b10_plan_ikili_degisirse_apply_reddeder(tmp_path, monkeypatch):

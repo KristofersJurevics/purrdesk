@@ -402,12 +402,6 @@ def wire(app: FastAPI) -> None:
     from .panels import setup_panels
 
     setup_panels(app)  # F3-1: toplayıcı panelleri
-    from .weather import setup_weather
-
-    setup_weather(app)  # 24.11 paket D: hava konumu arama/seçim (panellerden sonra: yeniden başlatma için)
-    from .ideas import setup_ideas
-
-    setup_ideas(app)  # W1-C: Fikirler paneli (SQLite)
 
     from .routines import setup_routines
 

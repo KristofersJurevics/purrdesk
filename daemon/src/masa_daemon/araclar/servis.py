@@ -21,22 +21,18 @@ import re
 import secrets
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 from collections.abc import Callable
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
 from masa_collectors import http as mhttp
 
-from .. import notes as notes_mod
 from .. import protocol as p
 from ..loglama import log_ek
 from ..setup import detect as det
-from ..vault.fs_safety import _strip_win_final_path, inside
 from ..ws_control import ControlError
 from . import bul
 
@@ -53,9 +49,6 @@ FETCH_PARALLEL = 2
 FASTSH_AGENTS: dict[str, str] = {"claude-code": "Claude Code", "antigravity": "Antigravity"}
 _ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 _CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
-_HTML_OPEN = re.compile(r"<(?=[/!?A-Za-z])")
-_FONTS = (("arial.ttf", 400, "normal"), ("arialbd.ttf", 700, "normal"), ("ariali.ttf", 400, "italic"),
-          ("arialbi.ttf", 700, "italic"))
 
 
 def clean_output(raw: bytes | str, limit: int) -> str:
@@ -208,122 +201,6 @@ def obscura_fetch(exe: Path, url: str, fmt: str, *, resolver: Callable[[str], li
     return p.ObscuraFetchResult(url=url, host=host, text=text[:p.ARAC_FETCH_MAX], truncated=len(text) > p.ARAC_FETCH_MAX)
 
 
-# --- pmd (PDF) ---
-
-def _escape_md(s: str) -> str:
-    """`![` → `!\\[`: köşeli parantez kaçışlı olduğundan önündeki ters eğik çizgi sayısı ne olursa olsun görsel olmaz.
-    Ham HTML (<img>, <link>, <object>, yorum, işleme yönergesi) etkisiz: `<` + harf/`/`/`!`/`?` → `&lt;`."""
-    return _HTML_OPEN.sub("&lt;", s.replace("![", "!\\["))
-
-
-def notes_markdown(items: list[p.Note], now: datetime) -> str:
-    """Notlardan Markdown. Görsel sözdizimi (`![`) bağlantıya çevrilir: pmd yerel görseli PDF'e gömmesin."""
-    parts = [f"# Purrdesk notları\n\n{now:%Y-%m-%d %H:%M} · {len(items)} not\n"]
-    for n in items:
-        when = datetime.fromtimestamp(n.created_at / 1000).strftime("%Y-%m-%d")
-        head = _escape_md(" · ".join(x for x in (f"#{n.id}", when, n.status, n.project or "") if x))
-        body = _escape_md(n.text.replace("\r\n", "\n"))
-        extra = f"\n\n_{len(n.media)} ek dosya (PDF'e eklenmedi)_" if n.media else ""
-        parts.append(f"## {head}\n\n{body}{extra}\n")
-    return "\n".join(parts)
-
-
-def _css_str(v: str) -> str:
-    return v.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ").replace("\r", " ")
-
-
-def system_style(fonts_dir: Path | None = None) -> str | None:
-    """Sistemdeki Arial dosyalarına mutlak yolla başvuran CSS (yazı tipi Masa ile dağıtılmaz). Yoksa None."""
-    if fonts_dir is None:
-        windir = os.environ.get("WINDIR") or os.environ.get("SystemRoot")
-        if not windir:
-            return None
-        fonts_dir = Path(windir) / "Fonts"
-    faces = [f'@font-face {{ font-family: "MasaSans"; src: url("{_css_str((fonts_dir / f).as_posix())}"); '
-             f"font-weight: {w}; font-style: {st}; }}" for f, w, st in _FONTS if (fonts_dir / f).is_file()]
-    if not faces or not (fonts_dir / _FONTS[0][0]).is_file():
-        return None
-    return "\n".join([*faces, 'body { font-family: "MasaSans"; font-size: 11pt; line-height: 1.4; }', ""])
-
-
-def check_out_dir(raw: str, vault_root: Path) -> Path:
-    """Çıktı klasörü: yerel, tam yol, vault dışı. UNC/`\\\\?\\`/cihaz yolu ve NUL reddedilir; vault karşılaştırması
-    fail-closed (çözümlenemezse izin yok) ve Windows'ta harf duyarsızdır (vault/fs_safety.inside)."""
-    raw = raw.strip()
-    expanded = os.path.expandvars(raw)
-    if bul.is_network_path(raw) or bul.is_network_path(expanded):
-        raise ControlError("bad_request", "ağ/cihaz yolu olamaz; yerel bir klasör seçin")
-    path = Path(expanded)
-    if not path.is_absolute():
-        raise ControlError("bad_request", "klasör tam yol olmalı")
-    try:
-        real = path.resolve(strict=True)
-    except OSError:
-        raise ControlError("not_found", "klasör bulunamadı") from None
-    real = _strip_win_final_path(str(real)) or real
-    if bul.is_network_path(str(real)):
-        raise ControlError("forbidden_path", "ağ yolu olamaz; yerel bir klasör seçin")
-    if not real.is_dir():
-        raise ControlError("bad_request", "klasör değil")
-    try:
-        vault = vault_root.resolve()
-        vault = _strip_win_final_path(str(vault)) or vault
-    except OSError:
-        raise ControlError("forbidden_path", "vault konumu doğrulanamadı") from None
-    if inside(real, vault):
-        raise ControlError("forbidden_path", "PDF vault içine yazılmaz; başka bir klasör seçin")
-    return real
-
-
-def _reserve(out_dir: Path, now: datetime) -> Path:
-    stem = f"purrdesk-notlar-{now:%Y%m%d-%H%M%S}"
-    for i in range(1, 100):
-        cand = out_dir / (f"{stem}.pdf" if i == 1 else f"{stem}-{i}.pdf")
-        try:
-            with cand.open("xb"):
-                return cand
-        except FileExistsError:
-            continue
-        except OSError:
-            raise ControlError("forbidden_path", "klasöre yazılamadı (salt okunur ya da izin yok)") from None
-    raise ControlError("busy", "uygun dosya adı bulunamadı")
-
-
-def export_pdf(exe: Path, items: list[p.Note], out_dir: Path, *, custom_style: str = "",
-               fonts_dir: Path | None = None, now: datetime | None = None,
-               timeout: float = RUN_TIMEOUT_S) -> p.NoteExportPdfResult:
-    now = now or datetime.now()
-    with tempfile.TemporaryDirectory(prefix="masa-pdf-") as td:
-        work = Path(td)
-        (work / "notlar.md").write_text(notes_markdown(items, now), encoding="utf-8", newline="\n")
-        style_arg: list[str] = []
-        style: str = "yerlesik"
-        custom = bul._expand(custom_style) if custom_style else None  # UNC/ağ yolu: SMB bağlantısı açmasın
-        if custom is not None and custom.is_file():
-            style_arg, style = [str(custom)], "ozel"
-        elif (css := system_style(fonts_dir)) is not None:
-            (work / "stil.css").write_text(css, encoding="utf-8")
-            style_arg, style = [str(work / "stil.css")], "sistem"
-        rc, _o, err = run_tool([str(exe), "compile", str(work / "notlar.md"), str(work / "notlar.pmd"), *style_arg],
-                               cwd=work, timeout=timeout)
-        if rc != 0:
-            raise ControlError("internal", "pmd derleme başarısız" + ("" if rc is not None else " (zaman aşımı)")
-                               + (f": {clean_output(err, 300).strip()}" if rc else ""))
-        final = _reserve(out_dir, now)
-        tmp = out_dir / f".~{final.stem}-{secrets.token_hex(4)}.pdf"
-        try:
-            rc, _o, err = run_tool([str(exe), "pdf", str(work / "notlar.pmd"), str(tmp)], cwd=work, timeout=timeout)
-            if rc != 0 or not tmp.is_file():
-                raise ControlError("internal", "pmd PDF üretemedi" + ("" if rc is not None else " (zaman aşımı)"))
-            os.replace(tmp, final)
-        except BaseException:
-            for f in (tmp, final):
-                with contextlib.suppress(OSError):
-                    f.unlink()
-            raise
-    return p.NoteExportPdfResult(path=str(final), count=len(items), style=style)  # type: ignore[arg-type]
-
-
 # --- Servis ---
 
 class AracServisi:
@@ -334,7 +211,6 @@ class AracServisi:
         self._plans: dict[str, tuple[str, str, str, bool, float, tuple[int, int] | None]] = {}
         self._plan_lock = threading.Lock()
         self._apply_lock = threading.Lock()
-        self._pdf_lock = threading.Lock()
         self._fetch_slots = threading.BoundedSemaphore(FETCH_PARALLEL)
 
     def _info(self, name: str) -> dict[str, Any]:
@@ -447,25 +323,6 @@ class AracServisi:
         finally:
             self._fetch_slots.release()
 
-    def export_notes(self, params: p.NoteExportPdfParams) -> p.NoteExportPdfResult:
-        exe = self._exe("pmd")
-        out_dir = check_out_dir(params.out_dir, Path(self.cfg.vault_root))
-        items = self.db.with_conn(lambda c: notes_mod.list_notes(c, params.status))
-        if params.ids is not None:
-            wanted = set(params.ids)
-            items = [n for n in items if n.id in wanted]
-        if not items:
-            raise ControlError("not_found", "dışa aktarılacak not yok")
-        if not self._pdf_lock.acquire(blocking=False):
-            raise ControlError("busy", "bir PDF dışa aktarma zaten sürüyor")
-        try:
-            res = export_pdf(exe, list(reversed(items)), out_dir, custom_style=self.cfg.araclar.pmd_stil)
-            LOG.info("pmd PDF: %d not", res.count, extra=log_ek(
-                category="arac", diag_name="pmd.pdf", ok=True))
-            return res
-        finally:
-            self._pdf_lock.release()
-
 
 def _threaded(fn: Callable[[Any], Any]) -> Callable[[Any], Any]:
     async def run(params: Any) -> Any:
@@ -481,6 +338,5 @@ def setup_araclar(app: Any) -> AracServisi:
     hub.register("arac.fastsh.apply", _threaded(svc.apply))
     hub.register("arac.obscura.status", _threaded(lambda _p: svc.obscura_status()))
     hub.register("arac.obscura.fetch", _threaded(svc.fetch))
-    hub.register("note.export_pdf", _threaded(svc.export_notes))
     app.state.araclar = svc
     return svc

@@ -1,6 +1,6 @@
 // Ana yerleşim (v0.3 "Katman"): yüzen sol panel (tam / yalnız ikon / gizli) ve üst çubuk (sürükleme alanı, geri,
 // ekmek kırıntısı, limit, palet). Panel durumu side/sideMode.ts'te (localStorage), Ctrl+B ile gizlenir/gösterilir.
-import { ArrowLeft, Clock, FolderKanban, House, LayoutGrid, MessageSquareText, PanelLeft, PanelLeftClose, PanelLeftOpen, Search, Settings, SquareTerminal, StickyNote, Users } from "lucide-react";
+import { ArrowLeft, Clock, FolderKanban, House, LayoutGrid, MessageSquareText, PanelLeft, PanelLeftClose, PanelLeftOpen, Search, Settings, SquareTerminal, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import logoDark from "../assets/logo-beyaz.png";
 import logoLight from "../assets/logo-siyah.png";
@@ -21,7 +21,6 @@ const NAV: { id: ViewId; label: string; icon: LucideIcon }[] = [
   { id: "projects", label: "Projeler", icon: FolderKanban },
   { id: "panels", label: "Paneller", icon: LayoutGrid },
   { id: "chiefs", label: "Şefler", icon: Users },
-  { id: "notes", label: "Notlar", icon: StickyNote },
   { id: "sohbet", label: "Sohbet Geçmişi", icon: MessageSquareText },
   { id: "routines", label: "Rutinler", icon: Clock },
 ];

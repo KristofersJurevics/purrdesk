@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from ..setup import detect as det
+from ..terminal.yalitim import sir_mi
 
 TOOLS: tuple[str, ...] = ("fastsh", "obscura", "pmd")
 LABELS = {"fastsh": "fastsh", "obscura": "Obscura", "pmd": "Portable Markdown (pmd)"}
@@ -36,10 +37,11 @@ ENV_DROP = ("MASA_TOKEN", "MASA_HOOK_URL", "OBSCURA_ALLOW_PRIVATE_NETWORK")  # s
 
 
 def scrub_env(env: dict[str, str]) -> dict[str, str]:
-    """Yasaklı ortam değişkenlerini çıkarır. Windows'ta adlar harf duyarsızdır (`obscura_allow_private_network` de etkili
-    olur), bu yüzden eşleşme büyük harfe çevrilerek yapılır. Her zaman ortam son hâline geldikten sonra çağrılmalı."""
+    """Yasaklı ve sır görünümlü ortam değişkenlerini çıkarır. Windows'ta adlar harf duyarsızdır
+    (`obscura_allow_private_network` de etkili olur), bu yüzden eşleşme büyük harfe çevrilerek yapılır.
+    Her zaman ortam son hâline geldikten sonra çağrılmalı."""
     drop = {n.upper() for n in ENV_DROP}
-    return {k: v for k, v in env.items() if k.upper() not in drop}
+    return {k: v for k, v in env.items() if k.upper() not in drop and not sir_mi(k, v, None)}
 
 
 def is_network_path(raw: str) -> bool:

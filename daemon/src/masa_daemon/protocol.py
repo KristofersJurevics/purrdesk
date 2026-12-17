@@ -38,10 +38,6 @@ QuotaCertainty = Literal["official", "measured", "estimated"]
 EventSource = Literal["hook", "process", "session_file"]
 Confidence = Literal["certain", "external"]
 AttentionState = Literal["permission", "your_turn", "error"]
-NoteStatus = Literal["acik", "isleniyor", "bitti", "arsiv"]
-NoteKind = Literal["link", "metin"]  # metinde http(s) adresi varsa link (otomatik)
-NoteSource = Literal["masa", "cli", "telegram"]
-NoteMediaKind = Literal["image", "video"]
 # Yalnız üst veri (araç adı, olay türü); prompt ve terminal içeriği girmez (§4.8).
 Detail = dict[str, str | int | bool | None]
 
@@ -207,30 +203,6 @@ class ActivityItem(M):
     kind: AgentEventKind
     state_after: AgentState | None = None
     detail: Detail
-
-
-class BriefNewsItem(M):
-    title: Annotated[str, Field(min_length=1)]
-    source: Annotated[str, Field(min_length=1)]
-    url: Annotated[str, Field(min_length=1)]
-    published_at: str
-
-
-class BriefMarketItem(M):
-    key: Annotated[str, Field(min_length=1)]
-    label: Annotated[str, Field(min_length=1)]
-    value: float
-    change_pct: float
-    as_of: Annotated[str, Field(min_length=1)]
-    stale: bool
-
-
-class DailyBrief(M):
-    generated_at: Annotated[str, Field(min_length=1)]
-    expires_at: Annotated[str, Field(min_length=1)]
-    stale: bool = False
-    news: Annotated[list[BriefNewsItem], Field(max_length=3)]
-    markets: Annotated[list[BriefMarketItem], Field(min_length=4, max_length=4)]
 
 
 class DataPanel(M):
@@ -400,33 +372,6 @@ class AccountSwitch(M):
     caps: dict[str, Annotated[int, Field(ge=1, le=100)]] = Field(default_factory=dict)  # hesap başı tavan %
 
 
-class NoteMedia(M):
-    """Paket C: nota bağlı içerik-adresli resim/video üst verisi ve kısa ömürlü imzalı URL."""
-    id: Annotated[int, Field(ge=1)]
-    sha256: Sha256
-    mime: str
-    kind: NoteMediaKind
-    size_bytes: Annotated[int, Field(ge=1)]
-    original_name: str
-    created_at: Ms
-    position: Annotated[int, Field(ge=0)] = 0
-    url: str | None = None
-    url_expires_at: Ms | None = None
-
-
-class Note(M):
-    id: Annotated[int, Field(ge=1)]
-    text: str
-    kind: NoteKind
-    status: NoteStatus
-    source: NoteSource
-    project: str | None = None
-    agent_note: str | None = None  # işleyen ajanın kısa sonucu
-    created_at: Ms
-    updated_at: Ms
-    media: list[NoteMedia] = Field(default_factory=list)
-
-
 class RestoreItem(M):
     """P27: son düzendeki bir terminal. `key` eski terminal kimliğidir (düzen eşlemesi için)."""
     key: Id
@@ -504,14 +449,12 @@ class Snapshot(M):
     limit: Limit | None = None
     attention: list[AttentionItem]
     settings: dict[str, JsonValue]
-    daily_brief: DailyBrief | None = None
     vault_root: str = ""
     code_root: str = ""
     profiles: list[ProfileSummary] = Field(default_factory=list)
     accounts: list[AccountSummary] = Field(default_factory=list)
     account_switch: AccountSwitch | None = None
     safe_mode: bool = False
-    notes: list[Note] = Field(default_factory=list)
     restore: RestoreOffer | None = None
     panels: list[DataPanel] = Field(default_factory=list)  # F3-1
     quota: QuotaState | None = None
@@ -678,59 +621,6 @@ class TerminalContinueParams(M):
 class TerminalSealParams(M):
     """P27: Mühürle ve kapat (yalnız Claude terminali) / vazgeç."""
     id: Id
-
-
-class NoteMediaRef(M):
-    sha256: Sha256
-    original_name: Annotated[str, Field(min_length=1, max_length=255)]
-
-
-# Not metni sınırı (16 KiB, medya yoksa boş değil) daemon'da denetlenir: şema hatası istek kimliğini kaybettirmesin.
-class NoteAddParams(M):
-    text: str = ""
-    project: str | None = None
-    source: NoteSource = "masa"
-    media: list[NoteMediaRef] = Field(default_factory=list)
-
-
-class NoteMediaAttachParams(M):
-    note_id: Annotated[int, Field(ge=1)]
-    sha256: Sha256
-    original_name: Annotated[str, Field(min_length=1, max_length=255)]
-
-
-class NoteMediaDetachParams(M):
-    note_id: Annotated[int, Field(ge=1)]
-    sha256: Sha256
-
-
-class NoteMediaSignParams(M):
-    sha256: Sha256
-
-
-class NoteMediaSigned(M):
-    sha256: Sha256
-    url: str
-    expires_at: Ms
-
-
-class NoteUpdateParams(M):
-    id: Annotated[int, Field(ge=1)]
-    status: NoteStatus | None = None
-    agent_note: str | None = None  # "" temizler
-    project: str | None = None  # "" temizler
-
-
-class NoteDeleteParams(M):
-    id: Annotated[int, Field(ge=1)]
-
-
-class NoteListParams(M):
-    status: NoteStatus | None = None
-
-
-class NoteList(M):
-    notes: list[Note]
 
 
 # --- P29: oturum geçmişi ve arama ---
@@ -1348,13 +1238,6 @@ COMMANDS: dict[str, tuple[type[M], type[M]]] = {
     "terminal.set_hidden": (TerminalHiddenParams, Terminal),
     "restore.run": (Empty, RestoreResult),
     "restore.dismiss": (Empty, Empty),
-    "note.list": (NoteListParams, NoteList),
-    "note.add": (NoteAddParams, Note),
-    "note.update": (NoteUpdateParams, Note),
-    "note.delete": (NoteDeleteParams, Empty),
-    "note.media_attach": (NoteMediaAttachParams, Note),
-    "note.media_detach": (NoteMediaDetachParams, Note),
-    "note.media_sign": (NoteMediaSignParams, NoteMediaSigned),
     "history.search": (HistorySearchParams, HistorySearchResult),
     "history.sessions": (HistorySessionsParams, HistorySessionList),
     "history.session": (HistorySessionParams, HistorySessionDetail),
@@ -1409,10 +1292,6 @@ class TasksChanged(M):
     tasks: list[Task]
 
 
-class NoteDeleted(M):
-    id: Annotated[int, Field(ge=1)]
-
-
 EVENTS: dict[str, type[M]] = {
     "projects.changed": ProjectsChanged,
     "project.updated": ProjectDetail,
@@ -1426,8 +1305,6 @@ EVENTS: dict[str, type[M]] = {
     "quota.updated": QuotaState,
     "accounts.changed": AccountList,
     "activity.appended": ActivityItem,
-    "note.changed": Note,
-    "note.deleted": NoteDeleted,
     "restore.changed": RestoreChanged,
     "termlog.state": TermlogState,
     "component.changed": ComponentInfo,
@@ -1440,112 +1317,6 @@ COMMANDS.update({
     "panel.get": (DataPanelGetParams, DataPanel),
 })
 EVENTS["panel.updated"] = DataPanel
-
-
-# 24.11 paket D: hava paneli konum seçimi (yerel Türkiye il listesi + Open-Meteo geocoding; seçim masa.local.toml'a)
-class WeatherPlace(M):
-    name: Annotated[str, Field(min_length=1, max_length=60)]
-    admin1: Annotated[str, Field(max_length=60)] | None = None  # il / eyalet
-    country: Annotated[str, Field(max_length=60)] | None = None
-    country_code: Annotated[str, Field(max_length=2)] | None = None
-    latitude: Annotated[float, Field(ge=-90, le=90, allow_inf_nan=False)]
-    longitude: Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
-
-
-class WeatherSearchParams(M):
-    query: Annotated[str, Field(max_length=80)]
-
-
-class WeatherSearchResult(M):
-    places: list[WeatherPlace]
-    online: bool  # çevrim içi arama yapıldı; false: ağ yok ya da sorgu kısa (yalnız yerel il listesi)
-    note: str | None = None
-
-
-COMMANDS.update({
-    "weather.search": (WeatherSearchParams, WeatherSearchResult),
-    "weather.set": (WeatherPlace, WeatherPlace),
-})
-
-
-# W1-C + v0.3: Fikirler paneli (yerel SQLite + canlı salt-okunur vault fikirleri tek listede)
-IdeaStatus = Literal["demleniyor", "plana_alindi", "birakildi"]
-IdeaSource = Literal["masa", "ajan", "ice_aktarim", "vault_inbox", "vault_not"]
-
-
-class Idea(M):
-    id: Annotated[int, Field(ge=0)]  # >=1 yerel SQLite kaydı; 0 salt-okunur vault fikri
-    key: Annotated[str, Field(max_length=120)] = ""
-    title: Annotated[str, Field(min_length=1, max_length=120)]
-    note: Annotated[str, Field(max_length=2000)]
-    status: IdeaStatus
-    source: IdeaSource
-    file: Annotated[str, Field(max_length=160)] = ""
-    category: Annotated[str, Field(max_length=160)] = ""
-    readonly: bool = False
-    sources: list[IdeaSource] = Field(default_factory=list)
-    created_at: Ms
-    updated_at: Ms
-
-
-class IdeaList(M):
-    ideas: list[Idea]
-
-
-class IdeaListParams(M):
-    status: IdeaStatus | None = None
-    source: IdeaSource | None = None
-    query: Annotated[str, Field(max_length=120)] | None = None
-
-
-class IdeaAddParams(M):
-    title: str
-    note: str = ""
-    status: IdeaStatus = "demleniyor"
-
-
-class IdeaUpdateParams(M):
-    id: Annotated[int, Field(ge=1)]
-    title: str | None = None
-    note: str | None = None
-    status: IdeaStatus | None = None
-
-
-class IdeaDeleteParams(M):
-    id: Annotated[int, Field(ge=1)]
-
-
-class IdeaCandidate(M):
-    origin: Annotated[str, Field(min_length=1, max_length=80)]
-    title: Annotated[str, Field(max_length=120)]
-    note: Annotated[str, Field(max_length=400)]
-    file: Annotated[str, Field(max_length=160)]  # kaynak: "inbox.md" ya da "02-notlar/<not>.md"
-    category: Annotated[str, Field(max_length=160)] = ""
-
-
-class IdeaCandidateList(M):
-    candidates: list[IdeaCandidate]
-
-
-class IdeaImportItem(M):
-    origin: Annotated[str, Field(min_length=1, max_length=80)]
-    title: str
-    note: str = ""
-
-
-class IdeaImportParams(M):
-    items: Annotated[list[IdeaImportItem], Field(min_length=1, max_length=50)]
-
-
-COMMANDS.update({
-    "idea.list": (IdeaListParams, IdeaList),
-    "idea.add": (IdeaAddParams, Idea),
-    "idea.update": (IdeaUpdateParams, Idea),
-    "idea.delete": (IdeaDeleteParams, Empty),
-    "idea.candidates": (Empty, IdeaCandidateList),
-    "idea.import": (IdeaImportParams, IdeaList),
-})
-EVENTS["ideas.changed"] = IdeaList
 
 
 # K4: ilk açılış kurulumu (Claude Code / Antigravity)
@@ -2439,18 +2210,6 @@ class ObscuraFetchResult(M):
     truncated: bool
 
 
-class NoteExportPdfParams(M):
-    out_dir: Annotated[str, Field(min_length=1, max_length=1024)]
-    status: NoteStatus | None = None
-    ids: Annotated[list[Annotated[int, Field(ge=1)]], Field(max_length=500)] | None = None
-
-
-class NoteExportPdfResult(M):
-    path: str
-    count: Annotated[int, Field(ge=0)]
-    style: Literal["ozel", "sistem", "yerlesik"]  # yerleşik: pmd'nin kendi yazı tipi (Türkçe harfler eksik olabilir)
-
-
 # MCP köprüsü (0.5.0): Masa MCP sunucusunu ajan ayar dosyalarına bağla/ayır (plan + onay).
 McpAgent = Literal["claude", "agy", "codex", "opencode"]
 McpDurumTuru = Literal["bagli", "bagli_degil", "bayat", "bozuk"]
@@ -2586,7 +2345,6 @@ COMMANDS.update({
     "arac.fastsh.apply": (FastshApplyParams, FastshApplyResult),
     "arac.obscura.status": (Empty, ObscuraStatus),
     "arac.obscura.fetch": (ObscuraFetchParams, ObscuraFetchResult),
-    "note.export_pdf": (NoteExportPdfParams, NoteExportPdfResult),
     "arac.mcp.durum": (Empty, McpDurum),
     "arac.mcp.plan": (McpPlanParams, McpPlan),
     "arac.mcp.apply": (McpApplyParams, McpApplyResult),

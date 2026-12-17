@@ -351,6 +351,16 @@ def submit_wizard(
         if selected_projects:
             created.extend(project_scan.create_project_cards(target_vault, selected_projects))
 
+    # Şef masası (kod klasörü/yonetim): yalnız yeni kurulan iskelette; kullanıcının kendi klasörüne tek bayt yazılmaz.
+    chief_desk = ""
+    if info.mode == "yeni_iskelet" and valid_code is not None:
+        desk = valid_code / vault_init.CHIEF_DIR_NAME
+        with contextlib.suppress(vault_init.VaultInitError, OSError):
+            if vault_init.init_chief_desk(
+                desk, vault_root=target_vault, code_root=valid_code, user_name=params.user_name, lang=params.lang
+            ):
+                chief_desk = desk.as_posix()
+
     localcfg.write_paths(config_root, str(target_vault), str(valid_code) if valid_code is not None else None)
 
     instruction_results = (
@@ -371,6 +381,7 @@ def submit_wizard(
         "vault_mode": info.mode,
         "raw_data_dir": raw_data_dir.as_posix(),
         "code_root": valid_code.as_posix() if valid_code is not None else "",
+        "chief_desk": chief_desk,
         "selected_tools": list(params.selected_tools),
         "skill_profile": params.skill_profile,
         "instruction_results": instruction_results,

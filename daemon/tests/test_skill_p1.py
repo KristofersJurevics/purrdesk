@@ -18,7 +18,7 @@ import pytest
 
 from masa_collectors import http as chttp
 from masa_collectors.http import Http, HttpError, blocked_ip, check_url
-from masa_daemon import accounts as accmod, protocol as p, quota, runtime, weather as w, wiring
+from masa_daemon import accounts as accmod, protocol as p, quota, runtime, wiring
 from masa_daemon.db.register import MIGRATIONS_DIR
 from masa_daemon.db.store import Database
 from masa_daemon.panels import PanelService, setup_panels
@@ -80,51 +80,6 @@ def test_snapshot_bloklayan_saglayici_is_parcaciginda_kosar():
     main = asyncio.run(run())
     assert seen["blocking"] != main
     assert seen["plain"] == main
-
-
-# --- 2. WeatherService önbellek kilidi ---
-
-class _Http:
-    def get_json(self, _url):
-        time.sleep(0.0005)  # iş parçacıklarının iç içe geçmesi için
-        return {"results": []}
-
-
-def test_hava_onbellegi_eszamanli_erisimde_tutarli():
-    svc = w.WeatherService(None, http=_Http())
-    errors: list[BaseException] = []
-
-    def worker(n: int) -> None:
-        try:
-            for i in range(60):
-                svc._geocode(f"sehir-{n}-{i % 45}")
-        except BaseException as e:  # noqa: BLE001
-            errors.append(e)
-
-    threads = [threading.Thread(target=worker, args=(n,)) for n in range(8)]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
-    assert not errors
-    assert len(svc._cache) <= w.CACHE_SIZE
-    assert isinstance(svc._cache_lock, type(threading.Lock()))
-
-
-def test_hava_set_panel_yeniden_baslatmayi_is_parcaciginda_yapar(monkeypatch):
-    seen: dict[str, int] = {}
-    panels = SimpleNamespace(restart=lambda refresh: seen.setdefault("t", threading.get_ident()))
-    monkeypatch.setattr(w.localcfg, "write_table", lambda *a, **k: None)
-    svc = w.WeatherService(SimpleNamespace(root=Path(".")), panels=panels, http=_Http())
-
-    async def run():
-        await svc.set(p.WeatherPlace(name="Izmir", admin1="Izmir", country="Türkiye", country_code="TR",
-                                     latitude=38.41, longitude=27.14))
-        return threading.get_ident()
-
-    assert seen.get("t") is None
-    main = asyncio.run(run())
-    assert seen["t"] != main
 
 
 # --- 3+5. kota: async giriş, hata günlüğü ---
@@ -342,6 +297,7 @@ def test_strip_control_cf_dcs_pm_apc_ve_c1_csi_kacaklarini_siler():
 
 
 def test_tool_ajanlar_proje_adini_ve_alanlari_temizler(monkeypatch):
+    monkeypatch.setattr(mcp, "_proj_hidden", lambda _v, _p: False)
     monkeypatch.setattr(mcp, "_snapshot", lambda: {
         "projects": [{"id": "p1", "name": "Masa\x1b]0;x\x07‮\x9b31m"}],
         "agents": [{"session_id": "s​1", "state": "running", "attention": "a\x1b[31m", "project_id": "p1",

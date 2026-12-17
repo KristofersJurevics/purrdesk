@@ -77,6 +77,23 @@ function syncNativeWindow(theme: Theme): void {
   }
 }
 
+/** Tema değişiminde 2 kare boyunca transition'ları kapatarak farklı elemanların farklı hızda solmasını önler. */
+export const THEME_TRANSITION_CLASS = "theme-transition-disabled";
+
+export function disableThemeTransitionsBriefly(root: HTMLElement): void {
+  const list = root.classList;
+  if (!list) return;
+  list.add(THEME_TRANSITION_CLASS);
+  const cleanup = () => list.remove(THEME_TRANSITION_CLASS);
+  if (typeof requestAnimationFrame === "function") {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(cleanup);
+    });
+  } else {
+    setTimeout(cleanup, 32);
+  }
+}
+
 /** <html data-theme> koyar; değiştiyse terminal ve diğer okuyucular için `masa-theme` olayı yayar. */
 export function applyTheme(theme: Theme): void {
   if (typeof document === "undefined") return;
@@ -85,6 +102,7 @@ export function applyTheme(theme: Theme): void {
     syncNativeWindow(theme); // açılışta tema.js koymuş olabilir; pencere yine eşlensin
     return;
   }
+  disableThemeTransitionsBriefly(root);
   root.dataset.theme = theme;
   syncNativeWindow(theme);
   try {

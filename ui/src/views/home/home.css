@@ -1,7 +1,34 @@
-/* v0.3 ana ekran ("B Katman + A"): üstte Odak katmanı ve halka göstergesi, okunaklı ajan satırları, projeler
-   (son hareket + sıradaki adım), Bugün zaman çizelgesi ve fikir balonları. Yalnız token; içerik düz katman. */
+/* v2 ana ekran ("Ajan Kontrol Merkezi"): 3 odaklı blok (Senden Bekleyenler → Etkin Ajanlar ve Projeler →
+   Hızlı Başlat ve Kota Şeridi). Yalnız token; içerik düz katman. */
 
 .home-pad { gap: var(--sp-5); }
+
+/* ---------- Senden Bekleyenler (NeedsYouSection) ---------- */
+.needs-you-section {
+  display: grid; gap: var(--sp-2); min-width: 0;
+  padding: var(--sp-4); background: var(--surface);
+  border: var(--hairline) solid var(--edge); border-radius: var(--radius-card); box-shadow: var(--shadow-xs);
+}
+.needs-you-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); min-width: 0; }
+.needs-you-row {
+  display: flex; align-items: center; gap: var(--sp-3); min-width: 0; padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-control); border: var(--hairline) solid var(--edge); background: var(--raised);
+}
+.needs-you-row[data-approval="true"] { border-color: var(--security-border); }
+.needs-you-main {
+  flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr) auto;
+  align-items: center; gap: var(--sp-3); padding: 0; border: 0; background: transparent; color: inherit; text-align: left;
+}
+.needs-you-id { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; overflow: hidden; }
+.needs-you-name { font-weight: var(--fw-semibold); color: var(--text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.needs-you-detail { font-size: var(--fs-meta); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.needs-you-actions { display: flex; align-items: center; gap: var(--sp-2); flex: none; }
+.needs-you-fold { display: flex; justify-content: flex-start; }
+
+/* ---------- Blok 2 & 3 düzeni ---------- */
+.home-control-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: var(--sp-5); align-items: start; min-width: 0; }
+@media (max-width: 1100px) { .home-control-grid { grid-template-columns: minmax(0, 1fr); } }
+.home-launch-quota { display: grid; gap: var(--sp-4); min-width: 0; }
 
 /* ---------- Üst sıra: canlı cümle + Odak | halka ---------- */
 .home-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 320px); gap: var(--grid-gap); align-items: stretch; min-width: 0; }

@@ -110,10 +110,10 @@ def test_salt_okuma_hassas_alan_ve_olaylar_gitmez():
     hub.hidden_terminals = lambda: set()
     hub.hidden_sessions = lambda: set()
     snap = {"projects": [{"id": "a"}], "terminals": [], "agents": [], "attention": [], "restore": {"items": []},
-            "notes": [{"text": "gizli link"}], "accounts": [{"email": "x@y"}], "settings": {"k": 1},
+            "accounts": [{"email": "x@y"}], "settings": {"k": 1},
             "account_switch": {"a": 1}, "vault_root": "V", "code_root": "C"}
     out = hub.redact_result("snapshot", snap)
-    assert out["notes"] == [] and out["accounts"] == [] and out["settings"] == {} and out["account_switch"] is None
+    assert out["accounts"] == [] and out["settings"] == {} and out["account_switch"] is None
     assert out["projects"] == [{"id": "a"}] and out["vault_root"] == "V" and out["code_root"] == "C"
     for ev in READ_ONLY_BLOCKED_EVENTS:
         assert ev in p.EVENTS

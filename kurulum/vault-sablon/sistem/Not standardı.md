@@ -47,4 +47,22 @@ guncelleme: "YYYY-AA-GG"
 - Ek teknik notlar: `<Proje> - <konu>.md`.
 - Tarih biçimi her zaman ISO-8601 (`YYYY-AA-GG`).
 
+## 5. Kaynak durumu ve doğrulama (ek alanlar)
+> Amaç: bir notun *nereden geldiği*, *ne kadar güvenilir olduğu* ve *kime gösterilebileceği* notun kendisinde yazsın; böylece yanlış tanınmış bir ad "doğrulanmış gerçek" sanılıp başka notlara yayılmaz. Denetim: `python araclar/vault_denetim.py`.
+
+| Alan | Değerler | Anlamı |
+|---|---|---|
+| `statement_type` | `user_assertion` · `external_record` · `model_interpretation` · `inferred_pattern` | İfadenin türü |
+| `source_refs` | liste | Notun dayandığı kaynak(lar) |
+| `confidence` | `high` · `medium` · `low` | Güven |
+| `review_by` | tarih | Eskiyebilecek notlar için yeniden bakma tarihi |
+| `alan` | `egitim` · `proje` · `yasam` · `sistem` … | `02-notlar/` notlarında tek konu alanı |
+| `ozet` | tek cümle | 12 KB üstü notlarda ve `planlar/` notlarında zorunlu |
+| `ai_okuma` | `katalog-yalniz-arama` · `bolum-oku` · `sadece-istenirse` | Ajanın notu nasıl okuyacağı |
+
+- Ek `status` değerleri: `cleaned` (orijinalin okunur kopyası, düzeltmeleri yanında) · `disputed` (çelişkili; ikisi de saklanır, "Düzeltme:" ile işaretlenir) · `deprecated` (geçersiz; silinmez, yeni nota bağlanır) · `projection` (başka kayıtlardan üretilmiş görünüm: dizin, proje durumu).
+- `user_assertion` kullanıcının kendi sözüdür (en güvenilir). `model_interpretation` **asla kesin gerçek olarak yazılmaz**; ruh hali, kişilik, sağlık hakkında tanı konmaz.
+- Kurallar: orijinal asla düzenlenmez · kaynağı olmayan kişisel bilgi `extracted`/`low` kalır · çelişkide eski bilgi silinmez · yeni bilgiyi eklemeden önce türünü bil (ham mı, çıkarım mı, doğrulanmış mı, projection mı).
+- `allow_external_ai: false` *otomatik* gönderimi yasaklar; kullanıcı bir oturumda "şu notu aç" derse o oturumda okunabilir, ama hiçbir ajan bunu kendiliğinden yapmaz.
+
 Bağlantılar: [[AGENTS]] · [[Etiket sözlüğü]] · [[AJAN-TALIMATI]]

@@ -26,7 +26,6 @@ from .cards import (
     to_project)
 from .gate import fold_part
 from .devir import parse_decisions, parse_handoff
-from .ideas_source import DEFAULT_IDEA_SOURCES, VaultIdeasIndex
 from .inbox import append_inbox
 from .limit import is_stale, read_limit
 from .pano import parse_pano, project_key
@@ -62,8 +61,7 @@ class HistoryFilterSnapshot:
 class Poller:
     def __init__(self, vault_root: Path, hub: ControlHub, clock: Callable[[], float] = time.time,
                  interval: float = 1.0, board_rel: str = "projeler/Yönetim/Yönetim - devir.md",
-                 code_root: Path | None = None,
-                 idea_sources: tuple[str, ...] = DEFAULT_IDEA_SOURCES) -> None:
+                 code_root: Path | None = None) -> None:
         self.root = vault_root
         self.code_root = code_root
         self.hub = hub
@@ -100,9 +98,6 @@ class Poller:
         self._runner: asyncio.Task | None = None
         self.last_project_id: str | None = None
         self.git_of: Callable[[str], p.GitStatus | None] = lambda _id: None  # wiring.py git yoklayıcısına bağlar
-        self._ideas_index = VaultIdeasIndex(vault_root, allowlist=idea_sources)
-        self._ideas_dirty = False
-        self.on_ideas_changed: Callable[[], None] | None = None  # ideas.py ideas.changed yayınına bağlar
         self.refresh(publish=False)
 
     # --- okuma ---
@@ -338,12 +333,6 @@ class Poller:
                 elif self._restricted_logged > 0:
                     LOG.info("geçmiş kısıtlı moddan çıktı")
                 self._restricted_logged = restricted_count
-        try:
-            if self._ideas_index.refresh():
-                with self._state_lock:
-                    self._ideas_dirty = True
-        except Exception as e:
-            LOG.warning("vault fikir taraması başarısız (%s)", type(e).__name__)
         return loaded, now, now_ms
 
     def refresh(self, publish: bool = True) -> None:
@@ -530,17 +519,6 @@ class Poller:
         self._pub_details = {x.id: d for x in self._pub_projects if (d := self.detail(x.id)) is not None}
         self._pub_tasks = self.tasks()
         self._pub_limit = self.limit(now_ms)
-        with self._state_lock:
-            self._ideas_dirty = False
-
-    def vault_ideas(self, *, refresh: bool = False) -> list[dict[str, Any]]:
-        """Vault'tan salt-okunur okunan güncel fikir listesi (istemci/komut çağrısında isteğe bağlı anlık tazeleme)."""
-        if refresh:
-            changed = self._ideas_index.refresh()
-            if changed:
-                with self._state_lock:
-                    self._ideas_dirty = False
-        return self._ideas_index.items()
 
     def _publish(self, changed: list[Path], now: float, now_ms: int) -> None:
         projects = self.projects(datetime.fromtimestamp(now))
@@ -565,13 +543,6 @@ class Poller:
         if limit != self._pub_limit:
             self._pub_limit = limit
             self.hub.publish("limit.updated", limit or p.Limit(stale=True))
-        notify_ideas = False
-        with self._state_lock:
-            if self._ideas_dirty:
-                self._ideas_dirty = False
-                notify_ideas = True
-        if notify_ideas and self.on_ideas_changed is not None:
-            self.on_ideas_changed()
 
     # --- yaşam döngüsü ve komutlar ---
 

@@ -3,11 +3,10 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DataPanel, Note, Project, SetupStatus, Terminal } from "../lib/protocol.gen";
+import type { Project, SetupStatus, Terminal } from "../lib/protocol.gen";
 import { SETUP_DISMISSED_KEY } from "../lib/setup";
 import { useStore } from "../lib/store";
 import type { Store } from "../lib/store";
-import { isWeatherWaiting, WEATHER_PENDING_TIMEOUT_MS } from "../lib/weather";
 import { cancelQuitAll } from "../lib/daemon";
 import { TemplateManagerBody, useTemplateStore } from "../components/Templates";
 import { handleQuitEvent } from "./useQuitListener";
@@ -41,8 +40,6 @@ const { SetupDialog } = await import("../components/SetupDialog");
 const { QuitDialog } = await import("../components/QuitDialog");
 const { TopBar } = await import("../components/Shell");
 const { Home } = await import("../views/home/Home");
-const { DataPanels } = await import("../views/home/DataPanels");
-const { Notes } = await import("../views/notes/Notes");
 const { LimitPage } = await import("../views/panel/LimitPage");
 const { PanelPage } = await import("../views/panel/PanelPage");
 
@@ -54,22 +51,6 @@ const syncStore = (patch: Partial<Store>) => {
 const mkProj = (id: string): Project => ({
   id, name: "Masa", status: "aktif", phase: null, next_action: null, updated: "2026-11-25", folder: "C:/code/masa", workers: [],
 });
-
-const mkPanel = (name: string, data: unknown, o: Partial<DataPanel> = {}): DataPanel => ({
-  name, title: name === "hava" ? "Hava" : name === "piyasa" ? "Piyasa" : "Haberler",
-  privacy: "E0", interval_s: 1800, stale_after_s: 5400, stale: false, generated_at: 1000,
-  last_error: null, last_error_at: null, problem: null, data: data as DataPanel["data"], ...o,
-});
-
-const HAVA = { location: "İzmir", timezone: "Europe/Istanbul", current: { temp: 14, code: 1, wind: 5 }, days: [] };
-const PIYASA = { items: [{ key: "USDTRY", label: "USD/TRY", value: 35, change_pct: 0.2, spark: [], stale: false }] };
-const BRIEF = {
-  generated_at: "2026-11-25T08:00:00+03:00",
-  expires_at: "2099-01-01T00:00:00+03:00",
-  stale: false,
-  markets: [{ key: "USDTRY", label: "USD/TRY", value: 35, change_pct: 0.2, as_of: "", stale: false }],
-  news: [{ title: "Haber", source: "Kaynak", url: "https://example.org/1", published_at: "" }],
-};
 
 beforeEach(() => {
   calls.length = 0;
@@ -86,7 +67,6 @@ beforeEach(() => {
     agents: [],
     attention: [],
     tasks: [],
-    notes: [],
     panels: [],
     accounts: [],
     profiles: [{ name: "claude", label: "Claude" }],
@@ -94,14 +74,11 @@ beforeEach(() => {
     settings: {},
     limit: null,
     quota: null,
-    dailyBrief: null,
     setup: null,
     setupOpen: false,
     noteOpen: false,
     launchOpen: false,
     quitConfirmOpen: false,
-    weatherPending: null,
-    weatherPendingAt: null,
     view: "home",
     projectId: null,
     panelId: null,
@@ -168,18 +145,15 @@ describe("Paket 3: + Yeni menüsünde Gizli oturum anahtarı ve LimitPill boş d
   });
 });
 
-describe("Paket 3: Ana ekran DailyBrief / PanelsGlance tekleştirme", () => {
-  it("canlı piyasa/haber paneli varken DailyBrief tekrar çizilmez; yalnız PanelsGlance kalır", () => {
-    syncStore({ dailyBrief: BRIEF, panels: [mkPanel("piyasa", PIYASA), mkPanel("hava", HAVA)] } as Partial<Store>);
+describe("Tasarım v2: Ana ekran Ajan Kontrol Merkezi (sadeleştirilmiş 3 blok)", () => {
+  it("Home 3 odaklı bloğu çizer; DailyBrief, PanelsGlance, TodayIdeas, Haber/Hava/Piyasa/Notes içermez", () => {
     const html = renderToStaticMarkup(createElement(Home));
-    expect(html).toContain("Panellerden özet");
+    expect(html).toContain('data-testid="agent-control-center"');
+    expect(html).toContain("Ajan başlat");
+    expect(html).toContain("Projeler");
+    expect(html).not.toContain("Panellerden özet");
     expect(html).not.toContain('aria-label="Günlük bakış"');
-  });
-
-  it("veri paneli yokken eski daemon dailyBrief kartı geri dönüş olarak görünür", () => {
-    syncStore({ dailyBrief: BRIEF, panels: [] } as Partial<Store>);
-    const html = renderToStaticMarkup(createElement(Home));
-    expect(html).toContain('aria-label="Günlük bakış"');
+    expect(html).not.toContain('aria-label="Bugün ve fikirler"');
   });
 });
 
@@ -227,60 +201,22 @@ describe("Paket 3: SetupDialog restart_needed", () => {
   });
 });
 
-describe("Paket 3: Hava şehir yenileme hatada takılı kalmaz ve hızlı iki seçimde erken kapanmaz", () => {
-  it("isWeatherWaiting hedef şehir gelince, yeni hata oluşunca veya üst süre dolunca false döner; ilk şehrin geç yanıtında beklemede kalır", () => {
-    const base = { targetCity: "Çankaya", lastError: null, lastErrorAt: null, generatedAt: 1000 };
-    // Bekleme sürüyor
-    expect(isWeatherWaiting("Çankaya", 1500, "İzmir", { last_error: null, last_error_at: null, generated_at: 1000 }, base, 1600)).toBe(true);
-    // Hızlı iki şehir seçiminde ilk şehrin (Ankara) geç gelen yanıtı generated_at'i güncellese de Çankaya beklenmeye devam eder
-    expect(isWeatherWaiting("Çankaya", 1500, "Ankara", { last_error: null, last_error_at: null, generated_at: 1700 }, base, 1800)).toBe(true);
-    // Yeni hata geldiğinde bekleme biter
-    expect(isWeatherWaiting("Çankaya", 1500, "İzmir", { last_error: "ağ yok", last_error_at: 1600, generated_at: 1000 }, base, 1800)).toBe(false);
-    // Hedef şehir geldiğinde bekleme biter
-    expect(isWeatherWaiting("Çankaya", 1500, "Çankaya", { last_error: null, last_error_at: null, generated_at: 1900 }, base, 2000)).toBe(false);
-    // Üst süre aşımı dolduğunda sonsuza dek takılı kalmaz
-    expect(isWeatherWaiting("Çankaya", 1500, "Ankara", { last_error: null, last_error_at: null, generated_at: 1700 }, base, 1500 + WEATHER_PENDING_TIMEOUT_MS)).toBe(false);
-  });
-
-  it("HavaCard panelde last_error varken 'yenileniyor' göstermeyi bırakır", () => {
-    const now = Date.now();
-    syncStore({
-      panels: [mkPanel("hava", HAVA, { last_error: "ağ zaman aşımı", last_error_at: now - 100 })],
-      weatherPending: "Çankaya",
-      weatherPendingAt: now - 500,
-    } as Partial<Store>);
-    const html = renderToStaticMarkup(createElement(DataPanels));
-    expect(html).not.toContain("Çankaya için yenileniyor");
-    expect(html).toContain("ağ zaman aşımı");
-  });
-});
-
-describe("Paket 3: Inbox / Notlar ayrımı ve geliştirici ayrıntıları", () => {
+describe("Paket 3: Vault inbox ve geliştirici ayrıntıları", () => {
   it("NoteDialog Vault inbox başlığını taşır; #/panel/inbox canlı görünür (Henüz bağlı değil yok)", () => {
-    const note: Note = {
-      id: 1, text: "Test ajan notu", kind: "metin", status: "acik", source: "masa",
-      project: null, agent_note: null, created_at: Date.now(), updated_at: Date.now(),
-    };
-    syncStore({ noteOpen: true, panelId: "inbox", notes: [note] } as Partial<Store>);
+    syncStore({ noteOpen: true, panelId: "inbox" } as Partial<Store>);
     const dlg = renderToStaticMarkup(createElement(NoteDialog));
     expect(dlg).toContain("Hızlı not (Vault inbox)");
-    expect(dlg).toContain("Notlar&#x27;a git");
 
     const panel = renderToStaticMarkup(createElement(PanelPage));
     expect(panel).not.toContain("Henüz bağlı değil");
     expect(panel).toContain("Vault inbox");
-    expect(panel).toContain("Test ajan notu");
   });
 
-  it("LimitPage teknik alanları details içine alır; Notes tools/notlar.py'yi yalnız tooltip'te tutar; TopBar palette-trigger ve kısayol rozetini çizer", () => {
+  it("LimitPage teknik alanları details içine alır; TopBar palette-trigger ve kısayol rozetini çizer", () => {
     syncStore({ quota: { antigravity_last_error_at: null, pool: null, pool_configured: true } } as Partial<Store>);
     const limHtml = renderToStaticMarkup(createElement(LimitPage));
     expect(limHtml).toContain("<details");
     expect(limHtml).toContain("Yapılandırma ayrıntısı");
-
-    const notesHtml = renderToStaticMarkup(createElement(Notes));
-    expect(notesHtml).not.toContain(">tools/notlar.py<");
-    expect(notesHtml).toContain('title="Ajanlar bu kuyruğu tools/notlar.py ile okur."');
 
     const topHtml = renderToStaticMarkup(createElement(TopBar));
     expect(topHtml).toContain('class="btn palette-trigger"');

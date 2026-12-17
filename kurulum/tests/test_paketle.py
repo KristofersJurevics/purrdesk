@@ -142,7 +142,6 @@ def test_gecerli_paketleme_ve_haric_tutma(tmp_path: Path) -> None:
     # masa.toml geçerli ve temiz
     toml_veri = tomllib.loads((hedef_dir / "masa.toml").read_text(encoding="utf-8"))
     assert toml_veri["paths"]["vault_root"] == "vault"
-    assert toml_veri["daily_brief"]["ahbar_path"] == ""
 
 
 @pytest.mark.parametrize(
@@ -280,7 +279,7 @@ def test_gercek_depo_paketinde_panels_var(tmp_path: Path) -> None:
     hedef_dir, _ = p18.paketle(
         root=REPO_ROOT, cikti_dir=tmp_path / "dist" / "k", zip_yolu=tmp_path / "dist" / "k.zip", exe_yolu=exe
     )
-    assert (hedef_dir / "panels" / "gunluk-bakis" / "collect.py").is_file()
+    assert not (hedef_dir / "panels" / "gunluk-bakis").exists()
     assert (hedef_dir / "tools" / "daily_brief.py").is_file()
     assert (hedef_dir / "daemon" / "src" / "masa_collectors" / "__main__.py").is_file()
 

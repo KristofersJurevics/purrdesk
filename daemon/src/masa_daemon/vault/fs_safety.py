@@ -621,7 +621,7 @@ def _read_note_bytes_posix(path: Path, limit: int, vault_root: Path | None) -> b
 
 def read_note_bytes(path: Path, limit: int = MAX_NOTE_BYTES, *, vault_root: Path | None = None) -> bytes:
     """Dosyayı açılmış tanıtıcı üzerinden doğrular (reparse/hardlink/son yol) ve aynı tanıtıcıdan ham bayt okur.
-    Evrensel satır sonu çevirisi yok; kesilme tespiti için `limit + 1` bayt okur.
+    Genel satır sonu çevirisi yok; kesilme tespiti için `limit + 1` bayt okur.
     """
     if os.name == "nt":
         return _read_note_bytes_win(path, limit, vault_root)

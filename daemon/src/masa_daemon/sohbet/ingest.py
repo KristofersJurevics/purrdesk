@@ -27,7 +27,8 @@ from ..history.ingest import (MAX_LINE, _claude_encode, clean, clean_title, fold
 from ..paths import under
 from ..vault.fs_safety import fold_part, is_hardlink, is_reparse_or_link, long_path
 from .adapters import (ArcMsg, ClaudeParser, CodexParser, ParsedSession, PROVIDERS, _clamp, codex_uses_event_messages,
-                       ms_of, opencode_db_paths, opencode_raw, parse_opencode_session, read_opencode)
+                       ms_of, opencode_db_paths, opencode_raw, parse_opencode_session, read_opencode_headers,
+                       read_opencode_session_data)
 from .redact import mask_secrets
 
 LOG = logging.getLogger("masa.sohbet")
@@ -755,7 +756,7 @@ class ArchiveIndexer:
     # --- OpenCode ---
 
     def ingest_opencode(self, db_path: Path, account: str | None, full: bool = False,
-                        retention_cutoff_ms: int | None = None) -> None:
+                        retention_cutoff_ms: int | None = None, pause: float = 0.0) -> None:
         key = f"opencode:{db_path}"
         if db_path.is_file() and not self._source_path_safe(db_path):
             return
@@ -775,24 +776,24 @@ class ArchiveIndexer:
                     raise
             return
         try:
-            items, ok = read_opencode(db_path)
+            rows, ok, has_parts = read_opencode_headers(db_path)
         except sqlite3.Error as e:
             LOG.warning("sohbet: OpenCode deposu okunamadı (%s)", type(e).__name__)
             return
         if not ok:
             return
         live: set[str] = set()
-        for row, messages, parts in items:
+        for row in rows:
+            if self._stop(pause):
+                return
             raw_id = str(row.get("id") or "")
             sid = archive_id("opencode", raw_id)
             live.add(sid)
-            parsed = parse_opencode_session(row, messages, parts, self.vault_name)
-            parsed.account = account
-            cwd = parsed.cwd
+            raw_cwd = row.get("directory") if isinstance(row.get("directory"), str) else ""
+            cwd = clean(raw_cwd) if raw_cwd else None
             project = self.project_of(cwd) if cwd else None
-            raw_cwd = str(row.get("directory") or "")
-            private = bool(not parsed.sid or parsed.private or is_private(raw_cwd, self.vault_name)
-                           or self._cwd_forbidden(raw_cwd))
+            private = bool(not raw_id or is_private_cwd(raw_cwd, self.vault_name)
+                           or is_private(raw_cwd, self.vault_name) or self._cwd_forbidden(raw_cwd))
             db_hidden = self._db_hidden("opencode", raw_id)
             vault_hidden = bool(cwd and (self.is_hidden(project, cwd, None) or self.is_hidden(project, cwd, str(db_path))))
             if private or db_hidden or vault_hidden:
@@ -823,10 +824,8 @@ class ArchiveIndexer:
                 created_s = (row.get("time_created") or 0) / 1000.0
                 if created_s and self._quarantined_dir(_claude_encode(cwd), created_s):
                     continue
-            if not parsed.messages:
-                continue  # geçerli mesajı olmayan oturum arşive kopyalanmaz
             src_updated = row.get("time_updated")
-            if not full:
+            if not full and src_updated is not None:
                 prev = self.conn.execute("SELECT meta_json, deleted FROM archive_sessions WHERE id=?", (sid,)).fetchone()
                 if prev and not prev[1]:
                     try:
@@ -835,6 +834,15 @@ class ArchiveIndexer:
                         pm = {}
                     if pm.get("src_updated") == src_updated:
                         continue
+            try:
+                messages, parts = read_opencode_session_data(db_path, row.get("id"), has_parts)
+            except sqlite3.Error as e:
+                LOG.warning("sohbet: OpenCode oturumu okunamadı (%s)", type(e).__name__)
+                return
+            parsed = parse_opencode_session(row, messages, parts, self.vault_name)
+            parsed.account = account
+            if not parsed.messages:
+                continue  # geçerli mesajı olmayan oturum arşive kopyalanmaz
             raw_text = opencode_raw(row, messages, parts)
             raw_target = self._raw_target("opencode", str(db_path), account, raw_id or "oturum", ".json")
             raw_path, raw_sha = self._write_raw_json(raw_target, raw_text)
@@ -1151,7 +1159,7 @@ class ArchiveIndexer:
                     if self._stop(pause):
                         break
                     try:
-                        self.ingest_opencode(db_path, account, full=full, retention_cutoff_ms=cutoff_ms)
+                        self.ingest_opencode(db_path, account, full=full, retention_cutoff_ms=cutoff_ms, pause=pause)
                     except (OSError, sqlite3.Error) as e:
                         LOG.warning("sohbet: OpenCode işlenemedi (%s)", type(e).__name__)
             if not self._stop(pause):

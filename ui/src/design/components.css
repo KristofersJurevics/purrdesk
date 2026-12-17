@@ -1,13 +1,14 @@
 /* Temel bileşen biçimleri: yalnız token kullanır. Hover/aktif vurgusu ::before katmanının opacity'siyle canlanır. */
 .dot { display: inline-block; width: var(--dot-size); height: var(--dot-size); border-radius: 50%; flex: none; background: var(--dot-gray); }
-.dot[data-tone="green"] { background: var(--dot-green); }
-.dot[data-tone="violet"] { background: var(--dot-violet); }
-.dot[data-tone="red"] { background: var(--dot-red); }
+.dot[data-tone="green"], .dot[data-state="working"] { background: var(--dot-green); }
+.dot[data-tone="violet"], .dot[data-state="needs-you"] { background: var(--dot-violet); }
+.dot[data-tone="unread"], .dot[data-state="unread"] { background: var(--dot-unread); }
+.dot[data-tone="red"], .dot[data-state="error"] { background: var(--dot-red); }
 /* Masa'nın kendi işi (ör. not işleniyor): mor accent daire, nabız yok; kehribar dikkat tonuyla karışmaz. */
 .dot[data-tone="accent"] { background: var(--accent-text); }
-/* P24: şekil de durum taşır (yalnız renge güvenme). Şekil verilmezse ton seçer: kırmızı kare, mor baklava. */
-.dot[data-tone="red"]:not([data-shape]), .dot[data-shape="square"] { border-radius: var(--dot-square-r); }
-.dot[data-tone="violet"]:not([data-shape]), .dot[data-shape="diamond"] {
+/* P24 + v2 4-durum ayrımı: çalışıyor (turkuaz daire), sıra sende/izin (sitrin baklava), okunmamış (mavi daire), hata (kırmızı kare). */
+.dot[data-tone="red"]:not([data-shape]), .dot[data-state="error"]:not([data-shape]), .dot[data-shape="square"] { border-radius: var(--dot-square-r); }
+.dot[data-tone="violet"]:not([data-shape]), .dot[data-state="needs-you"]:not([data-shape]), .dot[data-shape="diamond"] {
   width: var(--dot-size-attn); height: var(--dot-size-attn); border-radius: var(--dot-square-r); transform: rotate(45deg);
   box-shadow: 0 0 0 var(--hairline) var(--attn-text);
 }
@@ -15,10 +16,23 @@
 /* P25: sürekli titreşen pulse kalktı (data-pulse artık hareket üretmez). Hareket yalnız durum değişiminde:
    dikkat tonuna (sıra sende / izin) geçen nokta 3 kez nabız atar ve durur. `scale` özelliği kullanılır ki baklavanın
    rotate(45deg) dönüşü bozulmasın. Hareketi azalt'ta --ping-count 0: statik işaret. */
-.dot[data-tone="violet"] { animation: attn-ping var(--ping-dur) var(--ease-out) var(--ping-count); }
+.dot[data-tone="violet"], .dot[data-state="needs-you"] { animation: attn-ping var(--ping-dur) var(--ease-out) var(--ping-count); }
 @keyframes attn-ping {
   0%, 100% { scale: 1; opacity: 1; }
   30% { scale: calc(1 + (var(--ping-scale) - 1) / 2); opacity: 0.6; }
+}
+/* Çalışıyor durumu için düşük repaint maliyetli steps() shimmer (sonlu tekrar: --ping-count). */
+@keyframes working-shimmer {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+.text-shimmer, .dot[data-state="working"] {
+  animation: working-shimmer var(--boot-line-dur) steps(8, end) var(--ping-count);
+}
+:root[data-reduce-motion="true"] .text-shimmer,
+:root[data-reduce-motion="true"] .dot[data-state="working"] { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .text-shimmer, .dot[data-state="working"], .dot[data-tone="violet"], .dot[data-state="needs-you"] { animation: none; }
 }
 
 .hoverable { position: relative; isolation: isolate; }
@@ -48,6 +62,9 @@
 .btn[data-variant="primary"]::before { background: var(--accent-hover); }
 .btn[data-variant="ghost"] { background: transparent; border-color: transparent; color: var(--text-2); }
 .btn[data-variant="ghost"]:hover { color: var(--text); }
+/* Cancel / Kapat düğmeleri yalnız ghost olarak sade kalır (renksiz, kısayol çipsiz). */
+.btn[data-variant="ghost"][data-role="cancel"] .kbd,
+.btn[data-variant="ghost"][data-role="close"] .kbd { display: none; }
 .btn[data-variant="danger"] { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
 .btn:disabled { color: var(--text-3); cursor: not-allowed; }
 .btn[data-variant="primary"]:disabled { opacity: 0.45; box-shadow: none; }
@@ -131,7 +148,11 @@ button.card:hover { border-color: var(--line-strong); translate: 0 -2px; box-sha
 .seg button[aria-checked="true"] { color: var(--text-strong); }
 .seg button:hover { color: var(--text); }
 
-.overlay { position: fixed; inset: 0; background: color-mix(in srgb, var(--bg) 82%, transparent); z-index: 90; animation: fade-in var(--dur-window) var(--ease); }
+.overlay {
+  position: fixed; inset: 0; background: color-mix(in srgb, var(--bg) 82%, transparent);
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+  z-index: 90; animation: fade-in var(--dur-window) var(--ease);
+}
 /* Diyalog en üst katman (portal -> body): opak arka plan + ince cam gölge, altındaki sekmeler görünmez. */
 .dialog {
   position: fixed; z-index: 91; top: 8vh; left: 50%;
@@ -150,8 +171,9 @@ button.card:hover { border-color: var(--line-strong); translate: 0 -2px; box-sha
   transform-origin: top right;
   animation: pop-in var(--dur-view) var(--ease-out) both;
 }
-/* Kaydırılan menü içinde odak halkası kırpılmasın: içeri çekilir. */
-.new-pop :focus-visible, .launch-menu :focus-visible, .limit-pop :focus-visible { outline-offset: calc(var(--stroke-accent) * -1); }
+/* Kaydırılan menü ve kırpılan liste alanlarında odak halkası kesilmesin: içeri çekilir (-2px). */
+.focus-inset:focus-visible, .scroll-list :focus-visible,
+.new-pop :focus-visible, .launch-menu :focus-visible, .limit-pop :focus-visible { outline-offset: -2px; }
 @keyframes dialog-in {
   from { opacity: 0; transform: translateX(-50%) translateY(var(--enter-shift)) scale(var(--enter-scale)); }
   to { opacity: 1; transform: translateX(-50%); }
@@ -180,3 +202,16 @@ button.card:hover { border-color: var(--line-strong); translate: 0 -2px; box-sha
 }
 
 .next-account-wrap { display: inline-flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+
+/* Güvenlik / onay yüzeyi: tema/efektlerden etkilenmeyen sabit kontrast. */
+.security-chrome {
+  background: var(--security-bg); color: var(--security-fg);
+  border: var(--hairline) solid var(--security-border);
+}
+
+/* Bildirim / toast kartı: editör/terminal zemininden yüksek kontrastla ayrılır. */
+.notice-toast {
+  background: var(--notice-surface); border: var(--hairline) solid var(--notice-border);
+  box-shadow: var(--shadow-floating); border-radius: var(--radius-card);
+}
+.notice-toast-desc { color: var(--notice-description); font-size: var(--fs-meta); }

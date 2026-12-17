@@ -124,7 +124,6 @@ describe("kullanıcı metninde iç terim yok ve çıkış akışı", () => {
       accounts: [],
       profiles: [],
       settings: {},
-      dailyBrief: null,
       restore: null,
       daemonVersion: null,
     } as Partial<Store>);

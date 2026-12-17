@@ -1,0 +1,89 @@
+{
+  "skills": {
+    "antigravity-fleet": {
+      "path": "personal/antigravity-fleet",
+      "review_status": "approved",
+      "source": "personal"
+    },
+    "capture-idea": {
+      "path": "personal/capture-idea",
+      "review_status": "approved",
+      "source": "personal"
+    },
+    "close-project-session": {
+      "path": "personal/close-project-session",
+      "review_status": "approved",
+      "source": "personal"
+    },
+    "codex-fleet": {
+      "path": "personal/codex-fleet",
+      "review_status": "approved",
+      "source": "personal"
+    },
+    "create-vault-proposal": {
+      "path": "personal/create-vault-proposal",
+      "review_status": "approved",
+      "source": "personal"
+    },
+    "daily-briefing": {
+      "path": "personal/daily-briefing",
+      "review_status": "approved",
+      "source": "personal"
+    },
+    "opencode-fleet": {
+      "path": "personal/opencode-fleet",
+      "review_status": "approved",
+      "source": "personal"
+    },
+    "process-transcript": {
+      "path": "personal/process-transcript",
+      "review_status": "approved",
+      "source": "personal"
+    },
+    "project-handoff": {
+      "path": "personal/project-handoff",
+      "review_status": "approved",
+      "source": "personal"
+    },
+    "research-to-vault": {
+      "path": "personal/research-to-vault",
+      "review_status": "approved",
+      "source": "personal"
+    },
+    "review-open-loops": {
+      "path": "personal/review-open-loops",
+      "review_status": "approved",
+      "source": "personal"
+    },
+    "skill-bul": {
+      "path": "personal/skill-bul",
+      "review_status": "approved",
+      "source": "personal"
+    },
+    "skill-security-review": {
+      "path": "personal/skill-security-review",
+      "review_status": "approved",
+      "source": "personal"
+    },
+    "smart-delegate": {
+      "path": "personal/smart-delegate",
+      "review_status": "approved",
+      "source": "personal"
+    },
+    "start-project-session": {
+      "path": "personal/start-project-session",
+      "review_status": "approved",
+      "source": "personal"
+    },
+    "vault-audit": {
+      "path": "personal/vault-audit",
+      "review_status": "approved",
+      "source": "personal"
+    },
+    "vault-update-plan": {
+      "path": "personal/vault-update-plan",
+      "review_status": "approved",
+      "source": "personal"
+    }
+  }
+}

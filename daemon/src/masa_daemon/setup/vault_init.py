@@ -40,10 +40,30 @@ LEGACY_PROFILE_CANDIDATES: tuple[str, ...] = (
     "00-ozet/BENİ-TANI.md",
     "00-ozet/Ben.md",
 )
-_TR_ONLY_SISTEM_FILES = frozenset({
-    "sistem/etiket sözlüğü.md",
-    "sistem/not standardı.md",
-})
+_TR_ONLY_SISTEM_FILES = frozenset(
+    unicodedata.normalize("NFC", f"sistem/{ad}").casefold()
+    for ad in (
+        "Etiket sözlüğü.md",
+        "Not standardı.md",
+        "AJAN-TALIMATI (ayrıntı).md",
+        "Ajan dersleri.md",
+        "Bağlam tarifleri.md",
+        "Karar kaydı biçimi (mini ADR).md",
+        "Kural denetimi.md",
+        "Kural kilitleri (kancalar).md",
+    )
+)
+DEFAULT_CHIEF_TEMPLATE_DIR = Path(__file__).resolve().parents[4] / "kurulum" / "sef-sablon"
+CHIEF_DIR_NAME = "yonetim"
+# Depoda araçların kendiliğinden yüklemesin diye `CLAUDE.md.sablon` gibi saklanan şablonlar; hedefte son ek düşer.
+TEMPLATE_SUFFIX = ".sablon"
+
+
+def _dest_rel(rel: Path) -> Path:
+    """Şablon göreli yolundan hedef göreli yolu (`.sablon` son eki atılır)."""
+    if rel.name.endswith(TEMPLATE_SUFFIX) and len(rel.name) > len(TEMPLATE_SUFFIX):
+        return rel.with_name(rel.name[: -len(TEMPLATE_SUFFIX)])
+    return rel
 _WIN_LONG_THRESHOLD = 220
 
 _FILE_ATTRIBUTE_RECALL_ON_OPEN = 0x00040000
@@ -305,14 +325,14 @@ def _iter_template_files(src_root: Path, lang: str) -> list[tuple[Path, Path]]:
             pairs: list[tuple[Path, Path]] = []
             seen_ci: set[str] = set()
             for f in sorted(p_file for p_file in en_root.rglob("*") if p_file.is_file()):
-                rel = f.relative_to(en_root)
+                rel = _dest_rel(f.relative_to(en_root))
                 pairs.append((f, rel))
                 seen_ci.add(_nfc(rel.as_posix()).casefold())
             # Paralel paketlerin (P2) kökteki `sistem/` altına ekleyebileceği dil-bağımsız ortak dosyalar.
             sistem_root = src_root / "sistem"
             if sistem_root.is_dir():
                 for f in sorted(p_file for p_file in sistem_root.iterdir() if p_file.is_file()):
-                    rel = f.relative_to(src_root)
+                    rel = _dest_rel(f.relative_to(src_root))
                     rel_ci = _nfc(rel.as_posix()).casefold()
                     if rel_ci not in seen_ci and rel_ci not in _TR_ONLY_SISTEM_FILES:
                         pairs.append((f, rel))
@@ -325,7 +345,7 @@ def _iter_template_files(src_root: Path, lang: str) -> list[tuple[Path, Path]]:
         rel = f.relative_to(src_root)
         if rel.parts and rel.parts[0] in LANG_SUBDIRS:
             continue
-        out.append((f, rel))
+        out.append((f, _dest_rel(rel)))
     return out
 
 
@@ -639,4 +659,73 @@ def init_skeleton(
 
     with contextlib.suppress(OSError):
         os.unlink(_win_long_str(marker))
+    return created
+
+
+def init_chief_desk(
+    desk_root: Path | str,
+    *,
+    vault_root: Path | str,
+    code_root: Path | str | None = None,
+    user_name: str = "",
+    lang: str = "tr",
+    template_dir: Path | None = None,
+    today: str | None = None,
+) -> list[Path]:
+    """Şef masası klasörünü (`CLAUDE.md` + `AGENTS.md`) şablondan kurar; var olan dosyanın üzerine ASLA yazmaz.
+
+    - Klasör yoksa ya da boşsa: şablon dosyaları yazılır.
+    - Klasörde yalnız şablon dosyaları varsa (yarıda kalmış kurulum): eksikler tamamlanır, var olanlara dokunulmaz.
+    - Klasörde başka bir şey varsa (kullanıcının kendi klasörü/deposu): hiçbir şey yazılmaz, `[]` döner.
+    - Şablonun dil klasörü yoksa (ilk sürümde yalnız TR) EN kurulumda `[]` döner.
+    """
+    dil = lang.strip() or "tr"
+    if dil not in ALLOWED_LANGS:
+        raise VaultInitError(f"Desteklenmeyen dil: {lang!r}")
+    src_root = Path(template_dir) if template_dir is not None else DEFAULT_CHIEF_TEMPLATE_DIR
+    if dil != "tr":
+        src_root = src_root / f"_{dil}"
+    if not src_root.is_dir():
+        return []
+    files = sorted(
+        (f, _dest_rel(f.relative_to(src_root)))
+        for f in src_root.rglob("*")
+        if f.is_file() and not (f.relative_to(src_root).parts[0] in LANG_SUBDIRS)
+    )
+    if not files:
+        return []
+
+    target = validate_vault_path(str(desk_root), "Şef klasörü", must_exist=False)
+    vault = Path(os.path.abspath(str(vault_root)))
+    if _is_under_prefix(target, vault):
+        raise VaultInitError("Şef klasörü vault klasörünün içinde olamaz")
+    allowed = {_nfc(rel.as_posix()).casefold() for _f, rel in files}
+    target_win = _win_long_str(target)
+    if os.path.lexists(target_win):
+        if not os.path.isdir(target_win):
+            raise VaultInitError(f"Şef klasörü yolu bir klasör değil: {target}")
+        for dirpath, _dirs, names in os.walk(target_win):
+            base = Path(_strip_win_long(dirpath))
+            for name in names:
+                rel = _nfc((base / name).relative_to(target).as_posix()).casefold()
+                if rel not in allowed and not name.endswith(TMP_SUFFIX):
+                    return []  # kullanıcının kendi klasörü: tek bayt yazılmaz
+    else:
+        try:
+            os.makedirs(target_win, exist_ok=True)
+        except OSError as exc:
+            raise VaultInitError(f"Şef klasörü oluşturulamadı: {exc}") from None
+
+    kod = Path(os.path.abspath(str(code_root))).as_posix() if code_root else target.parent.as_posix()
+    day = today or datetime.date.today().isoformat()
+    created: list[Path] = []
+    for src_file, rel in files:
+        dest = target / rel
+        if os.path.lexists(_win_long_str(dest)):
+            continue
+        rendered = _render_template(
+            src_file.read_text(encoding="utf-8"), vault_root=vault, user_name=user_name, lang=dil, today=day
+        ).replace("{{KOD}}", kod)
+        _atomic_write_text(dest, rendered)
+        created.append(dest)
     return created

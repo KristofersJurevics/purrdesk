@@ -41,4 +41,17 @@ guncelleme: "{{TARIH}}"
 - `gizlilik`: Duyarlılık ve güvenlik notları.
 - `not`: Genel evergreen notlar.
 
+## 5. Ek değerler (araçlar ve şablonlar)
+- **`type` ek:** `hub` (dizin/MOC) · `karar` · `oturum` · `bilgi` · `kaynak` · `fikir` · `arsiv` (araçların ürettiği ve [[Projeler.base]], [[Kararlar.base]], [[Fikirler.base]] görünümlerinin okuduğu değerler).
+- **`status` ek:** `cleaned` · `disputed` · `deprecated` · `projection` (ayrıntı [[Not standardı]] §5).
+- **`durum` ek:** `yayında` · `bitti`.
+- **Konu etiketleri ek:**
+  - Yazılım türü: `oyun` · `mobil` · `web` · `masaüstü` · `cli` · `api` · `bot` · `yazilim`
+  - Teknoloji: `python` · `javascript` · `typescript` · `rust` · `docker` · `sunucu` · `veritabanı`
+  - Yapay zekâ: `yapay-zeka` · `llm` · `ses` · `görüntü` · `rag` · `mcp`
+  - Okul / kariyer: `okul` · `sınav` · `burs` · `staj`
+  - Kişisel: `kitap` · `dil` · `sağlık-genel` · `program`
+  - Vault / mimari: `mimari` · `sema` · `skill` · `güvenlik` · `yedek` · `dizin` · `devir`
+- **`categories`** (isteğe bağlı, çoklu wikilink): `01-alanlar/` hub'larına bağlar. Örnek: `categories: ["[[Projeler]]"]`.
+
 Bağlantılar: [[Not standardı]] · [[AGENTS]] · [[Dizin]]

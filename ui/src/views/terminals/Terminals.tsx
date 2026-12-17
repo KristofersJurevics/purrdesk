@@ -21,7 +21,7 @@ import { isTerminalRateLimited, nextAccountForTerminal } from "../../lib/account
 import { terminalAgentDot } from "../../lib/agents";
 import { AGENT_LABEL, ago } from "../../lib/format";
 import { comboOf, eventCombo, resolveShortcut } from "../../lib/shortcuts";
-import { useStore } from "../../lib/store";
+import { isAnyOverlayOpen, useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
 import {
   currentLayout, cycleFocus, isPagePane, MAX_PANES, pageIdOf, paneIdForPage, tabDisplayInfo,
@@ -235,7 +235,7 @@ export function Terminals() {
       const isCtrlW = combo === "Ctrl+W";
       const hit = combo ? resolveShortcut(combo) : null;
       const s = useStore.getState();
-      if ((!hit && !isCtrlW) || s.paletteOpen || s.noteOpen || s.browserHistoryOpen || s.quitConfirmOpen || isCloseConfirmOpen()
+      if ((!hit && !isCtrlW) || isAnyOverlayOpen(s) || s.quitConfirmOpen || isCloseConfirmOpen()
         || (s.terminals.length === 0 && s.browserPages.length === 0)) return;
       const live = liveLayout();
       const tabs = live.tabs;

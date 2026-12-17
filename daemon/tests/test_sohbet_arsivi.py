@@ -151,7 +151,7 @@ def _index(db: Database, home: Path, cfg, full: bool = False, vault_name: str = 
 
 
 def test_mask_secrets():
-    text = ("sk-ant-abcdef1234567890 ghp_abcdefghijklmnopqrstuvwxyz Bearer abcdef.ghij "
+    text = ("sk-ant-" "abcdef1234567890 ghp_" "abcdefghijklmnopqrstuvwxyz Bearer abcdef.ghij "
             '{"password": "hunter2", "api_key": "xyzxyz"} parola=sifre123 '
             "https://user:gec@example.com/x MASA_TOKEN=secretvalue123")
     out = mask_secrets(text)
@@ -499,7 +499,7 @@ def test_mask_secrets_genis_ve_clamp_siniri():
     samples = [
         'MASA_TOKEN="secretvalue123"', "DB_PASSWORD='hunter2_secret'", '{"password": "my secret pass"}',
         "Authorization: Token gercek_gizli_token_123", "Authorization: Basic dXNlcjpwYXNzMTIz",
-        "DB_SIFRE=trsifre123", "UYGULAMA_PAROLA=uygulama_parolasi", "postgres://admin:superpass@db/x",
+        "DB_SIFRE=trsifre123", "UYGULAMA_PAROLA=uygulama_parolasi", "postgres://admin:" "superpass@db/x",
         "redis://:redispass@host:6379", "sk_live_livekey123456", "hf_huggingfacetoken12345",
         "glpat-gitlabtoken12345",
     ]
@@ -510,7 +510,7 @@ def test_mask_secrets_genis_ve_clamp_siniri():
                        "livekey123456", "huggingfacetoken12345", "gitlabtoken12345"):
             assert leaked not in out, (text, out)
     # PEM metin kesme sınırında yarım kalıyor olsa bile gövde sızmaz (maskeleme clamp'ten önce)
-    pem = "-----BEGIN RSA PRIVATE KEY-----\nTOPSECRETKEYBODY\n-----END RSA PRIVATE KEY-----"
+    pem = "-----BEGIN RSA " "PRIVATE KEY-----\nTOPSECRETKEYBODY\n-----END RSA " "PRIVATE KEY-----"
     from masa_daemon.sohbet.adapters import MAX_TEXT, ClaudeParser
     big = "a" * (MAX_TEXT - 20) + pem + " son"
     cp = ClaudeParser(VAULT)
@@ -1074,7 +1074,7 @@ def test_sir_maskeleme_fts_ve_export_sizmaz(tmp_path):
         f = home / ".claude" / "projects" / "C--code-alfa" / f"{SID}.jsonl"
         f.parent.mkdir(parents=True)
         body = _l({"type": "user", "cwd": "C:\\code\\alfa", "message": {
-            "content": 'MASA_TOKEN="secretvalue123" postgres://admin:superpass@db/x sk_live_livekey123456'}})
+            "content": 'MASA_TOKEN="secretvalue123" postgres://admin:' 'superpass@db/x sk_live_livekey123456'}})
         body += _l({"type": "assistant", "message": {"content": [{"type": "text",
             "text": 'DB_PASSWORD=\'hunter2_secret\' {"password": "my secret pass"}'}]}})
         f.write_text(body, encoding="utf-8", newline="\n")
@@ -1571,3 +1571,92 @@ def test_t3_1_tireli_zincir_redos_poc_perf():
         assert isinstance(out, str)
     # PoC 2 sonundaki anahtar hâlâ maskelenir
     assert "secret" not in mask_secrets(("ab-" * 5333) + 'api-key="secret"')
+
+
+def test_opencode_gereksiz_oturumlar_ve_erken_durma_parse_etmez(tmp_path, monkeypatch):
+    import time
+    db = Database(tmp_path / "masa.db", MIGRATIONS_DIR)
+    home = tmp_path / "home"
+    cfg = SimpleNamespace(accounts=(), data_dir=tmp_path / "data", vault_root=tmp_path / "ornek-vault")
+    try:
+        oc_db = _opencode_db(home / ".local" / "share" / "opencode" / "opencode.db")
+        con = sqlite3.connect(oc_db)
+        try:
+            # Eski (retention dışı) ve tombstoned oturumlar ekle
+            now_ms = int(time.time() * 1000)
+            con.execute("INSERT INTO session_v2 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        ("ses_tomb", "prj_1", "C:\\code\\alfa", "Tomb", "2.5.1", None, 0.0, 10, 10, "m", "b",
+                         now_ms, now_ms))
+            con.execute("INSERT INTO session_v2 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        ("ses_old", "prj_1", "C:\\code\\alfa", "Old", "2.5.1", None, 0.0, 10, 10, "m", "b",
+                         1000, 2000))
+            con.execute("INSERT INTO session_v2 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        ("ses_none", "prj_1", "C:\\code\\alfa", "NoUpd", "2.5.1", None, 0.0, 10, 10, "m", "b",
+                         now_ms, None))
+            for sid in ("ses_tomb", "ses_old", "ses_none"):
+                con.execute("INSERT INTO session_message VALUES (?,?,?,?,?,?,?)",
+                            (f"m_{sid}", sid, "user", 1, now_ms, now_ms,
+                             json.dumps({"time": {"created": now_ms}, "text": "selam"})))
+            con.commit()
+        finally:
+            con.close()
+
+        idx = ArchiveIndexer(db.path, db.path.parent / "archive", lambda c: None, VAULT)
+        try:
+            # İlk tarama: ses_1 ve ses_none arşivlenir; ses_ozel skip/tombstone olur
+            idx.run(cfg, home)
+            # ses_tomb'u tombstone olarak işaretle
+            from masa_daemon.sohbet.ingest import tombstone
+            idx.conn.execute("BEGIN IMMEDIATE")
+            tombstone(idx.conn, "opencode:ses_tomb")
+            idx.conn.execute("COMMIT")
+
+            import masa_daemon.sohbet.ingest as ing_mod
+            import masa_daemon.sohbet.adapters as adp_mod
+            parse_calls: list[str] = []
+            mask_calls = 0
+            orig_parse = ing_mod.parse_opencode_session
+            orig_mask = adp_mod.mask_secrets
+
+            def spy_parse(row, messages, parts, vault_name):
+                parse_calls.append(str(row.get("id")))
+                return orig_parse(row, messages, parts, vault_name)
+
+            def spy_mask(text):
+                nonlocal mask_calls
+                mask_calls += 1
+                return orig_mask(text)
+
+            monkeypatch.setattr(ing_mod, "parse_opencode_session", spy_parse)
+            monkeypatch.setattr(adp_mod, "mask_secrets", spy_mask)
+
+            # İkinci tarama (retention_days=1):
+            # - ses_1 değişmedi -> parse edilmemeli
+            # - ses_ozel gizli -> parse edilmemeli
+            # - ses_tomb tombstoned -> parse edilmemeli
+            # - ses_old retention dışı -> parse edilmemeli
+            # - ses_none time_updated=None -> yeniden işlenmeli
+            idx.run(cfg, home, retention_days=1)
+            assert parse_calls == ["ses_none"], f"Beklenmeyen parse çağrıları: {parse_calls}"
+
+            # prev.deleted=1 geri alma (full=False ile tekrar eklenir)
+            idx.conn.execute("UPDATE archive_sessions SET deleted=1 WHERE id='opencode:ses_none'")
+            parse_calls.clear()
+            idx.ingest_opencode(oc_db, None, full=False)
+            assert "ses_none" in parse_calls
+            row_restored = idx.conn.execute("SELECT deleted FROM archive_sessions WHERE id='opencode:ses_none'").fetchone()
+            assert row_restored is not None and row_restored[0] == 0
+
+            # Erken durma (should_stop): ingest_opencode içinde durursa parse etmez ve ses_none silinmez
+            parse_calls.clear()
+            mask_calls = 0
+            idx._should_stop = lambda: True
+            idx.ingest_opencode(oc_db, None, full=True)
+            assert parse_calls == [] and mask_calls == 0
+            row_none = idx.conn.execute("SELECT deleted FROM archive_sessions WHERE id='opencode:ses_none'").fetchone()
+            assert row_none is not None and row_none[0] == 0
+        finally:
+            idx.close()
+    finally:
+        db.close()
+

@@ -50,21 +50,8 @@ code_root = "C:/Users/kullanici/Documents/code"
 # [accounts.env]
 # CODEX_HOME = "%USERPROFILE%\\.codex-hesap1"
 
-# Paneller (isteğe bağlı): konum ve izleme listesi makineye özgüdür; gerçek adres yazma, yalnız şehir adı + koordinat.
-# [panels.hava]
-# location = "Şehir adı"
-# latitude = 41.0
-# longitude = 29.0
-#
-# [panels.piyasa]
-# watchlist = ["USD/TRY", "EUR/TRY", "GRAM-ALTIN", "BIST100", "BTC/USD"]
-#
-# [panels.haber]
-# max_items = 20
-# feeds = [{ name = "Kaynak", url = "https://ornek.org/rss" }]
-#
-# Ücretsiz API havuzu (FreeLLMAPI/Evren) göstergesi: kullanımı yazan JSON dosyası
-# {"used_pct": 0-100, "updated": epoch saniye, "label": "Evren"}. Tanımlı değilse Limit sayfası "bilinmiyor" der.
+# Ücretsiz API havuzu (FreeLLMAPI) göstergesi: kullanımı yazan JSON dosyası
+# {"used_pct": 0-100, "updated": epoch saniye, "label": "Havuz"}. Tanımlı değilse Limit sayfası "bilinmiyor" der.
 # [quota]
 # pool_file = "data/havuz-kota.json"
 

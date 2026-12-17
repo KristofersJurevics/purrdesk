@@ -114,7 +114,7 @@ def typescript() -> str:
     out = ["// Üretildi: tools/gen_protocol.py (kaynak: daemon/src/masa_daemon/protocol.py). Elle düzenleme.\n"]
     out.append(f"export const PROTOCOL_VERSION = {p.PROTOCOL_VERSION};\n")
     for name in ("ErrorCode", "AgentState", "AgentEventKind", "Provider", "EventSource",
-                 "Confidence", "AttentionState", "NoteStatus", "NoteKind", "NoteSource", "NoteMediaKind"):
+                 "Confidence", "AttentionState"):
         out.append(_literal_union(name, getattr(p, name)))
     for name, s in _all_defs().items():
         if s.get("type") == "object" and s.get("properties"):

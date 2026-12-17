@@ -71,8 +71,8 @@ describe("açılış zamanlaması ve bırakma", () => {
 });
 
 describe("tur adımları", () => {
-  it("6-9 adım, benzersiz kimlik, kararlı data-tour seçicileri", () => {
-    expect(TOUR_STEPS.length).toBeGreaterThanOrEqual(6);
+  it("5-9 adım, benzersiz kimlik, kararlı data-tour seçicileri", () => {
+    expect(TOUR_STEPS.length).toBeGreaterThanOrEqual(5);
     expect(TOUR_STEPS.length).toBeLessThanOrEqual(9);
     expect(new Set(TOUR_STEPS.map((s) => s.id)).size).toBe(TOUR_STEPS.length);
     for (const s of TOUR_STEPS) expect(s.selector).toMatch(/^\[data-tour="[a-z-]+"\](, \[data-tour="[a-z-]+"\])*$/);

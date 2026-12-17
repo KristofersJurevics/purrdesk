@@ -12,7 +12,11 @@ Kurallar:
 - Aidiyet kanıtı: junction/symlink hedefi `<kurulum>/paket/skills` içinde VEYA klasörde bu kuruluma ait `.masa-kopya`.
 - Kaldırma yalnız aidiyeti kanıtlı olanı siler; junction'da yalnız bağ (hedef içeriğine dokunulmaz).
 
+Proje kapsamı (`proje`): seçilen skill'ler yalnız bir kod deposunun `.claude/skills` ve `.agents/skills` klasörlerine
+bağlanır (vault kartındaki `skill_profilleri` ile aynı profil adları). Kayıt `proje_baglar` altında tutulur; `kaldir` siler.
+
 CLI: python skill_bagla.py bagla|kaldir|durum --hedef <kurulum> [--ev <ev dizini>]
+     python skill_bagla.py proje --hedef <kurulum> --proje <kod deposu> [--profil <ad>]
 """
 
 from __future__ import annotations
@@ -317,6 +321,8 @@ def _algilanan_ev_araclari(ev: Path) -> set[str]:
         bulunan.add("agy")
     if (ev / ".gemini" / "config").is_dir():
         bulunan.add("gemini")
+    if (ev / ".config" / "opencode").is_dir() or (ev / ".opencode").is_dir():
+        bulunan.add("opencode")
     return bulunan
 
 
@@ -378,6 +384,8 @@ def bagla_tum(
     sonuc: dict = {"zaman": _simdi(), "profil": profil, "baglar": [], "cakismalar": [], "atlanan_opsiyonel": [], "hatalar": []}
     if not (kurulum / KAYNAK_GORELI).is_dir():
         return sonuc  # skill paketi yok: ev dizinine hiç dokunma
+    if onceki_proje := _kayit_oku(kurulum).get("proje_baglar"):
+        sonuc["proje_baglar"] = onceki_proje
     ev = Path(ev) if ev else Path(os.environ.get("USERPROFILE") or Path.home())
     if algilanan_araclar is not None:
         etkin_araclar = {a.casefold() for a in algilanan_araclar}
@@ -414,6 +422,45 @@ def bagla_tum(
     return sonuc
 
 
+PROJE_HEDEFLERI = (Path(".claude") / "skills", Path(".agents") / "skills")
+
+
+def proje_bagla(kurulum: Path, proje: Path, *, profil: str | None = None, surum: str = "0", ev: Path | None = None) -> dict:
+    """Profildeki skill'leri tek bir kod deposunun `.claude/skills` ve `.agents/skills` klasörlerine bağlar (idempotent).
+
+    Kullanıcının aynı adlı klasörü/bağı ezilmez; opsiyonel CLI skill'i yalnız ilgili araç ev dizininde algılanırsa bağlanır.
+    """
+    kurulum = Path(os.path.abspath(kurulum))
+    proje = Path(os.path.abspath(proje))
+    sonuc: dict = {"proje": str(proje), "profil": profil, "baglar": [], "cakismalar": [], "hatalar": []}
+    if not (kurulum / KAYNAK_GORELI).is_dir() or not proje.is_dir():
+        return sonuc
+    ev = Path(ev) if ev else Path(os.environ.get("USERPROFILE") or Path.home())
+    kay, _atlanan = _skill_suz(kurulum, kaynaklar(kurulum), profil=profil, etkin_araclar=_algilanan_ev_araclari(ev))
+    for goreli in PROJE_HEDEFLERI:
+        skills = proje / goreli
+        try:
+            skills.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            sonuc["hatalar"].append({"hedef": str(skills), "neden": f"klasör açılamadı: {exc}"})
+            continue
+        for ad, kaynak in sorted(kay.items()):
+            tur, neden = _bagla_bir(ad, kaynak, skills, kurulum, surum)
+            kayit = {"skill": ad, "hedef": str(skills / ad), "kaynak": str(kaynak)}
+            if tur == "cakisma":
+                sonuc["cakismalar"].append({**kayit, "neden": neden})
+            elif tur == "hata":
+                sonuc["hatalar"].append({**kayit, "neden": neden})
+            else:
+                sonuc["baglar"].append(kayit)
+    tum = _kayit_oku(kurulum)
+    eski = [b for b in tum.get("proje_baglar", []) if isinstance(b, dict) and b.get("hedef") not in
+            {x["hedef"] for x in sonuc["baglar"]}]
+    tum["proje_baglar"] = eski + sonuc["baglar"]
+    _kayit_yaz(kurulum, tum)
+    return sonuc
+
+
 def _kaldir_bir(yol: Path, kurulum: Path) -> bool:
     """Yalnız aidiyeti kanıtlı girdiyi kaldırır."""
     sahip = _bizim_mi(yol, kurulum)
@@ -435,8 +482,9 @@ def kaldir_tum(kurulum: Path, ev: Path | None = None, *, kuru: bool = False) -> 
     ev = Path(ev) if ev else Path(os.environ.get("USERPROFILE") or Path.home())
     klasorler = [s for _, s in hedefler(kurulum, ev, ARACLAR)]
     kayit = _kayit_oku(kurulum)
-    for b in kayit.get("baglar", []):
-        klasorler.append(Path(b["hedef"]).parent)
+    for b in [*kayit.get("baglar", []), *kayit.get("proje_baglar", [])]:
+        if isinstance(b, dict) and b.get("hedef"):
+            klasorler.append(Path(b["hedef"]).parent)
     silinen: list[str] = []
     gorulen: set[str] = set()
     for skills in klasorler:
@@ -488,13 +536,21 @@ def _kayit_yaz(kurulum: Path, veri: dict) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Masa skill bağlama")
-    ap.add_argument("komut", choices=("bagla", "kaldir", "durum"))
+    ap.add_argument("komut", choices=("bagla", "kaldir", "durum", "proje"))
     ap.add_argument("--hedef", type=Path, required=True)
     ap.add_argument("--ev", type=Path, default=None)
     ap.add_argument("--surum", default="0")
     ap.add_argument("--profil", default=None)
     ap.add_argument("--algilanan-arac", action="append", default=None)
+    ap.add_argument("--proje", type=Path, default=None, help="proje komutu: skill'lerin bağlanacağı kod deposu")
     a = ap.parse_args(argv)
+    if a.komut == "proje":
+        if a.proje is None or not a.proje.is_dir():
+            print("proje klasörü verilmedi ya da yok (--proje)", file=sys.stderr)
+            return 2
+        s = proje_bagla(a.hedef, a.proje, profil=a.profil, surum=a.surum, ev=a.ev)
+        print(f"baglanan {len(s['baglar'])}, cakisma {len(s['cakismalar'])}, hata {len(s['hatalar'])}")
+        return 3 if s["hatalar"] else 0
     if a.komut == "bagla":
         alg = tuple(a.algilanan_arac) if a.algilanan_arac is not None else None
         s = bagla_tum(a.hedef, a.ev, surum=a.surum, profil=a.profil, algilanan_araclar=alg)

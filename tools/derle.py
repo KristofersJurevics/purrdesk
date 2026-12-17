@@ -31,7 +31,7 @@ import surum as surum_mod  # noqa: E402
 import skill_disa_aktar  # noqa: E402
 
 # Kuruluma giren uygulama dosyaları (depo köküne göre); klasörler paketle.py hariç tutma kurallarıyla kopyalanır.
-KURULUM_KLASORLERI: tuple[str, ...] = ("daemon/src", "migrations", "protocol/schema", "panels", "kurulum/vault-sablon", "kurulum/ajan-sablon")
+KURULUM_KLASORLERI: tuple[str, ...] = ("daemon/src", "migrations", "protocol/schema", "kurulum/vault-sablon", "kurulum/ajan-sablon")
 KURULUM_ARACLARI: tuple[str, ...] = (
     "masa_hook.py",
     "daily_brief.py",
@@ -165,7 +165,8 @@ def kurulum_kaynagi_hazirla(
     skills = skill_disa_aktar.kaynak_coz(root, skills_kaynak)
     if skills is not None and skills.is_dir():  # U5: vault skills salt okunur; kendi iz kapısından geçmeden yayımlanmaz
         try:
-            r = skill_disa_aktar.disa_aktar(skills, uygulama / "paket" / "skills", kimlik=kimlik)
+            r = skill_disa_aktar.disa_aktar(skills, uygulama / "paket" / "skills", kimlik=kimlik,
+                                            kendi_kaynak=skill_disa_aktar.KENDI_KAYNAK)
         except (skill_disa_aktar.SkillHatasi, OSError, ValueError) as exc:
             raise RuntimeError(f"skill dışa aktarımı başarısız: {exc}") from exc
         print(f"[derle] skill dışa aktarımı: {r.ozet()}")

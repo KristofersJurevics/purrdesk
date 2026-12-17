@@ -1,0 +1,13 @@
+filters:
+  and:
+    - 'file.inFolder("projeler")'
+    - 'type == "proje"'
+views:
+  - type: table
+    name: Aktif Projeler
+    order:
+      - file.name
+      - durum
+      - faz
+      - sonraki_eylem
+      - guncelleme

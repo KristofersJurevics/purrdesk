@@ -30,7 +30,7 @@ LOG = logging.getLogger("masa.mcp")
 
 ROOT = Path(__file__).resolve().parent.parent
 SERVER_NAME = "masa"
-SERVER_VERSION = "0.6.0"
+SERVER_VERSION = "0.6.3"
 # MCP spesifikasyon sürümleri (modelcontextprotocol.io/specification); istemcininki desteklenirse aynısı döner
 SUPPORTED_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 MAX_TEXT = 20_000  # araç yanıtı üst sınırı (karakter)
@@ -327,11 +327,28 @@ def tool_devir(args: dict[str, Any]) -> str:
 
 def tool_ajanlar(_args: dict[str, Any]) -> str:
     snap = _snapshot()
-    names = {p.get("id"): p.get("name") for p in snap.get("projects") or []}
-    out = [{"oturum": _clean(a.get("session_id")), "durum": _clean(a.get("state")), "dikkat": _clean(a.get("attention")),
-            "proje": _clean(names.get(a.get("project_id"), a.get("project_id"))), "saglayici": _clean(a.get("provider")),
-            "alt_ajan": a.get("subagents"), "baglam_yuzde": a.get("context_pct")}
-           for a in snap.get("agents") or [] if a.get("state") != "ended"]
+    vault = _real(snap.get("vault_root") or ".")
+    projects = {p.get("id"): p for p in snap.get("projects") or [] if isinstance(p, dict)}
+    out = []
+    for a in snap.get("agents") or []:
+        if a.get("state") == "ended":
+            continue
+        pid = a.get("project_id")
+        proj = projects.get(pid)
+        if proj is not None:
+            if _proj_hidden(vault, proj):
+                continue
+            pname = proj.get("name")
+        elif pid:
+            if _project_card_e4(vault, str(pid)):
+                continue
+            pname = pid
+        else:
+            pname = pid
+        out.append({"oturum": _clean(a.get("session_id")), "durum": _clean(a.get("state")),
+                    "dikkat": _clean(a.get("attention")), "proje": _clean(pname),
+                    "saglayici": _clean(a.get("provider")), "alt_ajan": a.get("subagents"),
+                    "baglam_yuzde": a.get("context_pct")})
     return json.dumps(out, ensure_ascii=False, indent=1)
 
 
@@ -878,71 +895,6 @@ TOOLS.update({
         {"type": "object", "properties": {"sayfa_id": {"type": "string"}}},
     ),
 })
-
-
-# --- W1-C: Fikirler (tek YAZAN araç) ---
-# MCP 'oku' token'ıyla yazamaz; bu araç bilinçli olarak daemon'a değil Masa'nın kendi SQLite'ına yazar (tools/notlar.py'nin
-# daemon kapalı yolu gibi). Koruma kodda: kullanıcının AÇIK "fikir:" mesajı olmadan hiçbir şey eklenmez.
-_IDEA_PREFIX = re.compile(r"^\s*fikir\s*:\s*", re.IGNORECASE)
-
-
-def _data_dir() -> Path:
-    env = os.environ.get("MASA_DATA_DIR")
-    if env:
-        return Path(env)
-    try:
-        from masa_daemon.config import load_config
-        return load_config(ROOT).data_dir
-    except Exception:  # noqa: BLE001 - yapılandırma okunamazsa varsayılan konum
-        return ROOT / "data"
-
-
-def _idea_conn():
-    import sqlite3
-
-    from masa_daemon.db.migrate import migrate
-
-    data_dir = _data_dir()
-    data_dir.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(data_dir / "masa.db", timeout=10, isolation_level=None)
-    conn.execute("PRAGMA busy_timeout=10000")
-    conn.execute("PRAGMA journal_mode=WAL")  # daemon ile aynı kip
-    migrate(conn, ROOT / "migrations", data_dir / "backups")
-    return conn
-
-
-def tool_fikir_ekle(args: dict[str, Any]) -> str:
-    msg = args.get("mesaj")
-    if not isinstance(msg, str) or not _IDEA_PREFIX.match(msg):
-        raise ToolError("Fikir eklenmedi: yalnız kullanıcı sohbette açıkça 'fikir:' ile başlayan bir mesaj yazdığında çağrılır. "
-                        "'mesaj' alanına kullanıcının mesajını aynen ver.")
-    rest = _IDEA_PREFIX.sub("", msg, count=1).strip()
-    first, _, tail = rest.partition("\n")
-    title = args.get("baslik") if isinstance(args.get("baslik"), str) and args["baslik"].strip() else first
-    note = args.get("not") if isinstance(args.get("not"), str) else tail
-    from masa_daemon import ideas
-
-    conn = _idea_conn()
-    try:
-        idea = ideas.add_idea(conn, strip_control(title).strip()[: ideas.TITLE_MAX], strip_control(note)[: ideas.NOTE_MAX],
-                              source="ajan")
-    except ideas.IdeaError as e:
-        raise ToolError(e.message) from None
-    finally:
-        conn.close()
-    return f"Fikir eklendi (#{idea['id']}, {idea['status']}): {idea['title']}"
-
-
-TOOLS["masa_fikir_ekle"] = (
-    tool_fikir_ekle,
-    "Purrdesk'in Fikirler paneline fikir ekler. YALNIZ kullanıcı sohbette açıkça 'fikir:' ile başlayan bir mesaj yazdığında çağır "
-    "(örn. 'fikir: gece modlu bir okuma uygulaması'); kendi çıkarımınla, başka mesajlarla ya da 'fikir:' öneki olmadan ASLA çağırma. "
-    "Durum 'demleniyor' başlar; planlamaya çevirme.",
-    {"type": "object",
-     "properties": {"mesaj": {"type": "string", "description": "Kullanıcının 'fikir:' ile başlayan mesajı, aynen"},
-                    "baslik": {"type": "string", "description": "İsteğe bağlı kısa başlık (varsayılan: mesajın ilk satırı)"},
-                    "not": {"type": "string", "description": "İsteğe bağlı kısa not"}},
-     "required": ["mesaj"]})
 
 
 def tool_kasa_ara(args: dict[str, Any]) -> str:

@@ -23,18 +23,6 @@ export type Confidence = (typeof CONFIDENCES)[number];
 export const ATTENTION_STATES = ["permission", "your_turn", "error"] as const;
 export type AttentionState = (typeof ATTENTION_STATES)[number];
 
-export const NOTE_STATUSES = ["acik", "isleniyor", "bitti", "arsiv"] as const;
-export type NoteStatus = (typeof NOTE_STATUSES)[number];
-
-export const NOTE_KINDS = ["link", "metin"] as const;
-export type NoteKind = (typeof NOTE_KINDS)[number];
-
-export const NOTE_SOURCES = ["masa", "cli", "telegram"] as const;
-export type NoteSource = (typeof NOTE_SOURCES)[number];
-
-export const NOTE_MEDIA_KINDS = ["image", "video"] as const;
-export type NoteMediaKind = (typeof NOTE_MEDIA_KINDS)[number];
-
 export interface AccountAddApiRequest {
   v: 1;
   id: string;
@@ -419,22 +407,6 @@ export interface AttentionItem {
   terminal_id?: string | null;
 }
 
-export interface BriefMarketItem {
-  key: string;
-  label: string;
-  value: number;
-  change_pct: number;
-  as_of: string;
-  stale: boolean;
-}
-
-export interface BriefNewsItem {
-  title: string;
-  source: string;
-  url: string;
-  published_at: string;
-}
-
 export interface BrowserAgentExecParams {
   action: "tabs" | "navigate" | "snapshot" | "click" | "type" | "scroll" | "wait" | "screenshot";
   page_id?: string | null;
@@ -752,14 +724,6 @@ export interface DaemonShutdownRequest {
   id: string;
   cmd: "daemon.shutdown";
   data: DaemonShutdownParams;
-}
-
-export interface DailyBrief {
-  generated_at: string;
-  expires_at: string;
-  stale?: boolean;
-  news: BriefNewsItem[];
-  markets: BriefMarketItem[];
 }
 
 export interface DataPanel {
@@ -1257,119 +1221,6 @@ export interface IcerialSourcesResult {
   raw_data_dir: string;
   vault_ready: boolean;
   vault_mode?: "yeni_iskelet" | "taninan_vault" | "taninmayan_dolu" | null;
-}
-
-export interface Idea {
-  id: number;
-  key?: string;
-  title: string;
-  note: string;
-  status: "demleniyor" | "plana_alindi" | "birakildi";
-  source: "masa" | "ajan" | "ice_aktarim" | "vault_inbox" | "vault_not";
-  file?: string;
-  category?: string;
-  readonly?: boolean;
-  sources?: ("masa" | "ajan" | "ice_aktarim" | "vault_inbox" | "vault_not")[];
-  created_at: number;
-  updated_at: number;
-}
-
-export interface IdeaAddParams {
-  title: string;
-  note?: string;
-  status?: "demleniyor" | "plana_alindi" | "birakildi";
-}
-
-export interface IdeaAddRequest {
-  v: 1;
-  id: string;
-  cmd: "idea.add";
-  data: IdeaAddParams;
-}
-
-export interface IdeaCandidate {
-  origin: string;
-  title: string;
-  note: string;
-  file: string;
-  category?: string;
-}
-
-export interface IdeaCandidateList {
-  candidates: IdeaCandidate[];
-}
-
-export interface IdeaCandidatesRequest {
-  v: 1;
-  id: string;
-  cmd: "idea.candidates";
-  data: Empty;
-}
-
-export interface IdeaDeleteParams {
-  id: number;
-}
-
-export interface IdeaDeleteRequest {
-  v: 1;
-  id: string;
-  cmd: "idea.delete";
-  data: IdeaDeleteParams;
-}
-
-export interface IdeaImportItem {
-  origin: string;
-  title: string;
-  note?: string;
-}
-
-export interface IdeaImportParams {
-  items: IdeaImportItem[];
-}
-
-export interface IdeaImportRequest {
-  v: 1;
-  id: string;
-  cmd: "idea.import";
-  data: IdeaImportParams;
-}
-
-export interface IdeaList {
-  ideas: Idea[];
-}
-
-export interface IdeaListParams {
-  status?: "demleniyor" | "plana_alindi" | "birakildi" | null;
-  source?: "masa" | "ajan" | "ice_aktarim" | "vault_inbox" | "vault_not" | null;
-  query?: string | null;
-}
-
-export interface IdeaListRequest {
-  v: 1;
-  id: string;
-  cmd: "idea.list";
-  data: IdeaListParams;
-}
-
-export interface IdeaUpdateParams {
-  id: number;
-  title?: string | null;
-  note?: string | null;
-  status?: "demleniyor" | "plana_alindi" | "birakildi" | null;
-}
-
-export interface IdeaUpdateRequest {
-  v: 1;
-  id: string;
-  cmd: "idea.update";
-  data: IdeaUpdateParams;
-}
-
-export interface IdeasChangedEvent {
-  v: 1;
-  seq: number;
-  event: "ideas.changed";
-  data: IdeaList;
 }
 
 export interface InboxAppendParams {
@@ -1876,170 +1727,6 @@ export interface McpPlanParams {
 
 export interface McpRemoveParams {
   plan_id: string;
-}
-
-export interface Note {
-  id: number;
-  text: string;
-  kind: "link" | "metin";
-  status: "acik" | "isleniyor" | "bitti" | "arsiv";
-  source: "masa" | "cli" | "telegram";
-  project?: string | null;
-  agent_note?: string | null;
-  created_at: number;
-  updated_at: number;
-  media?: NoteMedia[];
-}
-
-export interface NoteAddParams {
-  text?: string;
-  project?: string | null;
-  source?: "masa" | "cli" | "telegram";
-  media?: NoteMediaRef[];
-}
-
-export interface NoteAddRequest {
-  v: 1;
-  id: string;
-  cmd: "note.add";
-  data: NoteAddParams;
-}
-
-export interface NoteChangedEvent {
-  v: 1;
-  seq: number;
-  event: "note.changed";
-  data: Note;
-}
-
-export interface NoteDeleteParams {
-  id: number;
-}
-
-export interface NoteDeleteRequest {
-  v: 1;
-  id: string;
-  cmd: "note.delete";
-  data: NoteDeleteParams;
-}
-
-export interface NoteDeleted {
-  id: number;
-}
-
-export interface NoteDeletedEvent {
-  v: 1;
-  seq: number;
-  event: "note.deleted";
-  data: NoteDeleted;
-}
-
-export interface NoteExportPdfParams {
-  out_dir: string;
-  status?: "acik" | "isleniyor" | "bitti" | "arsiv" | null;
-  ids?: number[] | null;
-}
-
-export interface NoteExportPdfRequest {
-  v: 1;
-  id: string;
-  cmd: "note.export_pdf";
-  data: NoteExportPdfParams;
-}
-
-export interface NoteExportPdfResult {
-  path: string;
-  count: number;
-  style: "ozel" | "sistem" | "yerlesik";
-}
-
-export interface NoteList {
-  notes: Note[];
-}
-
-export interface NoteListParams {
-  status?: "acik" | "isleniyor" | "bitti" | "arsiv" | null;
-}
-
-export interface NoteListRequest {
-  v: 1;
-  id: string;
-  cmd: "note.list";
-  data: NoteListParams;
-}
-
-export interface NoteMedia {
-  id: number;
-  sha256: string;
-  mime: string;
-  kind: "image" | "video";
-  size_bytes: number;
-  original_name: string;
-  created_at: number;
-  position?: number;
-  url?: string | null;
-  url_expires_at?: number | null;
-}
-
-export interface NoteMediaAttachParams {
-  note_id: number;
-  sha256: string;
-  original_name: string;
-}
-
-export interface NoteMediaAttachRequest {
-  v: 1;
-  id: string;
-  cmd: "note.media_attach";
-  data: NoteMediaAttachParams;
-}
-
-export interface NoteMediaDetachParams {
-  note_id: number;
-  sha256: string;
-}
-
-export interface NoteMediaDetachRequest {
-  v: 1;
-  id: string;
-  cmd: "note.media_detach";
-  data: NoteMediaDetachParams;
-}
-
-export interface NoteMediaRef {
-  sha256: string;
-  original_name: string;
-}
-
-export interface NoteMediaSignParams {
-  sha256: string;
-}
-
-export interface NoteMediaSignRequest {
-  v: 1;
-  id: string;
-  cmd: "note.media_sign";
-  data: NoteMediaSignParams;
-}
-
-export interface NoteMediaSigned {
-  sha256: string;
-  url: string;
-  expires_at: number;
-}
-
-export interface NoteUpdateParams {
-  id: number;
-  status?: "acik" | "isleniyor" | "bitti" | "arsiv" | null;
-  agent_note?: string | null;
-  project?: string | null;
-}
-
-export interface NoteUpdateRequest {
-  v: 1;
-  id: string;
-  cmd: "note.update";
-  data: NoteUpdateParams;
 }
 
 export interface ObscuraFetchParams {
@@ -2658,14 +2345,12 @@ export interface Snapshot {
   limit?: Limit | null;
   attention: AttentionItem[];
   settings: Record<string, JsonValue>;
-  daily_brief?: DailyBrief | null;
   vault_root?: string;
   code_root?: string;
   profiles?: ProfileSummary[];
   accounts?: AccountSummary[];
   account_switch?: AccountSwitch | null;
   safe_mode?: boolean;
-  notes?: Note[];
   restore?: RestoreOffer | null;
   panels?: DataPanel[];
   quota?: QuotaState | null;
@@ -3390,39 +3075,6 @@ export interface VaultProposeRequest {
   data: VaultEditParams;
 }
 
-export interface WeatherPlace {
-  name: string;
-  admin1?: string | null;
-  country?: string | null;
-  country_code?: string | null;
-  latitude: number;
-  longitude: number;
-}
-
-export interface WeatherSearchParams {
-  query: string;
-}
-
-export interface WeatherSearchRequest {
-  v: 1;
-  id: string;
-  cmd: "weather.search";
-  data: WeatherSearchParams;
-}
-
-export interface WeatherSearchResult {
-  places: WeatherPlace[];
-  online: boolean;
-  note?: string | null;
-}
-
-export interface WeatherSetRequest {
-  v: 1;
-  id: string;
-  cmd: "weather.set";
-  data: WeatherPlace;
-}
-
 export interface WizardState {
   current_step?: "dil" | "hitap" | "vault" | "kod" | "araclar" | "profil" | "tamam";
   lang?: string;
@@ -3628,13 +3280,6 @@ export type ControlRequest =
   | TerminalSetHiddenRequest
   | RestoreRunRequest
   | RestoreDismissRequest
-  | NoteListRequest
-  | NoteAddRequest
-  | NoteUpdateRequest
-  | NoteDeleteRequest
-  | NoteMediaAttachRequest
-  | NoteMediaDetachRequest
-  | NoteMediaSignRequest
   | HistorySearchRequest
   | HistorySessionsRequest
   | HistorySessionRequest
@@ -3667,14 +3312,6 @@ export type ControlRequest =
   | DaemonShutdownRequest
   | PanelListRequest
   | PanelGetRequest
-  | WeatherSearchRequest
-  | WeatherSetRequest
-  | IdeaListRequest
-  | IdeaAddRequest
-  | IdeaUpdateRequest
-  | IdeaDeleteRequest
-  | IdeaCandidatesRequest
-  | IdeaImportRequest
   | SetupStatusRequest
   | SetupInstallRequest
   | SetupCancelRequest
@@ -3735,7 +3372,6 @@ export type ControlRequest =
   | AracFastshApplyRequest
   | AracObscuraStatusRequest
   | AracObscuraFetchRequest
-  | NoteExportPdfRequest
   | AracMcpDurumRequest
   | AracMcpPlanRequest
   | AracMcpApplyRequest
@@ -3769,13 +3405,10 @@ export type ControlEvent =
   | QuotaUpdatedEvent
   | AccountsChangedEvent
   | ActivityAppendedEvent
-  | NoteChangedEvent
-  | NoteDeletedEvent
   | RestoreChangedEvent
   | TermlogStateEvent
   | ComponentChangedEvent
   | PanelUpdatedEvent
-  | IdeasChangedEvent
   | SetupProgressEvent
   | BrowserAgentRequestEvent
   | KasaChangedEvent
@@ -3821,13 +3454,6 @@ export interface Commands {
   "terminal.set_hidden": { params: TerminalHiddenParams; result: Terminal };
   "restore.run": { params: Empty; result: RestoreResult };
   "restore.dismiss": { params: Empty; result: Empty };
-  "note.list": { params: NoteListParams; result: NoteList };
-  "note.add": { params: NoteAddParams; result: Note };
-  "note.update": { params: NoteUpdateParams; result: Note };
-  "note.delete": { params: NoteDeleteParams; result: Empty };
-  "note.media_attach": { params: NoteMediaAttachParams; result: Note };
-  "note.media_detach": { params: NoteMediaDetachParams; result: Note };
-  "note.media_sign": { params: NoteMediaSignParams; result: NoteMediaSigned };
   "history.search": { params: HistorySearchParams; result: HistorySearchResult };
   "history.sessions": { params: HistorySessionsParams; result: HistorySessionList };
   "history.session": { params: HistorySessionParams; result: HistorySessionDetail };
@@ -3860,14 +3486,6 @@ export interface Commands {
   "daemon.shutdown": { params: DaemonShutdownParams; result: Empty };
   "panel.list": { params: Empty; result: DataPanelList };
   "panel.get": { params: DataPanelGetParams; result: DataPanel };
-  "weather.search": { params: WeatherSearchParams; result: WeatherSearchResult };
-  "weather.set": { params: WeatherPlace; result: WeatherPlace };
-  "idea.list": { params: IdeaListParams; result: IdeaList };
-  "idea.add": { params: IdeaAddParams; result: Idea };
-  "idea.update": { params: IdeaUpdateParams; result: Idea };
-  "idea.delete": { params: IdeaDeleteParams; result: Empty };
-  "idea.candidates": { params: Empty; result: IdeaCandidateList };
-  "idea.import": { params: IdeaImportParams; result: IdeaList };
   "setup.status": { params: Empty; result: SetupStatus };
   "setup.install": { params: SetupInstallParams; result: SetupStatus };
   "setup.cancel": { params: Empty; result: SetupStatus };
@@ -3928,7 +3546,6 @@ export interface Commands {
   "arac.fastsh.apply": { params: FastshApplyParams; result: FastshApplyResult };
   "arac.obscura.status": { params: Empty; result: ObscuraStatus };
   "arac.obscura.fetch": { params: ObscuraFetchParams; result: ObscuraFetchResult };
-  "note.export_pdf": { params: NoteExportPdfParams; result: NoteExportPdfResult };
   "arac.mcp.durum": { params: Empty; result: McpDurum };
   "arac.mcp.plan": { params: McpPlanParams; result: McpPlan };
   "arac.mcp.apply": { params: McpApplyParams; result: McpApplyResult };
@@ -3959,13 +3576,10 @@ export interface Events {
   "quota.updated": QuotaState;
   "accounts.changed": AccountList;
   "activity.appended": ActivityItem;
-  "note.changed": Note;
-  "note.deleted": NoteDeleted;
   "restore.changed": RestoreChanged;
   "termlog.state": TermlogState;
   "component.changed": ComponentInfo;
   "panel.updated": DataPanel;
-  "ideas.changed": IdeaList;
   "setup.progress": SetupProgress;
   "browser.agent.request": BrowserAgentPrompt;
   "kasa.changed": KasaStatus;

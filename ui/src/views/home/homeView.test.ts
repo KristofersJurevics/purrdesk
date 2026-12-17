@@ -81,10 +81,10 @@ describe("v0.3 Ayarlar sekmeleri ve CSS taşma/hareket korumaları", () => {
     }
   });
 
-  it("home.css ve layout.css: fikir/zaman çizelgesi taşmaz, proje sütunları hizalı, reduced-motion halkayı durdurur", () => {
+  it("home.css ve layout.css: kontrol merkezi ızgarası, proje sütunları hizalı, reduced-motion halkayı durdurur", () => {
     const homeCss = readFileSync(new URL("./home.css", import.meta.url), "utf8");
-    expect(homeCss).toMatch(/\.idea-list\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
-    expect(homeCss).toMatch(/\.tl-text\s+\.meta\s*\{[^}]*text-overflow:\s*ellipsis/);
+    expect(homeCss).toMatch(/\.home-control-grid\s*\{[^}]*grid-template-columns:/);
+    expect(homeCss).toMatch(/\.needs-you-main\s*\{[^}]*grid-template-columns:/);
     expect(homeCss).toMatch(/\.home-pad\s+\.proj-row-chevron\s*\{\s*grid-column:\s*6;/);
     expect(homeCss).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.ring-arc\s*\{\s*animation:\s*none;/);
     const layoutCss = readFileSync(new URL("../../design/layout.css", import.meta.url), "utf8");

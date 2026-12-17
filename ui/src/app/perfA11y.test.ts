@@ -10,7 +10,6 @@ import {
   Dialog, DIALOG_BASE_Z, dialogLayerZ, FOCUSABLE, focusTopDialog, getDialogDepth, getDialogPortalTarget,
   handleDialogKeyDown, handleWindowDialogEscape, isDialogHostInert, registerDialogToken, restoreDialogFocus, subscribeDialogStack,
 } from "../components/ui";
-import { DailyBrief } from "../views/home/DailyBrief";
 import { Chiefs } from "../views/chiefs/Chiefs";
 
 vi.mock("./connection", () => ({ client: { request: vi.fn(() => Promise.resolve({})), start: vi.fn(), stop: vi.fn() } }));
@@ -322,25 +321,13 @@ describe("Paket 2: Dialog odak tuzağı, Escape ve tabIndex davranışı", () =>
 });
 
 describe("Paket 2: ARIA rolleri", () => {
-  it("Chiefs ve DailyBrief <button role=listitem> yerine <ul><li><button> kullanır", () => {
+  it("Chiefs <button role=listitem> yerine <ul><li><button> kullanır", () => {
     syncStore({
       terminals: [mkTerm("t-chief", null)],
-      dailyBrief: {
-        generated_at: "2026-11-25T08:00:00+03:00",
-        expires_at: "2099-01-01T00:00:00+03:00",
-        stale: false,
-        markets: [{ key: "USDTRY", label: "USD/TRY", value: 35, change_pct: 0.1, as_of: "", stale: false }],
-        news: [{ title: "Başlık 1", source: "Kaynak", url: "https://example.org/1", published_at: "" }],
-      },
     } as Partial<Store>);
     const chiefsHtml = renderToStaticMarkup(createElement(Chiefs));
     expect(chiefsHtml).not.toMatch(/<button[^>]*role="listitem"/);
     expect(chiefsHtml).toContain('<ul class="chief-list"><li><button');
-
-    const briefHtml = renderToStaticMarkup(createElement(DailyBrief));
-    expect(briefHtml).not.toMatch(/<button[^>]*role="listitem"/);
-    expect(briefHtml).toContain('<ul class="daily-brief-news"');
-    expect(briefHtml).toContain("<li><button");
   });
 
   it("NewMenu role=menu içinde input koymaz; dialog + radiogroup kullanır", () => {

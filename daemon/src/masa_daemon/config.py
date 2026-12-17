@@ -19,9 +19,6 @@ DEFAULT_SEAL_PROMPT = "Devir notunu güncelle ve bitince tek satır MÜHÜRLEND�
 
 
 DEFAULT_BOARD_REL = "projeler/Yönetim/Yönetim - devir.md"
-DEFAULT_IDEA_SOURCES: tuple[str, ...] = ("inbox.md", "02-notlar/Proje fikirleri.md")
-_MAX_IDEA_SOURCES = 32
-_CLOSED_DIR_NAMES = frozenset({"ozel", ".depolar"})
 
 
 def _board_rel(raw: Any) -> str:
@@ -32,40 +29,6 @@ def _board_rel(raw: Any) -> str:
     if raw.startswith(("/", "\\")) or ":" in raw or any(x in ("..", "") for x in parts):
         return DEFAULT_BOARD_REL
     return "/".join(parts)
-
-
-def _idea_sources(raw: Any) -> tuple[str, ...]:
-    """`[ideas] sources`: vault'ta açık izin listesiyle fikir taranacak göreli yollar.
-
-    Mutlak yol, sürücü harfi, `..` ve kapalı klasörler (`ozel`, `.depolar`) reddedilir.
-    Ayar yoksa varsayılan liste döner; açıkça boş liste (`sources = []`) verilirse boş kalır.
-    """
-    if not isinstance(raw, dict) or "sources" not in raw:
-        return DEFAULT_IDEA_SOURCES
-    items = raw.get("sources")
-    if not isinstance(items, list):
-        return DEFAULT_IDEA_SOURCES
-    out: list[str] = []
-    seen: set[str] = set()
-    for item in items:
-        if not isinstance(item, str) or not item.strip():
-            continue
-        cleaned = item.replace("\\", "/").strip()
-        if cleaned.startswith("/") or ":" in cleaned or "\x00" in cleaned:
-            continue
-        parts = cleaned.split("/")
-        if any(p in ("", ".", "..") for p in parts):
-            continue
-        if any(p.casefold().replace("ö", "o").strip().rstrip(". ") in _CLOSED_DIR_NAMES for p in parts):
-            continue
-        norm = "/".join(parts)
-        key = norm.casefold()
-        if key not in seen:
-            seen.add(key)
-            out.append(norm)
-            if len(out) >= _MAX_IDEA_SOURCES:
-                break
-    return tuple(out)
 
 
 def _seal(raw: Any) -> tuple[str, float]:
@@ -114,22 +77,6 @@ def _log(raw: Any) -> LogConfig:
     )
 
 
-@dataclass(frozen=True)
-class NoteMediaConfig:
-    """Paket C `[notes]`: notlara eklenen resim/video boyut üst sınırları (MB). Bozuk değer varsayılana düşer."""
-    max_image_mb: int = 25
-    max_video_mb: int = 300
-    gc_grace_s: int = 600  # yeni yüklenen blob bu süre GC'den muaf
-
-    @property
-    def max_image_bytes(self) -> int:
-        return self.max_image_mb * 1024 * 1024
-
-    @property
-    def max_video_bytes(self) -> int:
-        return self.max_video_mb * 1024 * 1024
-
-
 def _num(raw: dict, key: str, default: float, lo: float, hi: float) -> float:
     v = raw.get(key, default)
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and lo <= v <= hi else default
@@ -142,15 +89,6 @@ def _termlog(raw: Any) -> TermLogConfig:
         enabled=on if isinstance(on, bool) else True,
         file_mib=int(_num(raw, "file_mib", 8, 1, 256)), file_s=_num(raw, "file_s", 60, 5, 3600),
         days=_num(raw, "days", 14, 1, 365), quota_mib=int(_num(raw, "quota_mib", 2048, 16, 1_048_576)))
-
-
-def _note_media(raw: Any) -> NoteMediaConfig:
-    raw = raw if isinstance(raw, dict) else {}
-    return NoteMediaConfig(
-        max_image_mb=int(_num(raw, "max_image_mb", 25, 1, 1024)),
-        max_video_mb=int(_num(raw, "max_video_mb", 300, 1, 4096)),
-        gc_grace_s=int(_num(raw, "gc_grace_s", 600, 0, 86400)),
-    )
 
 
 @dataclass(frozen=True)
@@ -637,11 +575,9 @@ class Config:
     quota_pool_url: str = ""  # W1-D: [quota] pool_url (yalnız loopback; pool_file ile aynı JSON sözleşmesi)
     terminal_log: TermLogConfig = TermLogConfig()  # P32: [terminal_log]
     log: LogConfig = LogConfig()  # 0.5.0: [log] yapılandırılmış günlük + tanılama
-    note_media: NoteMediaConfig = NoteMediaConfig()  # Paket C: [notes]
     components: tuple[ComponentConfig, ...] = ()  # U7: [components.<ad>]
     araclar: AraclarConfig = AraclarConfig()  # [araclar]: fastsh, Obscura, pmd
     vault_board: str = DEFAULT_BOARD_REL  # [paths] vault_board: global pano notu (yoksa sessizce atlanır)
-    idea_sources: tuple[str, ...] = DEFAULT_IDEA_SOURCES  # [ideas] sources: açık izin listeli vault fikir yolları
     mcp_external: McpExternalConfig = McpExternalConfig()  # [mcp_external]: dış MCP sunucu istemcisi
 
     @property
@@ -664,10 +600,6 @@ class Config:
     @property
     def daemon_json(self) -> Path:
         return self.runtime_dir / "daemon.json"
-
-    @property
-    def notes_media_dir(self) -> Path:
-        return self.data_dir / "notes-media"
 
     @property
     def reports_dir(self) -> Path:
@@ -772,9 +704,7 @@ def load_config(root: Path | None = None, port: int | None = None) -> Config:
         templates=tuple(t for t in (raw.get("templates") or []) if isinstance(t, dict)),
         terminal_log=_termlog(raw.get("terminal_log")),
         log=_log(raw.get("log")),
-        note_media=_note_media(raw.get("notes")),
         vault_board=_board_rel(paths.get("vault_board")),
-        idea_sources=_idea_sources(raw.get("ideas")),
         components=components,
         araclar=araclar,
         mcp_external=_mcp_external(raw.get("mcp_external")),

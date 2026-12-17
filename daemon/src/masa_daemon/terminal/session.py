@@ -20,6 +20,7 @@ BATCH_S = 0.008
 BATCH_BYTES = 64 * 1024
 RING_BYTES = 2 * 1024 * 1024
 CLIENT_BYTES = 4 * 1024 * 1024
+CLIENT_MAX_ITEMS = 4096
 RESET = b"\x1bc"  # yeniden oynatmanın başı: tam sıfırlama (tampon kaçış dizisinin ortasından başlayabilir)
 RESYNC = object()
 
@@ -69,22 +70,44 @@ class Ring:
 class Client:
     """Bir terminal soketinin sınırlı kuyruğu. Taşarsa boşaltılır, yerine RESYNC konur."""
 
-    def __init__(self) -> None:
-        self.queue: asyncio.Queue = asyncio.Queue()
+    def __init__(self, maxsize: int = CLIENT_MAX_ITEMS) -> None:
+        self.queue: asyncio.Queue = asyncio.Queue(maxsize=maxsize)
         self.bytes = 0
         self.overflow = False
+        self.dropped = 0
+
+    def _pop_oldest(self) -> None:
+        old = self.queue.get_nowait()
+        if isinstance(old, bytes):
+            self.bytes = max(0, self.bytes - len(old))
+        self.dropped += 1
+
+    def _drain_for_resync(self) -> None:
+        self.overflow, self.bytes = True, 0
+        while not self.queue.empty():
+            self._pop_oldest()
+        self.queue.put_nowait(RESYNC)
 
     def push(self, item) -> None:
         if isinstance(item, bytes):
             if self.overflow:
+                self.dropped += 1
                 return
-            if self.bytes + len(item) > CLIENT_BYTES:
-                self.overflow, self.bytes = True, 0
-                while not self.queue.empty():
-                    self.queue.get_nowait()
-                self.queue.put_nowait(RESYNC)
+            if self.bytes + len(item) > CLIENT_BYTES or self.queue.full():
+                self.dropped += 1
+                self._drain_for_resync()
                 return
             self.bytes += len(item)
+            self.queue.put_nowait(item)
+            return
+        if isinstance(item, tuple) and item[0] == "exit":
+            if self.queue.full():
+                self._pop_oldest()
+            self.queue.put_nowait(item)
+            return
+        if self.queue.full():
+            self.dropped += 1
+            return
         self.queue.put_nowait(item)
 
     async def get(self):
@@ -117,23 +140,28 @@ class Session:
 
     # --- okuma iş parçacığı ---
     def _read_loop(self) -> None:
-        while True:
-            try:
-                data = self.pty.read()
-            except (EOFError, OSError):
-                break
-            if not data:
-                continue
-            with self._lock:
-                self._pending += data
-                big, first = len(self._pending) >= BATCH_BYTES, not self._scheduled
-                self._scheduled = self._scheduled or big or first
-            if big:
-                self._threadsafe(self._flush)
-            elif first:
-                self._threadsafe(self.loop.call_later, BATCH_S, self._flush)
-        code = self.pty.wait(2)
-        self._threadsafe(self._finish, code)
+        code: int | None = None
+        try:
+            while True:
+                try:
+                    data = self.pty.read()
+                except (EOFError, OSError):
+                    break
+                if not data:
+                    continue
+                with self._lock:
+                    self._pending += data
+                    big, first = len(self._pending) >= BATCH_BYTES, not self._scheduled
+                    self._scheduled = self._scheduled or big or first
+                if big:
+                    self._threadsafe(self._flush)
+                elif first:
+                    self._threadsafe(self.loop.call_later, BATCH_S, self._flush)
+            code = self.pty.wait(2)
+        except Exception:
+            LOG.exception("pty okuma döngüsünde beklenmeyen hata")
+        finally:
+            self._threadsafe(self._finish, code)
 
     def _threadsafe(self, fn, *args) -> None:
         try:
@@ -155,6 +183,8 @@ class Session:
             c.push(data)
 
     def _finish(self, code: int | None) -> None:
+        if self.exited:
+            return
         self._flush()
         self.exited, self.exit_code = True, code
         self.job.close()  # kabuk çıktıysa geride kalan alt süreçler de ölür
@@ -197,7 +227,7 @@ class Session:
             self.pty.resize(self.cols - 1, self.rows)
             self.pty.resize(self.cols, self.rows)
 
-    async def close(self, force: bool, grace: float = 2.0) -> None:
+    async def close(self, force: bool, grace: float = 2.0, finish_timeout: float = 5.0) -> None:
         """Nazik (Ctrl+C, exit) → en çok `grace` sn → Job'u kapat (ağaç ölür)."""
         if not self.exited and not force:
             await self.write("\x03")
@@ -209,7 +239,11 @@ class Session:
         if not self.exited:
             await asyncio.to_thread(self.job.close)
         try:
-            await asyncio.wait_for(self._done.wait(), 5)
+            await asyncio.wait_for(self._done.wait(), finish_timeout)
         except TimeoutError:  # okuyucu EOF görmediyse tutamağı kapatıp uyandır
             await asyncio.to_thread(self.pty.close)
-            await self._done.wait()
+            try:
+                await asyncio.wait_for(self._done.wait(), finish_timeout)
+            except TimeoutError:
+                LOG.warning("terminal kapanışı zaman aşımına uğradı; zorla bitiriliyor")
+                self._finish(self.exit_code)

@@ -22,7 +22,7 @@
         "en": "Instant"
       },
       "file_structure": {
-        "tr": "Evrensel Netscape bookmarks.html veya Chrome/Edge profilindeki Bookmarks JSON dosyası (.zip içinden de okunabilir).",
+        "tr": "Standart Netscape bookmarks.html veya Chrome/Edge profilindeki Bookmarks JSON dosyası (.zip içinden de okunabilir).",
         "en": "Standard Netscape bookmarks.html or Chrome/Edge profile Bookmarks JSON file (also supported inside a .zip archive)."
       },
       "best_data": {

@@ -16,21 +16,10 @@ max_terminals = 16
 # Çıkmış terminallerin listede tutulma sayısı (varsayılan 8).
 max_exited = 8
 
-[daily_brief]
-# Ahbar özet dosyası (depo köküne göre veya mutlak yol; masa.local.toml ile ezilebilir).
-ahbar_path = ""
-# 4. piyasa kalemi: "EUR/TRY" (varsayılan) veya "BTC/USD".
-market_4 = "EUR/TRY"
-
 [seal]
 # P27 "Mühürle ve kapat": terminale yazılan devir istemi (tek satır) ve ajanın bitirmesi için süre (sn, 10-3600).
 prompt = "Devir notunu güncelle ve bitince tek satır MÜHÜRLENDİ yaz."
 timeout_s = 300
-
-[notes]
-# Paket C: notlara eklenen resim ve video boyut üst sınırları (MB).
-max_image_mb = 25
-max_video_mb = 300
 
 # Başlangıç profilleri (plan §4.5). Ajan profilleri kabuğun içinde başlar:
 # ajan çıkınca sekme kabuğa düşer, kapanmaz.

@@ -62,8 +62,8 @@ test("P33: etiketler, bilinmiyor, Antigravity son hata ve havuz (olayla canlı g
   await expect(extra).toContainText("Ücretsiz havuz");
   await popShot(page, pop, "p33-1-kota-etiketleri");
 
-  push("quota.updated", { antigravity_last_error_at: now, pool: { label: "Evren", pct: 42, measured_at: now, certainty: "measured" } });
-  await expect(extra).toContainText("Evren");
+  push("quota.updated", { antigravity_last_error_at: now, pool: { label: "Havuz", pct: 42, measured_at: now, certainty: "measured" } });
+  await expect(extra).toContainText("Havuz");
   await expect(extra).toContainText("%42");
   await expect(extra).not.toContainText("bilinmiyor");
   await popShot(page, pop, "p33-2-havuz-ve-agy-hata");

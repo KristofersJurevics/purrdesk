@@ -520,30 +520,68 @@ def opencode_db_paths(cfg: Any, home: Path | None = None, env: dict[str, str] | 
     return out
 
 
+def _open_opencode_ro(db_path: Path) -> sqlite3.Connection:
+    uri = db_path.resolve().as_uri() + "?mode=ro"
+    conn = sqlite3.connect(uri, uri=True, timeout=5)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def _read_opencode_session_rows(
+    conn: sqlite3.Connection, session_id: Any, has_parts: bool
+) -> tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]]]:
+    msgs = [dict(r) for r in conn.execute(
+        "SELECT id, type, seq, time_created, data FROM session_message WHERE session_id=? ORDER BY seq, time_created",
+        (session_id,))]
+    pby: dict[str, list[dict[str, Any]]] = {}
+    if has_parts:
+        for pr in conn.execute(
+                "SELECT message_id, ordinal, type, call_id, time_created, data FROM session_part"
+                " WHERE session_id=? ORDER BY message_id, ordinal", (session_id,)):
+            pby.setdefault(str(pr["message_id"]), []).append(dict(pr))
+    return msgs, pby
+
+
+def read_opencode_headers(db_path: Path) -> tuple[list[dict[str, Any]], bool, bool]:
+    """OpenCode `session_v2` üst bilgilerini salt-okunur okur: ([satır], tablo_var, part_var)."""
+    if not db_path.is_file():
+        return [], False, False
+    conn = _open_opencode_ro(db_path)
+    try:
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if "session_v2" not in tables or "session_message" not in tables:
+            return [], False, False
+        rows = [dict(r) for r in conn.execute("SELECT * FROM session_v2 ORDER BY time_created")]
+        return rows, True, ("session_part" in tables)
+    finally:
+        conn.close()
+
+
+def read_opencode_session_data(
+    db_path: Path, session_id: Any, has_parts: bool = True
+) -> tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]]]:
+    """Tek bir OpenCode oturumunun mesaj ve parça satırlarını salt-okunur okur."""
+    conn = _open_opencode_ro(db_path)
+    try:
+        return _read_opencode_session_rows(conn, session_id, has_parts)
+    finally:
+        conn.close()
+
+
 def read_opencode(db_path: Path) -> tuple[list[tuple[dict[str, Any], list[dict[str, Any]], dict[str, list[dict[str, Any]]]]], bool]:
     """OpenCode oturumlarını salt-okunur açar: ([(oturum, mesajlar, parçalar)], tablo_var)."""
     if not db_path.is_file():
         return [], False
-    uri = db_path.resolve().as_uri() + "?mode=ro"
-    conn = sqlite3.connect(uri, uri=True, timeout=5)
-    conn.row_factory = sqlite3.Row
+    conn = _open_opencode_ro(db_path)
     try:
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if "session_v2" not in tables or "session_message" not in tables:
             return [], False
+        has_parts = "session_part" in tables
         out: list[tuple[dict[str, Any], list[dict[str, Any]], dict[str, list[dict[str, Any]]]]] = []
         for srow in conn.execute("SELECT * FROM session_v2 ORDER BY time_created"):
             row = dict(srow)
-            sid = row.get("id")
-            msgs = [dict(r) for r in conn.execute(
-                "SELECT id, type, seq, time_created, data FROM session_message WHERE session_id=? ORDER BY seq, time_created",
-                (sid,))]
-            pby: dict[str, list[dict[str, Any]]] = {}
-            if "session_part" in tables:
-                for pr in conn.execute(
-                        "SELECT message_id, ordinal, type, call_id, time_created, data FROM session_part"
-                        " WHERE session_id=? ORDER BY message_id, ordinal", (sid,)):
-                    pby.setdefault(str(pr["message_id"]), []).append(dict(pr))
+            msgs, pby = _read_opencode_session_rows(conn, row.get("id"), has_parts)
             out.append((row, msgs, pby))
         return out, True
     finally:

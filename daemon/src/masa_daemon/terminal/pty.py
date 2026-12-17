@@ -51,9 +51,19 @@ class Pty:
 
     def read(self, size: int = 65536) -> bytes:
         """Gelen kadarını okur (bloklar). Kapanınca EOFError."""
-        return self._p.read(size).encode("utf-8")
+        try:
+            raw = self._p.read(size)
+        except UnicodeDecodeError:
+            return b"\xef\xbf\xbd"
+        if isinstance(raw, bytes):
+            return raw
+        return raw.encode("utf-8", errors="replace")
 
     def write(self, text: str) -> None:
+        if isinstance(text, bytes):
+            text = text.decode("utf-8", errors="replace")
+        else:
+            text = text.encode("utf-8", errors="replace").decode("utf-8", errors="replace")
         self._p.write(text)
 
     def resize(self, cols: int, rows: int) -> None:

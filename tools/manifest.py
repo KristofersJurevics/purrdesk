@@ -31,7 +31,6 @@ VARSAYILAN_YONETILEN: tuple[str, ...] = (
     "daemon",
     "migrations",
     "protocol",
-    "panels",
     "tools",
     "runtime",
     "wheels",

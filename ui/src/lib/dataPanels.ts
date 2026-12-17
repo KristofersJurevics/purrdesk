@@ -1,7 +1,6 @@
 // F3-1: toplayıcı panelleri (data/panels/<ad>.json) için saf yardımcılar. Sözleşme: docs/paneller.md.
-import type { DailyBrief, DataPanel } from "./protocol.gen";
+import type { DataPanel } from "./protocol.gen";
 
-export const DAILY_BRIEF_PANEL = "gunluk-bakis";
 const ROW_CAP = 8;
 const TEXT_CAP = 160;
 
@@ -16,19 +15,6 @@ export function upsertPanel(list: DataPanel[], panel: DataPanel): DataPanel[] {
 }
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
-
-/** Günlük Bakış paneli olayı eski kartı da tazeler; şekil tutmazsa dokunulmaz. */
-export function briefFromPanel(panel: DataPanel): DailyBrief | null {
-  const d = panel.data;
-  if (panel.name !== DAILY_BRIEF_PANEL || !isObj(d)) return null;
-  if (typeof d.generated_at !== "string" || typeof d.expires_at !== "string") return null;
-  if (!Array.isArray(d.news) || d.news.length > 3 || !Array.isArray(d.markets) || d.markets.length !== 4) return null;
-  const marketOk = (m: unknown) => isObj(m) && typeof m.key === "string" && typeof m.label === "string"
-    && typeof m.value === "number" && typeof m.change_pct === "number" && typeof m.stale === "boolean";
-  const newsOk = (n: unknown) => isObj(n) && typeof n.title === "string" && typeof n.url === "string" && typeof n.source === "string";
-  if (!d.markets.every(marketOk) || !d.news.every(newsOk)) return null;
-  return { ...(d as unknown as DailyBrief), stale: panel.stale !== false };
-}
 
 function short(value: unknown): string {
   if (value === null || value === undefined) return "—";

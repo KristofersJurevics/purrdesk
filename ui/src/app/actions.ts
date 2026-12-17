@@ -43,16 +43,6 @@ export {
   setSetting,
 } from "./actions/sessionActions";
 export {
-  addNote,
-  attachNoteMedia,
-  deleteNote,
-  detachNoteMedia,
-  searchWeatherPlaces,
-  setNoteStatus,
-  setWeatherPlace,
-  signNoteMedia,
-} from "./actions/panelActions";
-export {
   cancelSetup,
   configureVault,
   dismissSetup,

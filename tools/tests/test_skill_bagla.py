@@ -286,3 +286,22 @@ def test_v04_profil_ve_opsiyonel_cli_skill_esleme(ortam):
     assert not os.path.lexists(ev / ".claude" / "skills" / "antigravity-fleet")
     assert (ozel / "SKILL.md").read_text(encoding="utf-8") == "kullanici"
 
+
+
+def test_proje_bagla_idempotent_kullanici_ezilmez_ve_kaldirilir(ortam, tmp_path):
+    ev, kur = ortam
+    proje = tmp_path / "Kod Klasörü" / "Örnek Proje"
+    (proje / ".claude" / "skills" / "capture-idea").mkdir(parents=True)  # kullanıcının aynı adlı klasörü
+    s = sb.proje_bagla(kur, proje, ev=ev)
+    assert {b["hedef"] for b in s["baglar"]} == {
+        str(proje / ".claude" / "skills" / "harici-skill"),
+        str(proje / ".agents" / "skills" / "capture-idea"),
+        str(proje / ".agents" / "skills" / "harici-skill"),
+    }
+    assert [c["skill"] for c in s["cakismalar"]] == ["capture-idea"]
+    assert (proje / ".agents" / "skills" / "capture-idea" / "SKILL.md").is_file()
+    assert len(sb.proje_bagla(kur, proje, ev=ev)["baglar"]) == 3  # idempotent
+    assert sb.proje_bagla(kur, tmp_path / "yok", ev=ev)["baglar"] == []
+    sb.kaldir_tum(kur, ev)
+    assert not os.path.lexists(proje / ".agents" / "skills" / "capture-idea")
+    assert (proje / ".claude" / "skills" / "capture-idea").is_dir()  # kullanıcınınki yerinde

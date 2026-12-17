@@ -1,0 +1,11 @@
+filters:
+  and:
+    - 'type == "fikir"'
+views:
+  - type: table
+    name: Fikirler
+    order:
+      - file.name
+      - durum
+      - categories
+      - guncelleme

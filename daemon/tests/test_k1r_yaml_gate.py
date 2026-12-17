@@ -34,7 +34,7 @@ def _mcp():
     return mod
 
 
-# --- Bulgu 1: diskte çıplak \r (evrensel satır sonu çevirisi yok) ---
+# --- Bulgu 1: diskte çıplak \r (genel satır sonu çevirisi yok) ---
 
 @pytest.mark.parametrize("raw", [
     b"---\nsensitivity: E2\r---\rsensitivity: E4\n---\nSECRET",

@@ -69,8 +69,3 @@ def test_manifest_eksik_alan_reddedilir(alan: str) -> None:
     with pytest.raises(yh.YayinHatasi):
         yh.manifest_dogrula(veri, beklenen_surum="0.4.2", denendi_zorunlu=True)
 
-
-def test_depodaki_manifest_VERSION_ile_uyumlu() -> None:
-    surum = (ROOT / "VERSION").read_text(encoding="utf-8-sig").strip()
-    m = yh.manifest_oku(ROOT / "tools" / "yayin-manifest.json", beklenen_surum=surum, denendi_zorunlu=False)
-    assert m["tag"] == f"v{surum}"

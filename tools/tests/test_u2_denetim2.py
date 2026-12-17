@@ -187,9 +187,7 @@ def test_temiz_masa_toml_repo_profilleri_ile_uyumlu():
     temiz_cfg = tomllib.loads(paketle.TEMIZ_MASA_TOML)
 
     assert "seal" in temiz_cfg
-    assert "notes" in temiz_cfg
     assert temiz_cfg["seal"] == repo_cfg["seal"]
-    assert temiz_cfg["notes"] == repo_cfg["notes"]
 
     repo_profs = repo_cfg["profiles"]
     temiz_profs = temiz_cfg["profiles"]

@@ -135,10 +135,10 @@ describe("Limit sayfası (kök neden: sayfa yalnız limit.json okuyordu)", () =>
   it("havuz yapılandırılmış ama okunamıyorsa bunu söyler; varsa yüzde ve etiket", () => {
     syncStore({ quota: { antigravity_last_error_at: null, pool: null, pool_configured: true } } as Partial<Store>);
     expect(renderToStaticMarkup(createElement(LimitPage))).toContain("tanımlı ama dosya yok");
-    syncStore({ quota: { antigravity_last_error_at: NOW - 60_000, pool: { pct: 33, label: "Evren", measured_at: NOW, certainty: "measured" }, pool_configured: true } } as Partial<Store>);
+    syncStore({ quota: { antigravity_last_error_at: NOW - 60_000, pool: { pct: 33, label: "Havuz", measured_at: NOW, certainty: "measured" }, pool_configured: true } } as Partial<Store>);
     const html = renderToStaticMarkup(createElement(LimitPage));
     expect(html).toContain("%33");
-    expect(html).toContain("Evren");
+    expect(html).toContain("Havuz");
     expect(html).not.toContain("kayıt yok");
   });
   it("havuz verisinde zaman yoksa 'zaman bilinmiyor'", () => {

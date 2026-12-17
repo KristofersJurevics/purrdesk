@@ -1,5 +1,6 @@
-import { Component, lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Component, Suspense, useEffect, useRef, useState } from "react";
 import type { ErrorInfo, ReactNode } from "react";
+import { lazyWithRetry } from "../lib/lazyWithRetry";
 import { ConnectingScreen, MismatchScreen, OfflineScreen } from "../components/ConnectionScreens";
 import { BrowserHistoryDialog } from "../browser/BrowserHistoryDialog";
 import { useBrowserBridge } from "../browser/useBrowserBridge";
@@ -30,18 +31,17 @@ import { AutoSwitchWatcher } from "./useAutoSwitch";
 import { ApiBudgetWatcher } from "../views/home/BudgetStrip";
 import { Onboarding } from "../onboarding/Onboarding";
 
-const Chiefs = lazy(() => import("../views/chiefs/Chiefs").then((m) => ({ default: m.Chiefs })));
-const Notes = lazy(() => import("../views/notes/Notes").then((m) => ({ default: m.Notes })));
-const Sohbet = lazy(() => import("../views/sohbet/Sohbet").then((m) => ({ default: m.Sohbet })));
-const Routines = lazy(() => import("../views/routines/Routines").then((m) => ({ default: m.Routines })));
-const PanelPage = lazy(() => import("../views/panel/PanelPage").then((m) => ({ default: m.PanelPage })));
-const Panels = lazy(() => import("../views/panels/Panels").then((m) => ({ default: m.Panels })));
-const ProjectPage = lazy(() => import("../views/projects/ProjectPage").then((m) => ({ default: m.ProjectPage })));
-const Projects = lazy(() => import("../views/projects/Projects").then((m) => ({ default: m.Projects })));
-const Settings = lazy(() => import("../views/settings/Settings").then((m) => ({ default: m.Settings })));
-const Terminals = lazy(() => import("../views/terminals/Terminals").then((m) => ({ default: m.Terminals })));
-const TanismaDialog = lazy(() => import("../components/tanisma/TanismaWizard").then((m) => ({ default: m.TanismaDialog })));
-const ImportGuideDialog = lazy(() => import("../components/importer/ImportGuideDialog").then((m) => ({ default: m.ImportGuideDialog })));
+const Chiefs = lazyWithRetry(() => import("../views/chiefs/Chiefs").then((m) => ({ default: m.Chiefs })));
+const Sohbet = lazyWithRetry(() => import("../views/sohbet/Sohbet").then((m) => ({ default: m.Sohbet })));
+const Routines = lazyWithRetry(() => import("../views/routines/Routines").then((m) => ({ default: m.Routines })));
+const PanelPage = lazyWithRetry(() => import("../views/panel/PanelPage").then((m) => ({ default: m.PanelPage })));
+const Panels = lazyWithRetry(() => import("../views/panels/Panels").then((m) => ({ default: m.Panels })));
+const ProjectPage = lazyWithRetry(() => import("../views/projects/ProjectPage").then((m) => ({ default: m.ProjectPage })));
+const Projects = lazyWithRetry(() => import("../views/projects/Projects").then((m) => ({ default: m.Projects })));
+const Settings = lazyWithRetry(() => import("../views/settings/Settings").then((m) => ({ default: m.Settings })));
+const Terminals = lazyWithRetry(() => import("../views/terminals/Terminals").then((m) => ({ default: m.Terminals })));
+const TanismaDialog = lazyWithRetry(() => import("../components/tanisma/TanismaWizard").then((m) => ({ default: m.TanismaDialog })));
+const ImportGuideDialog = lazyWithRetry(() => import("../components/importer/ImportGuideDialog").then((m) => ({ default: m.ImportGuideDialog })));
 
 /** Beklenmeyen bir görünüm hatası pencereyi boşaltmasın: hata loglanır, gösterilir, yeniden denenebilir. */
 export class ViewBoundary extends Component<
@@ -124,7 +124,6 @@ function View() {
     case "panel": node = <PanelPage />; break;
     case "terminals": node = <Terminals />; break;
     case "chiefs": node = <Chiefs />; break;
-    case "notes": node = <Notes />; break;
     case "sohbet": node = <Sohbet />; break;
     case "routines": node = <Routines />; break;
     case "settings": node = <Settings />; break;

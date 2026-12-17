@@ -42,6 +42,8 @@ YEREL_POLITIKA = Path(__file__).resolve().parent / "skill_politika.local.toml"
 YEREL_ORTAM = "MASA_SKILL_POLITIKA_YEREL"  # yalnız test: sentetik yerel politika dosyasının yolu (gerçek dosyanın yerine)
 TEST_ORTAM = "MASA_SKILL_POLITIKA_TEST"  # YEREL_ORTAM'ın kabulü için açık ikinci bayrak (=1) ya da pytest
 YEREL_ORNEK = "tools/skill_politika.local.toml.ornek"
+# Kendi skill'lerimizin depoda denetlenmiş (kişisel bilgiden arındırılmış) tek kaynağı: vault kopyası yerine bu kullanılır.
+KENDI_KAYNAK = Path(__file__).resolve().parents[1] / "kurulum" / "vault-sablon" / "skills" / "personal"
 SINIFLAR = ("paket", "opsiyonel", "istege", "kisisel", "yok")
 IZINLI_DURUM = frozenset({"approved", "reviewed"})
 MAKS_DOSYA = 2 * 1024 * 1024
@@ -77,7 +79,7 @@ CEVRIMDISI = 0x1000 | 0x40000 | 0x400000  # OFFLINE | RECALL_ON_OPEN | RECALL_ON
 REPARSE = 0x400
 NOTR = {"kimlik-ad": "Kullanıcı", "kimlik-eposta": "<e-posta>", "kimlik-kullanici": "kullanici",
         "kimlik-vault": "${VAULT_ROOT}", "kimlik-yol": "${USER_HOME}"}
-BILINEN_SPDX = {k.lower(): k for k in ("MIT", "ISC", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC-BY-SA-4.0", "GPL-3.0", "MPL-2.0", "Unlicense")}
+BILINEN_SPDX = {k.lower(): k for k in ("MIT", "ISC", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC-BY-4.0", "CC-BY-SA-4.0", "GPL-3.0", "MPL-2.0", "Unlicense")}
 EPOSTA_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")  # paketle.py YASAKLI_DESENLER ile aynı
 # Kendi skill'lerde kullanıcının vault'unda bulunmayan eski klasör adı: dışa aktarımda genel yola çevrilir (uzun önek önce).
 ASILI_YOLLAR = (
@@ -169,6 +171,7 @@ def politika_yukle(yol: Path | None = None, *, yerel_yol: Path | None = None, ye
         "kaynak_sinif": {k.casefold(): v for k, v in ham.get("kaynak_varsayilan", {}).items()},
         "yol_kaynagi": {k.casefold().strip("/"): v.casefold() for k, v in ham.get("yol_kaynagi", {}).items()},
         "degistir": dict(ham.get("notr_degistir", {})),
+        "atlanan": {},
         "opsiyonel_arac": {k.casefold(): str(v).strip().lower() for k, v in ham.get("opsiyonel_arac", {}).items()},
         "profiller": {
             k.casefold(): [str(s).casefold() for s in v]
@@ -185,6 +188,19 @@ def politika_yukle(yol: Path | None = None, *, yerel_yol: Path | None = None, ye
             raise ValueError(f"geçersiz dağıtım sınıfı: {s}")
     if p["izinli"] & p["kisitli"]:
         raise ValueError("lisans hem izinli hem kısıtlı")
+    for ad, yollar in ham.get("atlanan_dosyalar", {}).items():
+        if not isinstance(yollar, list):
+            raise ValueError(f"atlanan_dosyalar[{ad!r}] liste olmalı")
+        kume: set[str] = set()
+        for y in yollar:
+            if not isinstance(y, str) or not y.strip():
+                raise ValueError(f"atlanan_dosyalar[{ad!r}]: boş/geçersiz yol")
+            posix = y.replace("\\", "/")
+            parca = [x for x in posix.split("/") if x]
+            if not parca or posix.startswith("/") or ":" in posix or ".." in parca:
+                raise ValueError(f"atlanan_dosyalar[{ad!r}]: güvenli olmayan yol: {y!r}")
+            kume.add("/".join(parca).casefold())
+        p["atlanan"][str(ad).casefold()] = kume
     for ad, arac in p["opsiyonel_arac"].items():
         if not ad or not arac:
             raise ValueError(f"geçersiz opsiyonel_arac eşlemesi: {ad!r} -> {arac!r}")
@@ -460,15 +476,15 @@ def kaynak_bilgisi(yol: Path, skills: Path, ham: str, kaynak_id: str, kaynaklar:
         km = next((f for f in dizin.iterdir() if f.name.casefold() == "kaynak.md" and f.is_file() and not _bag_mi(f)), None)
         if km is not None and km.stat().st_size < 64 * 1024:
             metin = km.read_text(encoding="utf-8", errors="replace")
-            for anahtar, ad in (("Repo", "repository"), ("Commit", "commit")):
-                m = re.search(rf"(?mi)^\W*{anahtar}:\s*(\S+)", metin)
+            for desen, ad in ((r"(?:Kaynak\s+Repo|Repo)", "repository"), (r"(?:Commit\s+Hash|Commit)", "commit")):
+                m = re.search(rf"(?mi)^\W*\**\s*{desen}\s*\**\s*:\s*\**\s*(\S+)", metin)
                 if m and not bilgi.get(ad):
                     bilgi[ad] = m.group(1)
         dizin = dizin.parent
     return bilgi
 
 
-PERMISIF = frozenset({"MIT", "ISC", "Unlicense", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause"})
+PERMISIF = frozenset({"MIT", "ISC", "Unlicense", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC-BY-4.0"})
 # Hangi lisans iddia edilirse edilsin yeniden dağıtımı/ticari kullanımı kısıtlayan ya da kaynağı açık olmayan lisanslar: fail-closed.
 _KISITLI_HER_ZAMAN = re.compile(r"non-?\s?commercial|cc[- ]by[- ]nc|commons clause|\bsspl\b|server side public|business source|\bbusl\b|elastic license")
 # Yalnız izinli (MIT/Apache/BSD/ISC) olduğu iddia edilen metinde bulunursa lisansın daraltıldığı anlamına gelir.
@@ -523,6 +539,8 @@ def lisans_tani(metin: str) -> str | None:
             bulunan.add("BSD-4-Clause")
     if "sharealike 4.0" in t:
         bulunan.add("CC-BY-SA-4.0")
+    if "attribution 4.0 international" in t and "creative commons attribution 4.0 international" in t:
+        bulunan.add("CC-BY-4.0")
     if "unity companion license" in t:
         bulunan.add("Unity-Companion")
     if "gnu general public license" in t:
@@ -584,7 +602,7 @@ def lisans_bul(yol: Path, skills: Path, kaynak_id: str, kaynak: dict, p: dict) -
     raise Disarida("lisans-yok")
 
 
-def _skill_dosyalari(yol: Path) -> list[Path]:
+def _skill_dosyalari(yol: Path, atlanan: frozenset[str] = frozenset()) -> list[Path]:
     dosyalar: list[Path] = []
     toplam = 0
 
@@ -600,6 +618,8 @@ def _skill_dosyalari(yol: Path) -> list[Path]:
             if e.is_dir():
                 gez(e, derin + 1)
             elif e.is_file():
+                if e.relative_to(yol).as_posix().casefold() in atlanan:
+                    continue  # politikada adı geçen göreli dosya pakete hiç girmez (taranmaz, kopyalanmaz)
                 st = e.stat()
                 if getattr(st, "st_file_attributes", 0) & CEVRIMDISI:
                     raise Disarida("cevrimdisi-dosya")
@@ -724,6 +744,8 @@ def _kopyala(skill: Path, dosyalar: list[Path], hedef: Path, lisans: str, lisans
     gorulen: set[str] = set()
     hedef.mkdir(parents=True)
     for f in dosyalar:
+        if f.name.casefold() == "kaynak.md":
+            continue  # çıktı KAYNAK.md'si sonradan yeniden yazılır; kaynaktaki notlar kopyalanmaz
         rel = f.relative_to(skill).as_posix()
         try:
             manifest_mod.yol_dogrula(rel)
@@ -743,14 +765,19 @@ def _kopyala(skill: Path, dosyalar: list[Path], hedef: Path, lisans: str, lisans
                 metin = _on_yaz_duzelt(metin, lisans)
             cikis.write_text(metin, encoding="utf-8", newline="\n")
         else:
-            if not kendi and f.suffix.lower() in METIN_UZANTILARI and EPOSTA_RE.search(f.read_text(encoding="utf-8", errors="ignore")):
-                raise Disarida("eposta-iceriyor")  # üçüncü taraf metni değiştirmeyiz; paketle.py e-posta içeren paketi reddeder
+            if not kendi and f.suffix.lower() in METIN_UZANTILARI:
+                metin = f.read_bytes().decode("utf-8", errors="replace")
+                if EPOSTA_RE.search(metin):  # üçüncü taraf metnindeki e-posta örnek/adres nötrlenir (paketle.py e-posta reddeder)
+                    cikis.write_bytes(EPOSTA_RE.sub(NOTR["kimlik-eposta"], metin).encode("utf-8"))
+                    continue
             shutil.copyfile(f, cikis)  # mod kopyalanmaz: çıktı salt-okunur kalmaz
     if not any(c.name.casefold() == "license" for c in hedef.iterdir()):
         if lisans_dosyasi is not None:
-            if not kendi and EPOSTA_RE.search(lisans_dosyasi.read_text(encoding="utf-8", errors="ignore")):
-                raise Disarida("eposta-iceriyor")
-            shutil.copyfile(lisans_dosyasi, hedef / "LICENSE")
+            metin = lisans_dosyasi.read_bytes().decode("utf-8", errors="replace")
+            if not kendi and EPOSTA_RE.search(metin):
+                (hedef / "LICENSE").write_bytes(EPOSTA_RE.sub(NOTR["kimlik-eposta"], metin).encode("utf-8"))
+            else:
+                shutil.copyfile(lisans_dosyasi, hedef / "LICENSE")
         elif lisans == "MIT":
             (hedef / "LICENSE").write_text(MIT_METNI, encoding="utf-8", newline="\n")
         else:
@@ -760,7 +787,8 @@ def _kopyala(skill: Path, dosyalar: list[Path], hedef: Path, lisans: str, lisans
 # ---------------------------------------------------------------- ana akış
 
 def disa_aktar(skills: Path, hedef: Path, *, kimlik: iz_kapisi.Kimlik | None = None, politika: dict | None = None,
-               zaman: str | None = None, sources_zorunlu: bool = False) -> Rapor:
+               zaman: str | None = None, sources_zorunlu: bool = False, kendi_kaynak: Path | None = None) -> Rapor:
+    """`kendi_kaynak` verilirse sahip (kendi) skill'in aynı adlı denetlenmiş kopyası oradan alınır (vault kopyası yerine)."""
     skills, hedef = Path(skills), Path(hedef)
     lock = _lock_oku(skills)
     kimlik = kimlik if kimlik is not None else iz_kapisi.kimlik_yukle()
@@ -817,12 +845,14 @@ def disa_aktar(skills: Path, hedef: Path, *, kimlik: iz_kapisi.Kimlik | None = N
                     raise Disarida("kaynak-baglantisi-yok")
                 if kendi and sinif == "istege":
                     raise Disarida("kendi-skill-katalog-olamaz")
+                if kendi and kendi_kaynak is not None and (Path(kendi_kaynak) / cf / "SKILL.md").is_file():
+                    yol = Path(kendi_kaynak) / cf
                 skill_md = next(f for f in yol.iterdir() if f.name.casefold() == "skill.md")
                 aciklama = _aciklama(skill_md.read_text(encoding="utf-8", errors="replace"))
                 girdi = {"name": cf, "license": lisans, "source": kaynak_id, "repository": repo, "commit": commit,
                          "review_status": kayit["review_status"], "description": notrlestir(aciklama, kimlik, p["degistir"]) if kendi else aciklama}
                 if sinif in ("paket", "opsiyonel") and lisans in p["izinli"]:
-                    dosyalar = _skill_dosyalari(yol)
+                    dosyalar = _skill_dosyalari(yol, p.get("atlanan", {}).get(cf, frozenset()))
                     alt_dizin = "opsiyonel" if sinif == "opsiyonel" else ("kendi" if kendi else "ucuncu")
                     klasor = gecici / alt_dizin / cf
                     _kopyala(yol, dosyalar, klasor, lisans, lisans_dosyasi, kendi, kimlik, p)
@@ -959,7 +989,7 @@ def main(argv: list[str] | None = None) -> int:
         print("[skill] HATA: skills kaynağı bulunamadı (--kaynak / MASA_SKILLS_KAYNAK / masa.toml vault_root)", file=sys.stderr)
         return 1
     try:
-        r = disa_aktar(kaynak, a.hedef, politika=politika_yukle(a.politika))
+        r = disa_aktar(kaynak, a.hedef, politika=politika_yukle(a.politika), kendi_kaynak=KENDI_KAYNAK)
     except (SkillHatasi, OSError, ValueError) as exc:
         print(f"[skill] HATA: {exc}", file=sys.stderr)
         return 1

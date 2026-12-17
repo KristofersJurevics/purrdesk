@@ -1,0 +1,10 @@
+.runtime/
+veri/
+__pycache__/
+*.pyc
+.venv/
+.obsidian/workspace*
+.obsidian/cache
+.claude/skills/
+.agents/skills/
+.trash/

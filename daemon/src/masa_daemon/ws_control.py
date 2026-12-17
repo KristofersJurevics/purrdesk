@@ -27,8 +27,8 @@ QUEUE_MAX = 256
 HANDSHAKE_TIMEOUT_S = 5.0  # hello bu sürede gelmezse bağlantı 1008 ile kapanır (yarı açık soket yığılmasın)
 EMPTY_SNAPSHOT: dict[str, Any] = {
     "projects": [], "terminals": [], "agents": [], "tasks": [],
-    "limit": None, "attention": [], "settings": {}, "daily_brief": None,
-    "vault_root": "", "code_root": "", "profiles": [], "accounts": [], "account_switch": None, "safe_mode": False, "notes": [], "restore": None, "quota": None, "components": [],
+    "limit": None, "attention": [], "settings": {},
+    "vault_root": "", "code_root": "", "profiles": [], "accounts": [], "account_switch": None, "safe_mode": False, "restore": None, "quota": None, "components": [],
 }
 EMPTY_SNAPSHOT["panels"] = []  # F3-1
 
@@ -46,8 +46,8 @@ def _err(rid: str, code: str, message: str) -> dict[str, Any]:
     return {"v": 1, "id": rid, "ok": False, "error": {"code": code, "message": message}}
 
 
-# Salt-okuma (MCP) token'ına yayınlanmayan olaylar: restore düzeni, kullanıcı notları, hesaplar (e-posta), terminal kaydı durumu
-READ_ONLY_BLOCKED_EVENTS = frozenset({"restore.changed", "note.changed", "note.deleted", "accounts.changed", "termlog.state"})
+# Salt-okuma (MCP) token'ına yayınlanmayan olaylar: restore düzeni, hesaplar (e-posta), terminal kaydı durumu
+READ_ONLY_BLOCKED_EVENTS = frozenset({"restore.changed", "accounts.changed", "termlog.state"})
 SEARCH_GLOBAL_KINDS = ("turn", "session", "template", "file", "project")
 
 
@@ -179,8 +179,8 @@ class ControlHub:
                 if isinstance(out.get(key), list):
                     out[key] = keep(out[key])
             out["restore"] = None  # düzen kaydı (başlıklar, klasörler) MCP'ye gitmez
-            # kullanıcı notları (serbest metin/link), hesap e-postaları, ayarlar ve hesap geçişi salt-okuma istemcisine gitmez
-            out["notes"], out["accounts"], out["settings"], out["account_switch"] = [], [], {}, None
+            # hesap e-postaları, ayarlar ve hesap geçişi salt-okuma istemcisine gitmez
+            out["accounts"], out["settings"], out["account_switch"] = [], {}, None
             return out
         if cmd.startswith("history."):
             # gizli oturumlar geçmiş yanıtlarından da çıkar; süzgeç hatası (_secret "*" döner) = tümü gizli (fail-closed)

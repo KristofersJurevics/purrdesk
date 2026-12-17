@@ -356,15 +356,55 @@ def test_notrlestir_kimlikte_olmayan_eposta_telefon_ve_yol():
     assert m.endswith(r"${USER_HOME}\x ve Kullanıcı") and "<e-posta>" in m
 
 
-def test_ucuncu_taraf_eposta_iceren_skill_dislanir(vault, tmp_path):
+def test_ucuncu_taraf_eposta_nortlenir_ve_skill_paketlenir(vault, tmp_path):
     _yaz(vault / "vendor" / "x" / "mit-skill" / "ek.md", "yazar: biri" + "@firma.com\n")
     _skill(vault, "vendor/x/lic-posta", "lic-posta", MIT + "contact a" + "@b.org\n")
     lock = json.loads((vault / "LOCK.json").read_text(encoding="utf-8"))
     lock["skills"]["lic-posta"] = _kayit("vendor", "vendor/x/lic-posta")
     (vault / "LOCK.json").write_text(json.dumps(lock), encoding="utf-8")
     pol = POLITIKA.replace('"buyuk"]', '"buyuk", "lic-posta"]')
-    r = sda.disa_aktar(vault, tmp_path / "o" / "skills", kimlik=SAHTE, politika=_pol(tmp_path, pol), zaman=Z)
-    assert r.disarida["mit-skill"] == "eposta-iceriyor" and r.disarida["lic-posta"] == "eposta-iceriyor"
+    hedef = tmp_path / "o" / "skills"
+    r = sda.disa_aktar(vault, hedef, kimlik=SAHTE, politika=_pol(tmp_path, pol), zaman=Z)
+    assert "mit-skill" in r.paket and "lic-posta" in r.paket
+    ek = (hedef / "ucuncu" / "mit-skill" / "ek.md").read_text(encoding="utf-8")
+    lic = (hedef / "ucuncu" / "lic-posta" / "LICENSE").read_text(encoding="utf-8")
+    assert "firma.com" not in ek and "<e-posta>" in ek
+    assert "b.org" not in lic and "<e-posta>" in lic and "Permission is hereby granted" in lic
+
+
+def test_kaynak_bilgisi_iki_kaynak_md_bicimi(tmp_path):
+    skills = tmp_path / "skills"
+    _yaz(skills / "vendor" / "a" / "KAYNAK.md",
+         "# KAYNAK: a\n- **Kaynak Repo**: https://github.com/ornek/a\n- **Commit Hash**: abc123\n")
+    _yaz(skills / "vendor" / "b" / "KAYNAK.md", "# Kaynak\n- Repo: https://github.com/ornek/b\n- Commit: def456\n")
+    p = {"yol_kaynagi": {}}
+    (skills / "vendor" / "a" / "skill").mkdir(parents=True)
+    (skills / "vendor" / "b" / "skill").mkdir(parents=True)
+    a = sda.kaynak_bilgisi(skills / "vendor" / "a" / "skill", skills, "vendor/a/skill", "vendor", {}, p)
+    b = sda.kaynak_bilgisi(skills / "vendor" / "b" / "skill", skills, "vendor/b/skill", "vendor", {}, p)
+    assert a["repository"] == "https://github.com/ornek/a" and a["commit"] == "abc123"
+    assert b["repository"] == "https://github.com/ornek/b" and b["commit"] == "def456"
+
+
+def test_lisans_tani_cc_by_4_0():
+    ccby = ("Attribution 4.0 International\nCreative Commons Attribution 4.0 International Public License\n"
+            "Section 2 -- Scope.")
+    assert sda.lisans_tani(ccby) == "CC-BY-4.0"
+    assert sda.lisans_tani(CCSA) == "CC-BY-SA-4.0"  # ShareAlike hala ayrı ve kısıtlı
+    assert sda.lisans_tani(ccby + CCSA) is None  # ikisi birlikte belirsiz
+
+
+def test_atlanan_dosyalar_pakete_girmez_ve_yol_dogrulanir(vault, tmp_path):
+    _yaz(vault / "vendor" / "x" / "mit-skill" / "vitrin.pdf", _pdf(b"bozuk-zlib-degil"))
+    _yaz(vault / "vendor" / "x" / "mit-skill" / "not.md", "metin\n")
+    pol = POLITIKA + '\n[atlanan_dosyalar]\n"mit-skill" = ["vitrin.pdf"]\n'
+    hedef = tmp_path / "o" / "skills"
+    r = sda.disa_aktar(vault, hedef, kimlik=SAHTE, politika=_pol(tmp_path, pol), zaman=Z)
+    assert "mit-skill" in r.paket and not (hedef / "ucuncu" / "mit-skill" / "vitrin.pdf").exists()
+    assert (hedef / "ucuncu" / "mit-skill" / "not.md").is_file()
+    for kotu in ("../kacis.pdf", "/mutlak.pdf", "C:/x.pdf"):
+        with pytest.raises(ValueError, match="güvenli olmayan yol|boş/geçersiz"):
+            _pol(tmp_path, POLITIKA + f'\n[atlanan_dosyalar]\n"mit-skill" = ["{kotu}"]\n')
 
 
 def test_vault_koku_tanimi_anlamli_kalir():
@@ -372,13 +412,13 @@ def test_vault_koku_tanimi_anlamli_kalir():
     assert m == "Kök: `${VAULT_ROOT}` = <kasa klasörü>."
 
 
-def test_v04_varsayilan_politika_15_paket_2_opsiyonel_ve_kisisel_iz_yok():
+def test_v04_varsayilan_politika_14_paket_3_opsiyonel_ve_kisisel_iz_yok():
     p = sda.politika_yukle(sda.VARSAYILAN_POLITIKA, yerel_katman=False)
     paket = sorted(ad for ad, sinif in p["ad_sinif"].items() if sinif == "paket")
     opsiyonel = sorted(ad for ad, sinif in p["ad_sinif"].items() if sinif == "opsiyonel")
-    assert len(paket) == 15
-    assert opsiyonel == ["antigravity-fleet", "codex-fleet"]
-    assert p["opsiyonel_arac"] == {"antigravity-fleet": "agy", "codex-fleet": "codex"}
+    assert len(paket) == 14 and "provider-quota-check" not in p["ad_sinif"]  # kişisel altyapıya bağlı, çıkarıldı
+    assert opsiyonel == ["antigravity-fleet", "codex-fleet", "opencode-fleet"]
+    assert p["opsiyonel_arac"] == {"antigravity-fleet": "agy", "codex-fleet": "codex", "opencode-fleet": "opencode"}
     assert p["varsayilan"] == "yok"
     assert {"minimal", "yazilim", "web", "oyun"} <= set(p["profiller"])
     assert "ornek-calisma" not in p["ad_sinif"]  # listelenmeyen kişisel skill varsayılan "yok" ile dışarıda kalır
@@ -775,3 +815,15 @@ def test_sertlestir_5_politika_verilince_de_yerel_katman_ve_eksik_denetimi(vault
     monkeypatch.setattr(sda, "YEREL_POLITIKA", tmp_path / "yok.local.toml")
     assert sda.main(["--kaynak", str(vault), "--hedef", str(tmp_path / "cli" / "skills"), "--politika", str(ana)]) == 1
     assert not (tmp_path / "cli" / "skills").exists()
+
+
+def test_kendi_kaynak_temiz_surumu_kullanir(vault, tmp_path):
+    temiz = tmp_path / "sablon-skills"
+    _yaz(temiz / "kendi-skill" / "SKILL.md", "---\nname: kendi-skill\ndescription: \"Genel sürüm\"\nlicense: MIT\n---\n# temiz\n")
+    hedef, r = _calistir(vault, tmp_path, kendi_kaynak=temiz)
+    assert "kendi-skill" in r.paket
+    md = (hedef / "kendi" / "kendi-skill" / "SKILL.md").read_text(encoding="utf-8")
+    assert "# temiz" in md and "Proje Gizli" not in md and "proje-a" not in md
+    # Temiz sürümü olmayan kendi skill'i eski yoldan (vault) nötrleştirilerek gelir; kaynak klasör yoksa davranış aynı
+    hedef2, r2 = _calistir(vault, tmp_path / "b", kendi_kaynak=tmp_path / "yok")
+    assert "kendi-skill" in r2.paket and "proje-a" in (hedef2 / "kendi" / "kendi-skill" / "SKILL.md").read_text(encoding="utf-8")

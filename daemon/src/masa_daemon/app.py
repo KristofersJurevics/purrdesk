@@ -6,7 +6,7 @@ import os
 from fastapi import FastAPI, Request, WebSocket
 from fastapi.responses import JSONResponse
 
-from . import DAEMON_VERSION, auth, hook_api, loglama, note_media_api, quota, tanilama, vault, wiring, ws_term
+from . import DAEMON_VERSION, auth, hook_api, loglama, quota, tanilama, vault, wiring, ws_term
 from . import protocol as p
 from .config import Config
 from .db.register import register_db
@@ -25,10 +25,8 @@ def create_app(cfg: Config, token: str) -> FastAPI:
     terminals = TerminalManager(cfg, hub)  # önce: kapanış kancalarında terminaller db.close()'dan önce kapanır
     terminals.register()
     app.state.terminals = terminals
-    app.state.db = register_db(hub, cfg, media_token=token)
+    app.state.db = register_db(hub, cfg)
     diag = tanilama.setup_diag(app)  # 0.5.0: tanılama tablosu + diag.* komutları + günlük köprüsü
-    if app.state.db.note_media_store is not None:
-        note_media_api.setup(app, app.state.db.note_media_store, token)
     vault.setup(app, hub, cfg)
     hook_api.setup(app, hub, token)
     quota.setup(app, hub, token)  # P33: önce (wiring hesap listesine resmi kullanımı bağlar)

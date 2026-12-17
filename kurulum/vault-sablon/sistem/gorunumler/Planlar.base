@@ -1,0 +1,11 @@
+filters:
+  and:
+    - 'file.inFolder("planlar")'
+views:
+  - type: table
+    name: Planlar
+    order:
+      - file.name
+      - asama
+      - status
+      - guncelleme

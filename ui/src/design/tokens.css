@@ -6,12 +6,22 @@
    açılır pencere) ve hafif (WebView2 GPU yükü). Cam kapalıysa ya da desteklenmiyorsa opak karşılığa düşer. */
 :root {
   --bg: #0e0b14;
-  /* Sol panel + üst çubuk opak karşılığı (cam desteklenmezse). */
+  /* Sol panel + üst çubuk opak karşılığı (cam desteklenmezse) ve sessiz 1px kabuk zemini. */
   --bg-side: #120d1a;
+  --shell-frame: #110f16;
+  --pane-header: #16131c;
   /* Ana içerik katmanı: kartlar, listeler, kutular. */
   --surface: #181221;
   --raised: #221a2e;
   --overlay: #2a2139;
+  /* Güvenlik / onay diyalogları: tema etkilerinden yalıtılmış sabit kontrastlı yüzey. */
+  --security-bg: #171222;
+  --security-fg: #f4f0fa;
+  --security-border: #7d7096;
+  /* Bildirim / toast yüzeyi: editör ve terminal zemininden belirgin şekilde ayrılır. */
+  --notice-surface: color-mix(in srgb, var(--text) 14%, var(--overlay));
+  --notice-border: var(--line-strong);
+  --notice-description: var(--text-2);
   /* Açılır menü içinde üzerine gelme / seçili satır: overlay'den bir ton açık, mor eğilimli. */
   --overlay-hover: color-mix(in srgb, var(--accent) 18%, var(--overlay));
   /* Zemin parıltıları: yalnız pencere zemininde, içerik altında (üç radyal). */
@@ -96,18 +106,22 @@
   --dot-attn: var(--attn);
   /* Eski ad: tone="violet" artık "dikkat" demek (sitrin); bileşenler kırılmasın diye alias. */
   --dot-violet: var(--dot-attn);
+  --dot-unread: #5aa9ff;
   --dot-red: #ff5c78;
   --dot-gray: #8a8098;
   --dot-size: 8px;
   --dot-size-attn: 10px;
   --dot-square-r: 1px;
 
-  /* Derinlik = önem: 3 kademe + açılır pencere. İç üst ışık katmanı kenarda tutar. */
+  /* Derinlik = önem: 3 kademeli yükselti + uyumluluk alias'ları. */
+  --elevation-hairline: var(--hairline) solid var(--edge);
+  --shadow-xs: 0 1px 0 var(--edge-top) inset, 0 2px 6px -2px rgb(0 0 0 / 0.35);
   --shadow-1: 0 1px 0 var(--edge-top) inset, 0 10px 30px -14px rgb(0 0 0 / 0.55);
   --shadow-2: 0 1px 0 var(--edge-top) inset, 0 22px 56px -20px rgb(0 0 0 / 0.7);
   --shadow-3: 0 1px 0 var(--edge-top) inset, 0 40px 90px -22px rgb(0 0 0 / 0.8);
   --shadow-overlay: 0 1px 0 var(--edge-top) inset, 0 32px 72px -16px rgb(3 2 8 / 0.78);
-  --shadow-pop: var(--shadow-overlay);
+  --shadow-floating: var(--shadow-overlay);
+  --shadow-pop: var(--shadow-floating);
   --shadow-accent: 0 1px 0 rgb(255 255 255 / 0.22) inset, 0 10px 24px -10px var(--accent-glow);
   --shadow-attn: 0 0 0 1px color-mix(in srgb, var(--attn) 38%, transparent), 0 26px 64px -22px rgb(255 190 70 / 0.32);
 
@@ -117,6 +131,8 @@
   /* Yazı ölçeği rem tabanlı: Ayarlar > Görünüm > Yazı boyutu (14 / 15 / 16) <html data-font-size> ile --ui-scale'i
      değiştirir. Gövde 15 px, en küçük 13 px yalnız üst veri (v0.3: "yazılar küçük" şikâyeti). */
   --ui-scale: 1;
+  --fs-3xs: 0.625rem;
+  --fs-2xs: 0.6875rem;
   --fs-meta: 0.8125rem;
   /* Yan panel satırı, ikincil liste: gövdeden bir kademe küçük (14 px), üst veriden büyük. */
   --fs-small: 0.875rem;
@@ -143,6 +159,8 @@
   --radius-control: 9px;
   --radius-card: 16px;
   --radius-overlay: 20px;
+  --shell-card-radius: 14px;
+  --divider-grab-reach: 7px;
   --radius-focus: 24px;
   --radius-pill: 999px;
 
@@ -249,9 +267,17 @@
   /* Saf beyaz yok: lavanta eğilimli yumuşak katmanlar (zemin < yüzey), göz yormayan düşük parlaklık. */
   --bg: #ebe7f1;
   --bg-side: #f1edf6;
+  --shell-frame: #eae8ee;
+  --pane-header: #f1eff5;
   --surface: #f8f6fb;
   --raised: #efebf5;
   --overlay: #f5f2f9;
+  --security-bg: #f6f4fa;
+  --security-fg: #1d1527;
+  --security-border: #6f6680;
+  --notice-surface: color-mix(in srgb, var(--text) 6%, var(--overlay));
+  --notice-border: var(--line-strong);
+  --notice-description: var(--text-2);
   --overlay-hover: color-mix(in srgb, var(--accent) 10%, var(--overlay));
   --bg-glow-1: rgb(150 110 255 / 0.18);
   --bg-glow-2: rgb(255 120 170 / 0.12);
@@ -308,13 +334,16 @@
   --rose: #b02f68;
 
   --dot-green: #0b8a77;
+  --dot-unread: #2463c8;
   --dot-red: #c4203f;
   --dot-gray: #7a7088;
 
+  --shadow-xs: 0 1px 0 var(--edge-top) inset, 0 2px 6px -2px rgb(30 20 50 / 0.14);
   --shadow-1: 0 1px 0 var(--edge-top) inset, 0 8px 24px -14px rgb(50 20 90 / 0.24);
   --shadow-2: 0 1px 0 var(--edge-top) inset, 0 20px 48px -20px rgb(50 20 90 / 0.3);
   --shadow-3: 0 1px 0 var(--edge-top) inset, 0 34px 80px -22px rgb(50 20 90 / 0.36);
   --shadow-overlay: 0 1px 0 var(--edge-top) inset, 0 28px 64px -18px rgb(30 24 44 / 0.3);
+  --shadow-floating: var(--shadow-overlay);
   --shadow-attn: 0 0 0 1px color-mix(in srgb, var(--attn) 34%, transparent), 0 24px 56px -24px rgb(160 100 0 / 0.3);
 }
 
@@ -371,4 +400,12 @@
     --dur-tab: 120ms;
     --ease-spring: ease;
   }
+}
+
+/* Titremesiz tema geçişi (2 kare kuralı): lib/theme.ts geçişte geçici olarak ekler; animasyon korunur. */
+.theme-transition-disabled,
+.theme-transition-disabled *,
+.theme-transition-disabled *::before,
+.theme-transition-disabled *::after {
+  transition: none !important;
 }

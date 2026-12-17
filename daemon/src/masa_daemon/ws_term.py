@@ -24,6 +24,7 @@ _AUTO_REPLY = re.compile(
     r"(?:\x1b\[[IO]|\x1b\[[?>=]?[0-9;]*[cnRt]|\x1b\[<[0-9;]*[Mm]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\))+"
 )
 FIRST_FRAME_S = 5  # bağlanıp attach göndermeyen istemci bu süre sonra kapatılır
+MAX_BAD_FRAMES = 5  # art arda geçersiz çerçeve selinde soket kapatılır
 
 
 async def _error(ws: WebSocket, code: p.ErrorCode, message: str) -> None:
@@ -86,6 +87,7 @@ async def serve(ws: WebSocket, term_id: str, manager: TerminalManager) -> None:
     client, replay = session.attach()
     writer = asyncio.create_task(_writer(ws, session, client, replay))
     decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")  # bölünmüş karakter güvenli
+    bad_frames = 0
     try:
         while True:
             msg = await ws.receive()
@@ -103,8 +105,14 @@ async def serve(ws: WebSocket, term_id: str, manager: TerminalManager) -> None:
                 except ValidationError:
                     frame = None
                 if isinstance(frame, p.ResizeFrame):
+                    bad_frames = 0
                     session.resize(frame.cols, frame.rows)
                 else:
+                    bad_frames += 1
+                    if bad_frames > MAX_BAD_FRAMES:
+                        LOG.warning("terminal soketi kapatıldı: çok fazla geçersiz çerçeve")
+                        await _error(ws, "bad_request", "çok fazla geçersiz çerçeve")
+                        break
                     client.push(("text", p.ErrorFrame(
                         type="error", code="bad_request", message="geçersiz çerçeve").model_dump_json()))
     except (WebSocketDisconnect, RuntimeError):

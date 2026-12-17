@@ -6,7 +6,7 @@
 # altındaki ya da bağ/junction dışına çıkan skill hangi sınıfta olursa olsun dışarıda kalır.
 
 [lisans]
-izinli = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unlicense"]  # paket/opsiyonel'e gömülebilir
+izinli = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unlicense", "CC-BY-4.0"]  # paket/opsiyonel'e gömülebilir
 kisitli = ["CC-BY-SA-4.0", "Unity-Companion", "GPL-3.0", "AGPL-3.0", "LGPL-3.0", "MPL-2.0"]  # yalnız katalog (kaynak bağlantısı)
 
 [sahip]
@@ -16,7 +16,9 @@ lisans = "MIT"
 
 [dagitim]
 varsayilan = "yok"
-# 15 genel MIT skill (gömülü)
+# 14 genel MIT skill (gömülü). Metnin denetlenmiş, kişisel bilgiden arındırılmış tek kaynağı:
+# kurulum/vault-sablon/skills/personal/<ad>/SKILL.md (derle/skill_disa_aktar vault kopyası yerine bunu kullanır).
+# provider-quota-check 2026-12-17 çıkarıldı: kişiye özel sağlayıcı/betik kurulumuna bağlı.
 paket = [
   "start-project-session",
   "close-project-session",
@@ -32,10 +34,9 @@ paket = [
   "process-transcript",
   "daily-briefing",
   "smart-delegate",
-  "provider-quota-check",
 ]
-# 2 opsiyonel CLI skill: kurulum paketine MIT + nötr girer; yalnız ilgili CLI algılandığında bağlanır/önerilir.
-opsiyonel = ["antigravity-fleet", "codex-fleet"]
+# 3 opsiyonel CLI skill: kurulum paketine MIT + nötr girer; yalnız ilgili CLI algılandığında bağlanır/önerilir.
+opsiyonel = ["antigravity-fleet", "codex-fleet", "opencode-fleet"]
 istege = []
 kisisel = []
 
@@ -43,6 +44,7 @@ kisisel = []
 # Opsiyonel skill -> gerekli yerel CLI aracı
 "antigravity-fleet" = "agy"
 "codex-fleet" = "codex"
+"opencode-fleet" = "opencode"
 
 [profiller]
 # Sihirbaz skill profilleri (minimal / yazilim / web / oyun) -> bağlanacak çekirdek/genel skill listesi.
@@ -68,7 +70,6 @@ yazilim = [
   "process-transcript",
   "daily-briefing",
   "smart-delegate",
-  "provider-quota-check",
 ]
 web = [
   "start-project-session",
@@ -85,7 +86,6 @@ web = [
   "process-transcript",
   "daily-briefing",
   "smart-delegate",
-  "provider-quota-check",
 ]
 oyun = [
   "start-project-session",
@@ -102,7 +102,6 @@ oyun = [
   "process-transcript",
   "daily-briefing",
   "smart-delegate",
-  "provider-quota-check",
 ]
 
 [kaynak_varsayilan]
@@ -113,6 +112,12 @@ vendor = "paket"
 curated = "paket"
 "android-skills" = "paket"
 "unity-skills" = "paket"
+"paramchoudhary-resumeskills" = "paket"
+
+[atlanan_dosyalar]
+# Skill -> pakete hiç alınmayacak göreli dosyalar (tanıtım/vitrin gibi içerik dışı büyük dosyalar).
+# Dosya kopyalanmaz ve taranmaz; yol `..`/mutlak/sürücülü olamaz.
+"theme-factory" = ["theme-showcase.pdf"]
 
 [yol_kaynagi]
 # Vault yol öneki -> SOURCES.yaml kimliği (LOCK source "vendor" tek başına depo bilgisi vermez)

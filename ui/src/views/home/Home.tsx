@@ -1,11 +1,12 @@
-// Ana sayfa (v0.3 "Katman"): üstte canlı cümle + Odak kartı ve halka kullanım göstergesi; ajan satırları, ajan başlat,
-// projeler (son hareket + sıradaki adım) ve açık görevler; sağda Bugün zaman çizelgesi ve fikir hızlı ekleme.
-// Paneller kendi sayfasında (#/paneller); burada yalnız tek satırlık özet ve bağlantı kalır (24.11 paket D).
+// Ana ekran (Tasarım v2 — Ajan Kontrol Merkezi):
+// 3 odaklı blok: (1) Senden Bekleyenler (HomeHero + NeedsYouSection) → (2) Etkin Ajanlar ve Projeler →
+// (3) Hızlı Başlat ve Kota Şeridi. Haber/Hava/Piyasa/DailyBrief/TodayIdeas/Notes burada bulunmaz.
 // Vault'tan gelen metin yalnız React metin düğümü olarak basılır; HTML yorumlanmaz.
-import { CalendarDays, ChevronDown, ChevronRight, FolderKanban, Gauge, Inbox, Lightbulb, ListChecks, SquareTerminal, Workflow } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronRight, FolderKanban, Gauge, Inbox, ListChecks, SquareTerminal, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { LaunchPanel } from "../../components/Launch";
+import { NeedsYouSection } from "../../components/NeedsYouSection";
 import { Dot, WorkerText, Icon } from "../../components/ui";
 import { describeAgentRow, isFinishedAgent, projectAgentDots, readTabNames } from "../../lib/agents";
 import { AGENT_LABEL, formatPct, isClosedTaskStatus, shortTitle } from "../../lib/format";
@@ -29,14 +30,11 @@ import { limitSummary } from "../../lib/limitView";
 import { QuotaValue } from "../../components/QuotaValue";
 import { useStore } from "../../lib/store";
 import type { Store } from "../../lib/store";
-import { DailyBrief } from "./DailyBrief";
-import { IdeasSummary } from "../panel/IdeasSummary";
 import { ComponentCrashBadge } from "../panels/ComponentCard";
 import { BudgetStrip } from "./BudgetStrip";
-import { PanelsGlance } from "../panels/PanelsGlance";
 import { HomeStrips } from "./HomeStrips";
 import { HomeHero, UsageRing } from "./HomeHero";
-import { IdeaQuick, TodayTimeline, useHomeActivity } from "./TodayIdeas";
+import { useHomeActivity } from "./TodayTimeline";
 import { TR } from "../../metin/tr";
 import "./home.css";
 import { RestoreCard } from "../../components/RestoreCard";
@@ -46,7 +44,7 @@ const HOME_TASK_CAP = 12;
 
 export const PANEL_ICON: Record<PanelId, LucideIcon> = {
   agents: SquareTerminal, projects: FolderKanban, tasks: ListChecks, limit: Gauge, today: CalendarDays,
-  inbox: Inbox, automation: Workflow, ideas: Lightbulb,
+  inbox: Inbox, automation: Workflow,
 };
 
 export const pct = formatPct;
@@ -58,7 +56,6 @@ export function Meter({ value }: { value: number | null | undefined }) {
 }
 
 function Summary({ id }: { id: PanelId }) {
-  // Yalnız gereken dilimler seçilir: ilgisiz olaylar (etkinlik, çıktı) tüm kartları yeniden çizmez.
   const agents = useStore((x) => x.agents);
   const terminals = useStore((x) => x.terminals);
   const attention = useStore((x) => x.attention);
@@ -66,7 +63,6 @@ function Summary({ id }: { id: PanelId }) {
   const settings = useStore((x) => x.settings);
   const tasks = useStore((x) => x.tasks);
   const limit = useStore((x) => x.limit);
-  const notes = useStore((x) => x.notes);
   const accounts = useStore((x) => x.accounts);
   const selected = useStore((x) => x.selectedAccounts);
   const now = useNow();
@@ -150,24 +146,15 @@ function Summary({ id }: { id: PanelId }) {
         </>
       ) : <div className="panel-stat">Ölçüm yok</div>;
     }
-    case "inbox": {
-      const openNotes = notes.filter((n) => n.status === "acik" || n.status === "isleniyor");
+    case "inbox":
       return (
         <>
-          <div className="panel-stat">{openNotes.length}<small>açık not · Vault inbox hazır</small></div>
+          <div className="panel-stat">Vault inbox</div>
           <div className="panel-list">
-            {openNotes.slice(0, 2).map((n) => (
-              <span className="row" key={n.id} title={n.text}>
-                <span className="task-line">{shortTitle(n.text, 80).text}</span>
-              </span>
-            ))}
-            {openNotes.length === 0 && <span className="meta faint">Açık not yok · hızlı not ekleyebilirsin</span>}
+            <span className="meta faint">Hızlı not eklemek için aç</span>
           </div>
         </>
       );
-    }
-    case "ideas":
-      return <IdeasSummary />;
     default:
       return null;
   }
@@ -199,7 +186,6 @@ export function Home() {
   const attention = useStore((s) => s.attention);
   const agents = useStore((s) => s.agents);
   const tasks = useStore((s) => s.tasks);
-  const panels = useStore((s) => s.panels);
   const now = useNow();
   const activity = useHomeActivity();
 
@@ -222,7 +208,8 @@ export function Home() {
   const attnIds = new Set(attention.flatMap((a) => (a.project_id ? [a.project_id] : [])));
 
   return (
-    <div className="view-pad home-pad">
+    <div className="view-pad home-pad" data-testid="agent-control-center">
+      {/* Blok 1: Senden Bekleyenler (Odak + Onay Öncelikli Dikkat Kuyruğu) */}
       <div className="home-top">
         <HomeHero activity={activity} />
         <UsageRing />
@@ -230,166 +217,161 @@ export function Home() {
 
       <RestoreCard />
       <ComponentCrashBadge />
-      <BudgetStrip />
+      <NeedsYouSection activity={activity} />
+
+      {/* Blok 2: Etkin Ajanlar ve Projeler */}
       <HomeStrips activity={activity} />
 
-      <section aria-label="Ajan başlat" data-row="true" className="launch-box">
-        <h2 className="section-label">Ajan başlat</h2>
-        <LaunchPanel row />
-      </section>
-
-      <div className="home-grid">
-        <div className="home-col">
-          <section className="group" aria-label="Proje kartları" data-tour="home-projects">
-            <div className="group-head">
-              <h2 className="section-label">Projeler</h2>
-              <span className="meta faint">{sorted.length} · son harekete göre</span>
-            </div>
-            {shownProjects.length === 0 ? (
-              <div className="box"><span className="faint">Henüz proje yok · vault'ta projeler/&lt;Proje&gt;/&lt;Proje&gt;.md kartı açınca burada görünür</span></div>
-            ) : (
-              <div className="list proj-list list-motion" role="list">
-                {shownProjects.map((p) => {
-                  const bucket = classifyProject(p, pins[p.id], now);
-                  const live = hasLiveWorker(p, now);
-                  const dots = projectAgentDots(p.id, agents, attention);
-                  const tone = dots[0]?.tone ?? (attnIds.has(p.id) ? "violet" : live ? "green" : "gray");
-                  const pulse = dots[0]?.pulse ?? false;
-                  const shortDate = formatShortDate(p.updated, now);
-                  const expanded = expandedId === p.id;
-                  const staleNext = isNextActionStale(p, now);
-                  const lastMove = p.workers[0] ? workerParts(p.workers[0].text, now).rest : (p.phase || p.status || "");
-                  return (
-                    <div key={p.id} className="proj-row" role="listitem" data-expanded={expanded} data-tone={tone}>
-                      <button
-                        type="button"
-                        className="proj-row-head hoverable"
-                        aria-expanded={expanded}
-                        onClick={() => setExpandedId((cur) => (cur === p.id ? null : p.id))}
-                      >
-                        <Dot tone={tone} pulse={pulse} shape={dots[0]?.shape} />
-                        <span className="proj-row-id">
-                          <span className="proj-row-name">{p.name}</span>
-                          {lastMove && <span className="proj-row-last meta faint" title={lastMove}>{lastMove}</span>}
+      <div className="home-control-grid">
+        <section className="group" aria-label="Proje kartları" data-tour="home-projects">
+          <div className="group-head">
+            <h2 className="section-label">Projeler</h2>
+            <span className="meta faint">{sorted.length} · son harekete göre</span>
+          </div>
+          {shownProjects.length === 0 ? (
+            <div className="box"><span className="faint">Henüz proje yok · vault'ta projeler/&lt;Proje&gt;/&lt;Proje&gt;.md kartı açınca burada görünür</span></div>
+          ) : (
+            <div className="list proj-list list-motion" role="list">
+              {shownProjects.map((p) => {
+                const bucket = classifyProject(p, pins[p.id], now);
+                const live = hasLiveWorker(p, now);
+                const dots = projectAgentDots(p.id, agents, attention);
+                const tone = dots[0]?.tone ?? (attnIds.has(p.id) ? "violet" : live ? "green" : "gray");
+                const pulse = dots[0]?.pulse ?? false;
+                const shortDate = formatShortDate(p.updated, now);
+                const expanded = expandedId === p.id;
+                const staleNext = isNextActionStale(p, now);
+                const lastMove = p.workers[0] ? workerParts(p.workers[0].text, now).rest : (p.phase || p.status || "");
+                return (
+                  <div key={p.id} className="proj-row" role="listitem" data-expanded={expanded} data-tone={tone}>
+                    <button
+                      type="button"
+                      className="proj-row-head hoverable"
+                      aria-expanded={expanded}
+                      onClick={() => setExpandedId((cur) => (cur === p.id ? null : p.id))}
+                    >
+                      <Dot tone={tone} pulse={pulse} shape={dots[0]?.shape} />
+                      <span className="proj-row-id">
+                        <span className="proj-row-name">{p.name}</span>
+                        {lastMove && <span className="proj-row-last meta faint" title={lastMove}>{lastMove}</span>}
+                      </span>
+                      {p.next_action && !staleNext && (
+                        <span className="proj-row-next" title={p.next_action}>
+                          <span className="meta faint">{TR.ana.siradaki}</span>
+                          <span className="proj-row-next-text">{p.next_action}</span>
                         </span>
-                        {p.next_action && !staleNext && (
-                          <span className="proj-row-next" title={p.next_action}>
-                            <span className="meta faint">{TR.ana.siradaki}</span>
-                            <span className="proj-row-next-text">{p.next_action}</span>
-                          </span>
-                        )}
-                        {dots.length > 1 && (
-                          <span className="proj-agent-dots" aria-label={`${dots.length} etkin oturum`}>
-                            {dots.slice(1, 5).map((d) => <Dot key={d.sessionId} tone={d.tone} pulse={d.pulse} shape={d.shape} />)}
-                            {dots.length > 5 && <span className="meta faint">+{dots.length - 5}</span>}
-                          </span>
-                        )}
-                        {shortDate && (
-                          <span className="meta faint proj-row-date" title={p.updated ? `Devir ${p.updated}` : undefined}>
-                            {shortDate}
-                          </span>
-                        )}
-                        <span className="proj-row-chevron" aria-hidden="true">
-                          <Icon as={expanded ? ChevronDown : ChevronRight} size={16} />
+                      )}
+                      {dots.length > 1 && (
+                        <span className="proj-agent-dots" aria-label={`${dots.length} etkin oturum`}>
+                          {dots.slice(1, 5).map((d) => <Dot key={d.sessionId} tone={d.tone} pulse={d.pulse} shape={d.shape} />)}
+                          {dots.length > 5 && <span className="meta faint">+{dots.length - 5}</span>}
                         </span>
-                      </button>
-                      {expanded && (
-                        <div className="proj-row-detail">
-                          <dl className="proj-detail-kv meta">
+                      )}
+                      {shortDate && (
+                        <span className="meta faint proj-row-date" title={p.updated ? `Devir ${p.updated}` : undefined}>
+                          {shortDate}
+                        </span>
+                      )}
+                      <span className="proj-row-chevron" aria-hidden="true">
+                        <Icon as={expanded ? ChevronDown : ChevronRight} size={16} />
+                      </span>
+                    </button>
+                    {expanded && (
+                      <div className="proj-row-detail">
+                        <dl className="proj-detail-kv meta">
+                          <div className="proj-detail-pair">
+                            <dt>Durum</dt>
+                            <dd>{p.status || "Belirtilmemiş"}{bucket === "pasif" ? " (Pasif)" : ""}</dd>
+                          </div>
+                          {p.phase && (
                             <div className="proj-detail-pair">
-                              <dt>Durum</dt>
-                              <dd>{p.status || "Belirtilmemiş"}{bucket === "pasif" ? " (Pasif)" : ""}</dd>
-                            </div>
-                            {p.phase && (
-                              <div className="proj-detail-pair">
-                                <dt>Faz</dt>
-                                <dd>{p.phase}</dd>
-                              </div>
-                            )}
-                            {p.next_action && (
-                              <div className="proj-detail-pair">
-                                <dt>Sonraki eylem</dt>
-                                <dd>{p.next_action}{staleNext ? " (eski)" : ""}</dd>
-                              </div>
-                            )}
-                            {p.updated && (
-                              <div className="proj-detail-pair">
-                                <dt>Devir tarihi</dt>
-                                <dd>{p.updated}</dd>
-                              </div>
-                            )}
-                          </dl>
-                          {p.workers.length > 0 && (
-                            <div className="proj-workers">
-                              {p.workers.slice(0, 3).map((w) => (
-                                <span key={w.text} className="worker-line" data-stale={workerStale(w, now)} title={w.text}>
-                                  <Dot tone={workerStale(w, now) ? "gray" : "green"} />
-                                  <WorkerText text={w.text} now={now} />
-                                  {workerStale(w, now) && <span className="stale-tag">eski (&gt;2sa)</span>}
-                                </span>
-                              ))}
-                              {p.workers.length > 3 && <span className="meta faint">+{p.workers.length - 3} çalışan</span>}
+                              <dt>Faz</dt>
+                              <dd>{p.phase}</dd>
                             </div>
                           )}
-                          <div className="proj-detail-actions">
-                            <button
-                              type="button"
-                              className="btn"
-                              data-variant="primary"
-                              onClick={() => go("project", { projectId: p.id })}
-                              aria-label={`${p.name} projesini aç`}
-                            >
-                              Proje sayfasına git
-                            </button>
+                          {p.next_action && (
+                            <div className="proj-detail-pair">
+                              <dt>Sonraki eylem</dt>
+                              <dd>{p.next_action}{staleNext ? " (eski)" : ""}</dd>
+                            </div>
+                          )}
+                          {p.updated && (
+                            <div className="proj-detail-pair">
+                              <dt>Devir tarihi</dt>
+                              <dd>{p.updated}</dd>
+                            </div>
+                          )}
+                        </dl>
+                        {p.workers.length > 0 && (
+                          <div className="proj-workers">
+                            {p.workers.slice(0, 3).map((w) => (
+                              <span key={w.text} className="worker-line" data-stale={workerStale(w, now)} title={w.text}>
+                                <Dot tone={workerStale(w, now) ? "gray" : "green"} />
+                                <WorkerText text={w.text} now={now} />
+                                {workerStale(w, now) && <span className="stale-tag">eski (&gt;2sa)</span>}
+                              </span>
+                            ))}
+                            {p.workers.length > 3 && <span className="meta faint">+{p.workers.length - 3} çalışan</span>}
                           </div>
+                        )}
+                        <div className="proj-detail-actions">
+                          <button
+                            type="button"
+                            className="btn"
+                            data-variant="primary"
+                            onClick={() => go("project", { projectId: p.id })}
+                            aria-label={`${p.name} projesini aç`}
+                          >
+                            Proje sayfasına git
+                          </button>
                         </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-            {sorted.length > RECENT_PROJECT_LIMIT && (
-              <div className="proj-more">
-                {showAllProjects ? (
-                  <button type="button" className="btn" data-variant="ghost" onClick={() => toggleShowAll(false)}>
-                    Daha az göster
-                  </button>
-                ) : (
-                  <button type="button" className="btn" data-variant="ghost" onClick={() => toggleShowAll(true)}>
-                    Tümünü gör ({sorted.length})
-                  </button>
-                )}
-              </div>
-            )}
-          </section>
-
-          <section className="group" aria-label="Açık görevler">
-            <div className="group-head">
-              <h2 className="section-label">Açık görevler</h2>
-              <span className="meta faint">{freshCount}{open.length > freshCount ? ` · ${open.length - freshCount} eski` : ""}</span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-            <div className="box">
-              <TaskBoard tasks={open} now={now} cap={HOME_TASK_CAP} onMore={() => go("panel", { panelId: "tasks" })}
-                onOpen={(t) => {
-                  const target = projects.find((p) => p.name === t.project);
-                  if (target) go("project", { projectId: target.id });
-                  else go("panel", { panelId: "tasks" });
-                }}
-                empty={<span className="faint">Açık görev yok · Yönetim panosuna (Yönetim - devir.md) satır eklenince burada görünür</span>} />
+          )}
+          {sorted.length > RECENT_PROJECT_LIMIT && (
+            <div className="proj-more">
+              {showAllProjects ? (
+                <button type="button" className="btn" data-variant="ghost" onClick={() => toggleShowAll(false)}>
+                  Daha az göster
+                </button>
+              ) : (
+                <button type="button" className="btn" data-variant="ghost" onClick={() => toggleShowAll(true)}>
+                  Tümünü gör ({sorted.length})
+                </button>
+              )}
             </div>
-          </section>
-        </div>
+          )}
+        </section>
 
-        <aside className="home-col home-aside" aria-label="Bugün ve fikirler">
-          <TodayTimeline activity={activity} />
-          <IdeaQuick />
-        </aside>
+        <section className="group" aria-label="Açık görevler">
+          <div className="group-head">
+            <h2 className="section-label">Açık görevler</h2>
+            <span className="meta faint">{freshCount}{open.length > freshCount ? ` · ${open.length - freshCount} eski` : ""}</span>
+          </div>
+          <div className="box">
+            <TaskBoard tasks={open} now={now} cap={HOME_TASK_CAP} onMore={() => go("panel", { panelId: "tasks" })}
+              onOpen={(t) => {
+                const target = projects.find((p) => p.name === t.project);
+                if (target) go("project", { projectId: target.id });
+                else go("panel", { panelId: "tasks" });
+              }}
+              empty={<span className="faint">Açık görev yok · Yönetim panosuna (Yönetim - devir.md) satır eklenince burada görünür</span>} />
+          </div>
+        </section>
       </div>
 
-      {/* Veri panelleri (piyasa/haber) canlıysa Panellerden özet tek özet yüzeyi olur; DailyBrief yinelenmez. */}
-      {!panels.some((p) => (p.name === "piyasa" || p.name === "haber") && !p.problem && p.data != null) && <DailyBrief />}
-      <PanelsGlance />
+      {/* Blok 3: Hızlı Başlat ve Kota Şeridi */}
+      <section aria-label="Hızlı başlat ve kota" className="home-launch-quota">
+        <div className="launch-box" data-row="true">
+          <h2 className="section-label">Ajan başlat</h2>
+          <LaunchPanel row />
+        </div>
+        <BudgetStrip />
+      </section>
     </div>
   );
 }

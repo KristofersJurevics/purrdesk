@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -159,37 +160,103 @@ def test_resolve_subfolder_validates_target(unknown_full_vault: Path) -> None:
 # --- Commit 2: Genişletilmiş iskelet kurulumu ve SHA değişmezlik koruması ---
 
 
+_PURRDESK_YER_TUTUCU = re.compile(r"\{\{[A-Z_]+\}\}")
+
 EXPECTED_TR_RELS = {
-    "AGENTS.md",
-    "Dizin.md",
-    "HARİTA.md",
-    "inbox.md",
-    "log.md",
+    ".gitignore",
+    ".obsidian/app.json",
+    ".obsidian/core-plugins.json",
+    ".obsidian/templates.json",
     "00-ozet/Beni tanı.md",
-    "00-ozet/Şimdi.md",
+    "00-ozet/Devir paketi.md",
     "00-ozet/Vault nasıl kullanılır.md",
+    "00-ozet/Şimdi.md",
     "01-alanlar/Projeler.md",
     "02-notlar/.gitkeep",
     "03-kaynaklar/.gitkeep",
-    "planlar/.gitkeep",
     "09-arsiv/.gitkeep",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "Dizin.md",
+    "HARİTA.md",
+    "README.md",
+    "araclar/devir_paketi.py",
+    "araclar/doktor.py",
+    "araclar/durum_ozeti.py",
+    "araclar/gate.py",
+    "araclar/graf.py",
+    "araclar/haftalik_rapor.py",
+    "araclar/indexer.py",
+    "araclar/kancalar/kur.py",
+    "araclar/kancalar/ozel_koruma.py",
+    "araclar/kancalar/pre_push_origin.py",
+    "araclar/kural_denetimi.py",
+    "araclar/limit_satiri.py",
+    "araclar/vault_denetim.py",
+    "araclar/vault_ortak.py",
+    "araclar/yedek.py",
+    "araclar/yeni_proje.py",
+    "inbox.md",
+    "log.md",
     "ozel/.gitignore",
     "ozel/BENIOKU.md",
-    "sistem/AJAN-TALIMATI.md",
-    "sistem/Etiket sözlüğü.md",
-    "sistem/ORKESTRASYON.md",
-    "sistem/Not standardı.md",
-    "sistem/sablonlar/proje/_Proje.md",
-    "sistem/sablonlar/proje/_Proje - devir.md",
-    "sistem/sablonlar/proje/_Proje - bağlam.md",
-    "sistem/sablonlar/proje/_Proje - kararlar.md",
-    "sistem/sablonlar/proje/_Proje - oturumlar.md",
-    "projeler/Ornek Proje/Ornek Proje.md",
-    "projeler/Ornek Proje/Ornek Proje - devir.md",
+    "planlar/.gitkeep",
     "projeler/Ornek Proje/Ornek Proje - bağlam.md",
+    "projeler/Ornek Proje/Ornek Proje - devir.md",
     "projeler/Ornek Proje/Ornek Proje - kararlar.md",
     "projeler/Ornek Proje/Ornek Proje - oturumlar.md",
-    "skills/.gitkeep",
+    "projeler/Ornek Proje/Ornek Proje.md",
+    "projeler/Yönetim/Yönetim - bağlam.md",
+    "projeler/Yönetim/Yönetim - devir.md",
+    "projeler/Yönetim/Yönetim - kararlar.md",
+    "projeler/Yönetim/Yönetim - oturumlar.md",
+    "projeler/Yönetim/Yönetim.md",
+    "sistem/AJAN-TALIMATI (ayrıntı).md",
+    "sistem/AJAN-TALIMATI.md",
+    "sistem/Ajan dersleri.md",
+    "sistem/Bağlam tarifleri.md",
+    "sistem/Etiket sözlüğü.md",
+    "sistem/Karar kaydı biçimi (mini ADR).md",
+    "sistem/Kural denetimi.md",
+    "sistem/Kural kilitleri (kancalar).md",
+    "sistem/Not standardı.md",
+    "sistem/ORKESTRASYON.md",
+    "sistem/gorunumler/Alanlar.base",
+    "sistem/gorunumler/Fikirler.base",
+    "sistem/gorunumler/Kararlar.base",
+    "sistem/gorunumler/Kaynaklar.base",
+    "sistem/gorunumler/Planlar.base",
+    "sistem/gorunumler/Projeler.base",
+    "sistem/gorunumler/Suresi-Gelenler.base",
+    "sistem/sablonlar/plan.md",
+    "sistem/sablonlar/proje/_Proje - bağlam.md",
+    "sistem/sablonlar/proje/_Proje - devir.md",
+    "sistem/sablonlar/proje/_Proje - kararlar.md",
+    "sistem/sablonlar/proje/_Proje - oturumlar.md",
+    "sistem/sablonlar/proje/_Proje.md",
+    "skills/LOCK.json",
+    "skills/POLICIES.md",
+    "skills/README.md",
+    "skills/personal/antigravity-fleet/SKILL.md",
+    "skills/personal/capture-idea/SKILL.md",
+    "skills/personal/close-project-session/SKILL.md",
+    "skills/personal/codex-fleet/SKILL.md",
+    "skills/personal/create-vault-proposal/SKILL.md",
+    "skills/personal/daily-briefing/SKILL.md",
+    "skills/personal/opencode-fleet/SKILL.md",
+    "skills/personal/process-transcript/SKILL.md",
+    "skills/personal/project-handoff/SKILL.md",
+    "skills/personal/research-to-vault/SKILL.md",
+    "skills/personal/review-open-loops/SKILL.md",
+    "skills/personal/skill-bul/SKILL.md",
+    "skills/personal/skill-security-review/SKILL.md",
+    "skills/personal/smart-delegate/SKILL.md",
+    "skills/personal/start-project-session/SKILL.md",
+    "skills/personal/vault-audit/SKILL.md",
+    "skills/personal/vault-update-plan/SKILL.md",
+    "skills/proposals/_ADAY-SABLON.md",
+    "skills/scripts/skill_adaylari.py",
+    "skills/scripts/skill_doctor.py",
 }
 
 EXPECTED_EN_RELS = {
@@ -242,7 +309,8 @@ def test_empty_folder_creates_skeleton(empty_vault: Path) -> None:
     # Kabul ölçütü (1): hiçbir şablon dosyasında işlenmemiş {{...}} kalmaz.
     for created_file in created:
         txt = created_file.read_text(encoding="utf-8")
-        assert "{{" not in txt and "}}" not in txt, f"işlenmemiş yer tutucu: {created_file}"
+        # Purrdesk yer tutucuları büyük harflidir; Obsidian şablon alanları ({{tarih}}) ve Python kodundaki }} serbesttir.
+        assert not _PURRDESK_YER_TUTUCU.search(txt), f"işlenmemiş yer tutucu: {created_file}"
 
     ben = (empty_vault / "00-ozet" / "Beni tanı.md").read_text(encoding="utf-8")
     assert "# Beni tanı (Deniz)" in ben and "Hitap: Deniz" in ben
@@ -464,3 +532,76 @@ def test_windows_long_path_over_260_chars(tmp_path: Path) -> None:
             for dn in dirnames:
                 os.rmdir(os.path.join(dirpath, dn))
 
+
+
+# --- Tam içerik: araç betikleri ve şef masası (feat/purrdesk-tam-icerik) ---
+
+
+def test_rendered_tool_scripts_compile_and_keep_python_braces(empty_vault: Path) -> None:
+    created = vi.init_skeleton(empty_vault, user_name="Deniz $HOME {AD}", lang="tr", today="2026-12-03")
+    py_files = [p for p in created if p.suffix == ".py"]
+    assert len(py_files) >= 15
+    for py in py_files:
+        src = py.read_text(encoding="utf-8")
+        compile(src, str(py), "exec")  # render .py içindeki {{/}} ve $ karakterlerini bozmamalı
+        assert "Deniz" not in src  # kullanıcı adı betiklere sızmaz
+    graf = (empty_vault / "araclar" / "graf.py").read_bytes()
+    tmpl = (vi.DEFAULT_TEMPLATE_DIR / "araclar" / "graf.py").read_bytes()
+    assert graf.replace(b"\r\n", b"\n") == tmpl.replace(b"\r\n", b"\n")  # betikte yer tutucu yok: birebir kopya
+    assert (empty_vault / "CLAUDE.md").is_file() and not (empty_vault / "CLAUDE.md.sablon").exists()
+    assert (empty_vault / ".gitignore").is_file()
+
+
+def test_chief_desk_empty_target(tmp_path: Path) -> None:
+    vault = tmp_path / "vault"
+    kod = tmp_path / "kod"
+    desk = kod / "yonetim"
+    created = vi.init_chief_desk(desk, vault_root=vault, code_root=kod, user_name="Deniz", today="2026-12-03")
+    assert sorted(p.name for p in created) == ["AGENTS.md", "CLAUDE.md"]
+    txt = (desk / "CLAUDE.md").read_text(encoding="utf-8")
+    assert "Deniz" in txt and vault.as_posix() in txt and kod.as_posix() in txt
+    assert not _PURRDESK_YER_TUTUCU.search(txt) and "{{KOD}}" not in txt
+    assert not list(desk.rglob(f"*{vi.TMP_SUFFIX}"))
+    # İkinci çağrı idempotent: var olan dosyaya dokunmaz
+    (desk / "CLAUDE.md").write_text("# kullanici duzenledi\n", encoding="utf-8")
+    assert vi.init_chief_desk(desk, vault_root=vault, user_name="Deniz") == []
+    assert (desk / "CLAUDE.md").read_text(encoding="utf-8") == "# kullanici duzenledi\n"
+
+
+def test_chief_desk_resumes_only_own_files(tmp_path: Path) -> None:
+    desk = tmp_path / "yonetim"
+    desk.mkdir()
+    (desk / "AGENTS.md").write_text("ozel icerik\n", encoding="utf-8")
+    created = vi.init_chief_desk(desk, vault_root=tmp_path / "v", user_name="Ali")
+    assert [p.name for p in created] == ["CLAUDE.md"]
+    assert (desk / "AGENTS.md").read_text(encoding="utf-8") == "ozel icerik\n"
+
+
+def test_chief_desk_foreign_folder_untouched(tmp_path: Path) -> None:
+    desk = tmp_path / "yonetim"
+    (desk / ".git").mkdir(parents=True)
+    (desk / "README.md").write_text("baska proje\n", encoding="utf-8")
+    before = snapshot_sha256(desk)
+    assert vi.init_chief_desk(desk, vault_root=tmp_path / "v", user_name="Ali") == []
+    assert snapshot_sha256(desk) == before
+    assert not (desk / "CLAUDE.md").exists()
+
+
+def test_chief_desk_turkish_spaced_path_and_guards(tmp_path: Path) -> None:
+    kod = tmp_path / "Çağrı Öz" / "Kod Klasörüm"
+    desk = kod / "yonetim"
+    created = vi.init_chief_desk(desk, vault_root=tmp_path / "Çağrı Öz" / "Not Kasası", code_root=kod, user_name="Çağrı")
+    assert len(created) == 2
+    assert "Çağrı Öz/Kod Klasörüm" in (desk / "CLAUDE.md").read_text(encoding="utf-8")
+    # EN için şablon yok: hiçbir şey yazılmaz
+    assert vi.init_chief_desk(tmp_path / "en-desk", vault_root=tmp_path / "v", lang="en") == []
+    assert not (tmp_path / "en-desk").exists()
+    # Vault içine ve dosya olan yola kurulmaz
+    vault = tmp_path / "v2"
+    vault.mkdir()
+    with pytest.raises(vi.VaultInitError, match="vault klasörünün içinde"):
+        vi.init_chief_desk(vault / "yonetim", vault_root=vault)
+    dosya = tmp_path / "dosya-yonetim"
+    dosya.write_text("x", encoding="utf-8")
+    with pytest.raises(vi.VaultInitError):
+        vi.init_chief_desk(dosya, vault_root=tmp_path / "v3")

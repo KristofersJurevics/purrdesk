@@ -131,7 +131,6 @@ def test_initialize_surum_muzakeresi_ve_tools_list():
     names = {t["name"] for t in by[2]["result"]["tools"]}
     assert names == {"masa_projeler", "masa_devir", "masa_ajanlar", "masa_git_durum", "masa_gecmis_ara",
                      "masa_son_gezilenler", "masa_tarayici_ara", "masa_acik_sayfa_metni",
-                     "masa_fikir_ekle",  # P49 + W1-C (tek yazan araç; yalnız "fikir:" önekiyle)
                      "masa_kasa_ara", "masa_kasa_doldur",  # W2-H + H2: yalnız meta / kullanıcı onaylı doldurma
                      "masa_tarayici_sekmeler", "masa_tarayici_git", "masa_tarayici_ozet",
                      "masa_tarayici_tikla", "masa_tarayici_yaz", "masa_tarayici_kaydir",

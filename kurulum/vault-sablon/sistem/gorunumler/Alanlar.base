@@ -1,0 +1,23 @@
+filters:
+  and:
+    - 'file.inFolder("02-notlar")'
+views:
+  - type: table
+    name: Alana göre notlar
+    groupBy:
+      property: alan
+      direction: ASC
+    order:
+      - file.name
+      - alan
+      - type
+      - status
+      - guncelleme
+  - type: table
+    name: Alanı eksik notlar
+    filters:
+      and:
+        - 'alan.isEmpty()'
+    order:
+      - file.name
+      - type

@@ -82,8 +82,6 @@ describe("P25b hareket CSS", () => {
 
   it("not 'işleniyor' tonu kehribar değil (accent nokta tanımlı)", () => {
     expect(css).toMatch(/\.dot\[data-tone="accent"\] \{ background: var\(--accent-text\); \}/);
-    const notes = readFileSync(new URL("../views/notes/Notes.tsx", import.meta.url), "utf8");
-    expect(notes).toMatch(/isleniyor: "accent"/);
   });
 });
 
@@ -96,7 +94,7 @@ describe("P25b liste hareketi", () => {
 
   it("store ve görünümler motion yardımcısına bağlı değil (olaylar ve tıklamalar geçişsiz)", () => {
     for (const f of ["./store.ts", "../app/actions.ts", "../views/home/Home.tsx", "../views/home/HomeStrips.tsx",
-      "../views/notes/Notes.tsx", "../views/projects/Projects.tsx"]) {
+      "../views/projects/Projects.tsx"]) {
       expect(readFileSync(new URL(f, import.meta.url), "utf8")).not.toMatch(/lib\/motion|\.\/motion|listTransition/);
     }
   });

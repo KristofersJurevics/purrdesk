@@ -66,20 +66,10 @@ max_terminals = 16
 # Çıkmış terminallerin listede tutulma sayısı.
 max_exited = 8
 
-[daily_brief]
-# İsteğe bağlı özet JSON yolu (kurulumda masa.local.toml ile ayarlanır).
-ahbar_path = ""
-market_4 = "EUR/TRY"
-
 [seal]
 # P27 "Mühürle ve kapat": terminale yazılan devir istemi (tek satır) ve ajanın bitirmesi için süre (sn, 10-3600).
 prompt = "Devir notunu güncelle ve bitince tek satır MÜHÜRLENDİ yaz."
 timeout_s = 300
-
-[notes]
-# Paket C: notlara eklenen resim ve video boyut üst sınırları (MB).
-max_image_mb = 25
-max_video_mb = 300
 
 [profiles.pwsh]
 command = "pwsh"
@@ -359,10 +349,10 @@ def paketle(
 
     # 4b. F3-1 çalışma anı dosyaları: panels/ (toplayıcı panelleri) + Günlük Bakış kaynağı.
     # masa_collectors paketi daemon/src altında olduğundan 2. adımla gelir.
+    # 0.7.0-A sadeleştirme panels/ kaldırdı; eski ağaçlarda varsa kopyala.
     panels_dir = depo / "panels"
-    if not panels_dir.is_dir():
-        raise PaketlemeHatasi(f"panels klasörü bulunamadı: {panels_dir}")
-    _agac_kopyala(panels_dir, hedef_dir / "panels")
+    if panels_dir.is_dir():
+        _agac_kopyala(panels_dir, hedef_dir / "panels")
     brief_src = depo / "tools" / "daily_brief.py"
     if not brief_src.is_file():
         raise PaketlemeHatasi(f"tools/daily_brief.py bulunamadı: {brief_src}")

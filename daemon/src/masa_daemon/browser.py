@@ -56,7 +56,6 @@ DEFAULT_EXCLUSIONS: tuple[str, ...] = (
     "mhrs.gov.tr",
     "gib.gov.tr",
     "sgk.gov.tr",
-    "uyap.gov.tr",
     "osym.gov.tr",
     "garantibbva.com.tr",
     "ziraatbank.com.tr",
