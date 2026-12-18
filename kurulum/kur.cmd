@@ -14,7 +14,7 @@ if %ERRORLEVEL%==0 (
 
 if %ERRORLEVEL% NEQ 0 (
     echo.
-    echo Kurulum bir hata ile sonlandi (kod: %ERRORLEVEL%).
+    echo Kurulum bir hata ile sonlandi ^(kod: %ERRORLEVEL%^).
     pause
     exit /b %ERRORLEVEL%
 )

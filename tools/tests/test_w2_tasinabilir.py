@@ -381,3 +381,14 @@ def test_cli_plan_ve_paketle(ev, monkeypatch, capsys):
     assert tasi.main(["dogrula", paket, "--parola-ortam", "SAHTE_TASI_PAROLA"]) == 0
     monkeypatch.setenv("SAHTE_TASI_PAROLA", "yanlis-sahte-parola")
     assert tasi.main(["dogrula", paket, "--parola-ortam", "SAHTE_TASI_PAROLA"]) == 1
+
+
+@pytest.mark.parametrize("kodlama", ["utf-8", "utf-16", "utf-16-le", "utf-16-be"])
+def test_sir_taramasi_utf16_metni_de_yakalar(kodlama):
+    # PowerShell 5 `>` ve Out-File varsayılanı UTF-16LE; sır şifresiz kısma kaçmamalı
+    sir = "GITHUB_TOKEN=" + SAHTE_GH + "\n"
+    assert tt.sir_tara_akis(io.BytesIO(sir.encode(kodlama))) == ["github-token"]
+
+
+def test_sir_taramasi_ikili_dosyada_yanlis_pozitif_vermez():
+    assert tt.sir_tara_akis(io.BytesIO(bytes(range(256)) * 64)) == []

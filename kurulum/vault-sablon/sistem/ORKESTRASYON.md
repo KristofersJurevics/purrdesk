@@ -133,4 +133,4 @@ Orchestration maps work to **5 abstract roles** instead of hardcoded model names
 ### 6. Chief desk and reporting
 The chief never edits project code itself; it reads vault notes, dispatches agents, keeps the `projeler/Yönetim/` task board up to date without being asked, requests ≤300-word reports, and finishes with an evidence-based summary (what changed, edge cases closed, independent test evidence + commit hash, files to review, one open decision).
 
-Bağlantılar: [[AJAN-TALIMATI]] · [[AGENTS]] · [[Dizin]]
+Bağlantılar: [[AJAN-TALIMATI]] · [[AGENTS]] · [[{{GIRIS}}]]

@@ -1,158 +1,246 @@
+<div align="center">
+
+<img src="docs/assets/img/icon-192.png" alt="Purrdesk logo: a black cat peeking from behind an edge" width="96" height="96">
+
 # Purrdesk
 
-Purrdesk, yapay zekâ ajanlarını (Claude Code, Antigravity, Codex) kalıcı terminallerde çalıştıran, kişisel bilgi deposu (vault) ile git çalışma ağaçlarının durumunu tek pencerede gösteren yerel masaüstü komuta masasıdır.
+**One desk for all your AI agents. Three are working; Purrdesk tells you which one needs you.**
 
-> 0.4.2'den itibaren uygulamanın adı **Purrdesk** (eski adı Masa). İç tanımlayıcılar (`masa.exe`, `masa_daemon`, `masa.toml`, `MASA_*` değişkenleri, `masa_hook`/`masa_mcp`) şimdilik aynı kalır; kurulu Masa, Purrdesk kurulumuyla aynı klasörde yükseltilir.
+Purrdesk is a local-first Windows app that runs Claude Code, Antigravity, Codex and OpenCode side by side in real terminals, keeps them alive when you close the window, and pulls you in only when an agent is waiting for you.
 
-## Purrdesk Nedir?
+[**Download**](../../releases/latest) &nbsp;·&nbsp; [Roadmap](#roadmap) &nbsp;·&nbsp; [Privacy](#privacy-and-security) &nbsp;·&nbsp; [Contributing](CONTRIBUTING.md)
 
-- **Kabuk (`shell/`):** Tauri 2 tabanlı hafif masaüstü kabuğu. Pencere yaşam döngüsü, sistem tepsisi, tek örnek kilidi, masaüstü bildirimleri ve arka uç sürecini (`masa_daemon`) bulma/başlatma görevlerini üstlenir; iş mantığı barındırmaz (bkz. `docs/kabuk-komutlari.md`).
-- **Arka Uç (`daemon/`):** Python 3.14, FastAPI, `uvicorn` ve `pywinpty` üzerinde çalışan bağımsız yerel sunucu (`127.0.0.1`, kullanıcı başına otomatik port; gerçek port `data/runtime/daemon.json`). Pencere kapansa bile terminalleri ve ajan oturumlarını canlı tutar; kontrol mesajları için JSON WebSocket, her terminal için ikili WebSocket sunar.
-- **Arayüz (`ui/`):** React 19, TypeScript, Vite ve `xterm.js` ile yazılmış arayüz. Yalnızca yerel WebSocket üzerinden daemon ile konuşur.
-- **Protokol (`protocol/`):** Daemon'daki Pydantic modellerinden otomatik üretilen JSON Schema ve TypeScript tipleri.
-- **Veri (`data/`):** Git dışı çalışma zamanı klasörü (`masa.db`, `runtime/daemon.json`, `runtime/window.json`, `runtime/daily-brief.json`, `logs/`).
+![Status](https://img.shields.io/badge/status-preview-ffd166?labelColor=120c18)
+![Platform](https://img.shields.io/badge/platform-Windows%2010%20%C2%B7%2011-6cc7ff?logo=windows&logoColor=white&labelColor=120c18)
+![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white&labelColor=120c18)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black&labelColor=120c18)
+![Python](https://img.shields.io/badge/daemon-Python-3776AB?logo=python&logoColor=white&labelColor=120c18)
+![Local first](https://img.shields.io/badge/data-local%20only-4fe3c9?labelColor=120c18)
+![License](https://img.shields.io/badge/license-MIT-978ba6?labelColor=120c18)
 
-## Gereksinimler
+<br>
 
-- **İşletim Sistemi:** Windows 10 / 11 (64-bit, ConPTY ve WebView2 destekli)
-- **Python:** Python 3.14+ ve depo kökünde `.venv` sanal ortamı (`pywinpty` dahil)
-- **Node.js:** Node.js 20+ ve `npm` (`ui/` bağımlılıkları ve derlemesi için)
-- **Rust:** Rust (`stable`, MSVC araç zinciri) ve Cargo (`shell/src-tauri` derlemesi için)
+<a href="../../releases/latest">
+  <img src="docs/assets/img/social-preview.png" alt="Purrdesk: one desk for all your AI agents" width="900">
+</a>
 
-> **Kural:** Paketler sisteme global olarak (`pip install`, `npm install -g`) kurulmaz; tüm Python paketleri `.venv` içine, Node paketleri `ui/node_modules` içine kurulur.
+</div>
 
-## Kurulum
+---
 
-1. **Python sanal ortamını oluşturun ve paketleri kurun:**
+## Why
+
+Running several coding agents at once is powerful and messy. Terminal tabs pile up, one agent sits waiting for a "yes" while you read another, and the next session starts from zero because nobody wrote down where the last one stopped.
+
+Purrdesk puts every agent in one window, keeps them alive when the window closes, brings the one that needs you to the front, and gives all of them a shared memory in plain Markdown.
+
+## Three things that matter
+
+1. **One desk for every agent.** Claude Code, Antigravity, Codex, OpenCode or any shell, each in a real terminal tab. A local daemon owns the terminals, so closing the window never ends a session.
+2. **It tells you who needs you.** A hook bridge reports what each agent is really doing. Agents waiting for a permission or for your reply are listed first on the home screen, one click away from their terminal.
+3. **A shared memory in plain Markdown.** An Obsidian-compatible vault with handoff notes, decisions and skills, so the next agent, in any tool, continues where the last one stopped.
+
+## Features
+
+- **Agent desk.** Tabs, split panes and a <kbd>Ctrl</kbd> + <kbd>K</kbd> command palette with global search across projects, notes, sessions and history.
+- **Terminals that survive.** Close the window, reopen it, and every session is exactly where you left it.
+- **Status you can trust.** Running, using a tool, waiting for permission, your turn, error: reported by hooks, not guessed from terminal text. Shapes as well as colours.
+- **Chat history.** Past Claude Code, Codex, OpenCode and Antigravity sessions in one searchable list, with automatic session summaries and handoff cards.
+- **In-app browser.** Its own persistent profile. Turn on *Share with agent* and the agent can read the page, marked as untrusted web data. Sharing switches off when the page changes.
+- **Local password vault.** Purrdesk fills logins itself; the agent only learns that a field was filled. Import from Bitwarden, 1Password or Chrome.
+- **Second brain and chief desk.** The installer can set up a Markdown vault with per-project handoff notes, decision logs, session history, an orchestration guide for a "chief" agent that splits work between other agents, and helper scripts.
+- **Skills.** Reusable instruction packs written once in the vault and linked into every project for every agent. The installer ships 46 skills (14 of its own, 3 optional CLI fleet skills and 29 openly licensed third-party skills with their licences); third-party skills from elsewhere wait in quarantine until reviewed.
+- **MCP server and client.** `tools/masa_mcp.py` is a small stdio MCP server that lets an agent ask Purrdesk for projects, handoff notes, agent states, git status and history. It uses a read-only token and never returns private notes; run `python tools/masa_mcp.py --print-config` to see the setup command. Purrdesk can also register external MCP servers for your agents.
+- **Routines.** Scheduled agent runs with safe defaults and a kill switch.
+- **Usage limits and cost.** Per-provider meters, including local token counts, so you know how much room is left before you start a long task.
+- **Portable package.** Vault, projects and app in one folder you can carry.
+
+> **Interface language:** the app interface is currently mostly in Turkish. Onboarding, import, the password vault, search, history and usage meters already have English text; a full English interface is planned.
+
+## How it works
+
+```mermaid
+flowchart TB
+  B["Browser<br/><sub>WebView2 profile</sub>"] -.- W
+  W["Purrdesk window<br/><sub>Tauri shell · React · xterm.js</sub>"] -- "local WebSocket + token" --> D
+  D["Local daemon<br/><sub>Python · 127.0.0.1 only</sub>"]
+  D --> T["Terminals<br/><sub>Claude Code · Antigravity · Codex · OpenCode · PowerShell</sub>"]
+  D --> H["Hook bridge<br/><sub>real agent states</sub>"]
+  D --> V["Vault<br/><sub>Markdown · Obsidian-compatible</sub>"]
+  D --> S["History<br/><sub>SQLite · events only</sub>"]
+```
+
+1. **Open a project.** Projects come from project cards in your vault.
+2. **Start agents.** Each tool runs in its own tab, inside a real ConPTY terminal.
+3. **Get pulled in only when needed.** The "needs you" list and a quiet Windows notification. Nothing else.
+
+The window is a thin Tauri shell. All process, file and database work happens in the daemon, which closes nothing when the window closes.
+
+## Privacy and security
+
+| Principle | What it means |
+|---|---|
+| Local only | The daemon listens on `127.0.0.1` with a fresh token every launch. No account, no cloud sync. |
+| Sensitivity gate (E0 to E4) | Every note carries a level; agents and outside tools only receive what that level allows. |
+| Private folders stay closed | Folders marked private cannot be read, listed or written by any agent. |
+| Passwords never go back to agents | The vault fills forms itself; secrets never appear in a tool result or a log. |
+| Web pages are data | Shared pages are wrapped as untrusted, so page text cannot instruct your agent. |
+| No prompts in logs | Activity history stores events and tool names, not prompts or terminal output. |
+
+Purrdesk runs the agent CLIs you already have, with your own subscriptions. Those agents talk to their own providers, just as they would in a normal terminal.
+
+## Download
+
+Preview builds for Windows 10/11 (64-bit) are on the [GitHub Releases page](../../releases/latest). Each release lists the installer's SHA-256 hash. Verify it in PowerShell before running the installer:
+
+```powershell
+(Get-FileHash .\Purrdesk-Setup-<version>.exe -Algorithm SHA256).Hash.ToLower()
+```
+
+> **Unsigned preview notice:** Preview installers are **not code-signed**, so Windows SmartScreen may show a "Windows protected your PC" warning (click *More info → Run anyway* only after verifying the hash). **Automatic updates are switched off** in preview builds; check the Releases page for new builds or [build from source](#building-from-source).
+
+**Requirements:** Windows 10 or 11, 64-bit, with WebView2. At least one agent CLI (Claude Code, Antigravity, Codex or OpenCode) if you want agents; a plain shell works without one. Python is bundled with the installer.
+
+## Building from source
+
+Purrdesk builds on Windows 10/11. You need Python 3.14+, Node.js 20+ with `npm`, and stable Rust with the MSVC toolchain. Packages are never installed globally: Python packages go into a `.venv` at the repository root and Node packages into `ui/node_modules`.
+
+The internal names still use the project's original name, Masa (`masa.exe`, `masa_daemon`, `masa.toml`, `MASA_*` variables, `masa_hook`, `masa_mcp`). An existing Masa installation is upgraded in place by the Purrdesk installer.
+
+1. **Create the Python virtual environment and install the daemon:**
 
    ```powershell
-   cd <DEPO_YOLU>
+   cd <REPO_PATH>
    python -m venv .venv
    .\.venv\Scripts\python.exe -m pip install -e ".\daemon[dev]" pywinpty
    ```
 
-2. **Arayüz bağımlılıklarını kurun ve üretim paketini derleyin:**
+2. **Install the interface dependencies and build it:**
 
    ```powershell
-   cd <DEPO_YOLU>\ui
+   cd <REPO_PATH>\ui
    npm ci
    npm run build
    ```
 
-3. **Makineye özgü ayarları yapılandırın (isteğe bağlı):**
-
-   Varsayılan ayarlar `masa.toml` içindedir. Makineye özgü yolları (`vault_root`, `code_root`) veya portu değiştirmek için `masa.local.toml.ornek` dosyasını `masa.local.toml` olarak kopyalayıp düzenleyin:
+3. **Optional: machine-specific settings.** Defaults live in `masa.toml`. To change machine-specific paths (`vault_root`, `code_root`) or the port, copy the example file `masa.local.toml.ornek` to `masa.local.toml` and edit it:
 
    ```powershell
-   cd <DEPO_YOLU>
+   cd <REPO_PATH>
    Copy-Item masa.local.toml.ornek masa.local.toml
    ```
 
-4. **Tauri kabuğunu (`masa.exe`) derleyin:**
+4. **Build the Tauri shell:**
 
    ```powershell
-   cd <DEPO_YOLU>\shell\src-tauri
+   cd <REPO_PATH>\shell\src-tauri
    cargo build --release
    ```
 
-   Üretilen çalıştırılabilir dosya: `<DEPO_YOLU>\shell\src-tauri\target\release\masa.exe`.
+   The executable is written to `<REPO_PATH>\shell\src-tauri\target\release\masa.exe`.
 
-## Çalıştırma
+### Running
 
-### Masaüstü Uygulaması (`masa.exe`)
+Start `masa.exe`. On launch the shell looks for a running daemon through `data/runtime/daemon.json` and `GET /health`; if none answers, it starts `.venv\Scripts\pythonw.exe -m masa_daemon` as a detached background process. The window's close button hides the app to the system tray. The tray menu offers **Show**, **Quit** (the window closes, the daemon and terminals keep running) and **Quit and close terminals** (asks first, then stops the daemon and every open terminal).
 
-Derlenen `<DEPO_YOLU>\shell\src-tauri\target\release\masa.exe` dosyasını doğrudan çalıştırın.
-
-- Kabuk açılırken `data/runtime/daemon.json` ve `GET /health` üzerinden çalışan bir daemon arar; bulamazsa `.venv\Scripts\pythonw.exe -m masa_daemon` sürecini arka planda kopuk (detached) olarak başlatır.
-- Pencerenin sağ üstteki `X` düğmesi uygulamayı sistem tepsisine gizler.
-- Sistem tepsisi menüsünden **Göster**, **Çık** (arayüz kapanır, daemon ve terminaller arka planda çalışmaya devam eder) veya **Çık ve terminalleri kapat** (onay alarak daemon'u ve açık terminalleri sonlandırır) seçenekleri kullanılır.
-
-### Daemon'u Tek Başına Çalıştırma
-
-Geliştirme veya tanı amacıyla daemon'u konsolda doğrudan başlatmak için:
+To run the daemon alone in a console for development or diagnostics:
 
 ```powershell
-cd <DEPO_YOLU>
-$env:PYTHONPATH = "<DEPO_YOLU>\daemon\src"
-.\.venv\Scripts\python.exe -m masa_daemon --root <DEPO_YOLU>
+cd <REPO_PATH>
+$env:PYTHONPATH = "<REPO_PATH>\daemon\src"
+.\.venv\Scripts\python.exe -m masa_daemon --root <REPO_PATH>
 ```
 
-## Hook Kurulumu (Claude Code)
+### Claude Code hooks
 
-Purrdesk, Claude Code oturumlarının durumunu (`running`, `tool`, `permission`, `your_turn` vb.) terminal çıktısından tahmin etmek yerine `tools/masa_hook.py` köprüsüyle kanıtlı olarak izler. Ayrıntılar `docs/hook-kurulum.md` belgesindedir.
-
-- **Kurulum:** Mevcut `~/.claude/settings.json` dosyasının zaman damgalı yedeğini (`settings.json.masa.<tarih>.bak`) alır ve mevcut hook'lara dokunmadan yalnız Purrdesk hook kayıtlarını ekler:
-
-  ```powershell
-  .\.venv\Scripts\python.exe <DEPO_YOLU>\tools\masa_hook.py --install
-  ```
-
-- **Kaldırma:** Yalnızca Purrdesk'e ait hook girdilerini kaldırır (öncesinde yine `.bak` yedeği alır):
-
-  ```powershell
-  .\.venv\Scripts\python.exe <DEPO_YOLU>\tools\masa_hook.py --uninstall
-  ```
-
-## Günlük Bakış Zamanlanmış Görevi
-
-Ana ekrandaki **Günlük Bakış** kartı (`data/runtime/daily-brief.json`), Purrdesk daemon'u dış ağa çıkmadan ayrı bir toplayıcı betik (`tools/daily_brief.py`) tarafından güncellenir.
-
-> **Önemli:** Zamanlanmış görev **kendiliğinden kurulmaz**; yalnızca kullanıcı istediğinde elle kurulur.
-
-- **Tek seferlik elle çalıştırma:**
-
-  ```powershell
-  .\.venv\Scripts\python.exe <DEPO_YOLU>\tools\daily_brief.py
-  ```
-
-- **Windows Görev Zamanlayıcı'ya kaydetme (varsayılan 30 dakikada bir):**
-
-  ```powershell
-  powershell -ExecutionPolicy Bypass -File <DEPO_YOLU>\tools\install_daily_brief_task.ps1
-  ```
-
-- **Zamanlanmış görevi kaldırma:**
-
-  ```powershell
-  powershell -ExecutionPolicy Bypass -File <DEPO_YOLU>\tools\install_daily_brief_task.ps1 -Uninstall
-  ```
-
-## Testler ve Doğrulama (`kontrol.cmd`)
-
-Depo kökündeki `kontrol.cmd`, projedeki tüm doğrulama adımlarını sırasıyla çalıştırır:
-
-1. `daemon`: `pytest` birim ve bütünleşik testleri
-2. `ui`: Üretilen protokol tipleri (`protocol.gen.ts`) için sıkı `tsc` kontrolü
-3. `ui`: `tsc --noEmit`, `eslint` ve `vitest run`
-4. `shell`: `cargo clippy --release -- -D warnings` (gerekirse önce `ui/dist` derlenir)
-5. `protocol`: `tools/gen_protocol.py --check` ile şema/tip güncelliği kontrolü
-
-Çalıştırmak için:
+Purrdesk follows Claude Code session states (`running`, `tool`, `permission`, `your_turn` and more) through the `tools/masa_hook.py` bridge instead of guessing from terminal output. Installing takes a timestamped backup of `~/.claude/settings.json` and adds only Purrdesk's hook entries, leaving existing hooks untouched; uninstalling removes only Purrdesk's entries (again after a backup):
 
 ```powershell
-cd <DEPO_YOLU>
+.\.venv\Scripts\python.exe <REPO_PATH>\tools\masa_hook.py --install
+.\.venv\Scripts\python.exe <REPO_PATH>\tools\masa_hook.py --uninstall
+```
+
+More detail (in Turkish): [`docs/hook-kurulum.md`](docs/hook-kurulum.md).
+
+### Tests
+
+`kontrol.cmd` at the repository root (the name means "check") runs every check in order:
+
+1. `daemon`: `pytest` unit and integration tests
+2. `ui`: strict `tsc` check of the generated protocol types (`protocol.gen.ts`)
+3. `ui`: `tsc --noEmit`, `eslint` and `vitest run`
+4. `shell`: `cargo clippy --release -- -D warnings` (builds `ui/dist` first if needed)
+5. `protocol`: `tools/gen_protocol.py --check` to confirm the schema and types are up to date
+
+```powershell
+cd <REPO_PATH>
 .\kontrol.cmd
 ```
 
-Kabuk Rust birim testlerini ayrıca çalıştırmak için:
+Shell unit tests run separately with `cargo test` in `shell\src-tauri`.
 
-```powershell
-cd <DEPO_YOLU>\shell\src-tauri
-cargo test
-```
+The full developer guide is in Turkish: [GELISTIRME.md](GELISTIRME.md).
 
-## Sorun Giderme
+## Troubleshooting
 
-- **Daemon portu:** Port sabit değildir; her Windows kullanıcısına ve kuruluma 38400-39399 aralığında kendi portu otomatik verilir (aynı PC'de iki kullanıcı çakışmaz). Gerçek port `data/runtime/daemon.json` içindedir. `masa.local.toml` içindeki `[daemon] port` yalnız tercihtir; doluysa otomatik porta geçilir.
-- **Boş port bulunamadı (`Daemon için boş port bulunamadı`):**
-  Denenen bütün adaylar başka programlarda. `masa.local.toml` içinde `[daemon] port` ile boş bir port verip Purrdesk'i yeniden başlatın.
-- **Takılı kalmış eski daemon:**
-  Aynı kurulumda tek daemon çalışır (`data/runtime/daemon.lock`). Eski bir `pythonw.exe` / `python.exe` (`masa_daemon`) süreci yanıt vermiyorsa Görev Yöneticisi'nden veya PowerShell'den (`Stop-Process`) sonlandırıp Purrdesk'i tekrar açın.
-- **"Daemon çalışmıyor" ekranı:**
-  Kabuk daemon'u 5 saniye içinde başlatamadıysa veya bağlantı koptuysa arayüzde bu ekran görünür:
-  - `.venv\Scripts\pythonw.exe` dosyasının var olduğundan ve `masa_daemon` paketinin `.venv` içine kurulu olduğundan emin olun.
-  - Ekrandaki **Yeniden Dene** düğmesiyle bağlantıyı tazeleyin veya **Günlüğü aç** düğmesiyle hata kaydını inceleyin.
-- **Günlük klasörü (`data/logs`):**
-  Kabuk ve daemon çalışma günlükleri `<DEPO_YOLU>\data\logs\` altında tutulur (`shell.log` vb.). Güvenlik kuralı gereği oturum token'ları, prompt metinleri ve terminal içerikleri günlüklere asla yazılmaz.
+- **Daemon port.** The port is not fixed: each Windows user and installation gets its own port in the 38400-39399 range, so two users on one PC never collide. The real port is in `data/runtime/daemon.json`. `[daemon] port` in `masa.local.toml` is only a preference; if it is taken, Purrdesk falls back to an automatic port.
+- **No free port found.** Every candidate port is used by other programs. Set a free port with `[daemon] port` in `masa.local.toml` and restart Purrdesk.
+- **A stuck old daemon.** Only one daemon runs per installation (`data/runtime/daemon.lock`). If an old `pythonw.exe` or `python.exe` (`masa_daemon`) process stops responding, end it from Task Manager or with `Stop-Process`, then open Purrdesk again.
+- **"Daemon is not running" screen.** Shown when the shell could not start the daemon within 5 seconds or the connection dropped. Make sure `.venv\Scripts\pythonw.exe` exists and the `masa_daemon` package is installed in `.venv`, then use the retry button or open the log from the same screen.
+- **Logs.** Shell and daemon logs are in `<REPO_PATH>\data\logs\` (`shell.log` and others). Session tokens, prompt text and terminal output are never written to logs.
 
-- Vault ve şef sistemi için yararlanılan kaynaklar: [docs/kaynaklar.md](docs/kaynaklar.md) · [docs/ilham-kaynaklari.md](docs/ilham-kaynaklari.md)
+## FAQ
+
+**Does Purrdesk send my data anywhere?** The daemon listens only on `127.0.0.1`, and there is no account or cloud sync. Your agents talk to their own providers, exactly as they do in a normal terminal.
+
+**Which agents work?** Claude Code, Antigravity, Codex and OpenCode, plus any shell. You need your own subscription for each agent CLI.
+
+**Does it run on macOS or Linux?** No. Purrdesk is Windows 10/11 only for now (it relies on ConPTY and WebView2).
+
+**Do I need Obsidian?** No. The vault is plain Markdown with front matter; it is Obsidian-compatible, not Obsidian-dependent.
+
+**Is it free?** The source code is MIT-licensed. The Purrdesk name and logo are trademarks, see [TRADEMARKS.md](TRADEMARKS.md).
+
+**Why is the installer unsigned?** Code signing is on the roadmap and comes before the first stable release.
+
+## Roadmap
+
+- [x] Agent desk with persistent terminals and real agent states
+- [x] "Needs you" list, usage meters, panels
+- [x] In-app browser with agent sharing, local password vault
+- [x] Markdown second brain, handoffs, skills, chief desk
+- [x] Global search, chat history, routines, MCP server and client
+- [x] Public source code (MIT)
+- [ ] Full English interface
+- [ ] Signed installer and auto-update
+- [ ] First stable release
+
+## Tech stack
+
+| Layer | Built with |
+|---|---|
+| Shell | Tauri 2 (Rust), WebView2 |
+| Interface | React 19, TypeScript, Vite, xterm.js |
+| Daemon | Python, FastAPI, ConPTY (pywinpty), SQLite |
+| Protocol | JSON Schema and TypeScript types generated from the daemon's Pydantic models |
+| Vault | Plain Markdown with front matter, Obsidian-compatible |
+
+## Contributing
+
+Ideas, bug reports and questions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first, and please open an issue before a large pull request. Be kind: see the [Code of Conduct](CODE_OF_CONDUCT.md). Security reports go through [SECURITY.md](SECURITY.md), not public issues.
+
+Sources and inspirations for the vault and chief-desk design: [`docs/kaynaklar.md`](docs/kaynaklar.md) and [`docs/ilham-kaynaklari.md`](docs/ilham-kaynaklari.md) (both in Turkish).
+
+## Licence
+
+**MIT.** The source code is licensed under the [MIT License](LICENSE). The Purrdesk name and logo are trademarks and are not covered by this license; see [TRADEMARKS.md](TRADEMARKS.md). Bundled third-party skills keep their own licences, listed in [`docs/ucuncu-taraf-skilller.md`](docs/ucuncu-taraf-skilller.md).
+
+Purrdesk is an independent project and is not affiliated with Anthropic, Google or OpenAI. Claude Code, Antigravity and Codex are trademarks of their respective owners.
+
+---
+
+<div align="center">
+
+If Purrdesk sounds like the desk you want, **[star the repository](../../stargazers)** and watch for the first stable release.
+
+</div>

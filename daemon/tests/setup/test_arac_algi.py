@@ -6,6 +6,7 @@ Gerçek PATH veya dış süreçlere bağlı değildir; sahte `which_fn`/`version
 from __future__ import annotations
 
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -119,7 +120,7 @@ def test_bozuk_veya_eksik_capabilities_json_none_doner(tmp_path: Path) -> None:
     assert aa.read_capabilities(tmp_path) is None
 
 
-def test_orkestrasyon_sablonu_iki_dilli_guvenli_varsayilan_ve_kapilardan_gecer() -> None:
+def test_orkestrasyon_sablonu_iki_dilli_guvenli_varsayilan_ve_kapilardan_gecer(tmp_path: Path) -> None:
     tools_dir = str(REPO / "tools")
     if tools_dir not in sys.path:
         sys.path.insert(0, tools_dir)
@@ -138,5 +139,9 @@ def test_orkestrasyon_sablonu_iki_dilli_guvenli_varsayilan_ve_kapilardan_gecer()
     assert "sensitivity: E0" in text
 
     sahte = ik.Kimlik(adlar=("Işıl Çelik",), kullanicilar=("isilcelik99",), vault_adlari=("kasa-vault",), kaynak="test")
-    iz, sirlar = yh.agac_kapi_denetle(REPO / "kurulum", kimlik=sahte, izin=None, lisans_istisnasi=False)
+    # Yayına giden ağaç __pycache__/*.pyc içermez (yayin_hazirla dışlar). Canlı çalışma ağacını taramak, aynı
+    # oturumda kurulum/tests koşunca oluşan .pyc'lerin (mutlak yol taşır) bu testi düşürmesine yol açıyordu.
+    kopya = tmp_path / "kurulum"
+    shutil.copytree(REPO / "kurulum", kopya, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".pytest_cache"))
+    iz, sirlar = yh.agac_kapi_denetle(kopya, kimlik=sahte, izin=None, lisans_istisnasi=False)
     assert iz.engelleyici == [] and sirlar == []

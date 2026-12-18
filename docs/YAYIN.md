@@ -90,7 +90,14 @@ Araç sırasıyla şunları zorunlu kılar (tek ihlalde hedefi silip `1` ile dur
 5. Gitleaks benzeri sır taraması (`sir_tara`: API anahtarı, token, özel anahtar, yüksek entropili sır: **0 bulgu**).
 
 ### Adım 4 — Public depoya aktar ve yayını tetikle
-Temiz klasördeki dosyaları public deponun yerel kopyasına aktarın, commit atıp etiketi pushlayın:
+Temiz klasördeki dosyaları public deponun yerel kopyasına aktarın. Kopyalama silmez: özel depoda silinen dosyalar public'te kalır (0.6.3'te 110 dosya kaldı ve protokol sözleşme testini kırdı). Bu yüzden kopyaladıktan sonra eski dosyaları listeleyin, listeyi gözden geçirip kaldırın, sonra commit atıp etiketi pushlayın:
+
+```powershell
+.\.venv\Scripts\python.exe tools/public_esitle.py --kaynak C:\Temp\masa-public --public <public-kopya>
+.\.venv\Scripts\python.exe tools/public_esitle.py --kaynak C:\Temp\masa-public --public <public-kopya> --uygula
+```
+
+Yalnız public'e ait dosyalar (topluluk dosyaları, GitHub Pages sitesi) `tools/public_esitle.py` içindeki `PUBLIC_YALNIZ` listesiyle korunur; yeni bir public'e özgü dosya eklerseniz listeye de ekleyin.
 
 ```powershell
 git push origin main

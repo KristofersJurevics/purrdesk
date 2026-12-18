@@ -1,6 +1,6 @@
 [project]
 name = "masa-daemon"
-version = "0.6.3"
+version = "0.6.4"
 requires-python = ">=3.14"
 dependencies = [
     "pydantic>=2.14",
@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=9.2"]
+dev = ["pytest>=9.2", "httpx>=0.28"]  # starlette TestClient ve conftest httpx ister (yayın kapısı)
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

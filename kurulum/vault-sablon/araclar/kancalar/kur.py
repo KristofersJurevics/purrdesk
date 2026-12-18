@@ -11,6 +11,8 @@ Kullanım (kullanıcı kendi terminalinde, vault klasöründe):
   python araclar/kancalar/kur.py --ayar <başka-claude-dizini>/settings.json --uygula
       # Claude Code'u başka bir ayar klasörüyle (CLAUDE_CONFIG_DIR) kullanıyorsan o dosyayı da ver.
 Yedekler: <ayar klasörü>/yedek/settings.json.<zaman> ve .git/hooks/pre-push.<zaman>.yedek
+Var olan başka bir pre-push kancası (ör. git-lfs) silinmez: pre-push.onceki adıyla saklanır, origin denetimi
+geçince o da çalışır; --kaldir onu yeniden pre-push yapar.
 Aynı şeyi iki kez kurmaz. Antigravity (Gemini) kancaları farklı biçimdedir; bu betik onlara dokunmaz.
 """
 import json
@@ -25,6 +27,7 @@ PUSH = VAULT / 'araclar' / 'kancalar' / 'pre_push_origin.py'
 ESLESME = 'Read|Edit|Write|MultiEdit|NotebookEdit|Glob|Grep|Bash'
 IMZA = 'ozel_koruma.py'
 SHIM_IMZA = '# vault pre_push_origin'
+ONCEKI = 'pre-push.onceki'
 
 
 def _py():
@@ -36,7 +39,11 @@ def kanca_komutu():
 
 
 def shim_metni():
-    return f'#!/bin/sh\n{SHIM_IMZA}\nexec "{_py()}" "{PUSH.as_posix()}" "$@"\n'
+    # Önce origin denetimi; geçerse varsa eski kanca (aynı argüman ve stdin ile) çalışır.
+    return (f'#!/bin/sh\n{SHIM_IMZA}\n"{_py()}" "{PUSH.as_posix()}" "$@" || exit $?\n'
+            f'onceki="$(dirname "$0")/{ONCEKI}"\n'
+            'if [ -f "$onceki" ]; then exec "$onceki" "$@"; fi\n'
+            'exit 0\n')
 
 
 def ayar_oku(yol):
@@ -103,6 +110,10 @@ def calistir(ayar_yolu, git_kancalar, uygula=False, kaldir=False, yaz=print):
             yaz(f'   yedek: {y}')
         if shim_bizim:
             shim.unlink()
+            onceki = git_kancalar / ONCEKI
+            if onceki.exists():
+                onceki.replace(shim)
+                yaz(f'   önceki pre-push kancası geri kondu: {shim}')
         yaz('Kaldırıldı.')
         return 0
     ayar2, ekleniyor = ekle(json.loads(json.dumps(ayar)))
@@ -123,6 +134,8 @@ def calistir(ayar_yolu, git_kancalar, uygula=False, kaldir=False, yaz=print):
         git_kancalar.mkdir(parents=True, exist_ok=True)
         if shim_var:
             yaz(f'   eski kanca yedeği: {yedekle(shim, git_kancalar, ".yedek")}')
+            shutil.copy2(shim, git_kancalar / ONCEKI)
+            yaz(f'   eski kanca {ONCEKI} adıyla saklandı; origin denetiminden sonra çalışmaya devam eder')
         shim.write_text(shim_metni(), encoding='utf-8', newline='\n')
         try:
             shim.chmod(0o755)
@@ -165,8 +178,12 @@ def selftest():
         ok &= t
         (kancalar / 'pre-push').write_text('#!/bin/sh\necho baska\n')
         calistir(ayar, kancalar, uygula=True, yaz=sessiz)
-        t = any(kancalar.glob('pre-push.*.yedek'))
-        print(('OK  ' if t else 'HATA') + ' var olan başka pre-push kancası yedeklendi')
+        t = any(kancalar.glob('pre-push.*.yedek')) and 'baska' in (kancalar / ONCEKI).read_text()
+        print(('OK  ' if t else 'HATA') + ' var olan başka pre-push kancası yedeklendi ve zincire alındı')
+        ok &= t
+        calistir(ayar, kancalar, kaldir=True, yaz=sessiz)
+        t = 'baska' in (kancalar / 'pre-push').read_text() and not (kancalar / ONCEKI).exists()
+        print(('OK  ' if t else 'HATA') + ' kaldırma önceki pre-push kancasını geri koydu')
         ok &= t
     return 0 if ok else 1
 

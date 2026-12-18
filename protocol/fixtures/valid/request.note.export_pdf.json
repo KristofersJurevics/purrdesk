@@ -1,9 +1,0 @@
-{
-  "v": 1,
-  "id": "2205",
-  "cmd": "note.export_pdf",
-  "data": {
-    "out_dir": "C:\\Users\\kullanici\\Documents",
-    "status": "acik"
-  }
-}

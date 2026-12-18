@@ -36,6 +36,7 @@ MAKS_ACILMIS = 32 * 1024 * 1024  # açılmış toplam üst sınırı
 MAKS_DOSYA = 1000
 AD_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 ZAMAN_ASIMI = 30
+SURUM = "0.6.4"  # tools/surum.py eşitler (User-Agent)
 
 # Karantinada/engelli bilinen adlar: katalogda olsalar bile asla indirilmez.
 YASAK_ADLAR = frozenset({
@@ -133,7 +134,7 @@ def _depo_url(repo: str, commit: str) -> str:
 
 
 def _indir(url: str) -> bytes:
-    istek = urllib.request.Request(url, headers={"User-Agent": "purrdesk-skill-indir/0.6.3"})
+    istek = urllib.request.Request(url, headers={"User-Agent": f"purrdesk-skill-indir/{SURUM}"})
     with urllib.request.urlopen(istek, timeout=ZAMAN_ASIMI) as yanit:
         son = yanit.geturl() if hasattr(yanit, "geturl") else url
         if son and not str(son).startswith("https://"):

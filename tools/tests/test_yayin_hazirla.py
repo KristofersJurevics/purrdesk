@@ -241,6 +241,18 @@ def test_public_agac_nokta_adlari_korunur_ve_haric_kurallari_atlanmaz(tmp_path: 
         assert not (hedef / yanlis).exists(), yanlis
 
 
+
+def test_public_agac_izinli_fikstur_haric_klasorde_olsa_da_girer(tmp_path: Path):
+    repo = _depo_kur(tmp_path, ek_dosyalar={
+        "daemon/tests/fixtures/vault/.runtime/limit.json": "{}\n",
+        "daemon/tests/fixtures/vault/.runtime/baska.json": "{}\n",
+    })
+    hedef = tmp_path / "public-fikstur"
+    yh.public_agac_uret(repo, hedef, ref="master", kimlik=SAHTE)
+    runtime = hedef / "daemon" / "tests" / "fixtures" / "vault" / ".runtime"
+    assert (runtime / "limit.json").is_file()
+    assert not (runtime / "baska.json").exists()
+
 def test_public_agac_hedef_ust_klasor_olamaz(tmp_path: Path):
     repo = _depo_kur(tmp_path)
     with pytest.raises(yh.YayinHatasi, match="üst klasörü"):

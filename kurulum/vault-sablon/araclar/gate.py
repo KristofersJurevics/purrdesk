@@ -41,8 +41,10 @@ SIR_DESENLERI = [
 
 YER_TUTUCULAR = ('[masked]', '[secret', 'placeholder', 'example', 'changeme', 'your_', 'dummy', 'test_', 'xxxx', '****')
 
+# Tutar (gate.py, vault_denetim.py, devir_paketi.py aynı satırı taşır; test tutarlılığı denetler): sonda birim (500 TL, 10k TL, 500 try, 60 dolara, 20 $), önde simge (₺750, $20), önde büyük harf para kodu (USD 300, TL 500; küçük "try 3" sayılmaz), yazıyla sayı (elli dolar).
+TUTAR = r"(?-i:\b(?:TL|TRY|USD|EUR|GBP)\s?\d)|\d(?:[\d.,]*\d)?\s?(?:k|bin|milyon|milyar)?\s?(?:tl\b|try\b|usd\b|eur\b|gbp\b|₺|lira|dolar|dollar|euro|avro|[$€£])|[₺$€£]\s?\d|(?<![a-zçğıöşü])(?:bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|yirmi|otuz|kırk|elli|altmış|yetmiş|seksen|doksan|yüz|bin|milyon|milyar)\s+(?:tl\b|lira|dolar|euro|avro)"
 HASSAS_E01 = re.compile(
-    r'(?i)(\d[\d.]*\s?(TL|₺)|bahis|kumar|tahlil|ilaç|borç|mahkeme|nafaka)'
+    r'(?i)(' + TUTAR + r'|bahis|kumar|tahlil|ilaç|borç|mahkeme|nafaka)'
 )
 KURAL_SATIRI = re.compile(r'(?i)(YOK|isteme|yazılmaz|yazma|kural|hassas bilgi|ayrıntı|örnek|yasak)')
 
@@ -285,6 +287,15 @@ def selftest() -> int:
     buyuk_devir = temiz + ('A' * (13 * 1024))
     ok, h, u = dosya_dogrula('projeler/Test/Test - devir.md', buyuk_devir)
     kontrol('devir.md > 12 KB uyarı üretir (ok=True)', ok and not h and any('12 KB' in x for x in u))
+
+    # 6b) E1 notta tutar: sonda birim ya da önde simge (uyarı)
+    e1 = temiz.replace('sensitivity: E2', 'sensitivity: E1')
+    for ifade in ('kira 750 TL', 'abonelik $20', 'ödeme ₺750', '60 dolara aldım', '12,5 €', 'USD 300 ödendi',
+                  'TRY 500', 'EUR 20', 'TL 500', '10k TL', '500 try', 'elli dolar verdim'):
+        _, _, u = dosya_dogrula('02-notlar/Tutar.md', e1 + ifade + '\n')
+        kontrol(f'E1 notta tutar uyarı üretir: {ifade}', any('hassas ifade' in x for x in u))
+    _, _, u = dosya_dogrula('02-notlar/Tutar.md', e1 + '3 TLS sürümü ve $PATH değişkeni, v0.6.4, %95, try again, try 3 times, USD kuru\n')
+    kontrol('TLS / $PATH / sürüm / yüzde / try / tek başına USD tutar sayılmaz', not u)
 
     # 7) Frontmatter olmayan not
     ok, h, u = dosya_dogrula('README.md', '# Merhaba\nNormal metin.\n')

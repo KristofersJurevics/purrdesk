@@ -83,7 +83,10 @@ export function normalizeAddressInput(
   }
 
   let candidate = trimmed;
-  const schemeMatch = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(trimmed);
+  // `ornek.com:8080/yol` ve `localhost:3000` şema değil, port taşıyan şemasız adrestir (adı noktalı ya da
+  // localhost, iki noktadan sonra yalnız rakam). Aksi halde "Desteklenmeyen şema (ornek.com:)" hatası çıkıyordu.
+  const hostWithPort = /^(?:[a-zA-Z0-9-]+\.[a-zA-Z0-9.-]*|localhost):\d+(?:[/?#]|$)/i.test(trimmed);
+  const schemeMatch = hostWithPort ? null : /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(trimmed);
   if (schemeMatch) {
     const scheme = schemeMatch[1].toLowerCase();
     if (scheme !== "http" && scheme !== "https") {

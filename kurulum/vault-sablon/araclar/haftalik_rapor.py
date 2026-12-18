@@ -13,13 +13,20 @@ Rapor E2'dir (Proje durumu gibi). `ozel/` ve izin dışı notlar okunmaz (graf.k
 "## Ajan yorumu" bölümü aynı hafta içinde yeniden üretimde korunur; yeni haftada eski rapor
 `09-arsiv/raporlar/YYYY-Hnn.md` olarak taşınır. Windows dışında `TZ=Europe/Istanbul` ile çalıştırın.
 """
+
+import sys as _sys  # noqa: E402
+if __name__ == '__main__' and any(_a in ('-h', '--help') for _a in _sys.argv[1:]):
+    # Tanınmayan seçenekler yok sayıldığı için --help eskiden betiği çalıştırıp dosya yazıyordu.
+    _sys.stdout.reconfigure(encoding='utf-8')
+    print(__doc__)
+    raise SystemExit(0)
 import re
 import sys
 from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from vault_ortak import VAULT, KORUNAN, fm, okunabilir_mi  # noqa: E402
+from vault_ortak import VAULT, KORUNAN, boru_kacir, fm, okunabilir_mi  # noqa: E402
 
 HEDEF = VAULT / '00-ozet' / 'Haftalık rapor.md'
 ARSIV = VAULT / '09-arsiv' / 'raporlar'
@@ -34,7 +41,7 @@ def hafta(bugun):
 
 
 def kisalt(s, n=110):
-    s = re.sub(r'\s+', ' ', (s or '').replace('|', '/')).strip()
+    s = re.sub(r'\s+', ' ', boru_kacir(s)).strip()
     if len(s) <= n:
         return s
     kes = s[:n - 1]
@@ -233,7 +240,8 @@ def selftest():
     m = yaz(v, 'yorum satırı')
     for ad, k in [('başlık', '2026-H50' in m), ('yorum korunur', mevcut_yorum(m) == 'yorum satırı'),
                   ('bekleyen kart', '[[Y]]' in m), ('takvim', '14 Aralık' in m),
-                  ('bağlantı kesilmez', kisalt('abc → [[Uzun bir not adı burada]]', 14) == 'abc…')]:
+                  ('bağlantı kesilmez', kisalt('abc → [[Uzun bir not adı burada]]', 14) == 'abc…'),
+                  ('takma ad korunur', kisalt('a | [[Not|ad]]') == 'a / [[Not|ad]]')]:
         print(('OK  ' if k else 'HATA') + ' ' + ad)
         ok &= k
     return 0 if ok else 1

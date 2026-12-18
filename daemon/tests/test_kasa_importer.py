@@ -329,3 +329,53 @@ def test_tek_basina_vekil_karakter_kaydi_gecersiz_sayar_ve_kasa_yazimi_cokmez():
           '{"type":1,"name":"ok","login":{"password":"y","uris":[]}}]}'
     parsed = imp.parse_json(raw)
     assert parsed.skipped_invalid == 1 and len(parsed.entries) == 1
+
+
+@pytest.mark.parametrize("tur", [[1], {"a": 1}, [], "1", None, 99])
+def test_bitwarden_bozuk_ozel_alan_turu_cokertmez_duz_metin_sayar(tur):
+    """Bozuk dışa aktarımda alan türü liste/sözlük olunca içe aktarma TypeError ile çöküyordu."""
+    doc = {
+        "encrypted": False,
+        "folders": [],
+        "items": [{
+            "type": 1,
+            "name": "Örnek",
+            "login": {"username": "u", "password": SITE_SIFRE, "uris": [{"uri": "https://ornek.example"}]},
+            "fields": [{"name": "pin", "value": "1234", "type": tur}],
+        }],
+    }
+    parsed = imp.parse_json(json.dumps(doc))
+    assert len(parsed.entries) == 1
+    alanlar = parsed.entries[0]["custom_fields"]
+    assert [a["type"] for a in alanlar] == ["text"]
+
+
+def test_bitwarden_gecerli_ozel_alan_turleri_korunur():
+    assert [imp._bw_field_type(t) for t in (0, 1, 2)] == ["text", "hidden", "bool"]
+
+
+def _pux_bayt(doc: dict) -> bytes:
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr("export.data", json.dumps(doc))
+    return b.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("ad", "icerik"),
+    [
+        ("vaults-sayi.1pux", _pux_bayt({"accounts": [{"vaults": 5}]})),
+        ("items-sayi.1pux", _pux_bayt({"accounts": [{"vaults": [{"items": 3}]}]})),
+        ("loginfields-sayi.1pux", _pux_bayt({"accounts": [{"vaults": [{"items": [{"categoryUuid": "001", "details": {"loginFields": 7}}]}]}]})),
+        ("bw-fields-sayi.json", json.dumps({"encrypted": False, "items": [{"type": 1, "name": "x", "login": {"username": "u", "password": "p"}, "fields": 5}]}).encode()),
+        ("bw-uris-sayi.json", json.dumps({"encrypted": False, "items": [{"type": 1, "name": "x", "login": {"username": "u", "password": "p", "uris": 5}}]}).encode()),
+    ],
+)
+def test_bozuk_yapili_dosya_ic_hata_degil_okunur_hata_verir(tmp_path: Path, ad: str, icerik: bytes):
+    """Liste beklenen yerde sayı olan dosya TypeError ile 'iç hata'ya düşüyordu; artık kullanıcıya okunur hata."""
+    yol = tmp_path / ad
+    yol.write_bytes(icerik)
+    with pytest.raises(imp.ImportError_) as e:
+        imp.parse_file(yol)
+    assert "bozuk" in str(e.value)
+    assert e.value.__cause__ is None and e.value.__suppress_context__

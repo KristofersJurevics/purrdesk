@@ -87,6 +87,7 @@ function Initialize-MasaVault {
     $vaultNorm = ($HedefVault -replace "\\", "/").TrimEnd("/")
     $dilDeger = if ($Dil.Trim()) { $Dil.Trim().ToLowerInvariant() } else { "tr" }
     $adDeger = if ($Ad.Trim()) { $Ad.Trim() } elseif ($dilDeger -eq "en") { "User" } else { "Kullanıcı" }
+    $girisDeger = if ($dilDeger -eq "en") { "Index" } else { "Dizin" }  # giriş notu: TR Dizin.md, EN Index.md
     $hamNorm = if ($HamVeriKlasoru.Trim()) {
         ($HamVeriKlasoru.Trim() -replace "\\", "/").TrimEnd("/")
     } else {
@@ -113,7 +114,7 @@ function Initialize-MasaVault {
             continue  # Var olan kullanıcı notuna dokunma
         }
         $icerik = [System.IO.File]::ReadAllText($dosya.FullName, [System.Text.Encoding]::UTF8)
-        $icerik = $icerik.Replace("{{AD}}", $adDeger).Replace("{{DIL}}", $dilDeger).Replace("{{VAULT}}", $vaultNorm).Replace("{{KOD_KLASORU}}", $kodNorm).Replace("{{TARIH}}", $Tarih).Replace("{{RAW_DATA_DIR}}", $hamNorm).Replace("{{DUYARLILIK_PROFIL}}", "E3").Replace("{{DUYARLILIK_OZEL}}", "E4")
+        $icerik = $icerik.Replace("{{AD}}", $adDeger).Replace("{{DIL}}", $dilDeger).Replace("{{VAULT}}", $vaultNorm).Replace("{{KOD_KLASORU}}", $kodNorm).Replace("{{TARIH}}", $Tarih).Replace("{{RAW_DATA_DIR}}", $hamNorm).Replace("{{DUYARLILIK_PROFIL}}", "E3").Replace("{{DUYARLILIK_OZEL}}", "E4").Replace("{{GIRIS}}", $girisDeger)
         Write-Utf8NoBom -Path $hedefDosya -Content $icerik
     }
 }

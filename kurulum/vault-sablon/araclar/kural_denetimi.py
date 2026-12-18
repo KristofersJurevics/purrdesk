@@ -14,6 +14,13 @@ Denetimler:
   3. yönlendirme  [[bağlantı]] `status: deprecated` bir nota mı gidiyor
   4. tekrar    80+ karakterlik aynı cümle iki kural notunda birden mi
 """
+
+import sys as _sys  # noqa: E402
+if __name__ == '__main__' and any(_a in ('-h', '--help') for _a in _sys.argv[1:]):
+    # Tanınmayan seçenekler yok sayıldığı için --help eskiden betiği çalıştırıp dosya yazıyordu.
+    _sys.stdout.reconfigure(encoding='utf-8')
+    print(__doc__)
+    raise SystemExit(0)
 import re
 import sys
 from pathlib import Path

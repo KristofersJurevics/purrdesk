@@ -18,6 +18,20 @@ def tr_slug(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", s.translate(tr).lower()).strip("-")[:60] or "proje"
 
 
+# Dosya adında geçersiz (Windows) ya da Obsidian bağlantısını bozan karakterler: "C# Oyun" -> [[C# Oyun]]
+# bağlantısı "C" notunun başlığına gider ve kırılır; "[", "]", "|", "^" da bağlantı sözdizimini bozar.
+_AD_YASAK = re.compile(r'[<>:"/\\|?*#^\[\]\x00-\x1f]')
+_WIN_AYRILMIS = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
+
+
+def proje_adi(ham: str) -> str:
+    """Klasör/not adı olarak güvenli proje adı; kullanılamazsa ValueError."""
+    ad = re.sub(r"-{2,}", "-", _AD_YASAK.sub("-", ham.strip())).strip(" .-")
+    if not ad or ad.split(".")[0].casefold() in _WIN_AYRILMIS:
+        raise ValueError(f"proje adı kullanılamaz: {ham!r} (--ad ile başka bir ad verin)")
+    return ad
+
+
 def profil_tahmin(proje_dir: Path):
     profiller = ["yazilim"]
     if not proje_dir.is_dir():
@@ -32,7 +46,7 @@ def profil_tahmin(proje_dir: Path):
 
 def proje_ekle(yol_str: str, ad: str = "", aciklama: str = "", profiller_str: str = ""):
     yol = Path(yol_str).expanduser().resolve()
-    p_ad = re.sub(r'[<>:"/\\|?*]', '-', (ad or yol.name).strip())
+    p_ad = proje_adi(ad or yol.name)
     bugun = date.today().isoformat()
     profiller = [x.strip() for x in profiller_str.split(",") if x.strip()] if profiller_str else profil_tahmin(yol)
     p_prof = ", ".join(profiller)
@@ -201,10 +215,15 @@ Bağlantılar: [[{p_ad}]] · [[Dizin]]
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description="Yeni projeyi vault'a kaydet ve skill profillerini bağla")
     ap.add_argument("--yol", required=True, help="Projenin kod klasörü yolu")
     ap.add_argument("--ad", default="", help="Proje adı (varsayılan: klasör adı)")
     ap.add_argument("--aciklama", default="", help="Kısa proje açıklaması")
     ap.add_argument("--profiller", default="", help="Skill profilleri (ör. minimal,yazilim,web,oyun)")
     a = ap.parse_args()
-    proje_ekle(a.yol, a.ad, a.aciklama, a.profiller)
+    try:
+        proje_ekle(a.yol, a.ad, a.aciklama, a.profiller)
+    except ValueError as e:
+        print(f"HATA: {e}", file=sys.stderr)
+        raise SystemExit(2)

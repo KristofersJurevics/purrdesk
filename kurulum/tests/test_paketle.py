@@ -227,7 +227,7 @@ def test_ps1_iskelet_yer_tutucularini_doldurur(tmp_path: Path) -> None:
     )
     res = subprocess.run([ps_exe, "-NoProfile", "-Command", komut], capture_output=True, check=False)
     assert res.returncode == 0, res.stderr.decode("utf-8", "replace")
-    for rel in ("00-ozet/Beni tanı.md", "sistem/AJAN-TALIMATI.md", "ozel/BENIOKU.md", "Dizin.md", "HARİTA.md", "log.md"):
+    for rel in ("00-ozet/Beni tanı.md", "sistem/AJAN-TALIMATI.md", "ozel/BENIOKU.md", "Dizin.md", "HARİTA.md", "log.md", "sistem/ORKESTRASYON.md"):
         ham = (hedef_vault / rel).read_bytes()
         assert ham[:3] != bytes([0xEF, 0xBB, 0xBF]), f"BOM yazılmamalı: {rel}"
         metin = ham.decode("utf-8")

@@ -20,6 +20,7 @@ Bilinen sınır: Bash içinde dolaylı erişim (ör. değişkenle kurulan yol) y
 yine kural + vault_ortak.PathSanitizer'dır. Bu kanca ikinci bir kilittir.
 """
 import json
+import posixpath
 import re
 import sys
 from datetime import datetime, timedelta
@@ -28,14 +29,27 @@ from pathlib import Path
 VAULT = Path(__file__).resolve().parents[2]
 BAYRAK = VAULT / '.runtime' / 'ozel_acik'
 ARACLAR = {'Read', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'Glob', 'Grep', 'Bash'}
+YOL_ALANLARI = ('file_path', 'path', 'notebook_path')
 
 
 def _norm(s):
     return str(s).replace('\\', '/').lower()
 
 
+def _tam(yol, cwd):
+    """Göreli yolu cwd'ye bağlar, `.` ve `..` parçalarını çözer (`path: "."`, `02-notlar/../ozel` gibi)."""
+    y = _norm(yol)
+    if not y:
+        return y
+    if cwd and not (y.startswith('/') or re.match(r'^[a-z]:/', y)):
+        y = cwd.rstrip('/') + '/' + y
+    return posixpath.normpath(y)
+
+
 VAULT_N = _norm(VAULT).rstrip('/')
-OZEL_RX = re.compile(r'(?:^|[\s"\'=(:,])(?:\./)?ozel(?:/|$|[\s"\')])')
+# `ozel` ayrı bir yol parçası olarak: önünde/arkasında boşluk, tırnak, `/`, satır sonu ya da kabuk ayırıcısı
+# (`cd ozel; ls`, `cd ozel&&ls`, `cd ozel|x`, `(cd ozel)`). `ozellik`, `ozel_koruma.py`, `kisisel-ozel-not` geçer.
+OZEL_RX = re.compile(r'(?:^|[\s"\'=(:,;&|])(?:\./)?ozel(?:/|$|[\s"\');&|])')
 
 
 def acik_mi(simdi=None):
@@ -78,19 +92,25 @@ def karar(olay, vault_n=VAULT_N, acik=None):
     cwd = _norm(olay.get('cwd', ''))
     vault_icinde = _vault_ici(cwd, vault_n)
     metinler = [_norm(v) for v in degerler(girdi)]
+    metinler += [_tam(girdi[k], cwd) for k in YOL_ALANLARI if isinstance(girdi.get(k), str) and girdi[k]]
+    if arac == 'Bash' and isinstance(girdi.get('command'), str):
+        # `cat ../ozel/x` ya da `cat 02-notlar/../ozel/x`: komuttaki `..` içeren yollar cwd'ye göre çözülür.
+        for parca in re.split(r'[\s"\'=;|&<>()`]+', _norm(girdi['command'])):
+            if '..' in parca:
+                metinler.append(_tam(parca, cwd))
     for m in metinler:
         if 'ozel_koruma.py --ac' in m or 'ozel_koruma.py" --ac' in m or '.runtime/ozel_acik' in m:
             return "ozel/ kilidini yalnız kullanıcı kendi terminalinde açar; ajan açamaz."
     if acik if acik is not None else acik_mi():
         return None
-    if arac == 'Write' and '/ozel/ham/' in _norm(girdi.get('file_path', '')) and not Path(girdi['file_path']).exists():
+    if arac == 'Write' and '/ozel/ham/' in _tam(girdi.get('file_path', ''), cwd) and not Path(girdi['file_path']).exists():
         return None  # ingest adım 0: yeni ham kaynak/manifest kaydı serbest; okuma ve var olanı değiştirme kilitli
     for m in metinler:
         if _ozel_yolu(m, vault_n) or (vault_icinde and OZEL_RX.search(' ' + m)):
             return ("ozel/ kilitli (AGENTS §3, §9): yalnız kullanıcı isteyince açılır. Kullanıcı açmak isterse "
                     "kendi terminalinde: python araclar/kancalar/ozel_koruma.py --ac 30")
     if arac in ('Grep', 'Glob'):
-        yol = _norm(girdi.get('path') or (cwd if vault_icinde else ''))
+        yol = _tam(girdi.get('path') or (cwd if vault_icinde else ''), cwd)
         kok = bool(yol) and _vault_ici(yol, vault_n) and (
             yol.rstrip('/') == vault_n or yol.rstrip('/').endswith('/' + vault_n.rsplit('/', 1)[-1]))
         if arac == 'Glob':
@@ -150,6 +170,22 @@ def selftest():
         ('ham kaynağa yeni kayıt', {'tool_name': 'Write', 'tool_input': {'file_path': v + '/ozel/ham/original/yok-123.original.pdf'}, 'cwd': v}, False),
         ('ham kaynağı okuma', {'tool_name': 'Read', 'tool_input': {'file_path': v + '/ozel/ham/original/a.pdf'}, 'cwd': v}, True),
         ('başka araç', {'tool_name': 'WebFetch', 'tool_input': {'url': 'https://x/ozel/'}, 'cwd': v}, False),
+        ('Grep kök "."', {'tool_name': 'Grep', 'tool_input': {'pattern': 'not', 'path': '.'}, 'cwd': v}, True),
+        ('Glob kök "." geniş', {'tool_name': 'Glob', 'tool_input': {'pattern': '**/*.md', 'path': '.'}, 'cwd': v}, True),
+        ('Grep kök sonda "/."', {'tool_name': 'Grep', 'tool_input': {'pattern': 'not', 'path': v + '/.'}, 'cwd': '/c/code'}, True),
+        ('Read ".." ile ozel', {'tool_name': 'Read', 'tool_input': {'file_path': v + '/02-notlar/../ozel/a.md'}, 'cwd': '/c/code'}, True),
+        ('Grep göreli ".." ile ozel', {'tool_name': 'Grep', 'tool_input': {'pattern': 'x', 'path': '02-notlar/../ozel'}, 'cwd': v}, True),
+        ('Grep göreli alt klasör', {'tool_name': 'Grep', 'tool_input': {'pattern': 'not', 'path': '02-notlar'}, 'cwd': v}, False),
+        ('ham istisnası ".." ile kaçmaz', {'tool_name': 'Write', 'tool_input': {'file_path': v + '/ozel/ham/../yeni.md'}, 'cwd': v}, True),
+        ('Bash "cd ozel; ls"', {'tool_name': 'Bash', 'tool_input': {'command': 'cd ozel; ls'}, 'cwd': v}, True),
+        ('Bash "cd ozel&&ls"', {'tool_name': 'Bash', 'tool_input': {'command': 'cd ozel&&ls'}, 'cwd': v}, True),
+        ('Bash "cd ozel|x"', {'tool_name': 'Bash', 'tool_input': {'command': 'cd ozel|x'}, 'cwd': v}, True),
+        ('Bash "(cd ozel)"', {'tool_name': 'Bash', 'tool_input': {'command': '(cd ozel)'}, 'cwd': v}, True),
+        ('Bash "ls;cat ozel" satır sonu', {'tool_name': 'Bash', 'tool_input': {'command': 'ls;cat ozel\necho x'}, 'cwd': v}, True),
+        ('Bash "ozellik" geçer', {'tool_name': 'Bash', 'tool_input': {'command': 'grep ozellik; ls'}, 'cwd': v}, False),
+        ('Bash "kisisel-ozel-not" geçer', {'tool_name': 'Bash', 'tool_input': {'command': 'cat kisisel-ozel-not.md; ls'}, 'cwd': v}, False),
+        ('Bash kanca adı geçer', {'tool_name': 'Bash', 'tool_input': {'command': 'python araclar/kancalar/ozel_koruma.py --selftest; echo'}, 'cwd': v}, False),
+        ('Read ".." ile normal not', {'tool_name': 'Read', 'tool_input': {'file_path': '../vault/00-ozet/Şimdi.md'}, 'cwd': v + '/projeler'}, False),
     ]
     for ad, olay, engel in vakalar:
         k = karar(olay, vault_n=v, acik=False) is not None
@@ -163,4 +199,6 @@ def selftest():
 
 
 if __name__ == '__main__':
+    sys.stdout.reconfigure(encoding='utf-8')
+    sys.stderr.reconfigure(encoding='utf-8')
     sys.exit(main(sys.argv[1:]))

@@ -11,7 +11,10 @@ import ctypes
 import sys
 import threading
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:  # tür denetimi için; çalışma anında pywinpty yine ilk spawn'da __getattr__ ile yüklenir
+    from winpty import PtyProcess
 
 _K32 = ctypes.WinDLL("kernel32", use_last_error=True)
 

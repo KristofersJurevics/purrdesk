@@ -8,6 +8,13 @@ Kullanım (vault kökünden):
 
 Kurallar: sistem/Not standardı.md
 """
+
+import sys as _sys  # noqa: E402
+if __name__ == '__main__' and any(_a in ('-h', '--help') for _a in _sys.argv[1:]):
+    # Tanınmayan seçenekler yok sayıldığı için --help eskiden betiği çalıştırıp dosya yazıyordu.
+    _sys.stdout.reconfigure(encoding='utf-8')
+    print(__doc__)
+    raise SystemExit(0)
 import os, re, sys
 from pathlib import Path
 
@@ -52,6 +59,10 @@ def ileri_tarih_var(govde, bugun):
 
 
 ALANLAR = {"egitim", "proje", "inanc", "ilgi", "firsat", "yasam", "dijital", "sistem"}   # 02-notlar alan: değerleri (AGENTS §2)
+
+
+# Araçların ürettiği özet notları (durum_ozeti, haftalik_rapor, devir_paketi).
+URETILEN_NOTLAR = {"Proje durumu", "Haftalık rapor", "Devir paketi"}
 
 
 def notes():
@@ -141,7 +152,9 @@ def slug(rel):
     name = rel[:-3].translate(TR).lower()
     return re.sub(r"[^a-z0-9]+", "-", name).strip("-")[:70]
 
-HASSAS = re.compile(r"(?i)(\d[\d.]*\s?(TL|₺)|bahis|kumar|tahlil|ilaç|borç|(?<![a-zçğıöşü])şifre(?![a-zçğıöşü])|(?<![a-zçğıöşü])parola(?![a-zçğıöşü])|mahkeme|nafaka)")
+# Tutar (gate.py, vault_denetim.py, devir_paketi.py aynı satırı taşır; test tutarlılığı denetler): sonda birim (500 TL, 10k TL, 500 try, 60 dolara, 20 $), önde simge (₺750, $20), önde büyük harf para kodu (USD 300, TL 500; küçük "try 3" sayılmaz), yazıyla sayı (elli dolar).
+TUTAR = r"(?-i:\b(?:TL|TRY|USD|EUR|GBP)\s?\d)|\d(?:[\d.,]*\d)?\s?(?:k|bin|milyon|milyar)?\s?(?:tl\b|try\b|usd\b|eur\b|gbp\b|₺|lira|dolar|dollar|euro|avro|[$€£])|[₺$€£]\s?\d|(?<![a-zçğıöşü])(?:bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|yirmi|otuz|kırk|elli|altmış|yetmiş|seksen|doksan|yüz|bin|milyon|milyar)\s+(?:tl\b|lira|dolar|euro|avro)"
+HASSAS = re.compile(r"(?i)(" + TUTAR + r"|bahis|kumar|tahlil|ilaç|borç|(?<![a-zçğıöşü])şifre(?![a-zçğıöşü])|(?<![a-zçğıöşü])parola(?![a-zçğıöşü])|mahkeme|nafaka)")
 
 def main():
     fix = "--fix-defaults" in sys.argv
@@ -152,6 +165,10 @@ def main():
         allnotes[rel] = (p, text)
     names = {r.rsplit("/", 1)[-1][:-3]: r for r in allnotes}
     base_names = {p.name for p in (ROOT / "sistem" / "gorunumler").glob("*.base")} if (ROOT / "sistem" / "gorunumler").is_dir() else set()
+    # Denetim şablon klasörlerini (sablonlar/) taramaz ama onlara verilen bağlantılar gerçektir ([[_Proje]] gibi);
+    # araçların ürettiği özet notları da ilk üretimden önce bağlanabilir. İkisi kırık bağlantı sayılmaz
+    # (yeni kurulan vault'ta doktor bu yüzden "HATA" veriyordu).
+    gecerli_hedef = {p.stem for p in ROOT.glob("**/sablonlar/**/*.md")} | URETILEN_NOTLAR
 
     inbound = {n: 0 for n in names}
     broken = []
@@ -196,7 +213,7 @@ def main():
             if t in names:
                 if t != n:
                     inbound[t] += 1
-            elif t in base_names:
+            elif t in base_names or t in gecerli_hedef:
                 pass
             else:
                 broken.append((rel, t))

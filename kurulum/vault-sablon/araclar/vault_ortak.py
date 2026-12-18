@@ -63,6 +63,19 @@ _TR = str.maketrans({'İ': 'i', 'I': 'i', 'ı': 'i', 'Ş': 's', 'ş': 's', 'Ç':
                      'Î': 'i', 'î': 'i', 'Û': 'u', 'û': 'u'})
 
 
+def boru_kacir(s, tablo=False):
+    """Bağlantı dışındaki '|' → '/' (tablo/ayraç bozulmasın); `[[hedef|ad]]` takma adlı bağlantı korunur.
+
+    Tabloda takma ad borusu sütunu böleceği için bağlantı `[[hedef]]`e indirilir (ad düşer, bağlantı kırılmaz)."""
+    parcalar = re.split(r'(\[\[[^\]\n]*\]\])', s or '')
+    for i, p in enumerate(parcalar):
+        if i % 2 == 0:
+            parcalar[i] = p.replace('|', '/')
+        elif tablo and '|' in p:
+            parcalar[i] = p.split('|', 1)[0].rstrip('\\') + ']]'
+    return ''.join(parcalar)
+
+
 def katla(s):
     """Türkçe duyarlı küçük harf + aksan atma (arama için): 'İstanbul Şehri' → 'istanbul sehri'."""
     s = s.translate(_TR).lower()

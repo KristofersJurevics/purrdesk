@@ -151,6 +151,7 @@ class CodexParser:
         self.vault_name = vault_name
         self.model = ""
         self.last_total: tuple[int, int] | None = None
+        self.last_info: str | None = None
         self.private = False
 
     def line(self, raw: str) -> UsageEvent | None:
@@ -181,22 +182,37 @@ class CodexParser:
             return None
         info = payload.get("info") if isinstance(payload.get("info"), dict) else payload
         last = info.get("last_token_usage") if isinstance(info.get("last_token_usage"), dict) else None
+        total = info.get("total_token_usage") if isinstance(info.get("total_token_usage"), dict) else None
+        now_total = (_count(total.get("input_tokens")), _count(total.get("output_tokens"))) if total else None
+        # Codex aynı `token_count` olayını (ör. yalnız hız sınırı güncellenince) aynı `info` ile yeniden yazar;
+        # her tekrarı yeni istek saymak Codex kullanımını kabaca ikiye katlıyordu. Toplam değişmediyse ya da
+        # (toplam yoksa) `info` bir öncekinin aynısıysa olay atlanır.
+        try:
+            imza = json.dumps(info, sort_keys=True, default=str)
+        except (TypeError, ValueError, RecursionError):
+            imza = None
+        tekrar = (now_total == self.last_total) if now_total is not None else (imza is not None and imza == self.last_info)
+        self.last_info = imza
+        if tekrar:
+            return None
         if last is not None:
             tin, tout = _count(last.get("input_tokens")), _count(last.get("output_tokens"))
         else:
-            total = info.get("total_token_usage") if isinstance(info.get("total_token_usage"), dict) else None
-            if total is None:
+            if now_total is None:
                 return None
-            now_total = (_count(total.get("input_tokens")), _count(total.get("output_tokens")))
             prev = self.last_total or (0, 0)
             tin, tout = max(0, now_total[0] - prev[0]), max(0, now_total[1] - prev[1])
+        if now_total is not None:
             self.last_total = now_total
         if tin == 0 and tout == 0:
             return None
         ts = iso_ms(obj.get("timestamp")) or iso_ms(payload.get("timestamp"))
         if ts is None:
             return None
-        return UsageEvent(ts, "codex", tin, tout, self.model, "openai")
+        # Çatallanan (fork) oturum, üst oturumun geçmişini özgün zaman damgalarıyla yeni dosyaya kopyalar; aynı
+        # olay iki dosyada sayılmasın diye zaman + birikimli toplam + tur tokenlarından dosyalar arası anahtar.
+        key = f"{ts}:{now_total or ''}:{tin}:{tout}"
+        return UsageEvent(ts, "codex", tin, tout, self.model, "openai", dedupe_key=key)
 
 
 def parse_opencode_data(data: Any, time_created: Any) -> UsageEvent | None:

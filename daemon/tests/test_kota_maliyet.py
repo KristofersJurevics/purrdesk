@@ -212,6 +212,40 @@ def test_codex_total_farki_ve_artimli_ekleme(home: Path, tmp_path: Path):
     assert (k3[("codex", "5h")].tokens_in, k3[("codex", "5h")].tokens_out) == (11, 2)
 
 
+def test_codex_ayni_token_count_tekrari_iki_kez_sayilmaz(home: Path, tmp_path: Path):
+    """Codex aynı `token_count` olayını (ör. hız sınırı güncellemesinde) aynı `info` ile yeniden yazar."""
+    root = tmp_path / "root"
+    write_prices(root)
+    f = write_jsonl(home / ".codex" / "sessions" / "r.jsonl", [
+        codex_meta(), codex_model("gpt-5"),
+        codex_tokens(NOW - 3 * H, 100, 20, total=(100, 20)),
+        codex_tokens(NOW - 3 * H, 100, 20, total=(100, 20)),  # tekrar
+        codex_tokens(NOW - 2 * H, 50, 10, total=(150, 30)),
+        codex_tokens(NOW - 2 * H, 50, 10, total=(150, 30)),  # tekrar
+        codex_tokens(NOW - 2 * H, 7, 1),  # toplamsız olay
+        codex_tokens(NOW - 2 * H, 7, 1),  # toplamsız birebir tekrar
+    ])
+    col = local_usage.LocalUsageCollector(home, (), root=root, now_fn=lambda: NOW)
+    k = by_key(col.scan()[0])
+    assert (k[("codex", "5h")].tokens_in, k[("codex", "5h")].tokens_out) == (157, 31)
+    append_jsonl(f, [codex_tokens(NOW - H, 50, 10, total=(150, 30)),  # eklemede de aynı toplam sayılmaz
+                     codex_tokens(NOW - H, 30, 5, total=(180, 35))])
+    k = by_key(col.scan()[0])
+    assert (k[("codex", "5h")].tokens_in, k[("codex", "5h")].tokens_out) == (187, 36)
+
+
+def test_codex_catal_oturumun_kopyaladigi_gecmis_iki_kez_sayilmaz(home: Path, tmp_path: Path):
+    """Fork edilen Codex oturumu üst oturumun token_count olaylarını özgün zamanlarıyla yeni dosyaya kopyalar."""
+    root = tmp_path / "root"
+    write_prices(root)
+    ust = [codex_tokens(NOW - 3 * H, 100, 20, total=(100, 20)), codex_tokens(NOW - 2 * H, 50, 10, total=(150, 30))]
+    write_jsonl(home / ".codex" / "sessions" / "ust.jsonl", [codex_meta(), codex_model("gpt-5"), *ust])
+    write_jsonl(home / ".codex" / "sessions" / "catal.jsonl", [
+        codex_meta(), codex_model("gpt-5"), *ust, codex_tokens(NOW - H, 30, 5, total=(180, 35))])
+    k = by_key(local_usage.LocalUsageCollector(home, (), root=root, now_fn=lambda: NOW).scan()[0])
+    assert (k[("codex", "5h")].tokens_in, k[("codex", "5h")].tokens_out) == (180, 35)
+
+
 def test_claude_artimli_ve_kisalan_dosya(home: Path, tmp_path: Path):
     root = tmp_path / "root"
     write_prices(root)

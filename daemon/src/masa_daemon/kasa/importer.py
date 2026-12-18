@@ -302,6 +302,15 @@ def decrypt_bitwarden_encrypted(obj: dict[str, Any], export_password: str | None
 _BW_FIELD_TYPES = {0: "text", 1: "hidden", 2: "bool"}
 
 
+def _bw_field_type(raw: Any) -> str:
+    """Bitwarden özel alan türü. Bozuk dosyada tür liste/sözlük olabilir; sözlük anahtarı yapılamayan değer
+    eskiden TypeError ile içe aktarmayı çökertiyordu. Tanınmayan her değer düz metin sayılır."""
+    try:
+        return _BW_FIELD_TYPES.get(raw, "text")
+    except TypeError:  # liste/sözlük gibi sözlük anahtarı olamayan değer
+        return "text"
+
+
 def parse_json(text: str, *, export_password: str | None = None) -> Parsed:
     try:
         obj = json.loads(text)
@@ -349,7 +358,7 @@ def parse_json(text: str, *, export_password: str | None = None) -> Parsed:
                 raw_fields.append({
                     "name": f.get("name"),
                     "value": f.get("value"),
-                    "type": _BW_FIELD_TYPES.get(f.get("type"), "text"),
+                    "type": _bw_field_type(f.get("type")),
                 })
         entry = make_entry(
             item.get("name"), uris, login.get("username"), login.get("password"),
@@ -621,6 +630,21 @@ def _detect_csv_format(text: str) -> str:
     raise ImportError_("CSV başlık satırı tanınmadı (Bitwarden, 1Password veya Chrome/Edge CSV bekleniyor)")
 
 
+def _parse_as(fmt: str, raw: bytes, export_password: str | None) -> Parsed:
+    if fmt == "1password_1pux":
+        return parse_1pux(raw)
+    text = _text(raw)
+    if fmt in ("bitwarden_json", "bitwarden_encrypted_json"):
+        return parse_json(text, export_password=export_password)
+    if fmt == "bitwarden_csv":
+        return parse_csv(text)
+    if fmt == "1password_csv":
+        return parse_1password_csv(text)
+    if fmt == "chrome_csv":
+        return parse_chrome_csv(text)
+    raise ImportError_("bilinmeyen biçim")
+
+
 def parse_file(path: Path, fmt: str = "auto", *, export_password: str | None = None) -> Parsed:
     raw = _read(path)
     if fmt == "auto":
@@ -632,20 +656,12 @@ def parse_file(path: Path, fmt: str = "auto", *, export_password: str | None = N
                 fmt = "bitwarden_json"
             else:
                 fmt = _detect_csv_format(text)
-    if fmt == "1password_1pux":
-        parsed = parse_1pux(raw)
-    else:
-        text = _text(raw)
-        if fmt in ("bitwarden_json", "bitwarden_encrypted_json"):
-            parsed = parse_json(text, export_password=export_password)
-        elif fmt == "bitwarden_csv":
-            parsed = parse_csv(text)
-        elif fmt == "1password_csv":
-            parsed = parse_1password_csv(text)
-        elif fmt == "chrome_csv":
-            parsed = parse_chrome_csv(text)
-        else:
-            raise ImportError_("bilinmeyen biçim")
+    try:
+        parsed = _parse_as(fmt, raw, export_password)
+    except (TypeError, AttributeError, KeyError, IndexError):
+        # Beklenmeyen yapıdaki dosya (ör. liste yerine sayı) ayrıştırıcıda TypeError ile 'iç hata'ya düşüyordu.
+        # İleti içerik taşımaz; özgün hata zinciri de bırakılmaz (kayıt verisi loga/yanıta sızmasın).
+        raise ImportError_("dosya yapısı bozuk ya da beklenen dışa aktarım biçiminde değil") from None
     # Yalnız biçim ve sayaçlar; kayıt adı/kullanıcı/şifre/not asla loglanmaz.
     LOG.info("kasa içe aktarma ayrıştırıldı: biçim=%s toplam=%d giriş=%d atlanan=%d geçersiz=%d",
              fmt, parsed.total, len(parsed.entries), parsed.skipped_non_login, parsed.skipped_invalid)

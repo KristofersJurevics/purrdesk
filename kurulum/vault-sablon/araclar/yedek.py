@@ -36,19 +36,41 @@ def files():
     return [f for f in out.split('\0') if f and not f.startswith(EXCL)]
 
 
+def _git_hazir():
+    """Vault bir git deposu ve en az bir commit'i var mı; yoksa kullanıcıya ne yapacağını söyler."""
+    r = subprocess.run(['git', 'rev-parse', '--verify', '-q', 'HEAD'], cwd=ROOT, capture_output=True, text=True)
+    if r.returncode != 0:
+        print('HATA: vault bir git deposu değil ya da hiç commit yok; yedek git bundle ile alınır.\n'
+              '  Önce vault klasöründe: git init  →  git add -A  →  git commit -m "ilk kayıt"', file=sys.stderr)
+        return False
+    return True
+
+
 def yedekle(hedef):
+    if not _git_hazir():
+        return None
     if git('status', '--porcelain').strip():
         print('UYARI: commit edilmemiş değişiklik var; zip bunları içerir, bundle içermez.')
     damga = datetime.now().strftime('%Y%m%d-%H%M%S')
     d = Path(hedef) / damga
     d.mkdir(parents=True)
-    bundle = d / 'vault.bundle'
-    git('bundle', 'create', str(bundle), '--all')
-    fl = files()
-    z = d / 'vault-snapshot.zip'
-    with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED) as zf:
-        for f in fl:
-            zf.write(ROOT / f, f)
+    try:
+        bundle = d / 'vault.bundle'
+        git('bundle', 'create', str(bundle), '--all')
+        hedef_rel = None
+        try:
+            hedef_rel = d.resolve().relative_to(ROOT.resolve()).as_posix() + '/'
+        except ValueError:
+            pass
+        # Hedef vault içindeyse yazılan yedek dosyaları anlık zip'e girmesin.
+        fl = [f for f in files() if not (hedef_rel and f.startswith(hedef_rel))]
+        z = d / 'vault-snapshot.zip'
+        with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED) as zf:
+            for f in fl:
+                zf.write(ROOT / f, f)
+    except BaseException:
+        shutil.rmtree(d, ignore_errors=True)  # yarım yedek klasörü bırakma
+        raise
     man = {
         'created_at': datetime.now().astimezone().isoformat(timespec='seconds'),
         'vault_commit': git('rev-parse', 'HEAD').strip(),
@@ -91,13 +113,23 @@ def dene(yedek):
                 and (not (sn / f).exists() or nsha(sn / f) != nsha(kl / f))]
         rapor(not diff, f'izlenen dosyalar klon ile snapshot arasında aynı (satır sonu CRLF/LF farkı yok sayılır) (fark: {len(diff)})')
         r = subprocess.run([sys.executable, str(kl / 'araclar' / 'vault_denetim.py')], cwd=kl, capture_output=True, text=True, encoding='utf-8', errors='replace')
-        sorun = [l for l in r.stdout.splitlines() if l.startswith('## ') and not l.rstrip().endswith('(0)')
-                 and 'Büyük dosya' not in l and 'Eksik standart' not in l]
-        rapor(r.returncode == 0 and not sorun, 'geri yüklenen vault_denetim.py temiz ' + (str(sorun) if sorun else ''))
+        # doktor.py ile aynı ölçü: yalnız kırık bağlantı hatadır; yetim not, etiket vb. bakım uyarısıdır.
+        basliklar = [l.strip() for l in r.stdout.splitlines() if l.startswith('## ') and not l.rstrip().endswith('(0)')]
+        kirik = [l for l in basliklar if l.startswith('## Kırık bağlantı')]
+        uyari = [l for l in basliklar if l not in kirik and 'Büyük dosya' not in l and 'Eksik standart' not in l]
+        rapor(r.returncode == 0 and not kirik, 'geri yüklenen vault_denetim.py kırık bağlantısız ' + (str(kirik) if kirik else ''))
+        if uyari:
+            print('UYARI bakım bulguları (geri yüklemeyi bozmaz): ' + str(uyari))
         hedef = tmp / 'skills'
-        r = subprocess.run([sys.executable, str(kl / 'skills' / 'scripts' / 'install_skills.py'),
-                            '--profile', 'vault', '--target', str(hedef)], capture_output=True, text=True, encoding='utf-8', errors='replace')
-        rapor(r.returncode == 0 and len(list(hedef.iterdir())) >= 4, f'skill installer geçici hedefte {len(list(hedef.iterdir())) if hedef.exists() else 0} skill bağladı')
+        kurucu = kl / 'skills' / 'scripts' / 'install_skills.py'
+        if kurucu.is_file():
+            r = subprocess.run([sys.executable, str(kurucu), '--profile', 'vault', '--target', str(hedef)],
+                               capture_output=True, text=True, encoding='utf-8', errors='replace')
+            sayi = len(list(hedef.iterdir())) if hedef.is_dir() else 0
+            rapor(r.returncode == 0 and sayi >= 4, f'skill installer geçici hedefte {sayi} skill bağladı')
+        else:
+            # Purrdesk şablonundan kurulan vault'ta bu betik yok; skill'leri Purrdesk tools/skill_bagla.py bağlar.
+            print('ATLA skill installer (skills/scripts/install_skills.py yok)')
     finally:
         # junction'ları önce çöz (hedefi silmesin)
         sk = tmp / 'skills'
@@ -113,12 +145,14 @@ def dene(yedek):
 
 
 if __name__ == '__main__':
+    sys.stdout.reconfigure(encoding='utf-8')
+    sys.stderr.reconfigure(encoding='utf-8')
     ap = argparse.ArgumentParser()
     s = ap.add_subparsers(dest='c', required=True)
     a = s.add_parser('yedekle'); a.add_argument('--hedef', required=True)
     b = s.add_parser('dene'); b.add_argument('--yedek', required=True)
     x = ap.parse_args()
     if x.c == 'yedekle':
-        yedekle(x.hedef)
+        sys.exit(0 if yedekle(x.hedef) else 2)
     else:
         sys.exit(dene(x.yedek))

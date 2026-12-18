@@ -130,8 +130,9 @@ def kur():
             if hedef in projeler:
                 rel(pid, 'bahseder', projeler[hedef][0], rel_p)
         kf = PROJ.joinpath(*Path(rel_p).parts[1:-1]) / f'{ad} - kararlar.md'
-        if kf.exists():
-            for d, k in re.findall(r'^## (\d{4}-\d\d-\d\d) · (.+)$', kf.read_text(encoding='utf-8'), re.M):
+        k_meta, k_govde = fm(kf.read_text(encoding='utf-8', errors='replace')) if kf.exists() else ({}, '')
+        if kf.exists() and _okunur(kf, k_meta):  # E4/ozel kararlar dosyasının başlıkları grafa ve hook'a girmez
+            for d, k in re.findall(r'^## (\d{4}-\d\d-\d\d) · (.+)$', k_govde, re.M):
                 kid = ent(f'{d} {k.strip()}'[:120], 'KARAR', f'{ad} kararı', kf.relative_to(VAULT).as_posix())
                 rel(kid, 'karar', pid, kf.name)
     for a, y, b in ELLE:

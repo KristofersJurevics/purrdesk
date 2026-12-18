@@ -605,3 +605,20 @@ def test_chief_desk_turkish_spaced_path_and_guards(tmp_path: Path) -> None:
     dosya.write_text("x", encoding="utf-8")
     with pytest.raises(vi.VaultInitError):
         vi.init_chief_desk(dosya, vault_root=tmp_path / "v3")
+
+
+_WIKI_HEDEF = re.compile(r"\[\[([^\]|#]+)")
+
+
+@pytest.mark.parametrize("lang", ["tr", "en"])
+def test_shared_system_notes_link_to_language_entry_note(tmp_path: Path, lang: str) -> None:
+    """Dil-bağımsız `sistem/ORKESTRASYON.md` giriş notuna o dilin adıyla bağlanır (EN vault'ta `Dizin.md` yok)."""
+    vault = tmp_path / f"vault-{lang}"
+    vi.init_skeleton(vault, user_name="Deniz", lang=lang, today="2026-12-18")
+    adlar = {p.stem for p in vault.rglob("*.md")}
+    giris = "Index" if lang == "en" else "Dizin"
+    assert giris in adlar
+    orkestrasyon = (vault / "sistem" / "ORKESTRASYON.md").read_text(encoding="utf-8")
+    hedefler = {m.group(1).strip() for m in _WIKI_HEDEF.finditer(orkestrasyon)}
+    assert giris in hedefler
+    assert hedefler <= adlar, f"kırık bağlantı: {sorted(hedefler - adlar)}"

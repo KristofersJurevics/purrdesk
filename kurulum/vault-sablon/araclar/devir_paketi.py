@@ -12,6 +12,13 @@ Kaynak yalnız `00-ozet/Şimdi.md` (E1, dışa açık). Daha hassas notlardan (P
 hiçbir şey alınmaz; paket E1 kalır. Satırlar kısaltılır, toplam ~1000 token (≈4,5 KB) sınırı denetlenir.
 Windows dışında tarih için `TZ=Europe/Istanbul` ile çalıştırın.
 """
+
+import sys as _sys  # noqa: E402
+if __name__ == '__main__' and any(_a in ('-h', '--help') for _a in _sys.argv[1:]):
+    # Tanınmayan seçenekler yok sayıldığı için --help eskiden betiği çalıştırıp dosya yazıyordu.
+    _sys.stdout.reconfigure(encoding='utf-8')
+    print(__doc__)
+    raise SystemExit(0)
 import re
 import sys
 from datetime import date
@@ -25,7 +32,9 @@ SIMDI = VAULT / '00-ozet' / 'Şimdi.md'
 BASLA, BITIR = '<!-- OTOMATIK:BASLA -->', '<!-- OTOMATIK:BITIR -->'
 SINIR_BAYT = 4600
 # E1 pakete girmemesi gerekenler: tutar, IP, e-posta, uzun sayı dizileri.
-YASAK = [re.compile(p, re.I) for p in (r'\d[\d.,]*\s*(tl|₺|\$|usd|eur)\b', r'\b\d{1,3}(\.\d{1,3}){3}\b',
+# Tutar (gate.py, vault_denetim.py, devir_paketi.py aynı satırı taşır; test tutarlılığı denetler): sonda birim (500 TL, 10k TL, 500 try, 60 dolara, 20 $), önde simge (₺750, $20), önde büyük harf para kodu (USD 300, TL 500; küçük "try 3" sayılmaz), yazıyla sayı (elli dolar).
+TUTAR = r"(?-i:\b(?:TL|TRY|USD|EUR|GBP)\s?\d)|\d(?:[\d.,]*\d)?\s?(?:k|bin|milyon|milyar)?\s?(?:tl\b|try\b|usd\b|eur\b|gbp\b|₺|lira|dolar|dollar|euro|avro|[$€£])|[₺$€£]\s?\d|(?<![a-zçğıöşü])(?:bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|yirmi|otuz|kırk|elli|altmış|yetmiş|seksen|doksan|yüz|bin|milyon|milyar)\s+(?:tl\b|lira|dolar|euro|avro)"
+YASAK = [re.compile(p, re.I) for p in (TUTAR, r'\b\d{1,3}(\.\d{1,3}){3}\b',
                                          r'[\w.+-]+@[\w-]+\.[\w.]+', r'\b\d{9,}\b')]
 
 
@@ -106,12 +115,17 @@ def main(argv):
 
 def selftest():
     ornek = ('---\nguncelleme: 2026-12-12\n---\n# Şimdi\n## Projeler\n1. **A:** bir iş → [[A - devir]].\n'
-             '2. **B:** fiyat 500 TL oldu.\n## Önümüzdeki 14 gün (x)\n- **13 Aralık:** son gün.\n'
+             '2. **B:** fiyat 500 TL oldu.\n3. **C:** kira 750 ₺ oldu.\n4. **D:** abonelik $20.\n'
+             '5. **E:** 60 dolara aldım.\n6. **F:** USD 300 ödendi.\n7. **G:** 10k TL bütçe.\n8. **H:** elli dolar.\n'
+             '9. **I:** v0.6.4 sürümü %95 kota, try again.\n## Önümüzdeki 14 gün (x)\n- **13 Aralık:** son gün.\n'
              "## Beni bekleyenler\n- X · Y\n## Ajan için\n- z\n")
     blok = blok_uret(ornek, date(2026, 12, 12))
     ok = True
     for ad, kosul in [('proje A var', '**A:** bir iş' in blok), ('bağlantı kuyruğu kırpıldı', '[[A - devir]]' not in blok),
                       ('tutar elendi', '500 TL' not in blok),
+                      ('simgeli tutar elendi', not any(x in blok for x in ('750', '$20', '60 dolar'))),
+                      ('kodlu/yazılı tutar elendi', not any(x in blok for x in ('USD 300', '10k', 'elli dolar'))),
+                      ('tutar olmayan satır kaldı', 'v0.6.4' in blok),
                       ('takvim var', '13 Aralık' in blok), ('bekleyen var', 'X · Y' in blok)]:
         print(('OK  ' if kosul else 'HATA') + ' ' + ad)
         ok &= kosul
@@ -125,4 +139,6 @@ def selftest():
 
 
 if __name__ == '__main__':
+    sys.stdout.reconfigure(encoding='utf-8')
+    sys.stderr.reconfigure(encoding='utf-8')
     sys.exit(main(sys.argv[1:]))

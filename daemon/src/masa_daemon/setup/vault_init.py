@@ -550,7 +550,7 @@ def _clean_user_name(user_name: str, lang: str) -> str:
 
 
 _PLACEHOLDER_RE = re.compile(
-    r"\{\{(?:AD|DIL|VAULT|TARIH|RAW_DATA_DIR|DUYARLILIK_PROFIL|DUYARLILIK_OZEL)\}\}|\{\{KOD_KLASORU\}\}/?"
+    r"\{\{(?:AD|DIL|VAULT|TARIH|RAW_DATA_DIR|DUYARLILIK_PROFIL|DUYARLILIK_OZEL|GIRIS)\}\}|\{\{KOD_KLASORU\}\}/?"
 )
 
 
@@ -576,6 +576,8 @@ def _render_template(
         "{{RAW_DATA_DIR}}": ham_veri,
         "{{DUYARLILIK_PROFIL}}": "E3",
         "{{DUYARLILIK_OZEL}}": "E4",
+        # Dil-bağımsız ortak `sistem/` notlarındaki giriş notu bağlantısı: TR vault `Dizin.md`, EN vault `Index.md`.
+        "{{GIRIS}}": "Index" if dil == "en" else "Dizin",
         "{{KOD_KLASORU}}/": "",
         "{{KOD_KLASORU}}": "",
     }

@@ -35,6 +35,7 @@ HEDEFLER: list[tuple[str, str]] = [
     ("daemon/pyproject.toml", rf'^(version = "){V}(")'),
     ("daemon/src/masa_daemon/__init__.py", rf'^(DAEMON_VERSION = "){V}(")'),
     ("tools/masa_mcp.py", rf'^(SERVER_VERSION = "){V}(")'),
+    ("tools/skill_indir.py", rf'^(SURUM = "){V}(")'),
     ("ui/package.json", rf'^(  "version": "){V}(")'),
     ("shell/package.json", rf'^(  "version": "){V}(")'),
     ("ui/package-lock.json", rf'^(  "version": "){V}(")'),

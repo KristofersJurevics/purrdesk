@@ -150,6 +150,16 @@ describe("G3/G4/G11 URL ve yerel yol güvenliği", () => {
     expect(normalizeAddressInput("ms-settings:about").ok).toBe(false);
     expect(normalizeAddressInput("http://127.0.0.1:8770/health").ok).toBe(false);
     expect(normalizeAddressInput("https://example.com/ozel/gizli.md").ok).toBe(false);
+  });
+
+  it("normalizeAddressInput şemasız host:port adresini şema sanmaz", () => {
+    expect(normalizeAddressInput("example.com:8080/x")).toEqual({ ok: true, url: "https://example.com:8080/x" });
+    expect(normalizeAddressInput("docs.rs:443")).toEqual({ ok: true, url: "https://docs.rs:443" });
+    const yerel = normalizeAddressInput("localhost:3000");
+    expect(yerel.ok).toBe(false);
+    if (!yerel.ok) expect(yerel.error).not.toContain("şema");
+    expect(normalizeAddressInput("tel:5551234").ok).toBe(false);
+    expect(normalizeAddressInput("javascript:1").ok).toBe(false);
     expect(normalizeAddressInput("https://example.com/.depolar/repo").ok).toBe(false);
   });
 

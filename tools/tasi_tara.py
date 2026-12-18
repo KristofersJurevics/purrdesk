@@ -128,8 +128,11 @@ def sir_tara_akis(f, sinir: int | None = None) -> list[str]:
             break
         okunan += len(parca)
         blok = onceki + parca
+        # UTF-16 metin (PowerShell 5 `>`/Out-File, .reg dışa aktarımı) ASCII karakterlerin arasına NUL koyar;
+        # NUL'suz kopya da taranır ki sır şifresiz kısma kaçmasın (yanlış pozitif yalnız dosyayı şifreli kısma alır).
+        bloklar = (blok, blok.replace(b"\x00", b"")) if b"\x00" in blok else (blok,)
         for ad, d in SIR_DESENLERI:
-            if ad not in bulunan and d.search(blok):
+            if ad not in bulunan and any(d.search(b) for b in bloklar):
                 bulunan.append(ad)
         onceki = blok[-_ORTUSME:]
         if sinir is not None and okunan >= sinir:

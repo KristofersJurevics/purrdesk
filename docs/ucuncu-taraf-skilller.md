@@ -47,7 +47,7 @@ karantina/engelli kayıtlı skill'ler pakete girmez.
 
 Toplam: 29 üçüncü taraf skill (android 4 + anthropic 12 + kariyer 8 + coding/web 5).
 Bunlara 14 kendi MIT skill'i ve 3 opsiyonel CLI skill'i (antigravity-fleet, codex-fleet,
-opencode-fleet) eklenir: paketlenen toplam **43 skill**.
+opencode-fleet) eklenir: paketlenen toplam **46 skill**.
 
 ## Kullanıcının kendi indireceği skill'ler (indirici kataloğu: 23)
 
@@ -83,7 +83,7 @@ engelli (`blocked`) kayıtlardır; indirici bu adları ve karantina adlarını r
 
 ## Sayılar (0.6.3)
 
-- **Paketlenen:** 29 üçüncü taraf + 14 kendi + 3 opsiyonel = **43 skill** (vault LOCK'ta 9 kısıtlı
+- **Paketlenen:** 29 üçüncü taraf + 14 kendi + 3 opsiyonel = **46 skill** (vault LOCK'ta 9 kısıtlı
   lisanslı unity skill'i ayrıca `katalog.json` içinde kaynak bağlantısıyla listelenir).
 - **İndiricide:** **23 skill** (unity 9, mattpocock 5, ponytail 6, i-have-adhd 1,
   andrej-karpathy-skills 1, doc-coauthoring 1).

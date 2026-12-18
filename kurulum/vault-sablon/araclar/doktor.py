@@ -4,6 +4,13 @@ dosyaları yeniden üretir (graf, Proje durumu, Devir paketi). Çıkış: 0 temi
   python araclar/doktor.py
   python araclar/doktor.py --duzelt
 """
+
+import sys as _sys  # noqa: E402
+if __name__ == '__main__' and any(_a in ('-h', '--help') for _a in _sys.argv[1:]):
+    # Tanınmayan seçenekler yok sayıldığı için --help eskiden betiği çalıştırıp dosya yazıyordu.
+    _sys.stdout.reconfigure(encoding='utf-8')
+    print(__doc__)
+    raise SystemExit(0)
 import json, os, re, subprocess, sys
 from datetime import date, datetime
 from pathlib import Path

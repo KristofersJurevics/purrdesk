@@ -59,7 +59,11 @@ HARIC_KLASORLER = frozenset({
     "__pycache__",
     ".pytest_cache",
 })
-LICENSE_SHA256 = "5fc19f0f78bed0a2332fdbd522f1416fbf4251f533e99d5d9bebd2904748869b"  # kökteki MIT LICENSE (telif: yazar adı)
+# Haric klasörün içinde olsa da public'e giren sentetik test fikstürleri (public CI testleri bunları okur).
+IZINLI_YOLLAR = frozenset({
+    "daemon/tests/fixtures/vault/.runtime/limit.json",
+})
+LICENSE_SHA256 = "e81185a706a01db26a9f8d0961d80ab5faf6b60df6ad94cd8e692d210c1f3bc5"  # kökteki MIT LICENSE (telif: Purrdesk contributors)
 HARIC_DOSYA_DESENLERI: tuple[str, ...] = (
     "masa.local.*",
     "*.local.toml",
@@ -389,6 +393,8 @@ def _haric_yol_mu(rel: str) -> bool:
     parcalar = [p for p in rel.replace("\\", "/").split("/") if p]
     if not parcalar:
         return True
+    if "/".join(parcalar) in IZINLI_YOLLAR:
+        return False
     if any(p in HARIC_KLASORLER for p in parcalar[:-1]) or parcalar[-1] in HARIC_KLASORLER:
         return True
     ad = parcalar[-1]

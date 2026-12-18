@@ -193,3 +193,26 @@ def test_denetim_bayat_kilit_temizlenir(tmp_path):
     with sm.kilit(kok):
         pass
     assert not k.exists()
+
+
+def test_kaynakta_surume_bagli_sabit_dize_kalmaz():
+    """Sürüm dizesi kodda elle yazılmasın: VERSION değişince güncellenmeyen kopya kalır (ör. User-Agent)."""
+    surum = sm.oku(REPO)
+    izinli = {rel for rel, _ in sm.HEDEFLER} | {"tools/yayin-manifest.json"}
+    kalan = []
+    for kok in ("tools", "daemon/src", "ui/src", "shell/src-tauri/src"):
+        for p in (REPO / kok).rglob("*"):
+            if p.suffix not in {".py", ".ts", ".tsx", ".rs"} or not p.is_file() or "node_modules" in p.parts:
+                continue
+            rel = p.relative_to(REPO).as_posix()
+            if rel in izinli or "/tests/" in f"/{rel}" or rel.endswith((".test.ts", ".test.tsx")):
+                continue
+            if f'/{surum}"' in p.read_text(encoding="utf-8", errors="replace"):
+                kalan.append(rel)
+    assert kalan == []
+
+
+def test_ata_skill_indir_user_agent_surumunu_gunceller(tmp_path):
+    kok = _kopya(tmp_path)
+    sm.ata("9.8.7", kok)
+    assert 'SURUM = "9.8.7"' in (kok / "tools/skill_indir.py").read_text(encoding="utf-8")

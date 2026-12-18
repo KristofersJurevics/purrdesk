@@ -7,19 +7,32 @@ Kaynak: proje kartlarının frontmatter'ı
 (durum, faz, sonraki_eylem, guncelleme), `<Proje> - oturumlar.md` son girdisi ve kartın
 "Şu an çalışan" bölümü. Dosya otomatik üretilir, elle düzenlenmez.
 """
+
+import sys as _sys  # noqa: E402
+if __name__ == '__main__' and any(_a in ('-h', '--help') for _a in _sys.argv[1:]):
+    # Tanınmayan seçenekler yok sayıldığı için --help eskiden betiği çalıştırıp dosya yazıyordu.
+    _sys.stdout.reconfigure(encoding='utf-8')
+    print(__doc__)
+    raise SystemExit(0)
 import re, sys
 from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from graf import kartlar, VAULT  # noqa: E402
+from vault_ortak import boru_kacir  # noqa: E402
 
 HEDEF = VAULT / '00-ozet' / 'Proje durumu.md'
 
 
-def kisalt(s, n=90):
-    s = (s or '').replace('|', '/').strip()
-    return s if len(s) <= n else s[:n - 1] + '…'
+def kisalt(s, n=90, tablo=True):
+    s = boru_kacir((s or '').strip(), tablo=tablo)
+    if len(s) <= n:
+        return s
+    kes = s[:n - 1]
+    if kes.rfind('[[') > kes.rfind(']]'):  # bağlantının ortasından kesme
+        kes = kes[:kes.rfind('[[')]
+    return kes.rstrip() + '…'
 
 
 def son_oturum(card):
@@ -89,7 +102,7 @@ guncelleme: {date.today().isoformat()}
         out.append(f"| [[{r['ad']}]] | {r['oturum'] or '—'} | {kisalt(r['faz'], 60) or '—'} | {kisalt(r['sonraki'], 80) or '—'} |")
     out.append('')
     out.append('## Diğer proje kartları')
-    out += [f"- [[{r['ad']}]] — {kisalt(r['durum'], 110) or '?'}" for r in diger]
+    out += [f"- [[{r['ad']}]] — {kisalt(r['durum'], 110, tablo=False) or '?'}" for r in diger]
     out.append('\nBağlantılar: [[Dizin]] · [[Şimdi]]\n')
     return '\n'.join(out)
 
