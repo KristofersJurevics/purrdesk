@@ -1,5 +1,12 @@
 # Değişiklik günlüğü
 
+## 0.6.6 — 2026-12-20 (preview)
+
+Experimental chat view and most of the interface in English.
+
+- Chat view (experimental, off by default): Settings > Preferences > Chat view. Each terminal pane gets a chat button; a Claude or Codex session is shown as bubbles like Claude Desktop, tool steps fold into one line, and the prompt box types into the terminal. The terminal keeps running underneath and the classic view is unchanged. Permission prompts are still answered in the terminal.
+- English: accounts, account switching, system, logs, chiefs, project page, API accounts, limits, launch templates, session history, worktrees and system components are translated. The password vault, browser history and a few long descriptions are still Turkish.
+
 ## 0.6.5 — 2026-12-20 (preview)
 
 New look, English interface, coding-only home screen, plus 24 bug fixes from the 19 December sweep.

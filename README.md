@@ -46,6 +46,7 @@ Purrdesk puts every agent in one window, keeps them alive when the window closes
 - **A quiet, ink-like look.** Black and white, no neon accents, flat surfaces. Light and dark themes, an ink-circle theme switch and small motion that all respects *Reduce motion*.
 - **Terminals that survive.** Close the window, reopen it, and every session is exactly where you left it.
 - **Status you can trust.** Running, using a tool, waiting for permission, your turn, error: reported by hooks, not guessed from terminal text. Shapes as well as colours.
+- **Chat view (experimental).** Turn it on in Settings > Preferences: a Claude or Codex session in a terminal pane is shown as chat bubbles, like Claude Desktop, with tool steps folded and a prompt box that types into the terminal. The terminal keeps running underneath; the classic view is one click away.
 - **Chat history.** Past Claude Code, Codex, OpenCode and Antigravity sessions in one searchable list, with automatic session summaries and handoff cards.
 - **In-app browser.** Its own persistent profile. Turn on *Share with agent* and the agent can read the page, marked as untrusted web data. Sharing switches off when the page changes.
 - **Local password vault.** Purrdesk fills logins itself; the agent only learns that a field was filled. Import from Bitwarden, 1Password or Chrome.
@@ -56,7 +57,7 @@ Purrdesk puts every agent in one window, keeps them alive when the window closes
 - **Usage limits and cost.** Per-provider meters, including local token counts, so you know how much room is left before you start a long task.
 - **Portable package.** Vault, projects and app in one folder you can carry.
 
-> **Interface language:** English or Turkish, picked in **Settings > Appearance > Language** (or *System* to follow Windows). Since 0.6.5 the shell, home screen, terminals, palette, launcher, onboarding, import, password vault, search, history and usage meters are in English; a few deeper settings pages are still Turkish and are being translated.
+> **Interface language:** English or Turkish, picked in **Settings > Appearance > Language** (or *System* to follow Windows). Since 0.6.6 nearly the whole interface is in English; the password vault page, browser history and a few long descriptions are still Turkish and are being translated.
 
 ## How it works
 
@@ -212,8 +213,8 @@ The full developer guide is in Turkish: [GELISTIRME.md](GELISTIRME.md).
 - [x] Markdown second brain, handoffs, skills, chief desk
 - [x] Global search, chat history, routines, MCP server and client
 - [x] Public source code (MIT)
-- [x] English interface option (0.6.5; a few settings pages still Turkish)
-- [ ] Experimental chat view for agent sessions
+- [x] English interface option (0.6.5, most pages in 0.6.6)
+- [x] Experimental chat view for agent sessions (0.6.6)
 - [ ] Signed installer and auto-update
 - [ ] First stable release
 
