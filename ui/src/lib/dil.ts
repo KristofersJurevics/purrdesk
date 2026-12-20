@@ -53,3 +53,8 @@ export function chooseLang(pref: LangPref, reload: () => void = () => window.loc
 export function t(tr: string, en: string): string {
   return uiLang() === "en" ? en : tr;
 }
+
+/** Tarih ve sayı biçimleri için yerel ayar (İngilizcede gün/ay sırası için en-GB). */
+export function uiLocale(): string {
+  return uiLang() === "en" ? "en-GB" : "tr-TR";
+}

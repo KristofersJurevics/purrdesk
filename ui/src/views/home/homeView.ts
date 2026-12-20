@@ -2,6 +2,7 @@
 // Hepsi gerçek veriden türetilir; veri yoksa null/boş döner (sahte veri yok). Metinler düz metin düğümü olarak basılır.
 import { formatToolName, normalizeTsMs } from "../../lib/agents";
 import type { ActivityItem, Agent, AttentionItem } from "../../lib/protocol.gen";
+import { uiLocale } from "../../lib/dil";
 
 export interface HomeCounts {
   waiting: number;
@@ -115,8 +116,8 @@ export function ringValue(pct: number | null | undefined): { frac: number | null
 /** "Çarşamba, 2 Aralık · 14:05" (tr-TR, Intl ile; metne gömülü biçim yok). */
 export function heroDate(now: number): string {
   const d = new Date(now);
-  const weekday = new Intl.DateTimeFormat("tr-TR", { weekday: "long" }).format(d);
-  const day = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long" }).format(d);
-  const time = new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
-  return `${weekday.charAt(0).toLocaleUpperCase("tr-TR")}${weekday.slice(1)}, ${day} · ${time}`;
+  const weekday = new Intl.DateTimeFormat(uiLocale(), { weekday: "long" }).format(d);
+  const day = new Intl.DateTimeFormat(uiLocale(), { day: "numeric", month: "long" }).format(d);
+  const time = new Intl.DateTimeFormat(uiLocale(), { hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+  return `${weekday.charAt(0).toLocaleUpperCase(uiLocale())}${weekday.slice(1)}, ${day} · ${time}`;
 }

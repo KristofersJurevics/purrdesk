@@ -11,8 +11,9 @@ import { TR } from "../metin/tr";
 import { gotoMatch, searchBuffer } from "../terminal/find";
 import { readTheme } from "../terminal/termPool";
 import { Button, EmptyState } from "./ui";
+import { uiLocale } from "../lib/dil";
 
-const when = (ms: number) => new Date(ms).toLocaleString("tr-TR", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+const when = (ms: number) => new Date(ms).toLocaleString(uiLocale(), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export function TermLogViewerBody({ target }: { target: TermlogViewerTarget }) {
   const [recs, setRecs] = useState<TermlogRecording[] | null>(null);

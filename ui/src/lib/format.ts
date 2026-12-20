@@ -1,5 +1,6 @@
 // Kısa, düz Türkçe süre ve durum metinleri (plan §6.3 "Dil").
 import type { AgentState } from "./protocol.gen";
+import { t, uiLang, uiLocale } from "./dil";
 
 /** "violet" tarihsel ad: dikkat (kehribar). "accent": Masa'nın kendi işi (dolu mürekkep, nabızsız). */
 export type Tone = "gray" | "green" | "violet" | "red" | "accent";
@@ -9,27 +10,29 @@ export type Shape = "circle" | "diamond" | "triangle" | "square";
 /** "şimdi", "42 sn", "3 dk", "2 sa", "1 g". Zaman damgası milisaniye. */
 export function ago(ts: number, now: number): string {
   const s = Math.max(0, Math.floor((now - ts) / 1000));
-  if (s < 5) return "şimdi";
-  if (s < 60) return `${s} sn`;
-  if (s < 3600) return `${Math.floor(s / 60)} dk`;
-  if (s < 86400) return `${Math.floor(s / 3600)} sa`;
-  return `${Math.floor(s / 86400)} g`;
+  if (s < 5) return t("şimdi", "now");
+  if (s < 60) return t(`${s} sn`, `${s}s`);
+  if (s < 3600) return t(`${Math.floor(s / 60)} dk`, `${Math.floor(s / 60)}m`);
+  if (s < 86400) return t(`${Math.floor(s / 3600)} sa`, `${Math.floor(s / 3600)}h`);
+  return t(`${Math.floor(s / 86400)} g`, `${Math.floor(s / 86400)}d`);
 }
 
 export function formatPct(v: number | null | undefined): string {
-  return v == null ? "?" : `%${v.toLocaleString("tr-TR", { maximumFractionDigits: 1 })}`;
+  if (v == null) return "?";
+  const n = v.toLocaleString(uiLocale(), { maximumFractionDigits: 1 });
+  return uiLang() === "en" ? `${n}%` : `%${n}`;
 }
 
 export const AGENT_LABEL: Record<AgentState, { text: string; tone: Tone; pulse: boolean; shape: Shape }> = {
-  starting: { text: "Başlıyor", tone: "gray", pulse: true, shape: "circle" },
-  running: { text: "Çalışıyor", tone: "green", pulse: true, shape: "circle" },
-  tool: { text: "Araç çalışıyor", tone: "green", pulse: true, shape: "circle" },
-  permission: { text: "İzin bekliyor", tone: "violet", pulse: false, shape: "diamond" },
-  your_turn: { text: "Sıra sende", tone: "violet", pulse: false, shape: "triangle" },
-  error: { text: "Hata", tone: "red", pulse: false, shape: "square" },
-  ended: { text: "Bitti", tone: "gray", pulse: false, shape: "circle" },
-  interrupted: { text: "Kesildi", tone: "gray", pulse: false, shape: "circle" },
-  unknown: { text: "Bilinmiyor", tone: "gray", pulse: false, shape: "circle" },
+  starting: { text: t("Başlıyor", "Starting"), tone: "gray", pulse: true, shape: "circle" },
+  running: { text: t("Çalışıyor", "Running"), tone: "green", pulse: true, shape: "circle" },
+  tool: { text: t("Araç çalışıyor", "Using a tool"), tone: "green", pulse: true, shape: "circle" },
+  permission: { text: t("İzin bekliyor", "Needs permission"), tone: "violet", pulse: false, shape: "diamond" },
+  your_turn: { text: t("Sıra sende", "Your turn"), tone: "violet", pulse: false, shape: "triangle" },
+  error: { text: t("Hata", "Error"), tone: "red", pulse: false, shape: "square" },
+  ended: { text: t("Bitti", "Done"), tone: "gray", pulse: false, shape: "circle" },
+  interrupted: { text: t("Kesildi", "Interrupted"), tone: "gray", pulse: false, shape: "circle" },
+  unknown: { text: t("Bilinmiyor", "Unknown"), tone: "gray", pulse: false, shape: "circle" },
 };
 
 /** P26: görev başlığının kısa hâli: ilk cümle, en çok `max` karakter (kesilirse "…"); `cut` kısaltıldı mı. */

@@ -1,5 +1,6 @@
 // P32: kalıcı terminal kaydı için saf yardımcılar (arama, gün aralığı, base64). Bileşenler bunları kullanır.
 import type { TermlogRecording, TermlogSegment } from "./protocol.gen";
+import { uiLocale } from "./dil";
 
 /** Görüntüleyici hedefi: `day` verilirse o günün kayıtları listelenir (dünkü çıktı); `seq` verilirse doğrudan o parça. */
 export interface TermlogViewerTarget {
@@ -81,7 +82,7 @@ export const clock = (ms: number) => { const d = new Date(ms); return `${pad(d.g
 /** "14:03:10–14:04:09 · 120 KB" */
 export function segmentLabel(s: Pick<TermlogSegment, "start_ms" | "end_ms" | "disk_bytes">): string {
   const kb = Math.max(1, Math.round(s.disk_bytes / 1024));
-  return `${clock(s.start_ms)}–${clock(s.end_ms)} · ${kb.toLocaleString("tr-TR")} KB`;
+  return `${clock(s.start_ms)}–${clock(s.end_ms)} · ${kb.toLocaleString(uiLocale())} KB`;
 }
 
 export function dayLabel(range: [number, number]): string {

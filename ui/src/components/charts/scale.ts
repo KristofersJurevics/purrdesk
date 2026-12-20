@@ -1,5 +1,6 @@
 // F3-6 grafik bileşenleri: saf ölçek ve veri temizleme işlevleri (React'siz, vitest ile sınanır).
 // Kural: bozuk değer (NaN, Infinity, null, aşırı büyük) hiçbir zaman çizime ulaşmaz; "değer yok" olarak boşluk bırakır.
+import { uiLocale } from "../../lib/dil";
 
 /** Bu büyüklüğün üstü sayı sayılmaz (ölçek hesabı taşmasın). */
 export const LIMIT = 1e15;
@@ -125,8 +126,8 @@ export const textWidth = (s: string, px = 12) => graphemes(s).length * px * 0.6;
 
 // ---- Sayı ve tarih biçimleri (tr-TR) ----
 
-const nf = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 });
-const nfCompact = new Intl.NumberFormat("tr-TR", { notation: "compact", maximumFractionDigits: 1 });
+const nf = new Intl.NumberFormat(uiLocale(), { maximumFractionDigits: 2 });
+const nfCompact = new Intl.NumberFormat(uiLocale(), { notation: "compact", maximumFractionDigits: 1 });
 
 export function formatNumber(v: number | null | undefined): string {
   if (!isNum(v)) return "–";
@@ -138,7 +139,7 @@ export function formatTime(ms: number, withTime = false): string {
   try {
     const d = new Date(ms);
     if (Number.isNaN(d.getTime())) return "–";
-    return new Intl.DateTimeFormat("tr-TR", withTime
+    return new Intl.DateTimeFormat(uiLocale(), withTime
       ? { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }
       : { day: "numeric", month: "short" }).format(d);
   } catch { return "–"; }
@@ -147,7 +148,7 @@ export function formatTime(ms: number, withTime = false): string {
 export function formatClock(ms: number): string {
   try {
     const d = new Date(ms);
-    return Number.isNaN(d.getTime()) ? "–" : new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" }).format(d);
+    return Number.isNaN(d.getTime()) ? "–" : new Intl.DateTimeFormat(uiLocale(), { hour: "2-digit", minute: "2-digit" }).format(d);
   } catch { return "–"; }
 }
 

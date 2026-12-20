@@ -5,6 +5,7 @@ import type { CSSProperties } from "react";
 import { clamp, dayIndex, dayKey, formatNumber, isNum, keyOfIndex, quantize, textWidth, weekdayMon } from "./scale";
 import { SrTable, mergeText, useRoving, useWidth } from "./kit";
 import type { ChartBase } from "./kit";
+import { uiLocale } from "../../lib/dil";
 
 export interface HeatCell {
   /** "YYYY-AA-GG" (takvim günü) ya da epoch ms (yerel gün). Geçersiz tarih atlanır. */
@@ -31,8 +32,8 @@ const LEGEND = 22;
 const MIN_CELL = 6;
 const MAX_CELL = 20;
 
-const longDate = new Intl.DateTimeFormat("tr-TR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const monthName = new Intl.DateTimeFormat("tr-TR", { month: "short", timeZone: "UTC" });
+const longDate = new Intl.DateTimeFormat(uiLocale(), { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const monthName = new Intl.DateTimeFormat(uiLocale(), { month: "short", timeZone: "UTC" });
 const dayMs = (idx: number) => idx * 86_400_000;
 
 export function HeatGrid(props: HeatGridProps) {

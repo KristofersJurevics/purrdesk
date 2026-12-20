@@ -1,5 +1,6 @@
 // F3-1: toplayıcı panelleri (data/panels/<ad>.json) için saf yardımcılar. Sözleşme: docs/paneller.md.
 import type { DataPanel } from "./protocol.gen";
+import { uiLocale } from "./dil";
 
 const ROW_CAP = 8;
 const TEXT_CAP = 160;
@@ -19,7 +20,7 @@ const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object
 function short(value: unknown): string {
   if (value === null || value === undefined) return "—";
   if (typeof value === "string") return value.length > TEXT_CAP ? `${value.slice(0, TEXT_CAP - 1)}…` : value;
-  if (typeof value === "number") return Number.isFinite(value) ? new Intl.NumberFormat("tr-TR").format(value) : "—";
+  if (typeof value === "number") return Number.isFinite(value) ? new Intl.NumberFormat(uiLocale()).format(value) : "—";
   if (typeof value === "boolean") return value ? "evet" : "hayır";
   if (Array.isArray(value)) return `${value.length} öğe`;
   return `${Object.keys(value as object).length} alan`;
@@ -33,5 +34,5 @@ export function panelEntries(data: unknown): Array<[string, string]> {
 
 export function formatPanelTime(ms: number | null | undefined): string {
   if (ms == null || !Number.isFinite(ms)) return "";
-  return new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(ms));
+  return new Intl.DateTimeFormat(uiLocale(), { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(ms));
 }
