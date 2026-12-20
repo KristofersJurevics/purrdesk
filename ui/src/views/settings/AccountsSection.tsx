@@ -13,10 +13,10 @@ import { ApiAccountsBlock } from "./ApiAccounts";
 import { t } from "../../lib/dil";
 
 export const ADD_HINT: Record<TerminalTool, string> = {
-  claude: "Ayrı bir Claude dizini hazırlanır ve terminal açılır; orada yeni hesapla giriş yap. Ayarlar, skill'ler ortak kalır.",
-  agy: "Ayrı bir Antigravity dizini hazırlanır ve terminal açılır; orada yeni hesapla giriş yap. Kota ve giriş ana hesaptan ayrıdır; o terminalde USERPROFILE bu dizine döner (git ayarı, ssh, npm ana kullanıcıdan ayrı görünür).",
-  codex: "Ayrı bir Codex dizini hazırlanır ve o hesapla `codex login` terminali açılır (codex kurulu değilse düz PowerShell).",
-  opencode: "Ayrı bir OpenCode yapılandırma/veri dizini (XDG_*) hazırlanır ve `opencode auth login` terminali açılır (opencode kurulu değilse düz PowerShell). OpenCode oturumları şimdilik canlı ajan olarak değil, yalnız terminalde izlenir.",
+  claude: t("Ayrı bir Claude dizini hazırlanır ve terminal açılır; orada yeni hesapla giriş yap. Ayarlar, skill'ler ortak kalır.", "A separate Claude folder is prepared and a terminal opens; sign in with the new account there. Settings and skills stay shared."),
+  agy: t("Ayrı bir Antigravity dizini hazırlanır ve terminal açılır; orada yeni hesapla giriş yap. Kota ve giriş ana hesaptan ayrıdır; o terminalde USERPROFILE bu dizine döner (git ayarı, ssh, npm ana kullanıcıdan ayrı görünür).", "A separate Antigravity folder is prepared and a terminal opens; sign in with the new account there. Quota and sign-in are separate from the main account; in that terminal USERPROFILE points to this folder (git settings, ssh and npm look separate from the main user)."),
+  codex: t("Ayrı bir Codex dizini hazırlanır ve o hesapla `codex login` terminali açılır (codex kurulu değilse düz PowerShell).", "A separate Codex folder is prepared and a `codex login` terminal opens for that account (plain PowerShell if codex is not installed)."),
+  opencode: t("Ayrı bir OpenCode yapılandırma/veri dizini (XDG_*) hazırlanır ve `opencode auth login` terminali açılır (opencode kurulu değilse düz PowerShell). OpenCode oturumları şimdilik canlı ajan olarak değil, yalnız terminalde izlenir.", "A separate OpenCode config/data folder (XDG_*) is prepared and an `opencode auth login` terminal opens (plain PowerShell if opencode is not installed). OpenCode sessions are only followed in the terminal for now, not as live agents."),
 };
 
 /**
@@ -72,7 +72,7 @@ function AccountRow({ acc, multi }: { acc: AccountSummary; multi: boolean }) {
         <span>{TOOL_LABEL[acc.tool] ?? acc.tool}</span>
         <span aria-hidden="true">·</span>
         <span className="mono" title={acc.uses_home_config
-          ? "Teknik kimlik · aracın ev dizinini kullanır (ortam değişkeni yok); silinemez, yeniden adlandırılabilir"
+          ? t("Teknik kimlik · aracın ev dizinini kullanır (ortam değişkeni yok); silinemez, yeniden adlandırılabilir", "Technical ID · uses the tool's home folder (no environment variable); cannot be removed, can be renamed")
           : t("Teknik kimlik", "Technical ID")}>{acc.id}</span>
       </div>
       {acc.tool === "claude" && (

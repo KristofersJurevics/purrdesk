@@ -6,10 +6,11 @@ import { TR } from "../metin/tr";
 import type { VaultEditParams, VaultProposal } from "../lib/protocol.gen";
 import { applyParams, DIFF_SIGN, writeReducer } from "../lib/vaultWrite";
 import { Button, Dialog } from "./ui";
+import { t } from "../lib/dil";
 
 function DiffView({ proposal }: { proposal: VaultProposal }) {
   return (
-    <div className="vw-diff" aria-label="Fark önizlemesi">
+    <div className="vw-diff" aria-label={t("Fark önizlemesi", "Diff preview")}>
       <div className="meta faint">{TR.yazma.dosya}: <span className="mono">{proposal.path}</span></div>
       <pre className="vw-lines mono">
         {proposal.diff.map((l, i) => (
@@ -33,7 +34,7 @@ export function VaultWriteDialog({ edit, onClose, onDone }: {
     dispatch({ type: "reload" });
     client.request("vault.propose", edit)
       .then((proposal) => dispatch({ type: "proposed", proposal }))
-      .catch((e: Error) => dispatch({ type: "failed", message: e.message || "Fark hazırlanamadı" }));
+      .catch((e: Error) => dispatch({ type: "failed", message: e.message || t("Fark hazırlanamadı", "Could not prepare the diff") }));
   }, [edit]);
   useEffect(load, [load]);
 
@@ -46,7 +47,7 @@ export function VaultWriteDialog({ edit, onClose, onDone }: {
         dispatch({ type: "applied", result });
         if (result.status === "written") onDone?.();
       })
-      .catch((e: Error) => dispatch({ type: "failed", message: e.message || "Yazılamadı" }));
+      .catch((e: Error) => dispatch({ type: "failed", message: e.message || t("Yazılamadı", "Could not write") }));
   };
   const proposal = "proposal" in state ? state.proposal : undefined;
   return (

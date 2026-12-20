@@ -19,7 +19,7 @@ import { t } from "../../lib/dil";
 
 const SOURCE_TEXT = {
   accounts: t("Hesap başı ölçüm (Claude durum satırı ya da hesabın kullanım önbelleği)", "Per-account measurement (Claude status line or the account's usage cache)"),
-  file: "Vault ölçümü (.runtime/limit.json, tek hesap)",
+  file: t("Vault ölçümü (.runtime/limit.json, tek hesap)", "Vault measurement (.runtime/limit.json, single account)"),
   none: t("Ölçüm yok", "No measurement"),
 } as const;
 

@@ -26,6 +26,7 @@ import { invokeBrowser, isPageMounted, markPageMounted, tryInvokeBrowser } from 
 import "./browserTabs.css";
 import type { BrowserBounds } from "./ipc";
 import { subscribeBrowserRelayout } from "./useBrowserBridge";
+import { t } from "../lib/dil";
 
 const MIN_VIEWPORT_PX = 10;
 
@@ -185,7 +186,7 @@ export function BrowserPane({
           } else void tryInvokeBrowser("browser_close", { pageId: activeTabId });
         })
         .catch((e: unknown) => {
-          const msg = e instanceof Error ? e.message : String(e || "Tarayıcı başlatılamadı");
+          const msg = e instanceof Error ? e.message : String(e || t("Tarayıcı başlatılamadı", "Could not start the browser"));
           useStore.setState((s) => ({
             browserPages: s.browserPages.map((p) => {
               const list = paneTabs(p);
@@ -272,7 +273,7 @@ export function BrowserPane({
     setFormError("");
     const res = await navigateBrowserPage(activeTabId, draftUrl);
     if (!res.ok) {
-      setFormError(res.error ?? "Geçersiz adres.");
+      setFormError(res.error ?? t("Geçersiz adres.", "Invalid address."));
       return;
     }
     setUrlFocused(false);
@@ -302,7 +303,7 @@ export function BrowserPane({
       if (requestId) dismissKasaFillPrompt(requestId);
       setFillNotice(res.cancelled ? TR.tarayici.kasadanDoldurIptal : TR.tarayici.kasadanDoldurTamam);
     } catch (e) {
-      setFormError(kasaErrorText(e, "Form doldurulamadı."));
+      setFormError(kasaErrorText(e, t("Form doldurulamadı.", "Could not fill the form.")));
     } finally {
       setFillBusy(false);
     }
@@ -339,7 +340,7 @@ export function BrowserPane({
       }
       setFillChoices(res.candidates);
     } catch (e) {
-      setFormError(kasaErrorText(e, "Kasa kayıtları okunamadı."));
+      setFormError(kasaErrorText(e, t("Kasa kayıtları okunamadı.", "Could not read vault entries.")));
     } finally {
       setFillBusy(false);
     }
@@ -444,7 +445,7 @@ export function BrowserPane({
           <Icon as={Plus} size={13} />
         </button>
       </div>
-      <div className="browser-bar" role="toolbar" aria-label="Tarayıcı araç çubuğu">
+      <div className="browser-bar" role="toolbar" aria-label={t("Tarayıcı araç çubuğu", "Browser toolbar")}>
         <div className="browser-nav">
           <button
             type="button"

@@ -11,6 +11,7 @@ import { useStore } from "../lib/store";
 import { kurulumCopy, type KurulumLang } from "../metin/kurulum";
 import { SetupWizard } from "./SetupWizard";
 import { Button, Dialog, Input, restoreDialogFocus } from "./ui";
+import { t } from "../lib/dil";
 
 export function SetupDialog() {
   const open = useStore((s) => s.setupOpen);
@@ -48,7 +49,7 @@ export function SetupDialog() {
     void dismissSetup(opts);
   };
 
-  const dialogTitle = showWizard ? kurulumCopy(wizardLang).baslik : "İlk kurulum";
+  const dialogTitle = showWizard ? kurulumCopy(wizardLang).baslik : t("İlk kurulum", "First setup");
 
   return (
     <Dialog open={open} onClose={() => closeDialog(wizardDone ? { completed: true } : undefined)} title={dialogTitle} className="setup-dialog">
@@ -69,10 +70,10 @@ export function SetupDialog() {
             {cfg && (vaultMissing(status) || codeMissing(status) || cfg.restart_needed) && (
               <div className="setting-row" data-testid="kurulum-vault" role="alert">
                 <div className="setting-copy">
-                  <span className="launch-name">{cfg.restart_needed ? "Klasör ayarı kaydedildi" : vaultMissing(status) ? "Vault klasörü bulunamadı" : "Kod klasörü bulunamadı"}</span>
+                  <span className="launch-name">{cfg.restart_needed ? t("Klasör ayarı kaydedildi", "Folder setting saved") : vaultMissing(status) ? t("Vault klasörü bulunamadı", "Vault folder not found") : t("Kod klasörü bulunamadı", "Code folder not found")}</span>
                   <span className="meta">
                     {cfg.restart_needed
-                      ? "Değişiklik Purrdesk yeniden açılınca geçerli olur: sistem tepsisindeki Purrdesk simgesinden çık, sonra yeniden aç."
+                      ? t("Değişiklik Purrdesk yeniden açılınca geçerli olur: sistem tepsisindeki Purrdesk simgesinden çık, sonra yeniden aç.", "The change takes effect when Purrdesk reopens: quit from the Purrdesk icon in the system tray, then open it again.")
                       : vaultMissing(status)
                         ? `Proje ve notlar bu yüzden görünmüyor (aranan: ${cfg.vault_root}). Vault klasörünün tam yolunu yaz.`
                         : `Kod klasörü görünmüyor (aranan: ${cfg.code_root}). Kod klasörünün tam yolunu yaz.`}
@@ -81,11 +82,11 @@ export function SetupDialog() {
                 {!cfg.restart_needed && (
                   <div className="stack">
                     {vaultMissing(status) && (
-                      <Input aria-label="Vault klasörü" placeholder="D:/Notlarim/Vault" value={vaultPath}
+                      <Input aria-label={t("Vault klasörü", "Vault folder")} placeholder="D:/Notlarim/Vault" value={vaultPath}
                         onChange={(e) => { setVaultPath(e.target.value); setVaultError(null); }} />
                     )}
                     {codeMissing(status) && (
-                      <Input aria-label="Kod klasörü" placeholder="D:/Kod" value={codePath}
+                      <Input aria-label={t("Kod klasörü", "Code folder")} placeholder="D:/Kod" value={codePath}
                         onChange={(e) => { setCodePath(e.target.value); setVaultError(null); }} />
                     )}
                     {vaultError && <span className="meta error-text" role="alert">{vaultError}</span>}
