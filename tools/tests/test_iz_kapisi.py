@@ -719,3 +719,13 @@ def test_skill_lisans_private_ve_yasak_kok_engellenir(tmp_path: Path) -> None:
     assert "skill-yasak-kok" in desenler["paket/skills/quarantine/q/SKILL.md"]
     assert "skill-yasak-kok" in desenler["paket/skills/projects/p/SKILL.md"]
 
+
+
+def test_ci_yer_tutucu_kimligi_yaygin_kod_kelimelerine_alarm_vermez(tmp_path: Path) -> None:
+    # CI kimliği (release.yml) 'CI Runner' gibi gerçek kelimeler içermemeli: runner.py, panels.py yanlış alarm olmasın.
+    (tmp_path / "runner.py").write_text("class Runner:\n    pass\n", encoding="utf-8")
+    ci = ik.Kimlik(adlar=("Zxqv Wjkp",), kaynak="ci")
+    assert ik.tara([tmp_path], kimlik=ci).temiz
+    assert not ik.tara([tmp_path], kimlik=ik.Kimlik(adlar=("CI Runner",), kaynak="ci")).temiz  # eski kimlik yanlış alarm veriyordu
+    (tmp_path / "x.txt").write_text("Zxqv Wjkp\n", encoding="utf-8")
+    assert not ik.tara([tmp_path], kimlik=ci).temiz  # yer tutucu hâlâ yakalanır; gerçek ad koruması değişmedi

@@ -158,7 +158,7 @@ jobs:
           root = Path('.').resolve()
           kaynak = root / 'data' / 'kurulum-kaynak'
           tauri_dir = root / 'shell' / 'src-tauri'
-          kimlik = iz_kapisi.Kimlik(adlar=('CI Runner',), kaynak='ci')
+          kimlik = iz_kapisi.Kimlik(adlar=('Zxqv Wjkp',), kaynak='ci')
           derle.kurulum_kaynagi_hazirla(root, kaynak, kimlik=kimlik, skills_zorunlu=False)
           derle.hazirla_betikleri_hazirla(root, kaynak, tauri_dir)
           overlay = {'bundle': {'resources': derle.kaynak_haritasi(kaynak, tauri_dir)}}
