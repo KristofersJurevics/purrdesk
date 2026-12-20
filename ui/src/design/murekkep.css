@@ -248,3 +248,5 @@
 .chat-send:disabled { opacity: 0.35; cursor: default; }
 :root[data-reduce-motion="true"] .chat-typing i { animation: none; opacity: 0.6; }
 @media (prefers-reduced-motion: reduce) { .chat-typing i { animation: none; opacity: 0.6; } }
+/* Bölünmüş sekmede bölme kapatma düğmesi (z 6) sohbet başlığının sağ ucunun üstünde durur; başlık ona yer açar. */
+.pane-grid[data-split="true"] .chat-pane-head { padding-right: calc(var(--sp-5) + var(--sp-1) * 2 + var(--sp-2)); }

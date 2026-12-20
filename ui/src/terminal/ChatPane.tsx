@@ -15,6 +15,7 @@ import { sendPromptToTerminal } from "./termPool";
 
 const PAGE = 200;
 const POLL_MS = 3500;
+const INGEST_MS = 3000;
 
 function Text({ text }: { text: string }) {
   const blocks = useMemo(() => splitCodeBlocks(text), [text]);
@@ -52,8 +53,10 @@ function Tools({ item }: { item: Extract<ChatItem, { kind: "tools" }> }) {
 
 export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; onShowTerminal: () => void }) {
   const agents = useStore((s) => s.agents);
+  const isPrivate = useStore((s) => s.terminals.find((x) => x.id === terminalId)?.hidden === true);
   const agent = useMemo(() => agentForTerminal(agents, terminalId), [agents, terminalId]);
-  const sid = agent ? archiveIdFor(agent) : null;
+  // Gizli oturumlar sohbet arşivine yazılmaz; döküm hiç gelmeyeceği için hiç sorgulanmaz.
+  const sid = agent && !isPrivate ? archiveIdFor(agent) : null;
   const [messages, setMessages] = useState<SohbetMessage[]>([]);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -62,6 +65,7 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
   const atBottom = useRef(true);
   const nextOffset = useRef(0);
   const sidRef = useRef<string | null>(null);
+  const lastIngest = useRef(0);
   const stamp = agent?.updated_at ?? 0;
 
   useEffect(() => {
@@ -72,7 +76,11 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
     if (sidRef.current !== sid) { sidRef.current = sid; nextOffset.current = 0; fresh = true; }
     const tick = async () => {
       try {
-        await client.request("sohbet.ingest", { full: false }).catch(() => null);
+        // Arşiv taraması tüm dökümleri gezer: ajan durumu sık değişse de en çok INGEST_MS'de bir istenir.
+        if (Date.now() - lastIngest.current >= INGEST_MS) {
+          lastIngest.current = Date.now();
+          await client.request("sohbet.ingest", { full: false }).catch(() => null);
+        }
         let d = await client.request("sohbet.get", { id: sid, offset: nextOffset.current, limit: PAGE });
         // İlk açılışta uzun oturumun son sayfası gösterilir (baştan 200 mesaj değil).
         if (fresh && d.total > PAGE) d = await client.request("sohbet.get", { id: sid, offset: d.total - PAGE, limit: PAGE });
@@ -120,8 +128,9 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
       </header>
       <div className="chat-list" ref={listRef} role="log" aria-live="polite"
         onScroll={(e) => { const el = e.currentTarget; atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; }}>
-        {!agent && <p className="chat-empty meta">{t("Sohbet görünümü bu terminalde çalışan bir Claude ya da Codex oturumu bulunca açılır.", "The chat view opens once a Claude or Codex session runs in this terminal.")}</p>}
-        {agent && items.length === 0 && <p className="chat-empty meta">{note || t("Döküm yükleniyor…", "Loading transcript…")}</p>}
+        {isPrivate && <p className="chat-empty meta">{t("Gizli oturum: döküm arşive yazılmadığı için sohbet görünümü kullanılamaz. Terminalde devam et.", "Private session: the transcript is not archived, so the chat view is not available. Keep working in the terminal.")}</p>}
+        {!isPrivate && !agent && <p className="chat-empty meta">{t("Sohbet görünümü bu terminalde çalışan bir Claude ya da Codex oturumu bulunca açılır.", "The chat view opens once a Claude or Codex session runs in this terminal.")}</p>}
+        {!isPrivate && agent && items.length === 0 && <p className="chat-empty meta">{note || t("Döküm yükleniyor…", "Loading transcript…")}</p>}
         {items.map((it) => it.kind === "tools"
           ? <Tools key={`t${it.idx}`} item={it} />
           : (
