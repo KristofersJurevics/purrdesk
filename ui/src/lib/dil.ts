@@ -28,9 +28,17 @@ export function resolveLang(pref: LangPref | null): Lang {
   return "tr";
 }
 
-/** Şu anki arayüz dili. */
+let cached: Lang | null = null;
+
+/** Şu anki arayüz dili (ilk okumada önbelleğe alınır; dil değişince pencere zaten yenilenir). */
 export function uiLang(): Lang {
-  return resolveLang(readLangPref());
+  if (cached === null) cached = resolveLang(readLangPref());
+  return cached;
+}
+
+/** Testler ve dil değişimi için önbelleği bırakır. */
+export function resetLangCache(): void {
+  cached = null;
 }
 
 /** `<html lang>` değerini seçili dile çeker (çift dilli modüller bunu da okur). */
@@ -44,6 +52,7 @@ export function applyDocumentLang(): Lang {
 export function chooseLang(pref: LangPref, reload: () => void = () => window.location.reload()): boolean {
   const before = uiLang();
   try { store()?.setItem(LANG_KEY, pref); } catch { /* depo yoksa yalnız bu oturum */ }
+  cached = null;
   const changed = resolveLang(pref) !== before;
   if (changed) reload();
   return changed;

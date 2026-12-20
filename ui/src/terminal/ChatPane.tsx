@@ -115,13 +115,14 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
 
   const state = composerState(agent);
   const send = () => {
-    if (state === "permission" || state === "none") return;
+    if (state === "permission" || state === "none" || state === "ended") return;
     if (sendPromptToTerminal(terminalId, draft)) { setDraft(""); atBottom.current = true; }
     else setNote(t("Terminal bağlı değil; istem gönderilemedi.", "The terminal is not connected; the prompt was not sent."));
   };
 
   return (
-    <section className="chat-pane" aria-label={t("Sohbet görünümü (deneysel)", "Chat view (experimental)")}>
+    <section className="chat-pane" aria-label={t("Sohbet görünümü (deneysel)", "Chat view (experimental)")}
+      onKeyDown={(e) => { if (e.key === "Escape" && !e.nativeEvent.isComposing) { e.preventDefault(); onShowTerminal(); } }}>
       <header className="chat-pane-head">
         <span className="chat-badge">{t("Deneysel", "Experimental")}</span>
         <span className="meta faint">{agent ? `${agent.provider} · ${agent.session_id.slice(0, 8)}` : t("Ajan yok", "No agent")}</span>
@@ -151,14 +152,15 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
           <button type="button" className="btn" onClick={onShowTerminal}>{t("Terminale geç", "Go to terminal")}</button>
         </div>
       )}
+      {state === "ended" && <p className="meta faint chat-note" role="status">{t("Oturum bitti; terminal kabuğa dönmüş olabilir, bu yüzden buradan istem gönderilmez.", "The session has ended; the terminal may be back at the shell, so prompts are not sent from here.")}</p>}
       {note && items.length > 0 && <p className="meta faint chat-note">{note}</p>}
       <form className="chat-composer" onSubmit={(e) => { e.preventDefault(); send(); }}>
-        <textarea className="chat-input" rows={1} value={draft} disabled={!agent}
+        <textarea className="chat-input" rows={1} value={draft} disabled={!agent || state === "ended"} autoFocus
           placeholder={agent ? t("Ajana yaz… (Enter gönderir, Shift+Enter yeni satır)", "Message the agent… (Enter sends, Shift+Enter new line)") : ""}
           aria-label={t("İstem", "Prompt")}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
-        <button type="submit" className="chat-send" aria-label={t("Gönder", "Send")} disabled={!draft.trim() || state === "permission" || !agent}>
+        <button type="submit" className="chat-send" aria-label={t("Gönder", "Send")} disabled={!draft.trim() || state === "permission" || state === "ended" || !agent}>
           <Icon as={ArrowUp} size={16} />
         </button>
       </form>

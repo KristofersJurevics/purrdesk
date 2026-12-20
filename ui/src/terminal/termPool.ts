@@ -316,7 +316,8 @@ useStore.subscribe((state, prev) => {
 export function sendPromptToTerminal(id: string, text: string): boolean {
   const inst = pool.get(id);
   if (!inst || inst.state !== "online") return false;
-  const body = text.replace(/\r\n?/g, "\n").trim();
+  // eslint-disable-next-line no-control-regex
+  const body = text.replace(/\r\n?/g, "\n").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "").trim();
   if (!body) return false;
   inst.sock.write(body.includes("\n") ? `\x1b[200~${body}\x1b[201~` : body);
   setTimeout(() => inst.sock.write("\r"), 30);

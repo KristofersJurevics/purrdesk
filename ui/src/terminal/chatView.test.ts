@@ -54,5 +54,7 @@ describe("sohbet görünümü", () => {
     expect(composerState(ag({ state: "permission" }))).toBe("permission");
     expect(composerState(ag({ state: "tool" }))).toBe("busy");
     expect(composerState(ag({ state: "your_turn" }))).toBe("ready");
+    expect(composerState(ag({ state: "ended" }))).toBe("ended");
+    expect(composerState(ag({ state: "interrupted" }))).toBe("ended");
   });
 });

@@ -74,8 +74,10 @@ export function mergeByIdx(prev: readonly SohbetMessage[], next: readonly Sohbet
 }
 
 /** Ajan durumuna göre gönderme izni: izin isteğinde ve çalışırken metin terminale yazılmaz. */
-export function composerState(agent: Pick<Agent, "state"> | null): "ready" | "busy" | "permission" | "none" {
+export function composerState(agent: Pick<Agent, "state"> | null): "ready" | "busy" | "permission" | "ended" | "none" {
   if (!agent) return "none";
+  // Oturum bittiyse terminal kabuğa dönmüş olabilir: yazılan metin komut olarak çalışmasın.
+  if (agent.state === "ended" || agent.state === "interrupted") return "ended";
   if (agent.state === "permission") return "permission";
   if (agent.state === "running" || agent.state === "tool" || agent.state === "starting") return "busy";
   return "ready";

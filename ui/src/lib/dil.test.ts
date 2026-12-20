@@ -1,6 +1,6 @@
 // v3: İngilizce dil seçeneği. Kayıt yoksa Türkçe; "en" seçilince TR vekili İngilizce döndürür.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LANG_KEY, applyDocumentLang, chooseLang, resolveLang, t, uiLang } from "./dil";
+import { LANG_KEY, applyDocumentLang, chooseLang, resetLangCache, resolveLang, t, uiLang } from "./dil";
 import { TR, TR_METIN } from "../metin/tr";
 import { TR_EN } from "../metin/tr.en";
 import { kasaLang } from "../metin/kasa";
@@ -16,7 +16,7 @@ beforeEach(() => {
   vi.stubGlobal("window", { localStorage: fakeStorage, location: { reload: () => {} } });
   vi.stubGlobal("document", { documentElement: { lang: "tr" } });
 });
-afterEach(() => { mem.delete(LANG_KEY); vi.unstubAllGlobals(); });
+afterEach(() => { mem.delete(LANG_KEY); resetLangCache(); vi.unstubAllGlobals(); });
 
 describe("arayüz dili", () => {
   it("kayıt yoksa Türkçe (eski davranış)", () => {

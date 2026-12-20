@@ -250,3 +250,6 @@
 @media (prefers-reduced-motion: reduce) { .chat-typing i { animation: none; opacity: 0.6; } }
 /* Bölünmüş sekmede bölme kapatma düğmesi (z 6) sohbet başlığının sağ ucunun üstünde durur; başlık ona yer açar. */
 .pane-grid[data-split="true"] .chat-pane-head { padding-right: calc(var(--sp-5) + var(--sp-1) * 2 + var(--sp-2)); }
+
+/* Açık temada %38 örtü soluk ANSI renklerinin kontrastını 3:1 altına düşürüyordu; açık temada daha hafif. */
+:root[data-theme="light"] .pane-grid[data-split="true"] .pane:not([data-focus="true"])::before { opacity: 0.2; }
