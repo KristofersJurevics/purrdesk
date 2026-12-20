@@ -14,6 +14,7 @@ import { useStore } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import { TR } from "../metin/tr";
 import { DEFAULT_EXCLUSION_PATTERNS, normalizeExclusionPatternInput } from "./url";
+import { t } from "../lib/dil";
 
 type DialogTab = "history" | "exclusions";
 const SEARCH_DEBOUNCE_MS = 180;
@@ -58,7 +59,7 @@ function BrowserHistoryBody({ onClose }: { onClose(): void }) {
         })
         .catch((e: Error) => {
           if (!cancelled()) {
-            setError(e.message || "Geçmiş okunamadı");
+            setError(e.message || t("Geçmiş okunamadı", "Could not read history"));
             setLoading(false);
           }
         });
@@ -72,7 +73,7 @@ function BrowserHistoryBody({ onClose }: { onClose(): void }) {
         })
         .catch((e: Error) => {
           if (!cancelled()) {
-            setError(e.message || "Arama yapılamadı");
+            setError(e.message || t("Arama yapılamadı", "Could not search"));
             setLoading(false);
           }
         });
@@ -101,7 +102,7 @@ function BrowserHistoryBody({ onClose }: { onClose(): void }) {
       setVisits((cur) => cur.filter((v) => v.id !== visitId));
       setHits((cur) => cur.filter((h) => h.visit.id !== visitId));
     } catch (e) {
-      setError((e as Error).message || "Kayıt silinemedi");
+      setError((e as Error).message || t("Kayıt silinemedi", "Could not delete the entry"));
     }
   };
 
@@ -113,7 +114,7 @@ function BrowserHistoryBody({ onClose }: { onClose(): void }) {
       setHits([]);
       setConfirmClear(false);
     } catch (e) {
-      setError((e as Error).message || "Geçmiş temizlenemedi");
+      setError((e as Error).message || t("Geçmiş temizlenemedi", "Could not clear history"));
     }
   };
 
@@ -129,11 +130,11 @@ function BrowserHistoryBody({ onClose }: { onClose(): void }) {
     setExError("");
     const norm = normalizeExclusionPatternInput(patternDraft);
     if (!norm) {
-      setExError("Geçerli bir alan adı yaz (ör. ornek.com veya *.ornek.com).");
+      setExError(t("Geçerli bir alan adı yaz (ör. ornek.com veya *.ornek.com).", "Type a valid domain (e.g. example.com or *.example.com)."));
       return;
     }
     if (custom.includes(norm) || defaults.includes(norm)) {
-      setExError("Bu alan adı zaten listede.");
+      setExError(t("Bu alan adı zaten listede.", "This domain is already on the list."));
       return;
     }
     setExBusy(true);
@@ -141,7 +142,7 @@ function BrowserHistoryBody({ onClose }: { onClose(): void }) {
       await saveBrowserExclusions([...custom, norm]);
       setPatternDraft("");
     } catch (e) {
-      setExError((e as Error).message || "Hariç tutma kaydedilemedi");
+      setExError((e as Error).message || t("Hariç tutma kaydedilemedi", "Could not save the exclusion"));
     } finally {
       setExBusy(false);
     }
@@ -153,7 +154,7 @@ function BrowserHistoryBody({ onClose }: { onClose(): void }) {
     try {
       await saveBrowserExclusions(custom.filter((c) => c !== pattern));
     } catch (e) {
-      setExError((e as Error).message || "Hariç tutma güncellenemedi");
+      setExError((e as Error).message || t("Hariç tutma güncellenemedi", "Could not update the exclusion"));
     } finally {
       setExBusy(false);
     }
@@ -168,7 +169,7 @@ function BrowserHistoryBody({ onClose }: { onClose(): void }) {
     <div className="browser-hist-body">
       <div className="browser-hist-top">
         <Segmented<DialogTab>
-          label="Geçmiş görünümü"
+          label={t("Geçmiş görünümü", "History view")}
           value={tab}
           onChange={setTab}
           options={[
@@ -217,11 +218,11 @@ function BrowserHistoryBody({ onClose }: { onClose(): void }) {
           {error && <p className="meta error-text" role="alert">{error}</p>}
 
           {loading ? (
-            <div className="skeleton" aria-busy="true" aria-label="Geçmiş yükleniyor"><i /><i /><i /></div>
+            <div className="skeleton" aria-busy="true" aria-label={t("Geçmiş yükleniyor", "Loading history")}><i /><i /><i /></div>
           ) : rows.length === 0 ? (
             <EmptyState title={TR.tarayici.gecmisBos} hint={TR.tarayici.gecmisBosIpucu} />
           ) : (
-            <ul className="browser-hist-list" role="list" aria-label="Gezinme kayıtları">
+            <ul className="browser-hist-list" role="list" aria-label={t("Gezinme kayıtları", "Browsing records")}>
               {rows.map(({ visit, snippet }) => (
                 <li key={visit.id} className="browser-hist-row">
                   <button
@@ -240,7 +241,7 @@ function BrowserHistoryBody({ onClose }: { onClose(): void }) {
                   <Button
                     variant="ghost"
                     aria-label={`${visit.title || visit.host} kaydını sil`}
-                    title="Kaydı sil"
+                    title={t("Kaydı sil", "Delete entry")}
                     onClick={() => void onDeleteOne(visit.id)}
                   >
                     <Icon as={Trash} size={13} />
@@ -263,7 +264,7 @@ function BrowserHistoryBody({ onClose }: { onClose(): void }) {
             <input
               type="text"
               className="input"
-              aria-label="Hariç tutulacak alan adı"
+              aria-label={t("Hariç tutulacak alan adı", "Domain to exclude")}
               placeholder={TR.tarayici.haricEkleYer}
               value={patternDraft}
               onChange={(e) => {
@@ -281,9 +282,9 @@ function BrowserHistoryBody({ onClose }: { onClose(): void }) {
           <div className="browser-ex-section">
             <h3 className="section-label">{TR.tarayici.haricOzel} ({custom.length})</h3>
             {custom.length === 0 ? (
-              <span className="meta faint">Henüz özel alan adı eklenmedi.</span>
+              <span className="meta faint">{t("Henüz özel alan adı eklenmedi.", "No custom domains added yet.")}</span>
             ) : (
-              <ul className="browser-ex-chips" role="list" aria-label="Özel hariç tutulan alan adları">
+              <ul className="browser-ex-chips" role="list" aria-label={t("Özel hariç tutulan alan adları", "Custom excluded domains")}>
                 {custom.map((pat) => (
                   <li key={pat} className="browser-ex-chip">
                     <span className="mono">{pat}</span>
@@ -304,7 +305,7 @@ function BrowserHistoryBody({ onClose }: { onClose(): void }) {
 
           <div className="browser-ex-section">
             <h3 className="section-label">{TR.tarayici.haricVarsayilan} ({defaults.length})</h3>
-            <ul className="browser-ex-chips" role="list" aria-label="Varsayılan hariç tutulan alan adları">
+            <ul className="browser-ex-chips" role="list" aria-label={t("Varsayılan hariç tutulan alan adları", "Default excluded domains")}>
               {defaults.map((pat) => (
                 <li key={pat} className="browser-ex-chip" data-locked="true">
                   <span className="mono">{pat}</span>

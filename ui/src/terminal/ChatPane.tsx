@@ -79,7 +79,9 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
         // Arşiv taraması tüm dökümleri gezer: ajan durumu sık değişse de en çok INGEST_MS'de bir istenir.
         if (Date.now() - lastIngest.current >= INGEST_MS) {
           lastIngest.current = Date.now();
-          await client.request("sohbet.ingest", { full: false }).catch(() => null);
+          const r = await client.request("sohbet.ingest", { full: false }).catch(() => null);
+          // Tarama arka planda başlar; yeni satırlar arşive düşsün diye kısa bekle (yoksa bir tur geç görünür).
+          if (r?.started && alive) await new Promise((res) => setTimeout(res, 900));
         }
         let d = await client.request("sohbet.get", { id: sid, offset: nextOffset.current, limit: PAGE });
         // İlk açılışta uzun oturumun son sayfası gösterilir (baştan 200 mesaj değil).

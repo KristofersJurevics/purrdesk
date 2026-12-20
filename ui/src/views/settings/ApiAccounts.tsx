@@ -11,7 +11,7 @@ import {
 import { clockText } from "../../lib/accounts";
 import { useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
-import { t } from "../../lib/dil";
+import { t, uiLocale } from "../../lib/dil";
 
 const STATE_TEXT = { none: "", ok: "bütçe içinde", warn: "bütçenin %80'i aşıldı", over: "bütçe doldu" } as const;
 
@@ -66,9 +66,9 @@ function ApiAccountRow({ acc }: { acc: ApiAccount }) {
       </div>
       <div className="account-usage meta" data-full={i.budget_state === "over" || undefined}>
         <span data-testid={`api-harcama-${acc.id}`}>{spendText(i)}</span>
-        <span className="faint">{i.month_calls} çağrı · {i.month_input_tokens.toLocaleString("tr-TR")} giriş / {i.month_output_tokens.toLocaleString("tr-TR")} çıkış token (yerel sayım)</span>
-        {i.last_ok_at != null && <span className="faint">son başarılı {clockText(i.last_ok_at, now)}</span>}
-        {i.last_error_at != null && <span className="faint">son hata {clockText(i.last_error_at, now)}{i.last_error ? `: ${i.last_error}` : ""}</span>}
+        <span className="faint">{t(`${i.month_calls} çağrı · ${i.month_input_tokens.toLocaleString(uiLocale())} giriş / ${i.month_output_tokens.toLocaleString(uiLocale())} çıkış token (yerel sayım)`, `${i.month_calls} calls · ${i.month_input_tokens.toLocaleString(uiLocale())} input / ${i.month_output_tokens.toLocaleString(uiLocale())} output tokens (local count)`)}</span>
+        {i.last_ok_at != null && <span className="faint">{t("son başarılı", "last success")} {clockText(i.last_ok_at, now)}</span>}
+        {i.last_error_at != null && <span className="faint">{t("son hata", "last error")} {clockText(i.last_error_at, now)}{i.last_error ? `: ${i.last_error}` : ""}</span>}
       </div>
       {!i.paid_ack && (
         <div className="meta error-text" role="note">{PAID_WARNING} İlk kullanımdan önce onay gerekir.</div>

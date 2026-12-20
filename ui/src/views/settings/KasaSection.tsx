@@ -13,6 +13,7 @@ import type { KasaEntry, KasaEntryList, KasaStatus } from "../../lib/protocol.ge
 import { useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
 import { TR } from "../../metin/tr";
+import { t } from "../../lib/dil";
 
 type Run = (fn: () => Promise<unknown>, fallback: string) => Promise<boolean>;
 
@@ -38,10 +39,10 @@ function useRunner(): { busy: boolean; error: string; note: string; setNote: (s:
 
 export function validateKasaSetup(pw: string, pw2: string): { valid: boolean; error: string } {
   if (pw.length > 0 && pw.length < 8) {
-    return { valid: false, error: "Ana parola en az 8 karakter olmalı." };
+    return { valid: false, error: t("Ana parola en az 8 karakter olmalı.", "The master password must be at least 8 characters.") };
   }
   if (pw2.length > 0 && pw !== pw2) {
-    return { valid: false, error: "Parolalar aynı değil." };
+    return { valid: false, error: t("Parolalar aynı değil.", "The passwords do not match.") };
   }
   return { valid: pw.length >= 8 && pw === pw2, error: "" };
 }
@@ -64,26 +65,26 @@ export function KasaSetupForm({
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!check.valid) return;
-    void r.run(() => kasaSetup(pw, 15), "Kasa kurulamadı").then((ok) => { if (ok) { setPw(""); setPw2(""); } });
+    void r.run(() => kasaSetup(pw, 15), t("Kasa kurulamadı", "Could not set up the vault")).then((ok) => { if (ok) { setPw(""); setPw2(""); } });
   };
   return (
-    <form className="setting-row kasa-setup-form" aria-label="Kasa kur" onSubmit={submit}>
+    <form className="setting-row kasa-setup-form" aria-label={t("Kasa kur", "Set up vault")} onSubmit={submit}>
       <div className="setting-copy">
-        <span className="launch-name">Kasa kur</span>
-        <span className="meta">Ana parola en az 8 karakter. Unutulursa kasa açılamaz: kurtarma yok.</span>
+        <span className="launch-name">{t("Kasa kur", "Set up vault")}</span>
+        <span className="meta">{t("Ana parola en az 8 karakter. Unutulursa kasa açılamaz: kurtarma yok.", "The master password is at least 8 characters. If you forget it, the vault cannot be opened: there is no recovery.")}</span>
       </div>
       <div className="kasa-setup-fields">
         <div className="kasa-field">
-          <label className="meta kasa-field-label" htmlFor={pwId}>Ana parola</label>
-          <Input id={pwId} type="password" placeholder="Ana parola" aria-label="Ana parola"
+          <label className="meta kasa-field-label" htmlFor={pwId}>{t("Ana parola", "Master password")}</label>
+          <Input id={pwId} type="password" placeholder={t("Ana parola", "Master password")} aria-label={t("Ana parola", "Master password")}
             aria-invalid={pw.length > 0 && pw.length < 8 ? true : undefined}
             aria-describedby={check.error ? errId : undefined}
             autoComplete="new-password" value={pw} disabled={r.busy}
             onChange={(e) => setPw(e.target.value)} />
         </div>
         <div className="kasa-field">
-          <label className="meta kasa-field-label" htmlFor={pw2Id}>Ana parola (tekrar)</label>
-          <Input id={pw2Id} type="password" placeholder="Ana parola (tekrar)" aria-label="Ana parola (tekrar)"
+          <label className="meta kasa-field-label" htmlFor={pw2Id}>{t("Ana parola (tekrar)", "Master password (again)")}</label>
+          <Input id={pw2Id} type="password" placeholder={t("Ana parola (tekrar)", "Master password (again)")} aria-label={t("Ana parola (tekrar)", "Master password (again)")}
             aria-invalid={pw2.length > 0 && pw !== pw2 ? true : undefined}
             aria-describedby={check.error ? errId : undefined}
             autoComplete="new-password" value={pw2} disabled={r.busy}
@@ -104,25 +105,25 @@ function UnlockForm({ st, r }: { st: KasaStatus; r: ReturnType<typeof useRunner>
     e.preventDefault();
     const value = pw;
     setPw("");
-    void r.run(() => kasaUnlock(value, remember), "Kasa açılamadı");
+    void r.run(() => kasaUnlock(value, remember), t("Kasa açılamadı", "Could not unlock the vault"));
   };
   return (
     <>
-    <form className="setting-row" aria-label="Kasayı aç" onSubmit={submit}>
+    <form className="setting-row" aria-label={t("Kasayı aç", "Unlock vault")} onSubmit={submit}>
       <div className="setting-copy">
-        <span className="launch-name">Kasa kilitli</span>
-        <span className="meta">{waitS > 0 ? `Çok fazla yanlış deneme: ${waitS} sn bekleyin.` : "Ana parolayla açın."}</span>
+        <span className="launch-name">{t("Kasa kilitli", "The vault is locked")}</span>
+        <span className="meta">{waitS > 0 ? `Çok fazla yanlış deneme: ${waitS} sn bekleyin.` : t("Ana parolayla açın.", "Unlock with the master password.")}</span>
       </div>
       <div className="row">
-        <Input type="password" placeholder="Ana parola" aria-label="Ana parola" autoComplete="current-password" value={pw} disabled={r.busy}
+        <Input type="password" placeholder={t("Ana parola", "Master password")} aria-label={t("Ana parola", "Master password")} autoComplete="current-password" value={pw} disabled={r.busy}
           onChange={(e) => setPw(e.target.value)} />
-        <label className="meta row" title="Anahtar bu Windows kullanıcısına bağlı (DPAPI) saklanır; kasa dosyası yine taşınabilir kalır.">
+        <label className="meta row" title={t("Anahtar bu Windows kullanıcısına bağlı (DPAPI) saklanır; kasa dosyası yine taşınabilir kalır.", "The key is stored bound to this Windows user (DPAPI); the vault file stays portable.")}>
           <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Bu PC'de hatırla
         </label>
-        <button type="submit" className="btn" data-variant="primary" disabled={r.busy || !pw}>Aç</button>
+        <button type="submit" className="btn" data-variant="primary" disabled={r.busy || !pw}>{t("Aç", "Unlock")}</button>
         {st.remembered && (
           <button type="button" className="btn" disabled={r.busy}
-            onClick={() => void r.run(kasaUnlockRemembered, "Hatırlanan kilit açılamadı")}>Parolasız aç (bu PC)</button>
+            onClick={() => void r.run(kasaUnlockRemembered, t("Hatırlanan kilit açılamadı", "Could not use the remembered unlock"))}>{t("Parolasız aç (bu PC)", "Unlock without password (this PC)")}</button>
         )}
       </div>
     </form>
@@ -139,20 +140,20 @@ function UnlockForm({ st, r }: { st: KasaStatus; r: ReturnType<typeof useRunner>
 function EntryRow({ e, onChanged, r }: { e: KasaEntry; onChanged: () => void; r: ReturnType<typeof useRunner> }) {
   const doCopy = async (field: "password" | "username") => {
     const res = await kasaCopy(e.id, field);
-    r.setNote(`${field === "password" ? "Şifre" : "Kullanıcı adı"} panoya kopyalandı; ${res.clear_after_s} sn sonra silinir.`);
+    r.setNote(`${field === "password" ? t("Şifre", "Password") : t("Kullanıcı adı", "Username")} panoya kopyalandı; ${res.clear_after_s} sn sonra silinir.`);
   };
-  const copy = (field: "password" | "username") => void r.run(() => doCopy(field), "Kopyalanamadı");
+  const copy = (field: "password" | "username") => void r.run(() => doCopy(field), t("Kopyalanamadı", "Could not copy"));
   // İlk kullanım onayı kabuğun yerel onay penceresinde sorulur; onaylanınca hemen kopyalanır.
   const approveAndCopy = () => void r.run(async () => {
     await kasaApprove(e.site);
     onChanged();
     await doCopy("password");
-  }, "Onaylanamadı");
+  }, t("Onaylanamadı", "Could not approve"));
   return (
     <li className="account-row" data-testid={`kasa-${e.id}`}>
       <div className="account-head">
         <span className="account-name">{e.name}</span>
-        {e.approved && <span className="account-chip" title="Bu site için kopyalama onaylı">Onaylı</span>}
+        {e.approved && <span className="account-chip" title={t("Bu site için kopyalama onaylı", "Copying approved for this site")}>{t("Onaylı", "Approved")}</span>}
       </div>
       <div className="account-sub meta faint">
         {e.host && <span className="mono">{e.host}</span>}
@@ -161,12 +162,12 @@ function EntryRow({ e, onChanged, r }: { e: KasaEntry; onChanged: () => void; r:
       </div>
       <div className="row">
         <button type="button" className="btn" disabled={r.busy}
-          title={e.approved ? undefined : "İlk kullanım: Purrdesk onay penceresi açılır"}
-          onClick={() => (e.approved ? copy("password") : approveAndCopy())}>Şifreyi kopyala</button>
-        {e.username && <button type="button" className="btn" data-variant="ghost" disabled={r.busy} onClick={() => copy("username")}>Kullanıcı adını kopyala</button>}
+          title={e.approved ? undefined : t("İlk kullanım: Purrdesk onay penceresi açılır", "First use: Purrdesk opens a confirmation window")}
+          onClick={() => (e.approved ? copy("password") : approveAndCopy())}>{t("Şifreyi kopyala", "Copy password")}</button>
+        {e.username && <button type="button" className="btn" data-variant="ghost" disabled={r.busy} onClick={() => copy("username")}>{t("Kullanıcı adını kopyala", "Copy username")}</button>}
         {e.approved && (
           <button type="button" className="btn" data-variant="ghost" disabled={r.busy}
-            onClick={() => void r.run(async () => { await kasaRevoke(e.site); onChanged(); }, "Onay kaldırılamadı")}>Onayı kaldır</button>
+            onClick={() => void r.run(async () => { await kasaRevoke(e.site); onChanged(); }, t("Onay kaldırılamadı", "Could not remove the approval"))}>{t("Onayı kaldır", "Remove approval")}</button>
         )}
         <button type="button" className="btn" data-variant="ghost" disabled={r.busy}
           onClick={() => void r.run(async () => { await kasaDelete(e.id, e.name); onChanged(); }, "Silinemedi")}>Sil</button>
@@ -192,7 +193,7 @@ function ImportRow({ st, r, onDone }: { st: KasaStatus; r: ReturnType<typeof use
       setDeleteHint(res.secure_delete_hint || TR.kasa.guvenliSilAciklama);
       r.setNote(`İçe aktarıldı: ${importSummary(res)}.`);
       onDone();
-    }, "İçe aktarılamadı");
+    }, t("İçe aktarılamadı", "Could not import"));
   };
   return (
     <>
@@ -222,7 +223,7 @@ function ImportRow({ st, r, onDone }: { st: KasaStatus; r: ReturnType<typeof use
               setLast("");
               setDeleteHint("");
               r.setNote(TR.kasa.guvenliSilindi);
-            }, "Dosya silinemedi")}>
+            }, t("Dosya silinemedi", "Could not delete the file"))}>
             {TR.kasa.guvenliSilDugme}
           </button>
         </div>
@@ -241,44 +242,44 @@ function SettingsRow({ st, r }: { st: KasaStatus; r: ReturnType<typeof useRunner
   const valid = Number.isInteger(idleN) && idleN >= 1 && idleN <= 240 && Number.isInteger(clipN) && clipN >= 5 && clipN <= 120;
   return (
     <>
-      <form className="setting-row" aria-label="Kasa ayarları" onSubmit={(e) => {
+      <form className="setting-row" aria-label={t("Kasa ayarları", "Vault settings")} onSubmit={(e) => {
         e.preventDefault();
-        void r.run(() => kasaSettings(idleN, clipN), "Ayar kaydedilemedi").then((ok) => { if (ok) r.setNote("Kasa ayarları kaydedildi."); });
+        void r.run(() => kasaSettings(idleN, clipN), t("Ayar kaydedilemedi", "Could not save the setting")).then((ok) => { if (ok) r.setNote(t("Kasa ayarları kaydedildi.", "Vault settings saved.")); });
       }}>
         <div className="setting-copy">
-          <span className="launch-name">Kilit ve pano</span>
-          <span className="meta">Boşta kalınca kilitlenme (1-240 dk) ve panonun temizlenme süresi (5-120 sn).</span>
+          <span className="launch-name">{t("Kilit ve pano", "Lock and clipboard")}</span>
+          <span className="meta">{t("Boşta kalınca kilitlenme (1-240 dk) ve panonun temizlenme süresi (5-120 sn).", "Lock after idle time (1-240 min) and clipboard clear time (5-120 s).")}</span>
         </div>
         <div className="row">
-          <Input aria-label="Boşta kilit (dakika)" inputMode="numeric" value={idle} onChange={(e) => setIdle(e.target.value)} />
-          <Input aria-label="Pano temizleme (saniye)" inputMode="numeric" value={clip} onChange={(e) => setClip(e.target.value)} />
+          <Input aria-label={t("Boşta kilit (dakika)", "Idle lock (minutes)")} inputMode="numeric" value={idle} onChange={(e) => setIdle(e.target.value)} />
+          <Input aria-label={t("Pano temizleme (saniye)", "Clear clipboard (seconds)")} inputMode="numeric" value={clip} onChange={(e) => setClip(e.target.value)} />
           <button type="submit" className="btn" disabled={r.busy || !valid}>Kaydet</button>
         </div>
       </form>
-      <form className="setting-row" aria-label="Ana parolayı değiştir" onSubmit={(e) => {
+      <form className="setting-row" aria-label={t("Ana parolayı değiştir", "Change master password")} onSubmit={(e) => {
         e.preventDefault();
-        void r.run(() => kasaChangePassword(oldPw, newPw), "Parola değiştirilemedi").then((ok) => {
+        void r.run(() => kasaChangePassword(oldPw, newPw), t("Parola değiştirilemedi", "Could not change the password")).then((ok) => {
           setOldPw("");
           setNewPw("");
-          if (ok) r.setNote("Ana parola değişti; bu PC'deki hatırlanan kilit silindi.");
+          if (ok) r.setNote(t("Ana parola değişti; bu PC'deki hatırlanan kilit silindi.", "Master password changed; the remembered unlock on this PC was removed."));
         });
       }}>
         <div className="setting-copy">
-          <span className="launch-name">Ana parolayı değiştir</span>
+          <span className="launch-name">{t("Ana parolayı değiştir", "Change master password")}</span>
         </div>
         <div className="row">
-          <Input type="password" placeholder="Mevcut parola" aria-label="Mevcut parola" autoComplete="current-password" value={oldPw} onChange={(e) => setOldPw(e.target.value)} />
-          <Input type="password" placeholder="Yeni parola (en az 8 karakter)" aria-label="Yeni parola" autoComplete="new-password" value={newPw} onChange={(e) => setNewPw(e.target.value)} />
-          <button type="submit" className="btn" disabled={r.busy || !oldPw || newPw.length < 8}>Değiştir</button>
+          <Input type="password" placeholder={t("Mevcut parola", "Current password")} aria-label={t("Mevcut parola", "Current password")} autoComplete="current-password" value={oldPw} onChange={(e) => setOldPw(e.target.value)} />
+          <Input type="password" placeholder={t("Yeni parola (en az 8 karakter)", "New password (at least 8 characters)")} aria-label={t("Yeni parola", "New password")} autoComplete="new-password" value={newPw} onChange={(e) => setNewPw(e.target.value)} />
+          <button type="submit" className="btn" disabled={r.busy || !oldPw || newPw.length < 8}>{t("Değiştir", "Change")}</button>
         </div>
       </form>
       {st.remembered && (
         <div className="setting-row">
           <div className="setting-copy">
-            <span className="launch-name">Bu PC'de hatırlanıyor</span>
-            <span className="meta">Kilitlendikten sonra parolasız açılabilir. Kapatmak için unut.</span>
+            <span className="launch-name">{t("Bu PC'de hatırlanıyor", "Remembered on this PC")}</span>
+            <span className="meta">{t("Kilitlendikten sonra parolasız açılabilir. Kapatmak için unut.", "After locking it can be unlocked without a password. Forget it to turn this off.")}</span>
           </div>
-          <button type="button" className="btn" disabled={r.busy} onClick={() => void r.run(kasaForgetDevice, "Kaldırılamadı")}>Unut</button>
+          <button type="button" className="btn" disabled={r.busy} onClick={() => void r.run(kasaForgetDevice, t("Kaldırılamadı", "Could not remove"))}>Unut</button>
         </div>
       )}
     </>
@@ -337,7 +338,7 @@ export function KasaSection() {
         Ajanlar şifreyi görmez, yalnız "bu site için kayıt var mı" bilgisini alır.
       </p>
       {!st ? (
-        <EmptyState title="Kasa durumu okunamadı" hint="Daemon bağlantısını bekleyin." />
+        <EmptyState title={t("Kasa durumu okunamadı", "Could not read the vault status")} hint={t("Daemon bağlantısını bekleyin.", "Wait for the daemon connection.")} />
       ) : !st.exists ? (
         <KasaSetupForm r={r} />
       ) : !unlocked ? (
@@ -347,7 +348,7 @@ export function KasaSection() {
           <div className="setting-row">
             <div className="setting-copy">
               <span className="launch-name">Kasa açık · {st.entry_count ?? 0} kayıt</span>
-              <span className="meta">{locksAtText(st.locks_at, now)}{st.recovered ? " · Ana dosya bozuktu, yedekten geri yüklendi." : ""}</span>
+              <span className="meta">{locksAtText(st.locks_at, now)}{st.recovered ? t(" · Ana dosya bozuktu, yedekten geri yüklendi.", " · The main file was damaged and was restored from backup.") : ""}</span>
               {st.rollback && (
                 <span className="meta error-text" role="alert">
                   Uyarı: kasa dosyası bu bilgisayarda bilinen son sürümden eski (geri alınmış ya da eski yedekten konmuş olabilir).
@@ -359,13 +360,13 @@ export function KasaSection() {
           </div>
           <ImportRow st={st} r={r} onDone={refresh} />
           <div className="setting-row">
-            <Input aria-label="Kasada ara" placeholder="Site, ad ya da kullanıcı adı" value={query} maxLength={128}
+            <Input aria-label={t("Kasada ara", "Search the vault")} placeholder={t("Site, ad ya da kullanıcı adı", "Site, name or username")} value={query} maxLength={128}
               onChange={(e) => setQuery(e.target.value)} />
           </div>
           {list && list.entries.length === 0 ? (
-            <EmptyState title={query ? "Eşleşen kayıt yok" : "Kasa boş"} hint={query ? undefined : "Bitwarden'dan içe aktararak başlayın."} />
+            <EmptyState title={query ? t("Eşleşen kayıt yok", "No matching entries") : t("Kasa boş", "The vault is empty")} hint={query ? undefined : t("Bitwarden'dan içe aktararak başlayın.", "Start by importing from Bitwarden.")} />
           ) : (
-            <ul className="account-list" aria-label="Kasa kayıtları">
+            <ul className="account-list" aria-label={t("Kasa kayıtları", "Vault entries")}>
               {list?.entries.map((e) => <EntryRow key={e.id} e={e} r={r} onChanged={refresh} />)}
             </ul>
           )}

@@ -3,6 +3,7 @@
 import { clockText } from "./accounts";
 import { ago } from "./format";
 import type { AccountSummary, AgyQuota, ApiInfo, PoolStatus } from "./protocol.gen";
+import { t, uiLocale } from "./dil";
 
 export type ApiAccount = AccountSummary & { api: ApiInfo };
 export type ApiProviderId = ApiInfo["provider"];
@@ -38,15 +39,18 @@ export function maskedKey(info: Pick<ApiInfo, "key_present" | "key_hint">): stri
 }
 
 export function usd(v: number): string {
-  return `$${v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: v < 1 ? 4 : 2 })}`;
+  return `$${v.toLocaleString(uiLocale(), { minimumFractionDigits: 2, maximumFractionDigits: v < 1 ? 4 : 2 })}`;
 }
 
 /** "$3,50 / $20,00 (%17,5)"; bütçe yoksa yalnız harcama. Fiyatsız çağrı varsa "+ N çağrının maliyeti bilinmiyor". */
 export function spendText(i: ApiInfo): string {
+  const pct = (i.budget_pct ?? 0).toLocaleString(uiLocale());
   const base = i.budget_usd == null
-    ? `${usd(i.month_cost_usd)} bu ay`
-    : `${usd(i.month_cost_usd)} / ${usd(i.budget_usd)} (%${(i.budget_pct ?? 0).toLocaleString("tr-TR")})`;
-  return i.unpriced_calls > 0 ? `${base} + ${i.unpriced_calls} çağrının maliyeti bilinmiyor` : base;
+    ? t(`${usd(i.month_cost_usd)} bu ay`, `${usd(i.month_cost_usd)} this month`)
+    : `${usd(i.month_cost_usd)} / ${usd(i.budget_usd)} (${t(`%${pct}`, `${pct}%`)})`;
+  return i.unpriced_calls > 0
+    ? t(`${base} + ${i.unpriced_calls} çağrının maliyeti bilinmiyor`, `${base} + cost of ${i.unpriced_calls} call${i.unpriced_calls === 1 ? "" : "s"} unknown`)
+    : base;
 }
 
 const RANK = { none: 0, ok: 0, warn: 1, over: 2 } as const;
@@ -61,9 +65,12 @@ export function budgetAlerts(accounts: readonly AccountSummary[]): BudgetAlert[]
 }
 
 export function alertText(a: BudgetAlert): string {
-  const pct = a.pct.toLocaleString("tr-TR");
-  if (a.state === "over") return `${a.label}: aylık bütçe doldu (%${pct})${a.paused ? "; hesap duraklatıldı" : ""}`;
-  return `${a.label}: aylık bütçenin %${pct}'ine ulaşıldı`;
+  const pct = a.pct.toLocaleString(uiLocale());
+  if (a.state === "over") {
+    return t(`${a.label}: aylık bütçe doldu (%${pct})${a.paused ? "; hesap duraklatıldı" : ""}`,
+      `${a.label}: monthly budget used up (${pct}%)${a.paused ? "; account paused" : ""}`);
+  }
+  return t(`${a.label}: aylık bütçenin %${pct}'ine ulaşıldı`, `${a.label}: reached ${pct}% of the monthly budget`);
 }
 
 /** Yeni ya da yükselen uyarılar; önceki durum `seen` içinde tutulur (düşünce, ör. ay değişince, yeniden uyarılır). */
