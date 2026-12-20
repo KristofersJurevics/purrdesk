@@ -1,5 +1,14 @@
 # Değişiklik günlüğü
 
+## 0.6.7 — 2026-12-20 (preview)
+
+Bug-fix release for 0.6.6: nine fixes from a sweep of the new design, English interface and chat view.
+
+- Chat view: archive scans are throttled (they ran on every agent state change), new messages appear in the same round, private sessions explain why there is no transcript, and the pane close button no longer covers "Back to terminal" in split tabs.
+- Split panes: the divider keeps following the cursor after hitting the minimum size; sizes are saved when the drag ends instead of on every mouse move.
+- English: agent states, durations, percentages and dates follow the chosen language; the password vault, browser history, API budget warnings, account setup, setup folders, vault write window and launcher labels are translated; desktop notifications follow too. The welcome wizard and import guide open in the interface language.
+- Still Turkish: the system tray menu and a few small strings.
+
 ## 0.6.6 — 2026-12-20 (preview)
 
 Experimental chat view and most of the interface in English.
