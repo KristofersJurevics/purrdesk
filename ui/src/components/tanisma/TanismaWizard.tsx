@@ -1,5 +1,6 @@
 // v0.4 P3: Tanışma Sihirbazı UI (TR + EN, Hızlı 6 ↔ Tam 50, atla/ara ver/sürdür, E3/E4 gizlilik).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { uiLang } from "../../lib/dil";
 import { Lock, ShieldAlert, ShieldCheck, Sparkles } from "lucide-react";
 import { closeTanisma, fetchTanisma, finishTanisma, openTanismaDismissWarning, saveTanismaDraft } from "../../app/actions/tanismaActions";
 import { openSetupAtVault } from "../../app/actions/setupActions";
@@ -166,7 +167,7 @@ function QuestionInput({
 }
 
 export function TanismaWizard({ data, onChangeLang, onSaveDraft, onFinish, onClose, initialStage = "questions" }: TanismaWizardProps) {
-  const lang: TanismaLang = data.state.lang ?? "tr";
+  const lang: TanismaLang = data.state.lang ?? uiLang();
   const [mode, setMode] = useState<TanismaMode>(data.state.mode ?? "hizli");
   const [index, setIndex] = useState<number>(() => {
     const list = visibleQuestions(data.questions, data.state.mode ?? "hizli");
@@ -640,7 +641,7 @@ export function TanismaDialog() {
     if (!mounted.current) return;
     setLoading(false);
     if (res.error || !res.data) {
-      setLoadError(res.error || tanismaCopy(lang ?? "tr").hataYukleme);
+      setLoadError(res.error || tanismaCopy(lang ?? uiLang()).hataYukleme);
       return;
     }
     setData(res.data);
@@ -672,7 +673,7 @@ export function TanismaDialog() {
     }
   }, [open, data]);
 
-  const lang: TanismaLang = data?.state.lang ?? "tr";
+  const lang: TanismaLang = data?.state.lang ?? uiLang();
   const copy = tanismaCopy(lang);
   const handleClose = () => {
     if (shouldWarnOnTanismaClose(status, autoOpened)) openTanismaDismissWarning();

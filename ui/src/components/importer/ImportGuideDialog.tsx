@@ -1,5 +1,6 @@
 // v0.4 P4: Veri Kaynakları Rehberi (13 kaynak TR+EN) ve 5 Yerel Ayrıştırıcı UI bileşeni.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { uiLang } from "../../lib/dil";
 import { Database, ExternalLink, FileCheck2, Lock, ShieldAlert, ShieldCheck } from "lucide-react";
 import {
   closeImporter,
@@ -44,7 +45,7 @@ export function ImportGuideView({
   onCommit,
   onClose,
 }: ImportGuideViewProps) {
-  const lang: IcerialLang = data.lang ?? "tr";
+  const lang: IcerialLang = data.lang ?? uiLang();
   const copy = icerialCopy(lang);
   const [filter, setFilter] = useState<ImporterFilter>("all");
   const [query, setQuery] = useState("");
@@ -490,7 +491,7 @@ export function ImportGuideDialog() {
     if (!mounted.current) return;
     setLoading(false);
     if (res.error || !res.data) {
-      setLoadError(res.error || icerialCopy(lang ?? "tr").hataYukleme);
+      setLoadError(res.error || icerialCopy(lang ?? uiLang()).hataYukleme);
       return;
     }
     setData(res.data);
@@ -502,7 +503,7 @@ export function ImportGuideDialog() {
     return () => clearTimeout(t);
   }, [open, load]);
 
-  const lang: IcerialLang = data?.lang ?? "tr";
+  const lang: IcerialLang = data?.lang ?? uiLang();
   const copy = icerialCopy(lang);
 
   return (
