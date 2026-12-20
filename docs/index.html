@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Purrdesk · One desk for all your AI agents</title>
 <meta name="description" content="Purrdesk is a local-first desk for Windows that runs Claude Code, Antigravity and Codex side by side, pulls forward the agent that needs you, and gives every agent a shared second brain.">
-<meta name="theme-color" content="#120c18">
+<meta name="theme-color" content="#070707">
 <meta name="color-scheme" content="dark">
 <link rel="canonical" href="https://latifkedi.github.io/purrdesk/">
 <link rel="alternate" hreflang="en" href="https://latifkedi.github.io/purrdesk/">
@@ -99,11 +99,11 @@
 <!-- HERO -->
 <section class="hero" aria-labelledby="hero-title">
   <div class="wrap hero-copy">
-    <p class="eyebrow" data-reveal><span class="pulse" aria-hidden="true"></span> Early preview v0.4.5-preview · Windows 10 &amp; 11</p>
+    <p class="eyebrow" data-reveal><span class="pulse" aria-hidden="true"></span> Early preview v0.6.5 · Windows 10 &amp; 11</p>
     <h1 id="hero-title" class="display" data-reveal style="--i:1">Three agents working.<br><span class="hl-wait">One needs you.</span></h1>
     <p class="lede" data-reveal style="--i:2">Purrdesk is a local-first desk that runs <b>Claude Code</b>, <b>Antigravity</b>, <b>Codex</b> and <b>OpenCode</b> side by side, pulls forward the agent that is waiting on you, and gives every one of them the same second brain.</p>
     <div class="cta-row" data-reveal style="--i:3">
-      <a class="btn btn-primary" href="#download"><svg class="ic"><use href="#i-box"/></svg>Download v0.4.5-preview</a>
+      <a class="btn btn-primary" href="#download"><svg class="ic"><use href="#i-box"/></svg>Download v0.6.5</a>
       <a class="btn btn-ghost" href="https://github.com/latifkedi/purrdesk" rel="noopener"><svg class="ic"><use href="#i-star"/></svg>Star on GitHub</a>
     </div>
   </div>
@@ -120,14 +120,11 @@
           <li><svg class="ic"><use href="#i-folder"/></svg>Projects<em>6</em></li>
           <li><svg class="ic"><use href="#i-globe"/></svg>Browser</li>
         </ul>
-        <p class="m-sec">Panels</p>
+        <p class="m-sec">Desk</p>
         <ul class="m-nav">
-          <li><svg class="ic"><use href="#i-cal"/></svg>Today</li>
-          <li><svg class="ic"><use href="#i-book"/></svg>Study<em>2</em></li>
-          <li><svg class="ic"><use href="#i-bulb"/></svg>Ideas</li>
-          <li><svg class="ic"><use href="#i-wallet"/></svg>Finance</li>
-          <li><svg class="ic"><use href="#i-news"/></svg>News</li>
-          <li><svg class="ic"><use href="#i-chart"/></svg>Markets</li>
+          <li><svg class="ic"><use href="#i-brain"/></svg>Chiefs</li>
+          <li><svg class="ic"><use href="#i-book"/></svg>Chat history</li>
+          <li><svg class="ic"><use href="#i-cal"/></svg>Routines<em>2</em></li>
         </ul>
         <div class="m-brain"><b><svg class="ic"><use href="#i-brain"/></svg>Second brain</b><small>412 notes · 5 new in inbox</small></div>
         <ul class="m-nav m-foot">
@@ -462,59 +459,29 @@
   </div>
 </section>
 
-<!-- PANELS -->
-<section class="sec" id="panels" aria-labelledby="panels-title">
+<!-- NEW IN 0.6.5 -->
+<section class="sec" id="new" aria-labelledby="new-title">
   <div class="wrap center">
-    <p class="kicker" data-reveal><span class="k-dot" style="--c:var(--sky)"></span>Panels</p>
-    <h2 id="panels-title" class="h2" data-reveal style="--i:1">The rest of your day, one glance away.</h2>
-    <p class="body narrow" data-reveal style="--i:2">Small panels around the agents keep the day in view without another tab: your schedule, ideas, study, budget, news, markets and weather. Turn each one on or off.</p>
+    <p class="kicker" data-reveal><span class="k-dot" style="--c:var(--citrine)"></span>New in v0.6.5</p>
+    <h2 id="new-title" class="h2" data-reveal style="--i:1">Quieter, and only about code.</h2>
+    <p class="body narrow" data-reveal style="--i:2">Purrdesk now looks like ink on paper and speaks English. The day panels are gone: the desk is for your agents and your code.</p>
   </div>
   <div class="wrap bento" aria-hidden="true">
-    <div class="pn pn-today layer-1" data-reveal>
-      <p class="pn-h"><svg class="ic"><use href="#i-cal"/></svg>Today</p>
-      <ol class="tl">
-        <li class="past"><time>09:30</time><b>Stand-up</b><small>Team call</small></li>
-        <li class="past"><time>13:00</time><b>Review pull requests</b><small>Acme API</small></li>
-        <li class="now"><time>16:00</time><b>Run · 5 km</b><small>in 1 h 55 min</small></li>
-        <li><time>20:30</time><b>Reading</b><small>45 minutes</small></li>
-      </ol>
+    <div class="pn layer-1" data-reveal>
+      <p class="pn-h"><svg class="ic"><use href="#i-globe"/></svg>English or Turkish</p>
+      <p class="big">EN<small>· TR</small></p><p class="pn-s">Settings › Appearance › Language, or follow Windows</p>
     </div>
-    <div class="pn pn-usage layer-1" data-reveal style="--i:1">
-      <p class="pn-h"><svg class="ic"><use href="#i-chart"/></svg>Usage limits</p>
-      <ul class="bars">
-        <li><span>Claude · 5 h</span><i style="--v:.62;--c:var(--violet)"></i><b>62%</b></li>
-        <li><span>Claude · week</span><i style="--v:.38;--c:var(--rose)"></i><b>38%</b></li>
-        <li><span>Codex · 5 h</span><i style="--v:.84;--c:var(--citrine)"></i><b>84%</b></li>
-        <li><span>Free pool</span><i style="--v:.21;--c:var(--teal)"></i><b>21%</b></li>
-      </ul>
+    <div class="pn layer-1" data-reveal style="--i:1">
+      <p class="pn-h"><svg class="ic"><use href="#i-eye-off"/></svg>Ink look</p>
+      <p class="big">B/W<small>no neon</small></p><p class="pn-s">Black and white, flat surfaces, calm motion that respects Reduce motion</p>
     </div>
-    <div class="pn pn-weather layer-1" data-reveal style="--i:2">
-      <p class="pn-h"><svg class="ic"><use href="#i-sun"/></svg>Weather</p>
-      <p class="big">14°</p><p class="pn-s">Partly cloudy · H 16° L 8°</p>
+    <div class="pn layer-1" data-reveal style="--i:2">
+      <p class="pn-h"><svg class="ic"><use href="#i-term"/></svg>Split panes</p>
+      <p class="big">⇆<small>drag</small></p><p class="pn-s">Drag the divider, double-click to equalize; sizes are remembered</p>
     </div>
-    <div class="pn pn-markets layer-1" data-reveal style="--i:1">
-      <p class="pn-h"><svg class="ic"><use href="#i-chart"/></svg>Markets</p>
-      <ul class="mk">
-        <li><span>Index</span><svg viewBox="0 0 80 24" preserveAspectRatio="none"><polyline pathLength="100" points="0,18 10,15 20,16 30,10 40,12 50,7 60,9 70,4 80,6"/></svg><b class="up">+0.8%</b></li>
-        <li><span>BTC</span><svg viewBox="0 0 80 24" preserveAspectRatio="none"><polyline class="dn" pathLength="100" points="0,6 10,8 20,7 30,12 40,10 50,15 60,13 70,17 80,16"/></svg><b class="down">−1.2%</b></li>
-        <li><span>Gold</span><svg viewBox="0 0 80 24" preserveAspectRatio="none"><polyline pathLength="100" points="0,14 10,13 20,14 30,11 40,12 50,10 60,10 70,8 80,9"/></svg><b class="up">+0.3%</b></li>
-      </ul>
-    </div>
-    <div class="pn pn-study layer-1" data-reveal style="--i:3">
-      <p class="pn-h"><svg class="ic"><use href="#i-book"/></svg>Study</p>
-      <p class="big">6<small>days</small></p><p class="pn-s">Algorithms exam · 2 assignments open</p>
-    </div>
-    <div class="pn pn-news layer-1" data-reveal style="--i:2">
-      <p class="pn-h"><svg class="ic"><use href="#i-news"/></svg>News</p>
-      <ul class="nw"><li>Open-source model tops coding benchmark</li><li>New terminal standard lands in Windows</li><li>City opens three new bike lanes</li></ul>
-    </div>
-    <div class="pn pn-fin layer-1" data-reveal style="--i:3">
-      <p class="pn-h"><svg class="ic"><use href="#i-wallet"/></svg>Finance</p>
-      <p class="big">58%<small>of budget</small></p><div class="bar"><i style="--v:.58"></i></div>
-    </div>
-    <div class="pn pn-ideas layer-1" data-reveal style="--i:4">
-      <p class="pn-h"><svg class="ic"><use href="#i-bulb"/></svg>Ideas</p>
-      <p class="big">3<small>brewing</small></p><p class="pn-s">Newest: a one-line mood for handoffs</p>
+    <div class="pn layer-1" data-reveal style="--i:3">
+      <p class="pn-h"><svg class="ic"><use href="#i-check"/></svg>24 fixes</p>
+      <p class="big">24<small>fixes</small></p><p class="pn-s">Codex sessions, usage meter, vault import, worktrees, search paging</p>
     </div>
   </div>
 </section>
@@ -552,7 +519,7 @@
       <title id="arch-t">Purrdesk architecture</title>
       <desc id="arch-d">The Purrdesk window (Tauri shell with a React and xterm.js interface) talks over local WebSockets to a Python daemon on 127.0.0.1. The daemon runs terminals for Claude Code, Antigravity, Codex and PowerShell, receives agent events through a hook bridge, reads and writes the Markdown vault, and keeps history in SQLite. The in-app browser runs in WebView2.</desc>
       <defs>
-        <linearGradient id="gv" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1000" y2="0"><stop offset="0" stop-color="#a88bff"/><stop offset="1" stop-color="#4fe3c9"/></linearGradient>
+        <linearGradient id="gv" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1000" y2="0"><stop offset="0" stop-color="#ededed"/><stop offset="1" stop-color="#4fe3c9"/></linearGradient>
       </defs>
       <g class="links">
         <path d="M500 134 V200"/>
@@ -596,11 +563,11 @@
     </div>
     <div class="faq" data-reveal style="--i:2">
       <details><summary>Which agents does Purrdesk support?</summary><p>Claude Code, Antigravity and Codex today, plus any command-line tool or shell. Purrdesk runs the tools you already have installed with your own subscriptions; it does not resell or replace them.</p></details>
-      <details><summary>Does Purrdesk send my code anywhere?</summary><p>Purrdesk itself does not. The daemon only listens on your own machine. The agents you run talk to their own providers, exactly as they would in a normal terminal. Optional panels fetch public feeds such as weather and markets.</p></details>
+      <details><summary>Does Purrdesk send my code anywhere?</summary><p>Purrdesk itself does not. The daemon only listens on your own machine. The agents you run talk to their own providers, exactly as they would in a normal terminal.</p></details>
       <details><summary>Do I need Obsidian?</summary><p>No. The vault is plain Markdown in a folder. Obsidian simply opens the same folder nicely if you use it.</p></details>
       <details><summary>Is it Windows only?</summary><p>For now, yes: Windows 10 and 11 (64-bit, with WebView2). Other platforms may come later.</p></details>
       <details><summary>Is it free? Where is the source code?</summary><p>Purrdesk is in early preview. The source code is published under the MIT License in the GitHub repository; the Purrdesk name and logo are trademarks. You can build it yourself, and star or watch the repository to hear about the first public release.</p></details>
-      <details><summary>When can I download it?</summary><p>You can download <strong>v0.4.5-preview</strong> now from the <a href="https://github.com/latifkedi/purrdesk/releases/tag/v0.4.5-preview" rel="noopener">GitHub Releases page</a>. This preview installer is unsigned, so Windows SmartScreen may show a warning, and automatic updates are switched off for now.</p></details>
+      <details><summary>When can I download it?</summary><p>You can download <strong>v0.6.5</strong> now from the <a href="https://github.com/latifkedi/purrdesk/releases/tag/v0.6.5" rel="noopener">GitHub Releases page</a>. This preview installer is unsigned, so Windows SmartScreen may show a warning, and automatic updates are switched off for now.</p></details>
           <details><summary>Where does my imported data go?</summary><p>Nowhere. Importers run on your computer. The original export stays in a folder outside your vault, and only the notes you get from it are written into the vault. (New in v0.4.)</p></details>
       <details><summary>Can I skip the get-to-know-you questions?</summary><p>Yes. Every question can be skipped, you can pause and continue later, or decline the whole thing and open it again from Settings if you change your mind. It never runs during installation. (New in v0.4.)</p></details>
       <details><summary>Do I need to install Python?</summary><p>No. The installer brings its own Python. (New in v0.4.)</p></details>
@@ -612,9 +579,9 @@
 <!-- PREVIEW -->
 <section class="sec" id="preview" aria-labelledby="preview-title">
   <div class="wrap center">
-    <p class="kicker" data-reveal><span class="k-dot" style="--c:var(--teal)"></span>In action · v0.4.5-preview</p>
+    <p class="kicker" data-reveal><span class="k-dot" style="--c:var(--teal)"></span>In action · recorded on v0.4.5</p>
     <h2 id="preview-title" class="h2" data-reveal style="--i:1">Real screenshots, real desk.</h2>
-    <p class="body narrow" data-reveal style="--i:2">Recorded directly from Purrdesk on Windows: home overview, agent terminals, panels and the local vault.</p>
+    <p class="body narrow" data-reveal style="--i:2">Recorded directly from Purrdesk v0.4.5 on Windows. Since v0.6.5 the app uses the black-and-white ink look and has no panels page; new recordings are coming.</p>
   </div>
   <div class="wrap preview-media" data-reveal style="--i:3">
     <div class="preview-demo layer-2">
@@ -643,12 +610,12 @@
     <div class="dl layer-3" data-reveal>
       <img class="dl-cat" src="assets/img/logo-white.png" width="528" height="528" alt="" loading="lazy" decoding="async">
       <div class="dl-copy">
-        <p class="kicker"><span class="k-dot dia-k" style="--c:var(--citrine)"></span>Early preview · v0.4.5-preview</p>
+        <p class="kicker"><span class="k-dot dia-k" style="--c:var(--citrine)"></span>Early preview · v0.6.5</p>
         <h2 id="dl-title" class="h2">Download for Windows.</h2>
-        <p class="body">Purrdesk <strong>v0.4.5-preview</strong> is ready to try on Windows 10 &amp; 11 (64-bit, 25.70 MB). Includes the OpenCode provider, browser sharing for vault and SSO pages, certificate error cards and tools/PDF export.</p>
+        <p class="body">Purrdesk <strong>v0.6.5</strong> is ready to try on Windows 10 &amp; 11 (64-bit). New black-and-white look, English interface option, draggable split panes and 24 fixes. The installer is on the release page.</p>
         <div class="cta-row">
-          <a class="btn btn-primary" href="https://github.com/latifkedi/purrdesk/releases/download/v0.4.5-preview/Purrdesk-Setup-0.4.5.exe" rel="noopener"><svg class="ic"><use href="#i-box"/></svg>Download Purrdesk-Setup-0.4.5.exe</a>
-          <a class="btn btn-ghost" href="https://github.com/latifkedi/purrdesk/releases/tag/v0.4.5-preview" rel="noopener"><svg class="ic"><use href="#i-gh"/></svg>Release notes</a>
+          <a class="btn btn-primary" href="https://github.com/latifkedi/purrdesk/releases/tag/v0.6.5" rel="noopener"><svg class="ic"><use href="#i-box"/></svg>Download v0.6.5 for Windows</a>
+          <a class="btn btn-ghost" href="https://github.com/latifkedi/purrdesk/releases/tag/v0.6.5" rel="noopener"><svg class="ic"><use href="#i-gh"/></svg>Release notes</a>
         </div>
         <div class="dl-meta">
           <span><strong>SHA-256</strong></span>

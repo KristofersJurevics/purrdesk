@@ -42,7 +42,8 @@ Purrdesk puts every agent in one window, keeps them alive when the window closes
 
 ## Features
 
-- **Agent desk.** Tabs, split panes and a <kbd>Ctrl</kbd> + <kbd>K</kbd> command palette with global search across projects, notes, sessions and history.
+- **Agent desk.** Tabs, split panes with draggable dividers (sizes are remembered) and a <kbd>Ctrl</kbd> + <kbd>K</kbd> command palette with global search across projects, notes, sessions and history.
+- **A quiet, ink-like look.** Black and white, no neon accents, flat surfaces. Light and dark themes, an ink-circle theme switch and small motion that all respects *Reduce motion*.
 - **Terminals that survive.** Close the window, reopen it, and every session is exactly where you left it.
 - **Status you can trust.** Running, using a tool, waiting for permission, your turn, error: reported by hooks, not guessed from terminal text. Shapes as well as colours.
 - **Chat history.** Past Claude Code, Codex, OpenCode and Antigravity sessions in one searchable list, with automatic session summaries and handoff cards.
@@ -55,7 +56,7 @@ Purrdesk puts every agent in one window, keeps them alive when the window closes
 - **Usage limits and cost.** Per-provider meters, including local token counts, so you know how much room is left before you start a long task.
 - **Portable package.** Vault, projects and app in one folder you can carry.
 
-> **Interface language:** the app interface is currently mostly in Turkish. Onboarding, import, the password vault, search, history and usage meters already have English text; a full English interface is planned.
+> **Interface language:** English or Turkish, picked in **Settings > Appearance > Language** (or *System* to follow Windows). Since 0.6.5 the shell, home screen, terminals, palette, launcher, onboarding, import, password vault, search, history and usage meters are in English; a few deeper settings pages are still Turkish and are being translated.
 
 ## How it works
 
@@ -206,12 +207,13 @@ The full developer guide is in Turkish: [GELISTIRME.md](GELISTIRME.md).
 ## Roadmap
 
 - [x] Agent desk with persistent terminals and real agent states
-- [x] "Needs you" list, usage meters, panels
+- [x] "Needs you" list and usage meters
 - [x] In-app browser with agent sharing, local password vault
 - [x] Markdown second brain, handoffs, skills, chief desk
 - [x] Global search, chat history, routines, MCP server and client
 - [x] Public source code (MIT)
-- [ ] Full English interface
+- [x] English interface option (0.6.5; a few settings pages still Turkish)
+- [ ] Experimental chat view for agent sessions
 - [ ] Signed installer and auto-update
 - [ ] First stable release
 
