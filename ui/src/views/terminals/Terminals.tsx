@@ -34,7 +34,7 @@ import { TerminalCloseDialog } from "../../terminal/TerminalCloseDialog";
 import { pruneTermPool } from "../../terminal/termPool";
 import { TerminalView } from "../../terminal/TerminalView";
 import { PaneDivider } from "../../terminal/PaneDivider";
-import { gridTemplate, moveDivider, normalizeSizes, readPaneSizes, writePaneSizes } from "../../terminal/paneSizes";
+import { gridTemplate, normalizeSizes, readPaneSizes, writePaneSizes } from "../../terminal/paneSizes";
 import { t as L } from "../../lib/dil";
 import { ChatPane } from "../../terminal/ChatPane";
 import { chatViewEnabled } from "../../terminal/chatView";
@@ -83,6 +83,13 @@ export function Terminals() {
   const layout = useMemo(() => (pendingClose
     ? { ...fullLayout, tabs: fullLayout.tabs.filter((t) => t.id !== pendingClose.tabId) }
     : fullLayout), [fullLayout, pendingClose]);
+  // Oranlar sürükleme bitince yazılır (her imleç hareketinde değil); kapanan sekmelerin kaydı atılır.
+  const tabIdsKey = layout.tabs.map((x) => x.id).join("|");
+  useEffect(() => {
+    if (!tabIdsKey) return; // düzen henüz gelmediyse kayıtlı oranlar silinmesin
+    const h = setTimeout(() => writePaneSizes(paneSizes, tabIdsKey.split("|")), 300);
+    return () => clearTimeout(h);
+  }, [paneSizes, tabIdsKey]);
   const tab = layout.tabs.find((t) => t.panes.includes(selected ?? "")) ?? layout.tabs[0] ?? null;
   const activePane = tab ? (selected && tab.panes.includes(selected) ? selected : tab.focus) : null;
   const activePageId = activePane ? pageIdOf(activePane) : null;
@@ -393,16 +400,11 @@ export function Terminals() {
                 {t.panes.map((id, pi) => {
                   const sizes = normalizeSizes(paneSizes[t.id], t.panes.length);
                   const divider = pi > 0 ? (
-                    <PaneDivider index={pi - 1} dir={t.dir} count={t.panes.length} share={sizes[pi - 1]}
-                      onMove={(i, d) => setPaneSizes((all) => {
-                        const next = { ...all, [t.id]: moveDivider(normalizeSizes(all[t.id], t.panes.length), i, d) };
-                        writePaneSizes(next, layout.tabs.map((x) => x.id));
-                        return next;
-                      })}
+                    <PaneDivider index={pi - 1} dir={t.dir} count={t.panes.length} sizes={sizes}
+                      onSet={(next) => setPaneSizes((all) => ({ ...all, [t.id]: next }))}
                       onReset={() => setPaneSizes((all) => {
                         const next = { ...all };
                         delete next[t.id];
-                        writePaneSizes(next, layout.tabs.map((x) => x.id));
                         return next;
                       })} />
                   ) : null;

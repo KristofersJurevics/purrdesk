@@ -3,19 +3,23 @@
 import type { KeyboardEvent, PointerEvent } from "react";
 import { useRef } from "react";
 import type { SplitDir } from "./layout";
+import { moveDivider } from "./paneSizes";
 import { t } from "../lib/dil";
 
 interface Props {
   index: number;
   dir: SplitDir;
   count: number;
-  share: number;
-  onMove(index: number, delta: number): void;
+  /** Sekmenin şu anki bölme oranları. */
+  sizes: readonly number[];
+  onSet(next: number[]): void;
   onReset(): void;
 }
 
-export function PaneDivider({ index, dir, count, share, onMove, onReset }: Props) {
-  const drag = useRef<{ start: number; unit: number; moved: number } | null>(null);
+export function PaneDivider({ index, dir, count, sizes, onSet, onReset }: Props) {
+  // Sürükleme başlangıçtaki oranlara göre mutlak hesaplanır: en küçük boyuta dayanıp geri gelince ayraç imleçten kopmaz.
+  const drag = useRef<{ start: number; unit: number; base: readonly number[] } | null>(null);
+  const share = sizes[index] ?? 1;
   const horizontal = dir === "cols";
   const down = (e: PointerEvent<HTMLDivElement>) => {
     const grid = e.currentTarget.parentElement;
@@ -25,7 +29,7 @@ export function PaneDivider({ index, dir, count, share, onMove, onReset }: Props
     if (unit <= 0) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { start: horizontal ? e.clientX : e.clientY, unit, moved: 0 };
+    drag.current = { start: horizontal ? e.clientX : e.clientY, unit, base: [...sizes] };
     grid.dataset.resizing = "true";
     e.currentTarget.dataset.dragging = "true";
   };
@@ -33,11 +37,7 @@ export function PaneDivider({ index, dir, count, share, onMove, onReset }: Props
     const d = drag.current;
     if (!d) return;
     const pos = horizontal ? e.clientX : e.clientY;
-    const total = (pos - d.start) / d.unit;
-    const step = total - d.moved;
-    if (Math.abs(step) < 0.002) return;
-    d.moved = total;
-    onMove(index, step);
+    onSet(moveDivider(d.base, index, (pos - d.start) / d.unit));
   };
   const up = (e: PointerEvent<HTMLDivElement>) => {
     if (!drag.current) return;
@@ -52,7 +52,7 @@ export function PaneDivider({ index, dir, count, share, onMove, onReset }: Props
     const fwd = horizontal ? "ArrowRight" : "ArrowDown";
     if (e.key === back || e.key === fwd) {
       e.preventDefault();
-      onMove(index, (e.key === fwd ? 1 : -1) * (e.shiftKey ? 0.25 : 0.05));
+      onSet(moveDivider(sizes, index, (e.key === fwd ? 1 : -1) * (e.shiftKey ? 0.25 : 0.05)));
     } else if (e.key === "Home") {
       e.preventDefault();
       onReset();
