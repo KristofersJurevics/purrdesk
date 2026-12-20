@@ -96,7 +96,7 @@ function AccountItem({ acc, chosen, onPick, itemRole = "menuitem" }: {
 }) {
   const sw = useStore((s) => s.accountSwitch);
   const full = isAccountFull(acc, sw);
-  const state = acc.logged_in === false ? "giriş gerekli" : full ? "limit dolu" : chosen ? "varsayılan" : "";
+  const state = acc.logged_in === false ? t("giriş gerekli", "sign-in required") : full ? t("limit dolu", "limit reached") : chosen ? t("varsayılan", "default") : "";
   return (
     <button type="button" role={itemRole} className="launch-menu-item" onClick={onPick}
       title={acc.logged_in === false ? `${acc.label}: giriş yapılmamış, tıkla giriş terminali açılsın` : acc.email ?? acc.label}>
@@ -280,7 +280,7 @@ export function LaunchPanel({
         <TemplateChips target={target} stay={stay} onOpened={onOpened} compact={row} />
       </div>
       {limitedTerminal && (
-        <div className="limit-switch-bar" role="region" aria-label="Limit geçişi">
+        <div className="limit-switch-bar" role="region" aria-label={t("Limit geçişi", "Limit switch")}>
           <span className="meta">
             <strong>{limitedTerminal.title}</strong>
             {limitedLabel ? ` (${limitedLabel})` : ""} limit doldu
@@ -342,7 +342,7 @@ export function NewMenu() {
   }, [open]);
 
   const places = useMemo(() => {
-    const all = [{ id: "", name: "Şef" }, ...projects.map((p) => ({ id: p.id, name: p.name }))];
+    const all = [{ id: "", name: t("Şef", "Chief") }, ...projects.map((p) => ({ id: p.id, name: p.name }))];
     const q = query.trim();
     return q ? fuzzyFilter(all, q, (x) => x.name) : all;
   }, [projects, query]);
@@ -440,7 +440,7 @@ export function NewMenu() {
             })}
           </div>
           <div className="new-section new-section-templates">
-            <TemplateChips target={target} compact manage={false} heading="Şablon" onOpened={() => close()} />
+            <TemplateChips target={target} compact manage={false} heading={t("Şablon", "Templates")} onOpened={() => close()} />
           </div>
           <div className="new-foot meta faint"><Kbd>{comboOf("terminal.new")}</Kbd> açar · Esc kapatır</div>
           {launcher.error && <span className="meta error-text" role="alert">{launcher.error}</span>}

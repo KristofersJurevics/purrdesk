@@ -380,7 +380,7 @@ export function Terminals() {
       )}
       <RestoreCard />
       {limited && (
-        <div className="term-strip" role="region" aria-label="Limit geçişi">
+        <div className="term-strip" role="region" aria-label={L("Limit geçişi", "Limit switch")}>
           <span className="meta"><b>{limited.title}</b>{limited.account_label ? ` (${limited.account_label})` : ""} limit doldu</span>
           <NextAccountButton terminal={limited} agent={agents.find((a) => a.terminal_id === limited.id)} stay />
         </div>
@@ -461,7 +461,7 @@ export function Terminals() {
         {current ? (
           <>
             <span>{current.profile}</span>
-            <span>{projects.find((p) => p.id === current.project_id)?.name ?? "Şef"}</span>
+            <span>{projects.find((p) => p.id === current.project_id)?.name ?? L("Şef", "Chief")}</span>
             {agent && <span>{AGENT_LABEL[agent.state]?.text}</span>}
             <ContextBadge agent={agent} />
             <SealControls term={current} />
