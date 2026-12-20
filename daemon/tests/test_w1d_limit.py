@@ -158,6 +158,21 @@ def test_credential_silinemezse_hesap_korunur(root: Path, be: FakeBackend):
     assert "Masa/api/api1" in be.items
 
 
+def test_toml_yazilamazsa_anahtar_ve_kullanim_durumu_kaybolmaz(root: Path, be: FakeBackend, monkeypatch):
+    add(root)
+    api_accounts.ack_paid(accounts_of(root)[1])
+
+    def kilitli(_root, _text):
+        raise PermissionError("masa.local.toml başka programda açık")
+
+    monkeypatch.setattr(accmod, "write_local_toml", kilitli)
+    with pytest.raises(OSError):
+        accmod.remove_account(root, "api1")
+    assert [a.id for a in accounts_of(root)] == ["ana", "api1"]
+    assert be.items.get("Masa/api/api1") == SECRET  # anahtar geri kondu
+    assert "api1" in api_accounts.store().data["accounts"]  # kullanım durumu duruyor
+
+
 def test_api_hesabi_varsayilan_olamaz_ve_ana_sayilmaz(root: Path):
     add(root)
     with pytest.raises(ValueError, match="varsayılan"):

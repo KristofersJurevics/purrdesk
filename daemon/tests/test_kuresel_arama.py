@@ -371,3 +371,36 @@ def test_proje_arama_gizli_ve_kisitli_kapsamda_suzulur(db):
         assert [x.project for x in r2.results] == ["alfa"] and r2.counts["project"] == 1
     finally:
         svc2.close()
+
+
+def test_sayfalama_kaynak_sirasi_ile_birlesik_sira_farkliyken_tekrar_ve_eksik_yok(db):
+    """En alakalı tur en eski olunca kaynak kesimi (bm25) ile birleşik sıra (kalite, yeni önce) ayrışıyordu:
+    offset büyüyünce aynı sonuç iki sayfada çıkıyor, yeni oturumlar hiçbir sayfada görünmüyordu."""
+    for i in range(6):
+        metin = " ".join(["sayfatutarli"] * (6 - i) + ["dolgu"] * (i * 5))
+        _raw_session(db, f"{i:08d}-2222-3333-4444-555555555555", metin, title=f"baslik{i}",
+                     ts=1794380400000 + i * 1000, project=None)
+    svc = _service(db)
+    try:
+        gorulen: list[str] = []
+        for off in range(0, 6, 2):
+            res = svc.search(p.SearchGlobalParams(query="sayfatutarli", kind="turn", limit=2, offset=off))
+            gorulen += [r.id for r in res.results]
+    finally:
+        svc.close()
+    assert len(gorulen) == 6 and len(set(gorulen)) == 6
+
+
+def test_gizli_kart_klasorundeki_dosya_yolu_dosya_sonucu_olmaz(db, tmp_path):
+    gizli = tmp_path / "vault" / "projeler" / "gizlikart"
+    _raw_session(db, SID, "planı oku", cwd=str(tmp_path / "code" / "alfa"), project=None,
+                 files=[str(gizli / "maas-pazarligi.md"), str(tmp_path / "code" / "alfa" / "maas-tablosu.md")])
+    svc = _service(db, hidden_folders=lambda: [gizli])
+    try:
+        res = svc.search(p.SearchGlobalParams(query="maas", kind="file"))
+        ham = svc.search(p.SearchGlobalParams(query="gizlikart"))
+    finally:
+        svc.close()
+    assert [Path(r.title).name for r in res.results] == ["maas-tablosu.md"]
+    assert res.counts["file"] == 1
+    assert not [r for r in ham.results if r.kind == "file"]

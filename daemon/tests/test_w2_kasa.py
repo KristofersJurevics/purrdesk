@@ -1086,3 +1086,25 @@ def test_o4_boru_list_import_eylemleri_ve_uzun_yol(tmp_path):
     r = ch.handle_request(json.dumps({"action": "import", "target": yol}, ensure_ascii=False).encode())
     assert store.consume("import", yol, r["grant"])
     assert ch.handle_request(json.dumps({"action": "import", "target": "x" * 1025}).encode()) == {"error": "geçersiz istek"}
+
+
+def test_kdf_yukseltilen_acilista_hatirla_sonraki_acilista_calisir(tmp_path):
+    """Zayıf KDF yükseltilirken eski tuz yeni anahtarın yanına kaydediliyordu: hatırlanan açılış bir kez bozuluyordu."""
+    zayif = make(tmp_path)
+    zayif.setup(p.KasaSetupParams(password=SAHTE, grant=G(zayif, "setup")))
+    zayif.lock()
+    guclu = KasaService(tmp_path, clipboard=FakeClip, kdf={"t": 2, "m_kib": 16384, "p": 1},
+                        protect=lambda b: b"P" + b, unprotect=lambda b: b[1:])
+    guclu.unlock(p.KasaUnlockParams(password=SAHTE, remember=True))
+    assert guclu.status().remembered
+    guclu.lock()
+    guclu.unlock_remembered(p.KasaGrantParams(grant=G(guclu, "unlock_remembered")))
+    assert guclu.status().unlocked and guclu.status().remembered
+
+
+def test_salt_okuma_istemcisine_kasa_doldurma_ve_ajan_istegi_olayi_gitmez():
+    from masa_daemon.ws_control import ControlHub
+
+    hub = ControlHub("t", frozenset(), "x")
+    assert hub._redact_event("kasa.fill.requested", {"username": "gizli@ornek.com", "entry_host": "ornek.com"}) is False
+    assert hub._redact_event("browser.agent.request", {"text": "ajan metni", "url": "https://ornek.com"}) is False

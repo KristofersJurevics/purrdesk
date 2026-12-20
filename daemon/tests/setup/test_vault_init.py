@@ -261,6 +261,8 @@ EXPECTED_TR_RELS = {
 
 EXPECTED_EN_RELS = {
     "AGENTS.md",
+    "CLAUDE.md",  # Claude Code vault kurallarını (@AGENTS.md) yüklesin
+    ".gitignore",  # .runtime/, .claude/skills/, Obsidian çalışma dosyaları git dışı
     "Index.md",
     "MAP.md",
     "inbox.md",

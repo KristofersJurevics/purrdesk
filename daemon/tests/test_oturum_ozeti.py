@@ -286,3 +286,10 @@ def test_oturum_kapaninca_otomatik_ozet_uretilir(tmp_path):
             asyncio.run(svc.stop())
     finally:
         db.close()
+
+
+def test_uzun_ayni_yanit_yapilanlar_listesinde_iki_kez_cikmaz():
+    uzun = "Giriş sayfasındaki doğrulama hatası düzeltildi " * 10  # MAX_LINE'dan uzun
+    out = ozet_cikar([SummaryTurn("hedef", (), (), uzun), SummaryTurn("tekrar", (), (), uzun)], vault_name=VAULT)
+    assert len(out.done) == len(set(out.done))
+    assert sum(1 for d in out.done if d.startswith("Giriş sayfasındaki")) == 1

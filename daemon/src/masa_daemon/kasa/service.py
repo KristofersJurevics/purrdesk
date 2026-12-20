@@ -508,7 +508,7 @@ class KasaService:
                 self._recovered = from_backup
             self._touch()
             if params.remember:
-                self._remember(key, env.kdf.salt)
+                self._remember(self._key, self._kdf.salt)  # KDF yükseltildiyse yeni anahtar + yeni tuz
             LOG.info("kasa açıldı")
         self._emit()
         return self.status()

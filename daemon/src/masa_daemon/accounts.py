@@ -659,8 +659,7 @@ def remove_account(root: Path, acc_id: str) -> tuple[Any, ...]:
         b = _find(root, blocks, parsed, acc_id)
         if _is_main(b.data):
             raise ValueError("Ana hesap silinemez (yalnız yeniden adlandırılabilir)")
-        if b.data.get("tool") == "api":
-            _forget_api_secret(acc_id)  # anahtar kasada kalmasın; silinemezse hesap da silinmez (fail-closed)
+        is_api = b.data.get("tool") == "api"
         del lines[b.start:b.end]
         # bloğun iki yanındaki boş satırlar üst üste binmesin
         s = b.start
@@ -668,7 +667,29 @@ def remove_account(root: Path, acc_id: str) -> tuple[Any, ...]:
             del lines[s]
         elif s == len(lines) and s > 0 and not lines[s - 1].strip():
             del lines[s - 1]
-        accounts = _commit(root, lines)
+        text = "".join(lines)
+        accounts = validate_text(root, text)  # önce doğrula: geçersizse anahtara ve kullanıma dokunulmaz
+        if not is_api:
+            write_local_toml(root, text)
+        else:
+            # Sıra: anahtarı sil (silinemezse hesap korunur, fail-closed) -> toml'u yaz (yazılamazsa anahtar geri
+            # konur) -> kullanım durumunu unut. Eskiden kullanım ve anahtar toml'dan önce siliniyordu: dosya
+            # kilitliyse hesap listede kalıyor ama anahtarı ve kullanım geçmişi kaybolmuş oluyordu.
+            from . import api_accounts, credstore
+
+            eski_anahtar = credstore.load_key(acc_id)
+            try:
+                credstore.delete_key(acc_id)
+            except credstore.CredStoreError as exc:
+                raise ValueError(f"anahtar Credential Manager'dan silinemedi, hesap korundu: {exc}") from None
+            try:
+                write_local_toml(root, text)
+            except OSError:
+                if eski_anahtar:
+                    with contextlib.suppress(Exception):
+                        credstore.save_key(acc_id, eski_anahtar)
+                raise
+            api_accounts.forget(acc_id)
         LOG.info("hesap silindi: %s (kalan %d)", acc_id, len(accounts))
         return accounts
 
@@ -984,16 +1005,6 @@ def _load_blocks_text_ids(text: str) -> list[str]:
 # --- W1-D: kullanıcının kendi LLM API anahtarı (tool="api") ---
 
 _BUDGET_LINE_RE = re.compile(r"^\s*budget_usd\s*=")
-
-
-def _forget_api_secret(acc_id: str) -> None:
-    from . import api_accounts, credstore
-
-    try:
-        credstore.delete_key(acc_id)
-    except credstore.CredStoreError as exc:
-        raise ValueError(f"anahtar Credential Manager'dan silinemedi, hesap korundu: {exc}") from None
-    api_accounts.forget(acc_id)
 
 
 def api_block(acc_id: str, label: str, order: int, provider: str, base_url: str, budget: float | None) -> str:

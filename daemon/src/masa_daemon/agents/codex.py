@@ -40,6 +40,25 @@ def default_root() -> Path:
     return Path(os.environ.get("CODEX_HOME") or Path(os.path.expanduser("~")) / ".codex") / "sessions"
 
 
+_HAM_META = re.compile(rb'^\{.{0,200}?"type"\s*:\s*"session_meta"\s*,\s*"payload"\s*:\s*\{(?P<govde>.{0,4096})', re.S)
+
+
+def _ham_meta(head: bytes) -> tuple[str | None, str | None]:
+    """Kesilmiş session_meta satırından yalnız payload'un `id` ve `cwd` alanlarını çıkarır."""
+    m = _HAM_META.match(head)
+    if not m:
+        return None, None
+    govde = m.group("govde")
+    out: list[str | None] = []
+    for alan in (b"id", b"cwd"):
+        a = re.search(rb'"' + alan + rb'"\s*:\s*("(?:[^"\\]|\\.)*")', govde)
+        try:
+            out.append(json.loads(a.group(1)) if a else None)
+        except ValueError:
+            out.append(None)
+    return out[0], out[1]
+
+
 def read_session(path: Path) -> tuple[str, p.AgentState, str | None] | None:
     """(oturum, durum, cwd) ya da kanıt yoksa None."""
     try:
@@ -57,7 +76,9 @@ def read_session(path: Path) -> tuple[str, p.AgentState, str | None] | None:
         if isinstance(meta, dict) and meta.get("type") == "session_meta" and isinstance(meta.get("payload"), dict):
             sid, cwd = meta["payload"].get("id"), meta["payload"].get("cwd")
     except ValueError:
-        pass
+        # Yeni Codex sürümleri session_meta'ya talimat metnini de yazar; satır 64 KB'ı aşınca yarım kalıp
+        # ayrıştırılamıyor ve oturum hiç görünmüyordu. Kimlik ve cwd satırın başında yer alır: oradan okunur.
+        sid, cwd = _ham_meta(head)
     if not isinstance(sid, str) or not _SESSION.match(sid):
         return None
     state: p.AgentState | None = None

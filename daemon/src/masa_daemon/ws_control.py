@@ -46,8 +46,12 @@ def _err(rid: str, code: str, message: str) -> dict[str, Any]:
     return {"v": 1, "id": rid, "ok": False, "error": {"code": code, "message": message}}
 
 
-# Salt-okuma (MCP) token'ına yayınlanmayan olaylar: restore düzeni, hesaplar (e-posta), terminal kaydı durumu
-READ_ONLY_BLOCKED_EVENTS = frozenset({"restore.changed", "accounts.changed", "termlog.state"})
+# Salt-okuma (MCP) token'ına yayınlanmayan olaylar: restore düzeni, hesaplar (e-posta), terminal kaydı durumu;
+# kasa doldurma istemi (kasadaki kullanıcı adı) ve ajan tarayıcı isteği (ajanın yazdığı metin, adres) yalnız
+# kabuğa gider: salt-okuma istemcisi kasa.fill.request sonucunda kullanıcı adını almıyordu ama olayda alıyordu.
+READ_ONLY_BLOCKED_EVENTS = frozenset({
+    "restore.changed", "accounts.changed", "termlog.state", "kasa.fill.requested", "browser.agent.request",
+})
 SEARCH_GLOBAL_KINDS = ("turn", "session", "template", "file", "project")
 
 

@@ -218,23 +218,62 @@ def find_links(root: str) -> list[str]:
     return found
 
 
-def _drop_link(path: str) -> str | None:
-    """Bağlantıyı (hedefe dokunmadan) kaldırır; geri koymak için hedefi döndürür."""
-    target = os.readlink(path) if os.path.islink(path) or os.path.isjunction(path) else None
+def _drop_link(path: str) -> tuple[str | None, bool]:
+    """Bağlantıyı (hedefe dokunmadan) kaldırır; geri koymak için (ham hedef, dizin bağlantısı mı) döndürür."""
+    is_junction = os.path.isjunction(path)
+    target = os.readlink(path) if os.path.islink(path) or is_junction else None
+    dir_link = is_junction or os.path.isdir(path)
     try:
         os.rmdir(path)  # Windows: dizin bağlantısı/junction yalnız bağlantıyı siler, hedefin içeriğine dokunmaz
     except OSError:
         os.unlink(path)
-    return target
+    return target, dir_link
 
 
-def _restore_link(path: str, target: str | None) -> None:
-    if target is None:
+def _restore_link(path: str, target: str | None, junction: bool = True, dir_link: bool = True) -> None:
+    """Ayrılan bağlantıyı aynı türde ve aynı ham hedefle geri koyar (göreli hedef göreli kalır)."""
+    if target is None or os.path.lexists(path):
         return
     with contextlib.suppress(Exception):
-        import _winapi  # type: ignore[import-not-found]
+        if junction:
+            import _winapi  # type: ignore[import-not-found]
 
-        _winapi.CreateJunction(target.removeprefix("\\\\?\\"), path)
+            _winapi.CreateJunction(target.removeprefix("\\\\?\\"), path)
+            return
+        os.symlink(target, path, target_is_directory=dir_link)
+
+
+def _tracked(path: str) -> set[str]:
+    """Worktree'de git'in izlediği yollar (normcase, mutlak). İzlenen symlink'i git kendisi siler; ayrılmaz."""
+    text = _g(path, "ls-files", "-z")
+    return {norm(os.path.join(path, rel)) for rel in text.split("\0") if rel}
+
+
+# Silinince yeniden üretilebilen, git'in yok saydığı klasör/dosyalar; bunların dışındaki yok sayılan dosyalar
+# (.env, yerel veritabanı, not) `git worktree remove` ile uyarısız silinir, bu yüzden silme reddedilir.
+_YENIDEN_URETILEBILIR = frozenset({
+    "node_modules", ".venv", "venv", "target", "__pycache__", "dist", "build", ".pytest_cache",
+    ".ruff_cache", ".mypy_cache", ".next", ".turbo", ".cache", "coverage", ".parcel-cache",
+})
+
+
+def valuable_ignored(path: str) -> list[str]:
+    """Git'in yok saydığı ama yeniden üretilemeyecek dosya/klasörler (göreli yol); en çok 20."""
+    text = _g(path, "status", "--porcelain=v1", "-z", "--ignored=matching", "--untracked-files=normal")
+    out: list[str] = []
+    for rec in text.split("\0"):
+        if not rec.startswith("!! "):
+            continue
+        rel = rec[3:]
+        parts = [x for x in rel.replace("\\", "/").split("/") if x]
+        if not parts or any(x.lower() in _YENIDEN_URETILEBILIR for x in parts):
+            continue
+        if parts[-1].lower().endswith((".pyc", ".pyo")):
+            continue
+        out.append(rel)
+        if len(out) >= 20:
+            break
+    return out
 
 
 @dataclass
@@ -248,19 +287,27 @@ def remove_worktree(main: str, path: str, branch: str) -> RemoveOutcome:
     """Önkoşullar (birleşmiş, temiz, kilitsiz, terminalsiz) çağıranda doğrulanmıştır. Sıra: bağlantıları ayır ->
     `git worktree remove` (--force yok) -> `git branch -d` (-D yok). Hata olursa bağlantılar geri konur."""
     links = find_links(path)  # tarama bitmezse OSError: hiçbir şey silinmedi
-    dropped: list[tuple[str, str | None]] = []
+    korunacak = valuable_ignored(path)  # git hatasında GitError: hiçbir şey silinmedi
+    if korunacak:
+        ornek = ", ".join(korunacak[:3]) + (" …" if len(korunacak) > 3 else "")
+        raise GitError(f"Git'in yok saydığı dosyalar silinirdi ({len(korunacak)}): {ornek}. Önce taşı ya da sil.")
+    tracked = _tracked(path)
+    links = [ln for ln in links if norm(ln) not in tracked]  # izlenen symlink'i git kendisi kaldırır
+    dropped: list[tuple[str, str | None, bool, bool]] = []
     try:
         for ln in links:
-            dropped.append((ln, _drop_link(ln)))
+            junc = os.path.isjunction(ln)
+            target, dir_link = _drop_link(ln)
+            dropped.append((ln, target, junc, dir_link))
     except OSError as e:
-        for ln, tg in dropped:
-            _restore_link(ln, tg)
+        for ln, tg, junc, dl in dropped:
+            _restore_link(ln, tg, junc, dl)
         raise GitError(f"bağlantı ayrılamadı: {type(e).__name__}") from e
     try:
         _g(main, "worktree", "remove", "--", path, timeout=REMOVE_TIMEOUT_S)
     except GitError:
-        for ln, tg in dropped:
-            _restore_link(ln, tg)
+        for ln, tg, junc, dl in dropped:
+            _restore_link(ln, tg, junc, dl)
         raise
     try:
         _g(main, "branch", "-d", "--", branch, timeout=REMOVE_TIMEOUT_S)

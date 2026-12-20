@@ -109,6 +109,9 @@ function Initialize-MasaVault {
         if ($aktifKok -eq $sablonKok -and ($goreli -like "_en\*" -or $goreli -like "_en/*")) {
             continue
         }
+        if ($goreli.EndsWith(".sablon") -and $goreli.Length -gt 7) {
+            $goreli = $goreli.Substring(0, $goreli.Length - 7)  # vault_init._dest_rel ile aynı: CLAUDE.md.sablon -> CLAUDE.md
+        }
         $hedefDosya = Join-Path $HedefVault $goreli
         if (Test-Path $hedefDosya) {
             continue  # Var olan kullanıcı notuna dokunma

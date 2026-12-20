@@ -229,6 +229,18 @@ def _bizim_mi(yol: Path, kurulum: Path) -> str | None:
     if yol.is_dir():
         isaret = _isaret_oku(yol)
         if isaret and _norm(isaret.get("kurulum_yolu") or "") == _norm(kurulum):
+            # İşaret, kullanıcı kopyayı başka ada kopyalayıp düzenlediğinde de onunla gelir: yalnız işaret yetmez.
+            # Klasör adı işaretteki skill'le aynı olmalı ve içerik Masa'nın yazdığı hâlden değişmemiş olmalı;
+            # değilse klasör kullanıcınındır (silinmez, yenilenmez, çakışma olarak raporlanır).
+            ad = isaret.get("skill")
+            if isinstance(ad, str) and ad and ad.casefold() != yol.name.casefold():
+                return None
+            beklenen = isaret.get("kaynak_sha256")
+            try:
+                if not isinstance(beklenen, str) or _agac_ozeti(yol) != beklenen:
+                    return None
+            except OSError:
+                return None
             return "kopya"
     return None
 
@@ -240,7 +252,7 @@ def _kopya_yap(kaynak: Path, hedef: Path, kurulum: Path, surum: str) -> None:
         shutil.copytree(kaynak, tmp, symlinks=True)
         (tmp / ISARET).write_text(json.dumps({
             "masa_surum": surum, "kaynak_sha256": _agac_ozeti(kaynak), "olusturma": _simdi(),
-            "kurulum_yolu": str(Path(kurulum)),
+            "kurulum_yolu": str(Path(kurulum)), "skill": hedef.name,
         }, ensure_ascii=False), encoding="utf-8")
         os.rename(tmp, hedef)  # hedef varsa FileExistsError: kullanıcı araya girdiyse ezilmez
     except BaseException:

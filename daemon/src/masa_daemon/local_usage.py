@@ -518,7 +518,9 @@ class LocalUsageCollector:
         data = st.pending + chunk
         parts = data.split(b"\n")
         st.pending = parts.pop()
-        st.offset = end_pos - len(st.pending)
+        # Yarım satır `pending`te tutulur ve sonraki okuma ONDAN SONRASINDAN başlar: eskiden ofset yarım satırın
+        # başına geri alınıyordu; aynı baytlar hem yeniden okunup hem önüne ekleniyor, satır bozulup sayılmıyordu.
+        st.offset = end_pos
         st.sig = sig
         if st.private:
             return

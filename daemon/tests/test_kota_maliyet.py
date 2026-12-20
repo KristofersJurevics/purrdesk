@@ -606,3 +606,24 @@ def test_quota_local_komutu_kayitli_ve_yayinliyor(home: Path, tmp_path: Path):
     cached = asyncio.run(hub.handlers["quota.local"](p.QuotaLocalParams(refresh=False)))
     assert cached.local_usage == res.local_usage
     db.close()
+
+
+def test_yarim_yazilmis_satir_sonraki_taramada_bir_kez_sayilir(tmp_path):
+    """Tarama satırın ortasına denk gelince ofset geri alınıp aynı baytlar iki kez ekleniyordu; satır bozulup
+    hiç sayılmıyordu (kullanım eksik görünüyordu)."""
+    from masa_daemon.local_usage import LocalUsageCollector, _JsonlState
+
+    f = tmp_path / "a.jsonl"
+    satir = json.dumps({"type": "assistant", "timestamp": "2026-12-19T10:00:00Z", "requestId": "r1",
+                        "message": {"id": "m", "model": "x", "usage": {"input_tokens": 100, "output_tokens": 50}}})
+    now = 1797674400000 + 60000
+    c = LocalUsageCollector(home=tmp_path, now_fn=lambda: now)
+    st = _JsonlState(provider="claude")
+    f.write_bytes(satir[:30].encode())
+    c._scan_jsonl(f, st, now, now - 30 * 86400000)
+    assert st.events == []
+    with open(f, "ab") as h:
+        h.write((satir[30:] + "\n").encode())
+    os.utime(f, (time.time() + 5, time.time() + 5))
+    c._scan_jsonl(f, st, now, now - 30 * 86400000)
+    assert len(st.events) == 1 and st.pending == b""

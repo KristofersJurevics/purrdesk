@@ -392,3 +392,28 @@ def test_sir_taramasi_utf16_metni_de_yakalar(kodlama):
 
 def test_sir_taramasi_ikili_dosyada_yanlis_pozitif_vermez():
     assert tt.sir_tara_akis(io.BytesIO(bytes(range(256)) * 64)) == []
+
+
+def test_kok_esleme_ev_disi_kokun_yolunu_da_gunceller(tmp_path):
+    """Önce yalnız ev klasörü değişince ve yalnız ev yolu yazılıyordu: '--kok-esle' ile taşınan ev dışı kök
+    (D:\\notlar-vault -> E:\\notlar-vault) masa.local.toml ve .git içinde eski yolda kalıyordu."""
+    m = {"kokler": [
+        {"id": "vault-1", "yol": r"D:\notlar-vault", "ev_goreli": None},
+        {"id": "kod-1", "yol": r"C:\Users\ali\code", "ev_goreli": "code"},
+    ]}
+    yeni = {"vault-1": Path(r"E:\notlar-vault"), "kod-1": Path(r"C:\Users\ali\code")}
+    ciftler = tasi._yol_ciftleri(m, yeni, r"C:\Users\ali", Path(r"C:\Users\ali"))
+    assert [c[0] for c in ciftler] == [r"D:\notlar-vault"]  # ev ve değişmeyen kök çift üretmez
+    f = tmp_path / "masa.local.toml"
+    f.write_text('vault_root = "D:/notlar-vault"\nx = "D:\\\\notlar-vault\\\\ozel"\n', encoding="utf-8")
+    assert tasi._yol_yaz_esle(f, ciftler)
+    metin = f.read_text(encoding="utf-8")
+    assert "D:" not in metin and str(Path(r"E:\notlar-vault")) in metin.replace("/", "\\").replace("\\\\", "\\")
+
+
+def test_yeni_yol_baska_eski_yolu_icerse_de_iki_kez_degismez(tmp_path):
+    ciftler = [("/eski/kok", Path("/home/eski/kok")), ("/home/eski", Path("/home/yeni"))]
+    f = tmp_path / "a.txt"
+    f.write_text("p=/eski/kok/a q=/home/eski/b\n", encoding="utf-8")
+    assert tasi._yol_yaz_esle(f, sorted(ciftler, key=lambda c: len(c[0]), reverse=True))
+    assert f.read_text(encoding="utf-8") == "p=/home/eski/kok/a q=/home/yeni/b\n"

@@ -1,6 +1,7 @@
 // Ana yerleşim (v0.3 "Katman"): yüzen sol panel (tam / yalnız ikon / gizli) ve üst çubuk (sürükleme alanı, geri,
 // ekmek kırıntısı, limit, palet). Panel durumu side/sideMode.ts'te (localStorage), Ctrl+B ile gizlenir/gösterilir.
-import { ArrowLeft, Clock, FolderKanban, House, LayoutGrid, MessageSquareText, PanelLeft, PanelLeftClose, PanelLeftOpen, Search, Settings, SquareTerminal, Users } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { ArrowLeft, Clock, FolderKanban, House, MessageSquareText, PanelLeft, PanelLeftClose, PanelLeftOpen, Search, Settings, SquareTerminal, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import logoDark from "../assets/logo-beyaz.png";
 import logoLight from "../assets/logo-siyah.png";
@@ -14,20 +15,20 @@ import { SideNewButton } from "./Launch";
 import { LimitPill } from "./LimitPill";
 import { SideSections } from "./side/SideSections";
 import { useSideMode } from "./side/sideMode";
+import { t } from "../lib/dil";
 
 const NAV: { id: ViewId; label: string; icon: LucideIcon }[] = [
-  { id: "home", label: "Ana ekran", icon: House },
-  { id: "terminals", label: "Ajanlar ve terminaller", icon: SquareTerminal },
-  { id: "projects", label: "Projeler", icon: FolderKanban },
-  { id: "panels", label: "Paneller", icon: LayoutGrid },
-  { id: "chiefs", label: "Şefler", icon: Users },
-  { id: "sohbet", label: "Sohbet Geçmişi", icon: MessageSquareText },
-  { id: "routines", label: "Rutinler", icon: Clock },
+  { id: "home", label: t("Ana ekran", "Home"), icon: House },
+  { id: "terminals", label: t("Ajanlar ve terminaller", "Agents and terminals"), icon: SquareTerminal },
+  { id: "projects", label: t("Projeler", "Projects"), icon: FolderKanban },
+  { id: "chiefs", label: t("Şefler", "Chiefs"), icon: Users },
+  { id: "sohbet", label: t("Sohbet Geçmişi", "Chat history"), icon: MessageSquareText },
+  { id: "routines", label: t("Rutinler", "Routines"), icon: Clock },
 ];
 
 const VIEW_LABEL: Record<ViewId, string> = {
   ...Object.fromEntries(NAV.map((n) => [n.id, n.label])) as Record<ViewId, string>,
-  project: "Projeler", panel: "Paneller", settings: "Ayarlar",
+  project: t("Projeler", "Projects"), panel: t("Ana ekran", "Home"), panels: t("Ana ekran", "Home"), settings: t("Ayarlar", "Settings"),
 };
 
 /** Marka: orijinal logo (koyu temada beyaz, açık temada siyah sürüm; yeniden çizim yok) + "Masa". */
@@ -40,6 +41,32 @@ export function BrandMark({ size = 28 }: { size?: number }) {
   );
 }
 
+/** v3: etkin sayfanın dolgusu ve çizgisi sayfalar arasında kayar. Ölçüm DOM'dan; ilk çizimde ve panel genişliği
+ *  değişince animasyonsuz yerleşir (data-instant), yalnız sayfa değişiminde kayar. */
+function NavIndicator({ active }: { active: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [pos, setPos] = useState<{ y: number; h: number; on: boolean; instant: boolean }>({ y: 0, h: 0, on: false, instant: true });
+  const first = useRef(true);
+  useLayoutEffect(() => {
+    const nav = ref.current?.parentElement;
+    if (!nav) return;
+    const place = (instant: boolean) => {
+      const cur = nav.querySelector<HTMLElement>(':scope > .side-btn[aria-current="page"]');
+      setPos(cur ? { y: cur.offsetTop, h: cur.offsetHeight, on: true, instant } : (p) => ({ ...p, on: false, instant }));
+    };
+    place(first.current);
+    first.current = false;
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => place(true));
+    ro.observe(nav);
+    return () => ro.disconnect();
+  }, [active]);
+  return (
+    <span ref={ref} className="side-nav-ind" aria-hidden="true" data-on={pos.on} data-instant={pos.instant || undefined}
+      style={{ "--ind-y": `${pos.y}px`, "--ind-h": `${pos.h}px` } as React.CSSProperties} />
+  );
+}
+
 export function Sidebar() {
   const view = useStore((s) => s.view);
   const go = useStore((s) => s.go);
@@ -49,7 +76,7 @@ export function Sidebar() {
   const mode = useSideMode((s) => s.mode);
   const toggleRail = useSideMode((s) => s.toggleRail);
   const hidden = mode === "hidden";
-  const current = (id: ViewId) => view === id || (id === "projects" && view === "project") || (id === "panels" && view === "panel");
+  const current = (id: ViewId) => view === id || (id === "projects" && view === "project") || (id === "home" && (view === "panel" || view === "panels"));
   const item = (id: ViewId, label: string, icon: LucideIcon) => (
     <button key={id} type="button" className="side-btn" data-tour={`nav-${id}`} title={label} aria-label={label}
       aria-current={current(id) ? "page" : undefined} onClick={() => go(id)} tabIndex={hidden ? -1 : undefined}
@@ -61,7 +88,7 @@ export function Sidebar() {
     </button>
   );
   return (
-    <nav className="side" aria-label="Görünümler" data-tour="sidebar" aria-hidden={hidden || undefined} inert={hidden || undefined}>
+    <nav className="side" aria-label={t("Görünümler", "Views")} data-tour="sidebar" aria-hidden={hidden || undefined} inert={hidden || undefined}>
       <div className="side-top" data-tauri-drag-region>
         {/* Marka düğme değil: sürükleme bölgesi kalır, "Ana ekran"/"Masa" adlı düğmelerle karışmaz (e2e adları). */}
         <div className="side-brand" data-tauri-drag-region>
@@ -75,16 +102,16 @@ export function Sidebar() {
       </div>
       <div className="side-scroll">
         <SideNewButton />
-        <div className="side-nav">{NAV.map((n) => item(n.id, n.label, n.icon))}</div>
+        <div className="side-nav"><NavIndicator active={view} />{NAV.map((n) => item(n.id, n.label, n.icon))}</div>
         <SideSections />
       </div>
       <div className="side-foot">
-        {item("settings", "Ayarlar", Settings)}
+        {item("settings", t("Ayarlar", "Settings"), Settings)}
         <div className="side-status" role="status">
           <Dot tone={conn === "online" ? "green" : conn === "connecting" ? "gray" : "red"} pulse={conn === "connecting"} />
           {/* P26: kopma iletisi tek yerde (burada); üst çubuk ayrıca yazmaz */}
           <span className="side-label">
-            {conn === "online" ? "Daemon bağlı" : everOnline ? "Bağlantı koptu · yeniden bağlanıyor" : conn === "connecting" ? "Bağlanıyor" : "Daemon bağlı değil"}
+            {conn === "online" ? t("Daemon bağlı", "Daemon connected") : everOnline ? t("Bağlantı koptu · yeniden bağlanıyor", "Connection lost · reconnecting") : conn === "connecting" ? t("Bağlanıyor", "Connecting") : t("Daemon bağlı değil", "Daemon not connected")}
           </span>
         </div>
       </div>
@@ -105,7 +132,7 @@ export function TopBar() {
   const toggleHidden = useSideMode((s) => s.toggleHidden);
   const lost = everOnline && conn !== "online";
   const trail = view === "project" ? project?.name : view === "panel" ? panelById(panelId)?.title : undefined;
-  const parent = view === "project" ? VIEW_LABEL.projects : view === "panel" ? VIEW_LABEL.panels : VIEW_LABEL[view];
+  const parent = view === "project" ? VIEW_LABEL.projects : view === "panel" ? VIEW_LABEL.home : VIEW_LABEL[view];
   return (
     <header className="topbar" data-tauri-drag-region>
       <button type="button" className="icon-btn topbar-side" onClick={toggleHidden} aria-pressed={!sideHidden}
@@ -113,7 +140,7 @@ export function TopBar() {
         <Icon as={PanelLeft} size={17} />
       </button>
       {view !== "home" && (
-        <Button variant="ghost" className="topbar-back" onClick={back} aria-label="Geri" title="Geri (Alt+←)"><Icon as={ArrowLeft} /></Button>
+        <Button variant="ghost" className="topbar-back" onClick={back} aria-label={t("Geri", "Back")} title={t("Geri (Alt+←)", "Back (Alt+←)")}><Icon as={ArrowLeft} /></Button>
       )}
       <span className="crumbs" data-tauri-drag-region>
         {/* Bulunulan sayfa üst çubukta da yazar: yan çubuk dar (yalnız ikon) olsa bile yer belli olur */}
@@ -121,12 +148,12 @@ export function TopBar() {
       </span>
       <span className="topbar-spacer" data-tauri-drag-region />
       {notice && (
-        <button type="button" className="btn" data-variant="ghost" role="alert" title="Kapatmak için tıkla"
+        <button type="button" className="btn" data-variant="ghost" role="alert" title={t("Kapatmak için tıkla", "Click to close")}
           onClick={() => set({ notice: "" })}><span className="error-text">{notice}</span></button>
       )}
       {lost && <span className="sr-only" role="status">Bağlantı koptu</span>}
       <LimitPill />
-      <Button className="palette-trigger" onClick={() => set({ paletteOpen: true })} aria-label="Komut paletini aç">
+      <Button className="palette-trigger" onClick={() => set({ paletteOpen: true })} aria-label={t("Komut paletini aç", "Open command palette")}>
         <span className="row"><Icon as={Search} size={15} /><span className="palette-trigger-text">Ara ya da komut</span></span>
         <Kbd>{comboOf("palette")}</Kbd>
       </Button>

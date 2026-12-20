@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import sqlite3
 from collections.abc import Callable, Iterable
 from pathlib import Path
@@ -19,10 +20,12 @@ from typing import Any
 
 from . import protocol as p
 from .history.ingest import fold, is_private_file_path, strip_marks
-from .history.service import HistoryStore, fts_query, snippet, terms_of
+from .history.service import HistoryStore, _matches_targets, _norm_dir, fts_query, snippet, terms_of
 
 LOG = logging.getLogger("masa.arama")
 KINDS = ("turn", "session", "template", "file", "project")
+# Kaynak başına birleştirmeye giren en çok sonuç; sayfalama bu pencere içinde tutarlıdır.
+BIRLESIK_PENCERE = 1000
 _KIND_PRIO = {"turn": 0, "session": 1, "file": 2, "template": 3, "project": 4}
 
 
@@ -251,6 +254,8 @@ class GlobalSearchService:
                                 continue
                             if is_private_file_path(fpath, self._vault_name):
                                 continue  # FAIL-CLOSED: göreli ozel/ ya da .depolar/ yolu sızmasın
+                            if self._gizli_hedefte(fpath, cwd, snap):
+                                continue  # görünür oturum gizli kart klasöründeki dosyaya dokunduysa yol sızmasın
                             seen.add((sid, fpath))
                             total += 1
                             if len(out) >= need:
@@ -266,6 +271,26 @@ class GlobalSearchService:
                 LOG.warning("küresel arama: dosya sorgusu başarısız (%s)", e)
                 return [], 0
         return out, total
+
+    @staticmethod
+    def _gizli_hedefte(fpath: str, cwd: str | None, snap: Any) -> bool:
+        """Dosya yolu (göreliyse oturumun cwd'sine göre) gizli kart klasörlerinden birinin içinde mi?"""
+        if not snap.hidden_targets:
+            return False
+        yol = fpath
+        if not os.path.isabs(yol) and cwd:
+            yol = os.path.join(cwd, yol)
+        try:
+            nc = _norm_dir(yol)
+        except (TypeError, ValueError):
+            return True  # FAIL-CLOSED: çözülemeyen yol gösterilmez
+        if _matches_targets(nc, snap.hidden_targets, snap.hidden_with_sep):
+            return True
+        try:
+            nr = _norm_dir(os.path.realpath(yol))
+        except (OSError, ValueError):
+            return False
+        return nr != nc and _matches_targets(nr, snap.hidden_targets, snap.hidden_with_sep)
 
     # --- şablonlar ve çalışma alanları (bellek içi görünür listeler) ---
 
@@ -342,7 +367,10 @@ class GlobalSearchService:
         except Exception:  # noqa: BLE001 - süzgeç bozulursa fail-closed: hiçbir sonuç dönmez
             LOG.warning("küresel arama: gizli süzgeç alınamadı (fail-closed)")
             return p.SearchGlobalResponse(results=[], more=False, indexing=indexing, counts=counts)
-        need = params.offset + params.limit + 1
+        # Her kaynak kendi (bm25) sırasıyla kesip birleşik liste başka anahtarla sıralanırsa offset büyüdükçe
+        # kesimde kalan satırlar değişir: aynı sonuç iki sayfada görünür, bazıları hiç görünmez. Kaynaklar bu
+        # yüzden sayfadan bağımsız sabit bir pencere toplar; sıralama ve sayfalama yalnız birleşik listede yapılır.
+        need = max(params.offset + params.limit + 1, BIRLESIK_PENCERE)
         results: list[p.SearchGlobalResult] = []
         turns, turn_n = self._turns(terms, params, snap, need)
         archive, archive_n = self._archive(terms, params, snap, need)

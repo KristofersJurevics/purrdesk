@@ -557,3 +557,49 @@ def test_uctan_uca_sablon_gercek_terminalde_ilk_mesaj_ve_klasor(tmp_path):
         assert live.call("worktree.list", {"project_id": "../x"})["error"]["code"] == "not_found"
     finally:
         live.stop()
+
+
+def _symlink_or_skip(link: Path, target: str) -> None:
+    try:
+        os.symlink(target, link)
+    except (OSError, NotImplementedError):
+        pytest.skip("bu ortamda symlink oluşturulamıyor")
+
+
+def test_izlenen_symlink_ayrilmaz_silme_reddedilince_kaybolmaz(repo):
+    w = add_wt(repo, "s")
+    _symlink_or_skip(w / "link", "f.txt")
+    git(w, "add", "link")
+    git(w, "commit", "-q", "-m", "link")
+    (w / "kirli.txt").write_text("x", "utf-8")  # git --force olmadan reddeder
+    with pytest.raises(gs.GitError):
+        wt.remove_worktree(str(repo), str(w), "paket/s")
+    assert os.path.islink(w / "link") and os.readlink(w / "link") == "f.txt"
+    assert git(w, "status", "--porcelain").stdout.strip() == "?? kirli.txt"  # ' D link' yok
+
+
+def test_izlenen_symlink_olan_temiz_worktree_silinir(repo):
+    w = add_wt(repo, "t")
+    _symlink_or_skip(w / "link", "f.txt")
+    git(w, "add", "link")
+    git(w, "commit", "-q", "-m", "link")
+    out = wt.remove_worktree(str(repo), str(w), "paket/t")
+    assert out.removed and not w.exists()
+    assert (repo / "f.txt").read_text("utf-8") == "x"
+
+
+def test_yok_sayilan_degerli_dosya_silmeyi_engeller_yeniden_uretilebilir_engellemez(repo):
+    (repo / ".gitignore").write_text("node_modules\n.claude/\n.env\n", "utf-8")
+    git(repo, "commit", "-q", "-am", "env yok say")
+    w = add_wt(repo, "e")
+    (w / ".env").write_text("SIR=1", "utf-8")
+    (w / "node_modules" / "paket").mkdir(parents=True)
+    (w / "node_modules" / "paket" / "i.js").write_text("x", "utf-8")
+    assert wt.valuable_ignored(str(w)) == [".env"]
+    with pytest.raises(gs.GitError, match=r"\.env"):
+        wt.remove_worktree(str(repo), str(w), "paket/e")
+    assert (w / ".env").read_text("utf-8") == "SIR=1"
+    (w / ".env").unlink()
+    assert wt.valuable_ignored(str(w)) == []
+    out = wt.remove_worktree(str(repo), str(w), "paket/e")
+    assert out.removed and not w.exists()

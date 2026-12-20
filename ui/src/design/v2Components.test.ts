@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NeedsYouSection, partitionNeedsYou } from "../components/NeedsYouSection";
 import { RetainedPaneHost } from "../components/RetainedPaneHost";
-import { isChunkLoadError, loadWithRetry } from "../lib/lazyWithRetry";
+import { isChunkLoadError, loadWithRetry, RELOAD_WINDOW_MS } from "../lib/lazyWithRetry";
 import type { AttentionItem } from "../lib/protocol.gen";
 import { THEME_TRANSITION_CLASS, applyTheme } from "../lib/theme";
 import { useStore } from "../lib/store";
@@ -85,6 +85,38 @@ describe("lazyWithRetry / loadWithRetry", () => {
       ).rejects.toThrow("Loading chunk 42 failed");
     }
     expect(reloads).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
+  });
+
+  it("başka bir chunk'ın başarılı yüklenmesi sayacı sıfırlamaz (sonsuz yenileme döngüsü yok)", async () => {
+    const reloads = vi.fn();
+    const store = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, v); },
+    });
+    const opts = { retries: 0, storageKey: "test.dongu", onReload: reloads };
+    for (let sayfa = 0; sayfa < 6; sayfa += 1) {
+      await loadWithRetry(async () => ({ ok: true }), opts);
+      await expect(loadWithRetry(async () => { throw new Error("Loading chunk 7 failed"); }, opts)).rejects.toThrow();
+    }
+    expect(reloads).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
+  });
+
+  it("son yenilemeden 5 dakika sonra sayaç yeniden başlar", async () => {
+    const reloads = vi.fn();
+    const store = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, v); },
+    });
+    store.set("test.pencere", `2:${Date.now() - RELOAD_WINDOW_MS - 1000}`);
+    await expect(
+      loadWithRetry(async () => { throw new Error("Loading chunk 9 failed"); },
+        { retries: 0, storageKey: "test.pencere", onReload: reloads }),
+    ).rejects.toThrow();
+    expect(reloads).toHaveBeenCalledTimes(1);
     vi.unstubAllGlobals();
   });
 });

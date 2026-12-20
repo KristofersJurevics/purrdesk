@@ -163,3 +163,16 @@ def test_kuru_kip_hicbir_dosyaya_dokunmaz(tmp_path: Path):
     assert (hedef / "daemon/src/a.py").read_text(encoding="utf-8") == "v1"
     assert (hedef / "daemon/src/eski.py").exists()
     assert not (hedef / "daemon/src/yeni.py").exists()
+
+
+def test_dosyadan_klasore_donusen_yol_guncellemeyi_yarida_birakmaz(tmp_path: Path):
+    """Eski sürümde 'tools/foo' dosyası, yenide 'tools/foo/bar.py': mkdir FileExistsError veriyor, kurulum yarım
+    kalıyor ve --onar da aynı yerde takılıyordu."""
+    hedef, kaynak = tmp_path / "hedef", tmp_path / "kaynak"
+    _paket_hazirla(hedef, "1.0.0", {"tools/foo": "eski dosya", "tools/x.py": "x1"})
+    _paket_hazirla(kaynak, "2.0.0", {"tools/foo/bar.py": "yeni", "tools/x.py": "x2"})
+    sonuc = guncelle.guncelle(hedef, kaynak)
+    assert (hedef / "tools/foo/bar.py").read_text(encoding="utf-8") == "yeni"
+    assert (hedef / "tools/x.py").read_text(encoding="utf-8") == "x2"
+    assert "tools/foo" in sonuc.silinen and not sonuc.uyarilar
+    assert mf.manifest_oku(hedef / mf.MANIFEST_DOSYASI)["version"] == "2.0.0"

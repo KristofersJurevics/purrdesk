@@ -1,5 +1,16 @@
 # Değişiklik günlüğü
 
+## 0.6.5 — 2026-12-20 (preview)
+
+New look, English interface, coding-only home screen, plus 24 bug fixes from the 19 December sweep.
+
+- Design "Mürekkep" (ink): black and white dominant palette with no blue or purple; flat surfaces, dot-grid desk, sliding nav indicator, cursor spotlight on cards, rolling numbers, ink-circle theme switch (View Transitions). Light theme is near-white. All motion follows Reduce motion.
+- English interface: Settings > Appearance > Language (Türkçe / English / System). Shell, home, terminals, palette, launcher and connection screens are translated; some deeper settings pages are still Turkish.
+- Terminal split: draggable dividers between panes (keyboard arrows, Home or double-click to equalize), sizes are remembered; focused pane gets a thin top line, unfocused panes dim slightly; pane toolbar buttons grouped.
+- The Panels page (news, weather, today, inbox) is removed; Purrdesk is about coding now. Old `#/paneller` and `#/panel/...` links go to Home or Routines.
+- Fixes: Codex sessions that leave the window no longer stay stuck, long Codex session lines over 64 KB keep the session, half-written usage lines are not lost, Welcome wizard keeps hand-edited profiles, vault read-only clients do not see user names, WhatsApp date order picked once per file, API account removal keeps keys if saving fails, worktree removal is safer, search paging fixed, update survives a file that became a folder, and more.
+- Release gate runs on Node 22; without the signing key the build makes an unsigned preview instead of failing.
+
 ## 0.6.4 — 2026-12-18 (preview)
 
 Bug-fix release: 25 fixes from an outside bug sweep of 0.6.3, plus two privacy hardenings in the vault template.

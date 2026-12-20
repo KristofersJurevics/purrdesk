@@ -2,7 +2,7 @@
 // 3 odaklı blok: (1) Senden Bekleyenler (HomeHero + NeedsYouSection) → (2) Etkin Ajanlar ve Projeler →
 // (3) Hızlı Başlat ve Kota Şeridi. Haber/Hava/Piyasa/DailyBrief/TodayIdeas/Notes burada bulunmaz.
 // Vault'tan gelen metin yalnız React metin düğümü olarak basılır; HTML yorumlanmaz.
-import { CalendarDays, ChevronDown, ChevronRight, FolderKanban, Gauge, Inbox, ListChecks, SquareTerminal, Workflow } from "lucide-react";
+import { ChevronDown, ChevronRight, FolderKanban, Gauge, ListChecks, SquareTerminal, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { LaunchPanel } from "../../components/Launch";
@@ -39,12 +39,12 @@ import { TR } from "../../metin/tr";
 import "./home.css";
 import { RestoreCard } from "../../components/RestoreCard";
 import { TaskBoard, splitTasks } from "../../components/TaskBoard";
+import { t } from "../../lib/dil";
 
 const HOME_TASK_CAP = 12;
 
 export const PANEL_ICON: Record<PanelId, LucideIcon> = {
-  agents: SquareTerminal, projects: FolderKanban, tasks: ListChecks, limit: Gauge, today: CalendarDays,
-  inbox: Inbox, automation: Workflow,
+  agents: SquareTerminal, projects: FolderKanban, tasks: ListChecks, limit: Gauge, automation: Workflow,
 };
 
 export const pct = formatPct;
@@ -90,7 +90,7 @@ function Summary({ id }: { id: PanelId }) {
                 </span>
               );
             })}
-            {live.length === 0 && <span className="meta faint">Çalışan ajan yok · Ctrl+Shift+T ile başlat</span>}
+            {live.length === 0 && <span className="meta faint">{t("Çalışan ajan yok · Ctrl+Shift+T ile başlat", "No agents running · start one with Ctrl+Shift+T")}</span>}
           </div>
         </>
       );
@@ -112,7 +112,7 @@ function Summary({ id }: { id: PanelId }) {
                 </span>
               );
             })}
-            {s.projects.length === 0 && <span className="meta faint">Proje yok</span>}
+            {s.projects.length === 0 && <span className="meta faint">{t("Proje yok", "No projects")}</span>}
           </div>
         </>
       );
@@ -128,7 +128,7 @@ function Summary({ id }: { id: PanelId }) {
                 <span className="task-line">{t.project} · {shortTitle(t.title, 80).text}</span>
               </span>
             ))}
-            {fresh.length === 0 && <span className="meta faint">Açık görev yok</span>}
+            {fresh.length === 0 && <span className="meta faint">{t("Açık görev yok", "No open tasks")}</span>}
           </div>
         </>
       );
@@ -144,17 +144,8 @@ function Summary({ id }: { id: PanelId }) {
             <Meter value={sum.weekPct} />
           </div>
         </>
-      ) : <div className="panel-stat">Ölçüm yok</div>;
+      ) : <div className="panel-stat">{t("Ölçüm yok", "No measurement")}</div>;
     }
-    case "inbox":
-      return (
-        <>
-          <div className="panel-stat">Vault inbox</div>
-          <div className="panel-list">
-            <span className="meta faint">Hızlı not eklemek için aç</span>
-          </div>
-        </>
-      );
     default:
       return null;
   }
@@ -171,7 +162,7 @@ export function PanelCard({ def, index, wide, onOpen }: { def: PanelDef; index: 
       </span>
       {def.live ? <Summary id={def.id} /> : (
         <>
-          <div className="panel-stat"><span className="pending-tag"><i />Henüz bağlı değil</span></div>
+          <div className="panel-stat"><span className="pending-tag"><i />{t("Henüz bağlı değil", "Not connected yet")}</span></div>
           <span className="meta faint">{def.caption}</span>
         </>
       )}
@@ -223,9 +214,9 @@ export function Home() {
       <HomeStrips activity={activity} />
 
       <div className="home-control-grid">
-        <section className="group" aria-label="Proje kartları" data-tour="home-projects">
+        <section className="group" aria-label={t("Proje kartları", "Project cards")} data-tour="home-projects">
           <div className="group-head">
-            <h2 className="section-label">Projeler</h2>
+            <h2 className="section-label">{t("Projeler", "Projects")}</h2>
             <span className="meta faint">{sorted.length} · son harekete göre</span>
           </div>
           {shownProjects.length === 0 ? (
@@ -281,7 +272,7 @@ export function Home() {
                         <dl className="proj-detail-kv meta">
                           <div className="proj-detail-pair">
                             <dt>Durum</dt>
-                            <dd>{p.status || "Belirtilmemiş"}{bucket === "pasif" ? " (Pasif)" : ""}</dd>
+                            <dd>{p.status || t("Belirtilmemiş", "Not specified")}{bucket === "pasif" ? " (Pasif)" : ""}</dd>
                           </div>
                           {p.phase && (
                             <div className="proj-detail-pair">
@@ -291,13 +282,13 @@ export function Home() {
                           )}
                           {p.next_action && (
                             <div className="proj-detail-pair">
-                              <dt>Sonraki eylem</dt>
+                              <dt>{t("Sonraki eylem", "Next action")}</dt>
                               <dd>{p.next_action}{staleNext ? " (eski)" : ""}</dd>
                             </div>
                           )}
                           {p.updated && (
                             <div className="proj-detail-pair">
-                              <dt>Devir tarihi</dt>
+                              <dt>{t("Devir tarihi", "Handoff date")}</dt>
                               <dd>{p.updated}</dd>
                             </div>
                           )}
@@ -308,7 +299,7 @@ export function Home() {
                               <span key={w.text} className="worker-line" data-stale={workerStale(w, now)} title={w.text}>
                                 <Dot tone={workerStale(w, now) ? "gray" : "green"} />
                                 <WorkerText text={w.text} now={now} />
-                                {workerStale(w, now) && <span className="stale-tag">eski (&gt;2sa)</span>}
+                                {workerStale(w, now) && <span className="stale-tag">{t("eski (&gt;2sa)", "old (&gt;2h)")}</span>}
                               </span>
                             ))}
                             {p.workers.length > 3 && <span className="meta faint">+{p.workers.length - 3} çalışan</span>}
@@ -347,9 +338,9 @@ export function Home() {
           )}
         </section>
 
-        <section className="group" aria-label="Açık görevler">
+        <section className="group" aria-label={t("Açık görevler", "Open tasks")}>
           <div className="group-head">
-            <h2 className="section-label">Açık görevler</h2>
+            <h2 className="section-label">{t("Açık görevler", "Open tasks")}</h2>
             <span className="meta faint">{freshCount}{open.length > freshCount ? ` · ${open.length - freshCount} eski` : ""}</span>
           </div>
           <div className="box">
@@ -359,15 +350,15 @@ export function Home() {
                 if (target) go("project", { projectId: target.id });
                 else go("panel", { panelId: "tasks" });
               }}
-              empty={<span className="faint">Açık görev yok · Yönetim panosuna (Yönetim - devir.md) satır eklenince burada görünür</span>} />
+              empty={<span className="faint">{t("Açık görev yok · Yönetim panosuna (Yönetim - devir.md) satır eklenince burada görünür", "No open tasks · they show up here when lines are added to the management board (Yönetim - devir.md)")}</span>} />
           </div>
         </section>
       </div>
 
       {/* Blok 3: Hızlı Başlat ve Kota Şeridi */}
-      <section aria-label="Hızlı başlat ve kota" className="home-launch-quota">
+      <section aria-label={t("Hızlı başlat ve kota", "Quick start and quota")} className="home-launch-quota">
         <div className="launch-box" data-row="true">
-          <h2 className="section-label">Ajan başlat</h2>
+          <h2 className="section-label">{t("Ajan başlat", "Start agent")}</h2>
           <LaunchPanel row />
         </div>
         <BudgetStrip />

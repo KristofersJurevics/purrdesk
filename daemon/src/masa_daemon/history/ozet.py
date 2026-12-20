@@ -136,8 +136,11 @@ def ozet_cikar(
     replies: list[str] = []
     for item in recent:
         reply = _text(item.reply_head, vault_root, vault_name)
-        if reply and reply != "***" and reply not in replies:
-            replies.append(_clip(reply, MAX_LINE))
+        if not reply or reply == "***":
+            continue
+        reply = _clip(reply, MAX_LINE)  # önce kırp: liste kırpılmış hâlleri tutar, karşılaştırma da öyle olmalı
+        if reply not in replies:
+            replies.append(reply)
     done: list[str] = replies[-KEEP_REPLIES:] if len(replies) > KEEP_REPLIES else replies
 
     counts: Counter[str] = Counter()

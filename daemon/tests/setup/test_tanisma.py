@@ -643,3 +643,37 @@ def test_existing_private_answers_file_is_backed_up_not_silently_overwritten(tmp
     # İkinci yazma da yeni bir yedek üretir, eskisini ezmez.
     tanisma.finish_tanisma(svc.data_dir, svc.config, lang="tr", answers={"q46_inanc_felsefe": "Ikinci"})
     assert len(list(priv.parent.glob("tanisma-cevaplari.*.md"))) == 2
+
+
+def test_elle_duzenlenen_profil_uzerine_yazilmadan_once_arsive_yedeklenir(tmp_path):
+    v = tmp_path / "vault"
+    vault_init.init_skeleton(v, "Ali", "tr", today="2026-12-01")
+    prof = v / "00-ozet" / "Beni tanı.md"
+    elle = prof.read_text(encoding="utf-8") + "\n- BENIM ELLE YAZDIGIM ONEMLI NOT\n"
+    prof.write_text(elle, encoding="utf-8")
+    written, _private, protected, _ = tanisma._write_answers_to_vault(
+        v, {"q01_hitap": "Ali"}, "tr", vault_mode="taninan_vault")
+    assert written and not protected
+    yedekler = list((v / "09-arsiv").glob("Beni tanı (yedek *).md"))
+    assert len(yedekler) == 1 and yedekler[0].read_text(encoding="utf-8") == elle
+
+
+def test_ayni_icerikte_yeniden_yazim_yedek_birakmaz(tmp_path):
+    v = tmp_path / "vault"
+    vault_init.init_skeleton(v, "Ali", "tr", today="2026-12-01")
+    for _ in range(2):
+        tanisma._write_answers_to_vault(v, {"q01_hitap": "Ali"}, "tr", vault_mode="taninan_vault", today="2026-12-02")
+    assert len(list((v / "09-arsiv").glob("Beni tanı (yedek *).md"))) == 1  # yalnız ilk (şablon) sürüm
+
+
+def test_taninmayan_dolu_klasore_profil_ve_e4_yazilmaz(tmp_path):
+    klasor = tmp_path / "obsidian"
+    klasor.mkdir()
+    (klasor / "benim-notum.md").write_text("dokunma", encoding="utf-8")
+    assert vault_init.inspect_vault(klasor).mode == "taninmayan_dolu"
+    cfg = type("C", (), {"vault_root": klasor})()
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    assert tanisma._resolve_vault(data_dir, cfg, taninmayani_atla=True) == (None, None, None)
+    assert tanisma._resolve_vault(data_dir, cfg)[0] is not None  # içe aktarıcı eski davranışı korur
+    assert sorted(x.name for x in klasor.iterdir()) == ["benim-notum.md"]

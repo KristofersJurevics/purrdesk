@@ -305,3 +305,30 @@ def test_proje_bagla_idempotent_kullanici_ezilmez_ve_kaldirilir(ortam, tmp_path)
     sb.kaldir_tum(kur, ev)
     assert not os.path.lexists(proje / ".agents" / "skills" / "capture-idea")
     assert (proje / ".claude" / "skills" / "capture-idea").is_dir()  # kullanıcınınki yerinde
+
+
+def test_kullanicinin_kopyalayip_duzenledigi_skill_silinmez(ortam, monkeypatch):
+    """İşaret dosyası kopyayla birlikte gelir; yalnız ona bakılınca kullanıcının 'a-benim' kopyası siliniyordu."""
+    ev, kur = ortam
+    monkeypatch.setattr(sb, "_junction_olustur", _fat)
+    sb.bagla_tum(kur, ev)
+    skills = ev / ".claude" / "skills"
+    benim = skills / "capture-idea-benim"
+    shutil.copytree(skills / "capture-idea", benim)
+    (benim / "SKILL.md").write_text("benim düzenlemem", encoding="utf-8")
+    sb.bagla_tum(kur, ev)
+    assert (benim / "SKILL.md").read_text(encoding="utf-8") == "benim düzenlemem"
+    sb.kaldir_tum(kur, ev)
+    assert (benim / "SKILL.md").read_text(encoding="utf-8") == "benim düzenlemem"
+
+
+def test_masa_kopyasindaki_duzenleme_kaynak_guncellenince_ezilmez(ortam, monkeypatch):
+    ev, kur = ortam
+    monkeypatch.setattr(sb, "_junction_olustur", _fat)
+    sb.bagla_tum(kur, ev)
+    k = ev / ".claude" / "skills" / "capture-idea"
+    (k / "ek.txt").write_text("elle düzenledim", encoding="utf-8")
+    (kur / "paket/skills/kendi/capture-idea/ek.txt").write_text("yeni", encoding="utf-8")
+    s = sb.bagla_tum(kur, ev)
+    assert (k / "ek.txt").read_text(encoding="utf-8") == "elle düzenledim"
+    assert any(c["skill"] == "capture-idea" for c in s["cakismalar"])

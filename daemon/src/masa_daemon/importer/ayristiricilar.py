@@ -16,6 +16,7 @@ import io
 import json
 import re
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
@@ -143,7 +144,26 @@ def _parse_iso_day(raw: str) -> str | None:
     return None
 
 
-def _parse_wa_date(raw_date: str) -> str | None:
+def _wa_slash_order(raw_dates: Iterable[str]) -> str | None:
+    """"/" ile yazılmış tarihlerde gün/ay sırası tüm dosya için bir kez seçilir: satır satır karar vermek aynı
+    sohbette 03/11 ile 15/11'i farklı sırayla okuyordu. Dönen: "gun_ay", "ay_gun" ya da None (belirsiz)."""
+    ilk_buyuk = ikinci_buyuk = False
+    for raw in raw_dates:
+        if "/" not in raw:
+            continue
+        parts = raw.strip().split("/")
+        if len(parts) != 3 or not all(x.isdigit() for x in parts) or len(parts[0]) == 4:
+            continue
+        ilk_buyuk = ilk_buyuk or int(parts[0]) > 12
+        ikinci_buyuk = ikinci_buyuk or int(parts[1]) > 12
+    if ilk_buyuk and not ikinci_buyuk:
+        return "gun_ay"
+    if ikinci_buyuk and not ilk_buyuk:
+        return "ay_gun"
+    return None
+
+
+def _parse_wa_date(raw_date: str, slash_order: str | None = None) -> str | None:
     """GG.AA.YYYY, AA/GG/YY, YYYY-AA-GG vb. WhatsApp tarihini YYYY-AA-GG'ye dönüştürür."""
     parts = re.split(r"[./-]", raw_date.strip())
     if len(parts) != 3 or not all(p.isdigit() for p in parts):
@@ -156,6 +176,10 @@ def _parse_wa_date(raw_date: str) -> str | None:
         if "." in raw_date:
             # Noktalı biçim (TR/EU): GG.AA.YYYY
             day, month = a, b
+        elif slash_order == "gun_ay":
+            day, month = a, b
+        elif slash_order == "ay_gun":
+            month, day = a, b
         elif a > 12:
             day, month = a, b
         elif b > 12:
@@ -1037,7 +1061,7 @@ def parse_whatsapp(
                 matched = m
                 break
         if matched is not None:
-            iso_day = _parse_wa_date(matched.group("date"))
+            iso_day = matched.group("date")  # ham; sıra tüm dosyaya bakılarak aşağıda çözülür
             rest = matched.group("rest")
             if ": " in rest:
                 sender_raw, body_raw = rest.split(": ", 1)
@@ -1055,6 +1079,8 @@ def parse_whatsapp(
 
     if not parsed_msgs:
         raise sec.ImporterError("WhatsApp sohbet satırı tanınamadı (boş veya desteklenmeyen biçim)")
+    slash_order = _wa_slash_order(d for d, _, _ in parsed_msgs if d)
+    parsed_msgs = [(_parse_wa_date(d, slash_order) if d else None, snd, bd) for d, snd, bd in parsed_msgs]
 
     sender_counts = Counter(s for _, s, _ in parsed_msgs)
     available_senders = [

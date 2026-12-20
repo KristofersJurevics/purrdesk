@@ -379,8 +379,12 @@ def has_pending_sync(data_dir: Path) -> bool:
     return doc["status"] == "tamamlandi" and not doc["vault_synced"] and bool(doc["answers"])
 
 
-def _resolve_vault(data_dir: Path, config: Any = None) -> tuple[Path | None, str | None, str | None]:
-    """Kullanılabilir yerel vault kökünü (varsa), kipini ve ham veri klasörünü döner."""
+def _resolve_vault(
+    data_dir: Path, config: Any = None, *, taninmayani_atla: bool = False
+) -> tuple[Path | None, str | None, str | None]:
+    """Kullanılabilir yerel vault kökünü (varsa), kipini ve ham veri klasörünü döner.
+
+    `taninmayani_atla`: Tanışma yazımı için tanınmayan dolu klasör (başkasının notları) aday sayılmaz."""
     _, hint_vault, hint_mode, hint_raw = _read_wizard_hints(data_dir)
     candidates: list[str] = []
     if hint_vault:
@@ -393,12 +397,15 @@ def _resolve_vault(data_dir: Path, config: Any = None) -> tuple[Path | None, str
             validated = vault_init.validate_vault_path(cand, "Vault", must_exist=True)
         except vault_init.VaultInitError:
             continue
-        mode = hint_mode
-        if mode is None:
-            try:
-                mode = vault_init.inspect_vault(validated).mode
-            except vault_init.VaultInitError:
-                mode = None
+        try:
+            actual = vault_init.inspect_vault(validated).mode
+        except vault_init.VaultInitError:
+            actual = None
+        if taninmayani_atla and actual == "taninmayan_dolu":
+            # Tanınmayan dolu klasöre yazmak yasak (vault_init kuralı): profil ve E4 cevapları oraya gitmez,
+            # cevaplar yerelde kalır ve vault seçilince aktarılır.
+            continue
+        mode = hint_mode if hint_mode is not None else actual
         raw_dir = hint_raw or vault_init.default_raw_data_dir(data_dir, validated).as_posix()
         return validated, mode, raw_dir
     return None, None, None
@@ -669,6 +676,29 @@ def _backup_existing_private(vault_root: Path, target: Path) -> None:
     raise TanismaError("Özel cevap yedeği için boş ad bulunamadı")
 
 
+def _backup_existing_profile(vault_root: Path, existing: Path, new_content: str) -> None:
+    """Profil notu üzerine yazılmadan önce, içerik yeni metinden farklıysa `09-arsiv/` altına tarihli yedek alır.
+
+    Üzerine yazma izni işarete ya da şablon satırına bakar; o satır kullanıcıyı notu elle düzenlemeye çağırdığı için
+    elle yapılan değişiklik sihirbaz yeniden çalışınca yedeksiz kayboluyordu."""
+    src = vault_init._win_long_str(existing)
+    try:
+        content = Path(src).read_text(encoding="utf-8")
+    except OSError as exc:
+        raise TanismaError("Mevcut profil notu yedeklenemedi") from exc
+    if content == new_content:
+        return
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    for n in range(100):
+        suffix = "" if n == 0 else f"-{n}"
+        rel = f"09-arsiv/{existing.stem} (yedek {stamp}{suffix}).md"
+        backup = _check_safe_target(vault_root, rel)
+        if not os.path.lexists(vault_init._win_long_str(backup)):
+            vault_init._atomic_write_text(backup, content)
+            return
+    raise TanismaError("Profil yedeği için boş ad bulunamadı")
+
+
 def _strip_e4_answers(doc: dict[str, Any], bank: QuestionBank) -> None:
     """Vault'a yazıldıktan sonra E4 (hassas) cevapları yerel taslaktan siler; durum/ilerleme kalır."""
     e4_ids = {q.id for q in bank.questions if q.hassas_e4}
@@ -699,6 +729,7 @@ def _write_answers_to_vault(
         target_profile = existing if (existing is not None and existing.name == Path(profile_rel).name) else _check_safe_target(vault_root, profile_rel)
         if existing is not None:
             _check_safe_target(vault_root, existing.relative_to(vault_root).as_posix())
+            _backup_existing_profile(vault_root, existing, profile_preview)
         vault_init._atomic_write_text(target_profile, profile_preview)
         profile_written = True
 
@@ -771,7 +802,7 @@ def get_tanisma(data_dir: Path, config: Any = None, *, lang: str | None = None) 
     doc = _read_state_doc(data_dir, migrate=True)  # service._tanisma_lock altında çağrılır
     use_lang = normalize_lang(lang, default=doc["lang"])
     bank = load_question_bank(use_lang)
-    vault_root, _, raw_data_dir = _resolve_vault(data_dir, config)
+    vault_root, _, raw_data_dir = _resolve_vault(data_dir, config, taninmayani_atla=True)
     preview = render_profile_markdown(doc["answers"], use_lang, vault_root=vault_root, raw_data_dir=raw_data_dir)
     return {
         "state": _build_state_dict(doc, bank, vault_root=vault_root),
@@ -842,7 +873,7 @@ def save_draft(
     doc["updated_at"] = _now_iso()
     doc["e4_uyari"] = _write_state_doc(data_dir, doc)
 
-    vault_root, _, raw_data_dir = _resolve_vault(data_dir, config)
+    vault_root, _, raw_data_dir = _resolve_vault(data_dir, config, taninmayani_atla=True)
     preview = render_profile_markdown(doc["answers"], use_lang, vault_root=vault_root, raw_data_dir=raw_data_dir)
     return {
         "state": _build_state_dict(doc, bank, vault_root=vault_root),
@@ -881,7 +912,7 @@ def finish_tanisma(
     if clean_skipped is not None:
         doc["skipped"] = [qid for qid in clean_skipped if qid not in doc["answers"]]
 
-    vault_root, vault_mode, raw_data_dir = _resolve_vault(data_dir, config)
+    vault_root, vault_mode, raw_data_dir = _resolve_vault(data_dir, config, taninmayani_atla=True)
     now = _now_iso()
     doc["status"] = "tamamlandi"
     doc["updated_at"] = now
@@ -951,7 +982,7 @@ def dismiss_tanisma(data_dir: Path, config: Any = None, *, reason: str | None = 
     doc["updated_at"] = now
     doc["dismissed_at"] = now
     _write_state_doc(data_dir, doc)
-    vault_root, _, _ = _resolve_vault(data_dir, config)
+    vault_root, _, _ = _resolve_vault(data_dir, config, taninmayani_atla=True)
     return {"state": _build_state_dict(doc, bank, vault_root=vault_root)}
 
 

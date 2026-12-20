@@ -1,5 +1,5 @@
 // Otomatik iyileşmeli lazy chunk yükleme: geçici ağ/önbellek hatalarında yeniden dener,
-// paket güncellenip eski chunk silindiyse belge başına en fazla 2 kez sayfayı yeniler.
+// paket güncellenip eski chunk silindiyse 5 dakikalık pencerede en fazla 2 kez sayfayı yeniler.
 import { lazy } from "react";
 import type { ComponentType } from "react";
 
@@ -18,20 +18,30 @@ export function isChunkLoadError(err: unknown): boolean {
   return /Failed to fetch dynamically imported module|Importing a module script failed|Loading chunk .* failed|ChunkLoadError|dynamically imported module/i.test(msg);
 }
 
-function readReloadCount(key: string): number {
+// Sayaç başarılı yüklemede SIFIRLANMAZ: kalıcı eksik bir chunk varken başka bir lazy modül yüklenince sayaç
+// sıfırlanıyor, sınır hiç devreye girmeyip sayfa sonsuz yenileniyordu. Bunun yerine son yenilemeden bu yana
+// RELOAD_WINDOW_MS geçtiyse sayaç yeniden başlar (sonraki bir güncellemede yine kendiliğinden iyileşsin).
+export const RELOAD_WINDOW_MS = 5 * 60 * 1000;
+
+function readReloadCount(key: string, now: number): number {
   try {
     if (typeof sessionStorage === "undefined") return 0;
     const raw = sessionStorage.getItem(key);
-    const n = raw ? Number.parseInt(raw, 10) : 0;
-    return Number.isFinite(n) && n > 0 ? n : 0;
+    if (!raw) return 0;
+    const [countRaw, tsRaw] = raw.split(":");
+    const n = Number.parseInt(countRaw, 10);
+    const ts = Number.parseInt(tsRaw ?? "", 10);
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    if (!Number.isFinite(ts) || now - ts > RELOAD_WINDOW_MS || ts > now) return 0;
+    return n;
   } catch {
     return 0;
   }
 }
 
-function writeReloadCount(key: string, count: number): void {
+function writeReloadCount(key: string, count: number, now: number): void {
   try {
-    if (typeof sessionStorage !== "undefined") sessionStorage.setItem(key, String(count));
+    if (typeof sessionStorage !== "undefined") sessionStorage.setItem(key, `${count}:${now}`);
   } catch {
     /* sessionStorage kapalıysa sessizce geç */
   }
@@ -48,9 +58,7 @@ export async function loadWithRetry<T>(
   let lastError: unknown;
   for (let attempt = 0; attempt <= retries; attempt += 1) {
     try {
-      const mod = await loader();
-      writeReloadCount(storageKey, 0);
-      return mod;
+      return await loader();
     } catch (err) {
       lastError = err;
       if (attempt < retries) {
@@ -60,9 +68,10 @@ export async function loadWithRetry<T>(
   }
 
   if (isChunkLoadError(lastError)) {
-    const reloads = readReloadCount(storageKey);
+    const now = Date.now();
+    const reloads = readReloadCount(storageKey, now);
     if (reloads < MAX_RELOAD_REQUESTS_PER_DOCUMENT) {
-      writeReloadCount(storageKey, reloads + 1);
+      writeReloadCount(storageKey, reloads + 1, now);
       if (options.onReload) {
         options.onReload();
       } else if (typeof window !== "undefined" && typeof window.location?.reload === "function") {

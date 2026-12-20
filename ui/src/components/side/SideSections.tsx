@@ -1,6 +1,6 @@
 // W2-E madde 3: yan panelin orta bölümü. Veri store'da hazır (yeni daemon komutu yok); bölümler daraltılabilir.
 // Dar pencerede (≤960 px) yalnız ikonlu kısayollar kalır (.side-sec gizlenir). Metinler yalnız React metin düğümü.
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { agentDisplayName, isFinishedAgent, readTabNames, sortAgents } from "../../lib/agents";
@@ -13,6 +13,7 @@ import { useNow } from "../../lib/useNow";
 import { ObsidianButton } from "../ObsidianButton";
 import { splitTasks } from "../TaskBoard";
 import { Dot, Icon } from "../ui";
+import { t } from "../../lib/dil";
 
 const MAX_AGENTS = 5;
 const COLLAPSE_KEY = "masa_side_collapsed";
@@ -37,9 +38,12 @@ function SideSection({ id, title, children }: { id: string; title: string; child
   return (
     <section className="side-sec" aria-label={title}>
       <button type="button" className="side-sec-head" aria-expanded={!closed} onClick={toggle}>
-        <Icon as={closed ? ChevronRight : ChevronDown} size={14} />{title}
+        <span className="side-sec-chev" aria-hidden="true"><Icon as={ChevronRight} size={14} /></span>{title}
       </button>
-      {!closed && <div className="side-sec-body">{children}</div>}
+      {/* v3: içerik kapanınca sökülmez; ızgara satırı 0fr ↔ 1fr kayar (pürüzsüz açılır/kapanır), kapalıyken odaklanamaz. */}
+      <div className="side-sec-fold" data-open={!closed} inert={closed || undefined}>
+        <div className="side-sec-body">{children}</div>
+      </div>
     </section>
   );
 }
@@ -71,7 +75,7 @@ function ActiveAgents() {
       })),
     };
   }, [agents, terminals, projects, settings]);
-  if (view.total === 0) return <span className="side-empty meta faint">Çalışan ajan yok</span>;
+  if (view.total === 0) return <span className="side-empty meta faint">{t("Çalışan ajan yok", "No agents running")}</span>;
   return (
     <>
       {view.rows.map(({ a, label, name }) => (
@@ -83,7 +87,7 @@ function ActiveAgents() {
         </SideRow>
       ))}
       {view.total > MAX_AGENTS && (
-        <SideRow title="Tüm ajanlar ve terminaller" onClick={() => go("terminals")}>+{view.total - MAX_AGENTS} ajan daha</SideRow>
+        <SideRow title={t("Tüm ajanlar ve terminaller", "All agents and terminals")} onClick={() => go("terminals")}>+{view.total - MAX_AGENTS} ajan daha</SideRow>
       )}
     </>
   );
@@ -144,7 +148,7 @@ function QuickProjects() {
   const go = useStore((s) => s.go);
   const now = useNow();
   const list = useMemo(() => orderedProjects(projects, settings, now).slice(0, RECENT_PROJECT_LIMIT), [projects, settings, now]);
-  if (list.length === 0) return <span className="side-empty meta faint">Proje yok</span>;
+  if (list.length === 0) return <span className="side-empty meta faint">{t("Proje yok", "No projects")}</span>;
   return (
     <>
       {list.map((p) => (
@@ -171,9 +175,9 @@ function LimitMini() {
   const now = useNow();
   const sum = limitSummary(accounts, selected, limit, now);
   if (sum.source === "none") {
-    return <SideRow title="Limit ölçümü yok · Limit sayfasını aç" onClick={() => go("panel", { panelId: "limit" })}>Limit: ölçüm yok</SideRow>;
+    return <SideRow title={t("Limit ölçümü yok · Limit sayfasını aç", "No limit measurement · open the Limits page")} onClick={() => go("panel", { panelId: "limit" })}>{t("Limit: ölçüm yok", "Limit: no measurement")}</SideRow>;
   }
-  const text = `5 saat ${formatPct(sum.fivePct)}, hafta ${formatPct(sum.weekPct)}${sum.stale ? " (eski ölçüm)" : ""}`;
+  const text = `5 saat ${formatPct(sum.fivePct)}, hafta ${formatPct(sum.weekPct)}${sum.stale ? t(" (eski ölçüm)", " (old measurement)") : ""}`;
   return (
     <button type="button" className="side-limit" title={`${text} · Limit sayfasını aç`} aria-label={`Limit: ${text}`}
       data-stale={sum.stale || undefined} onClick={() => go("panel", { panelId: "limit" })}>
@@ -187,12 +191,12 @@ function LimitMini() {
 export function SideSections() {
   return (
     <div className="side-sections">
-      <SideSection id="agents" title="Aktif ajanlar"><ActiveAgents /></SideSection>
-      <SideSection id="tasks" title="Görevler"><TaskSummary /></SideSection>
-      <SideSection id="projects" title="Son projeler"><QuickProjects /></SideSection>
+      <SideSection id="agents" title={t("Aktif ajanlar", "Active agents")}><ActiveAgents /></SideSection>
+      <SideSection id="tasks" title={t("Görevler", "Tasks")}><TaskSummary /></SideSection>
+      <SideSection id="projects" title={t("Son projeler", "Recent projects")}><QuickProjects /></SideSection>
       <SideSection id="limit" title="Limit"><LimitMini /></SideSection>
       <div className="side-shortcuts">
-        <ObsidianButton variant="side" label="Obsidian'da aç" />
+        <ObsidianButton variant="side" label={t("Obsidian'da aç", "Open in Obsidian")} />
       </div>
     </div>
   );

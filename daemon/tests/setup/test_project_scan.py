@@ -134,3 +134,27 @@ def test_scan_turkish_spaced_and_junction_skipped(tmp_path: Path) -> None:
     assert found[0].name == "Güneş Takip"
     assert found[0].id == "gunes-takip"
     assert found[0].rel_code_path == "Güneş Takip"
+
+
+def test_ayni_adli_iki_depo_iki_ayri_kart_alir(tmp_path):
+    from masa_daemon.setup import project_scan, vault_init
+
+    code = tmp_path / "code"
+    for rel in ("is/api", "kisisel/api"):
+        (code / rel / ".git").mkdir(parents=True)
+        (code / rel / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    v = tmp_path / "vault"
+    vault_init.init_skeleton(v, "A", "tr")
+    oneriler = project_scan.scan_git_projects(code, v)
+    assert sorted(o.rel_code_path for o in oneriler if o.selected) == ["is/api", "kisisel/api"]
+    project_scan.create_project_cards(v, oneriler)
+    klasorler = {}
+    for kart in (v / "projeler").glob("*/*.md"):
+        if kart.stem == kart.parent.name:
+            metin = kart.read_text(encoding="utf-8")
+            for satir in metin.splitlines():
+                if satir.startswith("klasör:"):
+                    klasorler[kart.parent.name] = satir.split(":", 1)[1].strip().strip('"')
+    assert sorted(v for k, v in klasorler.items() if "api" in k) == ["is/api", "kisisel/api"]
+    # ikinci çalıştırma yeni kart üretmez, var olanlara dokunmaz
+    assert project_scan.create_project_cards(v, oneriler) == []

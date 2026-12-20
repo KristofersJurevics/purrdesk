@@ -357,7 +357,19 @@ export function terminalAgentDot(
   agents: readonly Agent[],
 ): { tone: Tone; pulse: boolean; shape: Shape } {
   if (!terminal || terminal.status === "exited") return { tone: "gray", pulse: false, shape: "circle" };
-  const bound = agents.find((a) => a.terminal_id === terminal.id);
+  // Biten oturum store'dan düşmez (yeniden bağlanana kadar kalır): aynı terminalde yeni oturum başlayınca
+  // eskisi önce gelip "İzin bekliyor" gibi durumu gizliyordu. Önce bitmemiş, sonra en yeni oturum seçilir.
+  let bound: Agent | undefined;
+  for (const a of agents) {
+    if (a.terminal_id !== terminal.id) continue;
+    if (
+      !bound
+      || (isFinishedAgent(bound) && !isFinishedAgent(a))
+      || (isFinishedAgent(bound) === isFinishedAgent(a) && (a.updated_at ?? 0) > (bound.updated_at ?? 0))
+    ) {
+      bound = a;
+    }
+  }
   if (!bound) return { tone: "green", pulse: false, shape: "circle" };
   const label = AGENT_LABEL[bound.state] ?? AGENT_LABEL.unknown;
   return { tone: label.tone, pulse: label.pulse, shape: label.shape };

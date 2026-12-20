@@ -45,6 +45,29 @@ export interface TanismaWizardProps {
 
 type Stage = "questions" | "review" | "done";
 
+/** Çoklu seçim sorusunun ek not alanı. Kaydedilen değer kırpılır; ham metin burada tutulur, yoksa yazarken
+ *  sondaki boşluk her tuşta silinip "merhaba dünya" "merhabadünya" oluyordu. */
+export function MultiEkNot({ label, custom, onCustomChange }: {
+  label: string;
+  custom: string;
+  onCustomChange: (raw: string) => void;
+}) {
+  const [ham, setHam] = useState(custom);
+  // Dışarıdan değişirse (taslak yüklendi, seçenek değişti) kaydedilen değer esas alınır.
+  const gosterilen = ham.trim() === custom.trim() ? ham : custom;
+  return (
+    <Input
+      aria-label={label}
+      placeholder={label}
+      value={gosterilen}
+      onChange={(e) => {
+        setHam(e.target.value);
+        onCustomChange(e.target.value);
+      }}
+    />
+  );
+}
+
 function QuestionInput({
   question,
   value,
@@ -111,11 +134,10 @@ function QuestionInput({
             );
           })}
         </div>
-        <Input
-          aria-label={copy.ekNotYer}
-          placeholder={copy.ekNotYer}
-          value={parsed.custom}
-          onChange={(e) => onChange(formatMultiAnswer(parsed.selected, e.target.value))}
+        <MultiEkNot
+          label={copy.ekNotYer}
+          custom={parsed.custom}
+          onCustomChange={(raw) => onChange(formatMultiAnswer(parsed.selected, raw))}
         />
       </div>
     );

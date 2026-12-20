@@ -240,6 +240,16 @@ def _dosya_uygula(
     return kutuk
 
 
+def _klasore_donusen_yetimler(silinecek: tuple[str, ...], yeni_yollar: list[str]) -> tuple[str, ...]:
+    """Silinecek eski dosyalardan, yeni bir dosyanın üst klasör yolunu tutanlar."""
+    ustler: set[str] = set()
+    for rel in yeni_yollar:
+        parcalar = rel.split("/")
+        for i in range(1, len(parcalar)):
+            ustler.add(mf.yol_anahtari("/".join(parcalar[:i])))
+    return tuple(rel for rel in silinecek if mf.yol_anahtari(rel) in ustler)
+
+
 def _yetimleri_temizle(
     *,
     hedef: Path,
@@ -255,6 +265,8 @@ def _yetimleri_temizle(
             hedef_dosya = mf.hedef_yol_coz(hedef, rel)
             if not os.path.lexists(hedef_dosya):
                 continue
+            if hedef_dosya.is_dir() and not os.path.islink(hedef_dosya):
+                continue  # eski dosya yolu yeni sürümde klasör oldu (içi yeni dosyalar): yetim değil
             eski_bilgi = eski_harita.get(mf.yol_anahtari(rel))
             if hedef_dosya.is_file() and eski_bilgi is not None:
                 if mf.sha256_dosya(hedef_dosya).casefold() != eski_bilgi[1]["sha256"].casefold():
@@ -356,6 +368,12 @@ def _guncelle_kilit_icinde(
 
         kutuk["durum"] = gk.ASAMA_TASIYOR
         kutuk = gk.kutuk_yaz(hedef, kutuk)
+        # Eski sürümde dosya olan yol yenide klasör olduysa (tools/foo -> tools/foo/bar.py) yerleştirme mkdir'de
+        # FileExistsError ile düşüyor, kurulum yarım kalıyor ve --onar da aynı yerde takılıyordu: bu yetimler önce.
+        engel = _klasore_donusen_yetimler(fark.silinecek, yazilacak)
+        if engel and eski_manifest is not None:
+            _yetimleri_temizle(hedef=hedef, silinecek=engel, eski_harita=eski_harita, etiket=etiket,
+                               eski_kayit=kutuk["eski_dosyalar"], sonuc=sonuc)
         kutuk = _dosya_uygula(
             hedef=hedef,
             kaynak=kaynak,

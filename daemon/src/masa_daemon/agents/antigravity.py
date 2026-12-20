@@ -190,6 +190,7 @@ class AntigravityWatcher:
         self.quota_hits: list[float] = []
         self.registry, self.root, self.interval = registry, root or default_root(), interval
         self.now_fn, self.proc_fn, self.extra = now_fn, proc_fn, extra or []
+        self._extra_seen: dict[int, set[tuple[str, str]]] = {}
         self._task: asyncio.Task | None = None
 
     def scan(self) -> tuple[list[tuple[str, p.AgentState, float, float]], bool]:
@@ -240,8 +241,27 @@ class AntigravityWatcher:
                 self.on_quota_error(int(mtime * 1000))
         for fn in self.extra:  # Codex gibi ek okuyucular: (sağlayıcı, oturum, durum, cwd)
             with contextlib.suppress(Exception):
-                for provider, sid, s, cwd in await asyncio.to_thread(fn, self.now_fn()):
+                bulunan = await asyncio.to_thread(fn, self.now_fn())
+                simdi = set()
+                for provider, sid, s, cwd in bulunan:
+                    simdi.add((provider, sid))
                     self.registry.apply_polled(provider, sid, s, ts=int(self.now_fn() * 1000), cwd=cwd)
+                self._extra_sweep(fn, simdi)
+
+    def _extra_sweep(self, fn: Any, simdi: set[tuple[str, str]]) -> None:
+        """Ek okuyucunun önceki turda bildirip artık bildirmediği (30 dk penceresinden çıkan) oturumları kapatır.
+
+        Codex okuyucusu eski rollout'u hiç döndürmez; eskiden 'sıra sende', 'izin' ya da 'hata' durumundaki
+        Codex oturumu kapanmıyor, dikkat listesinde daemon yeniden başlayana kadar kalıyordu."""
+        onceki = self._extra_seen.get(id(fn), set())
+        self._extra_seen[id(fn)] = simdi
+        kayip = onceki - simdi
+        if not kayip:
+            return
+        now = self.now_fn()
+        for a in self.registry.list():
+            if (a.provider, a.session_id) in kayip and a.state not in ("ended", "interrupted"):
+                self.registry.apply_polled(a.provider, a.session_id, "ended", ts=int(now * 1000))
 
     async def start(self) -> None:
         if self._task is None:

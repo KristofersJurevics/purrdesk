@@ -647,23 +647,55 @@ def _eski_ev_deseni(ev_eski: str) -> re.Pattern[str]:
 
 
 def _yol_yaz(dosya: Path, ev_eski: str, ev_yeni: Path) -> bool:
+    return _yol_yaz_esle(dosya, [(ev_eski, ev_yeni)])
+
+
+def _yol_ciftleri(m: dict, yeni: dict[str, Path], ev_eski: str, ev_yeni: Path) -> list[tuple[str, Path]]:
+    """Değişen her kökün (eski mutlak yol -> yeni yol) çifti ve ev klasörü; en uzun eski yol önce.
+
+    Önce yalnız ev klasörü değişince ve yalnız ev için yazılıyordu: `--kok-esle` ya da ev dışındaki kök
+    (ör. D:\\notlar-vault -> E:\\notlar-vault) masa.local.toml ve .git/gitdir içinde eski yolda kalıyordu."""
+    ciftler: dict[str, tuple[str, Path]] = {}
+    for k in m["kokler"]:
+        eski = k.get("yol")
+        if not isinstance(eski, str) or not eski or k["id"] not in yeni:
+            continue
+        if os.path.normcase(os.path.normpath(eski)) != os.path.normcase(os.path.normpath(str(yeni[k["id"]]))):
+            ciftler[os.path.normcase(eski)] = (eski, yeni[k["id"]])
+    if os.path.normcase(ev_eski) != os.path.normcase(str(ev_yeni)):
+        ciftler.setdefault(os.path.normcase(ev_eski), (ev_eski, ev_yeni))
+    return sorted(ciftler.values(), key=lambda c: len(c[0]), reverse=True)
+
+
+def _yol_yaz_esle(dosya: Path, ciftler: list[tuple[str, Path]]) -> bool:
+    """Tek geçişte her eski yolu kendi yeni yoluna çevirir (yeni yol başka bir eski yolu içerse de iki kez
+    değiştirilmez). Ayırıcı biçimi (\\, \\\\, /) eşleşmeden korunur."""
+    if not ciftler:
+        return False
     try:
         ham = dosya.read_bytes()
         metin = ham.decode("utf-8")
     except (OSError, UnicodeDecodeError):
         return False
-    ters = str(ev_yeni)
+    parcalar = []
+    for i, (eski, _yeni) in enumerate(ciftler):
+        ters = eski.replace("/", "\\")
+        secenekler = {re.escape(ters), re.escape(ters.replace("\\", "/")), re.escape(ters.replace("\\", "\\\\"))}
+        parcalar.append(f"(?P<g{i}>" + "|".join(sorted(secenekler, key=len, reverse=True)) + ")")
+    desen = re.compile("(?:" + "|".join(parcalar) + r")(?![^\\/\"'\s,;\]\)}])", re.IGNORECASE)
 
     def degis(e: re.Match) -> str:
+        i = next(int(ad[1:]) for ad, deger in e.groupdict().items() if deger is not None)
+        hedef = str(ciftler[i][1])
         s = e.group(0)
         if "\\\\" in s:
-            return ters.replace("\\", "\\\\")
-        return ters.replace("\\", "/") if "/" in s else ters
+            return hedef.replace("\\", "\\\\")
+        return hedef.replace("\\", "/") if "/" in s else hedef
 
-    yeni = _eski_ev_deseni(ev_eski).sub(degis, metin)
-    if yeni == metin:
+    yeni_metin = desen.sub(degis, metin)
+    if yeni_metin == metin:
         return False
-    dosya.write_bytes(yeni.encode("utf-8"))
+    dosya.write_bytes(yeni_metin.encode("utf-8"))
     return True
 
 
@@ -771,13 +803,15 @@ def geri_yukle(paket: Path, *, ev: Path | None = None, parola: str | None = None
             uyarilar.append(f"bağ kurulamadı: {b['kok']}/{b['rel']} ({exc.__class__.__name__})")
     ev_eski = m["kaynak_ev"]
     yaz_n = 0
-    if os.path.normcase(ev_eski) != os.path.normcase(str(ev_yeni)):
+    ciftler = _yol_ciftleri(m, yeni, ev_eski, ev_yeni)
+    if ciftler:
         for kok, rel in m["yol_yaz"]:
             f = yeni[kok] if kok in dosya_kok else yeni[kok].joinpath(*rel.split("/"))
             if kok not in dosya_kok and f.is_file() and not tt.icinde(os.path.realpath(f), os.path.realpath(yeni[kok])):
                 uyarilar.append(f"yol yazımı atlandı (bağ üzerinden kök dışı): {kok}/{rel}")
                 continue
-            yaz_n += _yol_yaz(f, ev_eski, ev_yeni) if f.is_file() else 0
+            yaz_n += _yol_yaz_esle(f, ciftler) if f.is_file() else 0
+    if os.path.normcase(ev_eski) != os.path.normcase(str(ev_yeni)):
         for k in m["kokler"]:
             if k["tur"] == "sohbet" and k["arac"] == "claude":
                 n, u = _claude_projeleri(yeni[k["id"]], ev_eski, ev_yeni)

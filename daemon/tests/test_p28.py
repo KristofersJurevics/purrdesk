@@ -3,6 +3,7 @@
 Fixture yükleri sahtedir (gerçek konuşma içeriği yok); db şeması gerçek agy konuşma dosyasının şemasıdır.
 """
 
+import asyncio
 import http.server
 import importlib.util
 import io
@@ -370,3 +371,29 @@ def test_codex_okuyucu(tmp_path: Path):
     bad = tmp_path / "bozuk.jsonl"
     bad.write_text("bozuk\n", encoding="utf-8")
     assert codex.read_session(bad) is None
+
+
+def test_ek_okuyucunun_birakan_oturumu_kapanir(tmp_path: Path):
+    """Codex okuyucusu 30 dk'dan eski rollout'u döndürmez; 'sıra sende' durumundaki oturum hiç kapanmıyordu."""
+    now = [time.time()]
+    reg = _reg([int(now[0] * 1000)])
+    bildirim = [[("codex", "cx-1", "your_turn", None)]]
+    w = agy.AntigravityWatcher(reg, tmp_path, now_fn=lambda: now[0], proc_fn=lambda: False,
+                               extra=[lambda _t: bildirim[0]])
+    asyncio.run(w.poll_once())
+    assert {x.session_id: x.state for x in reg.list()} == {"cx-1": "your_turn"}
+    bildirim[0] = []  # pencereden çıktı
+    asyncio.run(w.poll_once())
+    assert all(x.session_id != "cx-1" or x.state == "ended" for x in reg.list())
+    assert not [x for x in reg.list() if x.session_id == "cx-1" and x.state == "your_turn"]
+def test_codex_64kb_ustu_session_meta_satiri_okunur(tmp_path: Path):
+    """Talimat metni session_meta'ya girince ilk satır 64 KB'ı aşıyor, oturum hiç görünmüyordu."""
+    d = tmp_path / "2026" / "12" / "19"
+    d.mkdir(parents=True)
+    meta = {"timestamp": "2026-12-19T10:00:00Z", "type": "session_meta",
+            "payload": {"id": "uzun-1", "timestamp": "2026-12-19T10:00:00Z", "cwd": "C:\\kod \"tırnak\"",
+                        "instructions": "x" * (codex.TAIL_BYTES + 5000)}}
+    satirlar = [json.dumps(meta), json.dumps({"type": "event_msg", "payload": {"type": "task_complete"}})]
+    (d / "rollout-uzun-1.jsonl").write_text("\n".join(satirlar) + "\n", encoding="utf-8")
+    got = {sid: (st, cwd) for _prov, sid, st, cwd in codex.scan(time.time(), tmp_path)}
+    assert got == {"uzun-1": ("your_turn", "C:\\kod \"tırnak\"")}

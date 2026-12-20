@@ -305,3 +305,24 @@ def test_kalan_8_kaynak_meta_onizleme(tmp_path: Path) -> None:
     assert out.sensitivity == "E3"
     assert out.item_count == 2
     assert ".json" in out.markdown_body
+
+
+def test_whatsapp_gun_ay_sirasi_tum_dosya_icin_bir_kez_secilir(tmp_path: Path) -> None:
+    """İngiltere/AB dışa aktarımı: 03/11 satır satır 'ay/gün' sanılıp 11 Mart okunuyordu."""
+    wa = (
+        "03/11/2026, 10:00 - Alex: ilk\n"
+        "15/11/2026, 11:00 - Alex: orta\n"
+        "28/11/2026, 12:00 - Alex: son\n"
+    )
+    fp = tmp_path / "WhatsApp Chat with Jordan.txt"
+    fp.write_text(wa, encoding="utf-8")
+    out = parsers.parse_whatsapp(fp, lang="tr", selected_sender="Alex")
+    assert "2026-11-03 → 2026-11-28" in out.markdown_body
+    assert "2026-03" not in out.markdown_body
+
+
+def test_whatsapp_abd_sirasi_ve_belirsiz_dosya_eski_davranisi_korur(tmp_path: Path) -> None:
+    abd = tmp_path / "abd.txt"
+    abd.write_text("11/03/26, 9:00 AM - Alex: a\n11/16/26, 9:00 AM - Alex: b\n", encoding="utf-8")
+    assert "2026-11-03 → 2026-11-16" in parsers.parse_whatsapp(abd, lang="tr", selected_sender="Alex").markdown_body
+    assert parsers._parse_wa_date("11/05/26") == "2026-11-05"  # belirsiz tek tarih: ay/gün (eski varsayılan)

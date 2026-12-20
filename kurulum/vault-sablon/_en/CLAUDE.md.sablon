@@ -1,0 +1,12 @@
+---
+status: canonical
+sensitivity: E2
+allow_external_ai: true
+id: claude
+type: sistem
+tags: [sistem]
+guncelleme: "{{TARIH}}"
+---
+# Vault schema for Claude Code
+
+@AGENTS.md

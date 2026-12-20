@@ -197,6 +197,43 @@ def _quote_yaml(value: str) -> str:
     return f'"{escaped}"'
 
 
+_KLASOR_SATIRI = re.compile(r"^klasör:\s*(.+?)\s*$", re.MULTILINE)
+
+
+def _card_folder_of(card_dir: Path, card_name: str) -> str | None:
+    """Var olan kartın `klasör:` değeri (yoksa/okunamazsa None)."""
+    card = _ci_child(card_dir, f"{card_name}.md")
+    if card is None:
+        return None
+    try:
+        head = Path(_win_long_str(card)).read_text(encoding="utf-8")[:4000]
+    except OSError:
+        return None
+    m = _KLASOR_SATIRI.search(head)
+    return m.group(1).strip().strip("\"'") if m else None
+
+
+def _free_card_name(proj_dir: Path, card_name: str, rel_code: str, pid: str) -> str:
+    """Aynı adlı klasör başka bir depoya (ya da şablon karta) aitse benzersiz kart adı seçer.
+
+    Önce: `code/is/api` ve `code/kisisel/api` ikisi de 'api' adını alıyor, ikinci depo için her dosya
+    'zaten var' sayılıp atlanıyor ve kart hiç oluşmuyordu."""
+    want = rel_code.replace("\\", "/").casefold()
+    adaylar = [card_name, f"{card_name} ({pid})"] + [f"{card_name} {n}" for n in range(2, 50)]
+    for aday in dict.fromkeys(adaylar):
+        try:
+            aday = _safe_card_name(aday)
+        except VaultInitError:
+            continue
+        existing = _ci_child(proj_dir, aday)
+        if existing is None:
+            return aday
+        sahibi = _card_folder_of(existing, aday)
+        if sahibi is not None and sahibi.replace("\\", "/").casefold() == want:
+            return aday  # aynı deponun kartı: eksik dosyaları tamamlanır, var olanlara dokunulmaz
+    raise VaultInitError(f"Proje kartı için boş ad bulunamadı: {card_name}")
+
+
 def create_project_cards(
     vault_root: Path | str,
     projects: list[p.ProjectSuggestion],
@@ -223,6 +260,7 @@ def create_project_cards(
         rel_code = _validate_rel_code_path(proj.rel_code_path)
         pid = _slugify(proj.id or card_name)
 
+        card_name = _free_card_name(proj_dir, card_name, rel_code, pid)
         existing_dir = _ci_child(proj_dir, card_name)
         card_dir = existing_dir if existing_dir is not None else (proj_dir / card_name)
         if os.path.lexists(card_dir) and _is_junction_or_symlink(card_dir):
