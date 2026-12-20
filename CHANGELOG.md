@@ -1,5 +1,13 @@
 # Değişiklik günlüğü
 
+## 0.6.8 — 2026-12-20 (preview)
+
+Seven fixes from deeper sweeps of the chat view, split panes and themes.
+
+- Chat view: prompts are no longer sent to a session that has ended or been interrupted (the terminal may be back at the shell); control characters such as ESC are stripped from prompts so a paste cannot break out of bracketed paste; Esc returns to the terminal and the prompt box takes focus; clear messages when the chat archive is off or the terminal runs Antigravity or OpenCode.
+- Light theme: the dim layer on inactive split panes is lighter, so faint terminal colours stay readable.
+- The interface language is read once instead of on every text lookup.
+
 ## 0.6.7 — 2026-12-20 (preview)
 
 Bug-fix release for 0.6.6: nine fixes from a sweep of the new design, English interface and chat view.

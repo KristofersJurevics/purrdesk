@@ -57,7 +57,7 @@ Purrdesk puts every agent in one window, keeps them alive when the window closes
 - **Usage limits and cost.** Per-provider meters, including local token counts, so you know how much room is left before you start a long task.
 - **Portable package.** Vault, projects and app in one folder you can carry.
 
-> **Interface language:** English or Turkish, picked in **Settings > Appearance > Language** (or *System* to follow Windows). Since 0.6.7 nearly the whole interface is in English; the system tray menu and a few small strings are still Turkish.
+> **Interface language:** English or Turkish, picked in **Settings > Appearance > Language** (or *System* to follow Windows). Since 0.6.8 nearly the whole interface is in English; the system tray menu and a few small strings are still Turkish.
 
 ## How it works
 
