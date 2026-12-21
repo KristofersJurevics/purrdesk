@@ -133,6 +133,10 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
   }, [items]);
 
   const state = composerState(agent);
+  // İzin beklerken dökümdeki son araç çağrısı (çıktısı yoksa) büyük olasılıkla onay bekleyen adımdır (çıkarım; TUI kesin olanı gösterir).
+  const lastItem = items[items.length - 1];
+  const lastCall = lastItem?.kind === "tools" ? lastItem.calls[lastItem.calls.length - 1] : undefined;
+  const pendingCall = state === "permission" && lastCall && lastCall.output === undefined ? lastCall : undefined;
   const [slashOff, setSlashOff] = useState(false);
   const slash = slashOff ? [] : slashSuggestions(agent?.provider, draft);
   const pick = Math.min(slashPick, Math.max(0, slash.length - 1));
@@ -207,7 +211,8 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
       </div>
       {state === "permission" && (
         <div className="chat-perm" role="status">
-          <span>{t("Ajan izin bekliyor. Onayı terminalde ver.", "The agent is waiting for permission. Answer it in the terminal.")}</span>
+          <span>{t("Ajan izin bekliyor. Onayı terminalde ver.", "The agent is waiting for permission. Answer it in the terminal.")}
+            {pendingCall && <span className="meta mono chat-perm-call"> {pendingCall.name}{pendingCall.summary ? ` · ${pendingCall.summary}` : ""}</span>}</span>
           <button type="button" className="btn" onClick={onShowTerminal}>{t("Terminale geç", "Go to terminal")}</button>
         </div>
       )}
