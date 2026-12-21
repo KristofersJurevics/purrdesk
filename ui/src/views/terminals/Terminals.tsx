@@ -37,15 +37,12 @@ import { PaneDivider } from "../../terminal/PaneDivider";
 import { gridTemplate, normalizeSizes, readPaneSizes, writePaneSizes } from "../../terminal/paneSizes";
 import { t as L } from "../../lib/dil";
 import { ChatPane, ChatToggle } from "../../terminal/ChatPane";
-import { chatViewEnabled } from "../../terminal/chatView";
+import { chatViewEnabled, openChatPanes } from "../../terminal/chatView";
 
 /** Görünür sekme + arka planda açık tutulan son kullanılan 2 sekme. */
 export const KEEP_ALIVE = 3;
 /** P26: sekme kapatma 5 sn geri alınabilir (Notlar'daki kalıp). */
 export const CLOSE_UNDO_MS = 5000;
-
-/** Sohbet görünümünde açık bölmeler (Terminaller sayfası yeniden açılınca geri gelir). */
-const openChatPanes = new Set<string>();
 
 export function Terminals() {
   const terminals = useStore((s) => s.terminals);

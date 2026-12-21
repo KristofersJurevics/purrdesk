@@ -1,7 +1,7 @@
 // Onay öncelikli katlanabilir dikkat kuyruğu (Orca BotNeedsYouSection modeli):
 // Onay bekleyen (`permission`) satırlar asla katlanmaz ve her zaman en üstte sabitlenir;
 // diğer dikkat satırları (sıra sende / hata) `limit` (varsayılan 5) aşılınca katlanır.
-import { ArrowRight, ChevronDown, ChevronRight, X } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronRight, MessageSquareText, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { openAgentTarget } from "../app/actions";
 import { Dot, Icon } from "./ui";
@@ -12,6 +12,7 @@ import { useStore } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import { activityText, lastActivityFor } from "../views/home/homeView";
 import { t } from "../lib/dil";
+import { chatViewEnabled, openChatPanes } from "../terminal/chatView";
 
 export const NEEDS_YOU_FOLD_LIMIT = 5;
 
@@ -46,6 +47,7 @@ export function NeedsYouSection({
   onOpen?: (item: AttentionItem) => void;
 }) {
   const storeAttention = useStore((s) => s.attention);
+  const chatOn = useStore((s) => chatViewEnabled(s.settings));
   const agents = useStore((s) => s.agents);
   const terminals = useStore((s) => s.terminals);
   const projects = useStore((s) => s.projects);
@@ -128,9 +130,21 @@ export function NeedsYouSection({
                     data-variant="ghost"
                     data-role="cancel"
                     onClick={() => onSkip(att)}
-                    aria-label={`${row.name}: atla`}
+                    aria-label={`${row.name}: ${t("atla", "skip")}`}
                   >
-                    <Icon as={X} size={14} />Atla
+                    <Icon as={X} size={14} />{t("Atla", "Skip")}
+                  </button>
+                )}
+                {chatOn && !isApproval && att.terminal_id && (
+                  // Sıra sendeyse yanıt sohbet görünümünde okunup oradan yazılabilir.
+                  <button
+                    type="button"
+                    className="btn"
+                    data-variant="ghost"
+                    onClick={() => { if (att.terminal_id) openChatPanes.add(att.terminal_id); openTarget(att); }}
+                    aria-label={`${row.name}: ${t("sohbette aç", "open in chat")}`}
+                  >
+                    <Icon as={MessageSquareText} size={14} />{t("Sohbette aç", "Open in chat")}
                   </button>
                 )}
                 <button
@@ -138,9 +152,9 @@ export function NeedsYouSection({
                   className="btn"
                   data-variant={isApproval ? "attn" : "primary"}
                   onClick={() => openTarget(att)}
-                  aria-label={`${row.name}: terminale git`}
+                  aria-label={`${row.name}: ${t("terminale git", "go to terminal")}`}
                 >
-                  Terminale git<Icon as={ArrowRight} size={14} />
+                  {t("Terminale git", "Go to terminal")}<Icon as={ArrowRight} size={14} />
                 </button>
               </div>
             </li>

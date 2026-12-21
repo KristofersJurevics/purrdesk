@@ -177,3 +177,7 @@ export function stepPromptHistory(terminalId: string, pos: number, dir: -1 | 1):
   if (next >= list.length) return pos < 0 ? null : { pos: -1, text: "" };
   return { pos: next, text: list[next] };
 }
+
+/** Sohbet görünümünde açık bölmeler (uygulama açıkken). Terminaller sayfası açılışta buradan okur; başka yerden
+ *  (ör. "Senden bekleyenler") bir bölmeyi sohbette açmak için de kullanılır. */
+export const openChatPanes = new Set<string>();
