@@ -57,11 +57,20 @@ function RoutineForm({ initial, profiles, copy, onCancel, onDone }: FormProps) {
   const submit = async () => {
     if (busy) return;
     setErr("");
-    if (!name.trim()) { setErr(`${copy.ad} boş olamaz`); return; }
-    if (schedule === "interval" && numOr(intervalS, 0) < 1) { setErr(copy.aralikSaniye); return; }
+    const inRange = (v: string, lo: number, hi: number) => { const n = numOr(v, NaN); return n >= lo && n <= hi; };
+    if (!name.trim()) { setErr(copy.gecBos); return; }
+    if (schedule === "interval" && !inRange(intervalS, 1, 31_536_000)) { setErr(copy.gecAralik); return; }
+    if (schedule === "once") {
+      const at = fromDatetimeLocal(runAt);
+      if (at === null) { setErr(copy.gecZaman); return; }
+      // Açık bir rutinde geçmiş saat sessizce "hiç çalışmayan" rutin üretirdi; kapalı rutin eski saatiyle kaydedilebilir.
+      if (enabled && at <= Date.now()) { setErr(copy.gecGecmis); return; }
+    }
     if (schedule === "cron" && !cron.trim()) { setErr(copy.cronIfade); return; }
     if (action === "command" && !command.trim()) { setErr(copy.komutAdi); return; }
     if (action === "agent" && (!profile.trim() || !prompt.trim())) { setErr(`${copy.profil} / ${copy.istem}`); return; }
+    if (!inRange(timeoutS, 1, 86_400)) { setErr(copy.gecZamanAsimi); return; }
+    if (!inRange(maxFailures, 1, 20)) { setErr(copy.gecHata); return; }
     const base = {
       name: name.trim(),
       description: description.trim(),

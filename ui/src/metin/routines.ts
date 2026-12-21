@@ -60,6 +60,12 @@ export interface RoutinesCopy {
   readonly yukleniyor: string;
   readonly hataYukle: string;
   readonly hataKaydet: string;
+  readonly gecBos: string;
+  readonly gecAralik: string;
+  readonly gecZaman: string;
+  readonly gecGecmis: string;
+  readonly gecZamanAsimi: string;
+  readonly gecHata: string;
   readonly hataCalistir: string;
   readonly hataSil: string;
   readonly hataBilinmeyen: string;
@@ -142,6 +148,12 @@ export const ROUTINES_TR: RoutinesCopy = {
   yukleniyor: "Rutinler yükleniyor",
   hataYukle: "Rutinler okunamadı",
   hataKaydet: "Rutin kaydedilemedi",
+  gecBos: "Ad boş olamaz",
+  gecAralik: "Aralık 1 ile 31.536.000 saniye arasında bir tam sayı olmalı",
+  gecZaman: "Tek seferlik rutin için çalışma zamanını seç",
+  gecGecmis: "Çalışma zamanı geçmişte kalmış, ileri bir saat seç",
+  gecZamanAsimi: "Zaman aşımı 1 ile 86.400 saniye arasında olmalı",
+  gecHata: "En fazla hata 1 ile 20 arasında olmalı",
   hataCalistir: "Rutin çalıştırılamadı",
   hataSil: "Rutin silinemedi",
   hataBilinmeyen: "Bilinmeyen hata",
@@ -224,6 +236,12 @@ export const ROUTINES_EN: RoutinesCopy = {
   yukleniyor: "Loading routines",
   hataYukle: "Could not load routines",
   hataKaydet: "Could not save routine",
+  gecBos: "Name can't be empty",
+  gecAralik: "Interval must be a whole number from 1 to 31,536,000 seconds",
+  gecZaman: "Pick a run time for a one-time routine",
+  gecGecmis: "The run time is in the past, pick a later time",
+  gecZamanAsimi: "Timeout must be from 1 to 86,400 seconds",
+  gecHata: "Max failures must be from 1 to 20",
   hataCalistir: "Could not run routine",
   hataSil: "Could not delete routine",
   hataBilinmeyen: "Unknown error",

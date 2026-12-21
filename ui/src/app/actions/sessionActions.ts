@@ -78,7 +78,12 @@ export async function setSetting(key: string, value: JsonValue): Promise<void> {
   try {
     await client.request("settings.set", { key, value });
   } catch (e) {
-    useStore.setState({ settings: before });
+    // Yalnız bu anahtar geri alınır: arada değişen başka ayarlar (ör. art arda iki anahtar) ezilmez.
+    const now = { ...useStore.getState().settings };
+    if (now[key] === value) {
+      if (key in before) now[key] = before[key]; else delete now[key];
+      useStore.setState({ settings: now });
+    }
     throw e;
   }
 }
