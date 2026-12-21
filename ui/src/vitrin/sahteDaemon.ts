@@ -30,7 +30,7 @@ results.snapshot = {
 {
   const sn = results.snapshot as Json;
   sn.settings = { ...(sn.settings as Json), experimental_chat_view: true };
-  sn.agents = (sn.agents as Json[]).map((a) => (a.terminal_id === "t1" ? { ...a, state: "your_turn" } : a));
+  sn.agents = (sn.agents as Json[]).map((a) => (a.terminal_id === "t1" ? { ...a, state: "your_turn", context_pct: 87 } : a));
 }
 const now = Date.now();
 const demo: Json[] = [
