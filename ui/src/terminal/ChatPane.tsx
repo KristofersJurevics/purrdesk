@@ -2,7 +2,7 @@
 // ajanın oturum dökümünü baloncuk olarak gösterir ve yazılan istemi terminale gönderir. İzin istekleri terminalde
 // yanıtlanır (onay arayüzü TUI'nin kendisinde).
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, ChevronRight, SquareTerminal, Wrench } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, SquareTerminal, Wrench } from "lucide-react";
 import { client } from "../app/connection";
 import { Icon } from "../components/ui";
 import { RichText } from "../components/RichText";
@@ -56,6 +56,8 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
   const [note, setNote] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
+  // Kullanıcı yukarıdayken yeni içerik gelirse "en alta" düğmesi çıkar; kendiliğinden kaydırılmaz.
+  const [behind, setBehind] = useState(false);
   const nextOffset = useRef(0);
   const sidRef = useRef<string | null>(null);
   const lastIngest = useRef(0);
@@ -85,7 +87,8 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
         nextOffset.current = Math.max(nextOffset.current, d.total);
         const first = fresh;
         fresh = false;
-        setMessages((prev) => (first ? d.messages : mergeByIdx(prev, d.messages)));
+        // Yeni satır yoksa aynı dizi kalır: boşuna yeniden çizim ve sahte "Yeni mesajlar" olmaz.
+        setMessages((prev) => (first ? d.messages : d.messages.length ? mergeByIdx(prev, d.messages) : prev));
         setLoadedFor(sid);
         setNote("");
       } catch {
@@ -104,6 +107,7 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
   useEffect(() => {
     const el = listRef.current;
     if (el && atBottom.current) el.scrollTop = el.scrollHeight;
+    else if (el && items.length > 0) setBehind(true);
     // Uzayan son mesaj (aynı sayıda öğe) da alta kaydırır; kullanıcı yukarı kaydırdıysa dokunulmaz.
   }, [items]);
 
@@ -127,7 +131,11 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
         </button>
       </header>
       <div className="chat-list" ref={listRef} role="log" aria-live="polite"
-        onScroll={(e) => { const el = e.currentTarget; atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; }}>
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+          if (atBottom.current) setBehind(false);
+        }}>
         {isPrivate && <p className="chat-empty meta">{t("Gizli oturum: döküm arşive yazılmadığı için sohbet görünümü kullanılamaz. Terminalde devam et.", "Private session: the transcript is not archived, so the chat view is not available. Keep working in the terminal.")}</p>}
         {!isPrivate && archiveOff && <p className="chat-empty meta">{t("Sohbet arşivi kapalı, bu yüzden döküm gösterilemiyor. Sohbet Geçmişi ayarlarından açabilirsin.", "The chat archive is off, so the transcript cannot be shown. You can turn it on in Chat history settings.")}</p>}
         {!isPrivate && !archiveOff && !agent && otherProvider && <p className="chat-empty meta">{t(`Sohbet görünümü şimdilik yalnız Claude ve Codex oturumlarında çalışır; bu terminalde ${otherProvider} var. Terminalde devam et.`, `The chat view only works with Claude and Codex sessions for now; this terminal runs ${otherProvider}. Keep working in the terminal.`)}</p>}
@@ -143,6 +151,16 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
               </div>
             </div>
           ))}
+        {behind && (
+          <button type="button" className="chat-jump" onClick={() => {
+            const el = listRef.current;
+            if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+            atBottom.current = true;
+            setBehind(false);
+          }}>
+            <Icon as={ArrowDown} size={13} />{t("Yeni mesajlar", "New messages")}
+          </button>
+        )}
         {state === "busy" && items.length > 0 && <div className="chat-typing" aria-label={t("Ajan çalışıyor", "Agent is working")}><i /><i /><i /></div>}
       </div>
       {state === "permission" && (

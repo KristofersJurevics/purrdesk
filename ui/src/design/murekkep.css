@@ -210,6 +210,13 @@
 .chat-badge { font-size: var(--fs-micro, 0.72rem); letter-spacing: 0.04em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; border: var(--hairline) solid var(--line-strong); color: var(--text-2); }
 .chat-list { overflow-y: auto; padding: var(--sp-4) max(var(--sp-4), calc((100% - 46rem) / 2)); display: flex; flex-direction: column; gap: var(--sp-3); }
 .chat-empty { margin: auto; text-align: center; max-width: 32rem; }
+.chat-jump {
+  position: sticky; bottom: var(--sp-2); align-self: center; z-index: 1; display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 12px; border-radius: 999px; border: var(--hairline) solid var(--line-strong); background: var(--surface);
+  color: var(--text); font-size: var(--fs-small, 0.8rem); cursor: pointer; box-shadow: var(--shadow-1);
+  animation: fade-in var(--dur-panel, 180ms) var(--ease) both;
+}
+.chat-jump:hover { border-color: var(--text-2); }
 .chat-msg { display: flex; animation: fade-in var(--dur-panel, 180ms) var(--ease) both; }
 .chat-msg[data-role="user"] { justify-content: flex-end; }
 .chat-bubble { max-width: min(42rem, 92%); line-height: 1.55; overflow-wrap: anywhere; }
