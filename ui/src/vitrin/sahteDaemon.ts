@@ -36,6 +36,7 @@ const now = Date.now();
 const demo: Json[] = [
   { idx: 0, role: "user", kind: "text", ts: now - 240_000, text: "Terminal bölmelerinin ayracını sürüklenebilir yap, boyutlar hatırlansın." },
   { idx: 1, role: "assistant", kind: "text", ts: now - 230_000, text: "Önce bölme düzenini okuyorum, sonra **ayraç bileşenini** ekleyeceğim." },
+  { idx: 1.5, role: "assistant", kind: "tool_call", ts: now - 226_000, tool_name: "TodoWrite", tool_input_json: "{\"todos\":[{\"content\":\"Bölme ayracını incele\",\"status\":\"completed\"},{\"content\":\"Sürüklemeyi düzelt\",\"status\":\"completed\"},{\"content\":\"Testleri çalıştır\",\"status\":\"in_progress\"},{\"content\":\"Değişikliği özetle\",\"status\":\"pending\"}]}" },
   { idx: 2, role: "assistant", kind: "tool_call", ts: now - 225_000, tool_name: "Read", tool_input_json: "{\"file_path\":\"ui/src/views/terminals/Terminals.tsx\"}" },
   { idx: 3, role: "user", kind: "tool_result", ts: now - 224_000, tool_output_text: "520 satır okundu" },
   { idx: 4, role: "assistant", kind: "tool_call", ts: now - 220_000, tool_name: "Edit", tool_input_json: "{\"file_path\":\"ui/src/terminal/PaneDivider.tsx\"}" },
