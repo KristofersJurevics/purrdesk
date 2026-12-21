@@ -420,6 +420,21 @@ def test_esc_ile_kesilen_tur_calisiyorda_takilmaz(olay):
     assert _get(reg, "s1").state == "running"
 
 
+def test_istem_bekleyen_yeni_oturum_basliyorda_kalmaz():
+    reg = AgentRegistry(_make_hub())
+    durumlar: list[str] = []
+    reg.on_state = lambda _tid, st, _kind: durumlar.append(st)
+    reg.get_terminal = {"t1": _FakeTerm(id="t1", launch_id="l1", project_id="masa")}.get
+    reg.terminal_pids = lambda: {"t1": __import__("os").getpid()}
+    _send(reg, {"session_id": "s1", "hook_event_name": "SessionStart", "source": "resume"}, ts=1000)
+    bos = [{"sessionId": "s1", "status": "idle", "pid": __import__("os").getpid()}]
+    reg.reconcile_processes(bos, ts=2000)
+    assert _get(reg, "s1").state == "starting"
+    reg.reconcile_processes(bos, ts=11_000)
+    ag = _get(reg, "s1")
+    assert (ag.state, ag.attention, durumlar[-1]) == ("your_turn", False, "your_turn")
+
+
 # --- 4. hook_api.py: 401, 400, 413, token sızmaması, gecikme ve tam entegrasyon ---
 
 

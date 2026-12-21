@@ -47,6 +47,8 @@ CONTEXT_MIN_S = 3.0
 HOOK_FRESH_MS = 30_000
 # Esc ile kesilen turda Claude hiçbir hook göndermez; hook "çalışıyor/izin bekliyor"da kalır. Süreç bu süre boyunca
 # kesintisiz "idle" görünür ve arada hook gelmezse tur bitmiş sayılır (uzun araçta süreç "busy" der, karışmaz).
+# Yeni açılan ya da sürdürülen oturum da ilk isteme kadar "başlıyor"da kalıyordu: ana ekran çalışıyor sayıyor,
+# "Mühürle ve kapat" süresi dolana dek bekliyordu.
 IDLE_CONFIRM_MS = 8_000
 
 
@@ -580,7 +582,7 @@ class AgentRegistry:
                     if (tid := pid_terminals.get(pid)) is not None:
                         self._bind_context(e, tid, None, None, None)
             published = False
-            if item.get("status") != "idle" or e.state not in ("running", "tool", "permission"):
+            if item.get("status") != "idle" or e.state not in ("starting", "running", "tool", "permission"):
                 e.idle_since = None
             elif e.idle_since is None or e.idle_since < e.last_hook_at:
                 e.idle_since = now
