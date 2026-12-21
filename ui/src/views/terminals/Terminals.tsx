@@ -278,6 +278,15 @@ export function Terminals() {
         splitTab(cur.id, "cols").catch((err: Error) => setError(err.message || L("Terminal bölünemedi", "Could not split the terminal")));
       } else if (hit?.id === "pane.next" || hit?.id === "pane.prev") {
         commitLayout(cycleFocus(live, cur.id, hit.id === "pane.next" ? 1 : -1));
+      } else if (hit?.id === "chat.toggle") {
+        // Odaktaki bölmenin sohbet görünümünü açar/kapatır (yalnız Ayarlar'dan açıldıysa; tarayıcı sekmesinde değil).
+        if (!chatViewEnabled(s.settings) || !s.terminals.some((x) => x.id === cur.focus)) return;
+        const id = cur.focus;
+        setChatPanes((prev) => {
+          const next = new Set(prev);
+          if (next.has(id)) next.delete(id); else next.add(id);
+          return next;
+        });
       } else return;
       e.preventDefault();
     };

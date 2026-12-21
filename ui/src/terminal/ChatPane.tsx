@@ -13,6 +13,7 @@ import { agentForTerminal, archiveIdFor, composerState, mergeByIdx, readDraft, r
 import type { ChatItem } from "./chatView";
 import { interruptTerminal, sendPromptToTerminal } from "./termPool";
 import { copyText } from "../lib/buildInfo";
+import { comboOf } from "../lib/shortcuts";
 import { formatToolName } from "../lib/agents";
 
 const PAGE = 200;
@@ -248,9 +249,9 @@ export function ChatToggle({ terminalId, onOpen }: { terminalId: string; onOpen:
     const a = agentForTerminal(s.agents, terminalId);
     return a?.state === "your_turn" || a?.state === "permission";
   });
-  const label = waiting
+  const label = `${waiting
     ? t("Sohbet görünümü (deneysel) · ajan seni bekliyor", "Chat view (experimental) · the agent is waiting for you")
-    : t("Sohbet görünümü (deneysel)", "Chat view (experimental)");
+    : t("Sohbet görünümü (deneysel)", "Chat view (experimental)")} (${comboOf("chat.toggle")})`;
   return (
     <button type="button" className="pane-chat-toggle" data-waiting={waiting || undefined} aria-label={label} title={label} onClick={onOpen}>
       <Icon as={MessageSquareText} size={12} />

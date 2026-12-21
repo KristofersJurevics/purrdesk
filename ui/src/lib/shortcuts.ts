@@ -18,6 +18,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "terminal.close", combo: "Ctrl+Shift+W", label: t("Terminali kapat", "Close terminal") },
   { id: "aside", combo: "Ctrl+B", label: t("Yan sütun", "Side column") },
   { id: "attention", combo: "Ctrl+Shift+A", label: t("Dikkat isteyen ajana git", "Go to agent needing attention") },
+  { id: "chat.toggle", combo: "Ctrl+Shift+M", label: t("Sohbet görünümünü aç/kapat (deneysel)", "Toggle chat view (experimental)") },
 ];
 
 export const comboOf = (id: string) => SHORTCUTS.find((s) => s.id === id)?.combo ?? "";
