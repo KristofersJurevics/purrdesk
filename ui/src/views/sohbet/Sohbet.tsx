@@ -17,6 +17,7 @@ import type {
 } from "../../lib/protocol.gen";
 import { useStore } from "../../lib/store";
 import { t } from "../../lib/dil";
+import { cleanUserText } from "../../terminal/chatView";
 
 const PAGE = 30;
 const MSG_PAGE = MESSAGE_PAGE;
@@ -131,7 +132,7 @@ export const MessageCard = memo(function MessageCard({ m, copy, highlight }: { m
   } else {
     body = (
       <div className="sohbet-text">
-        <RichText text={m.text ?? ""} codeLabel={copy.kod} />
+        <RichText text={m.role === "user" ? cleanUserText(m.text ?? "") || (m.text ?? "") : (m.text ?? "")} codeLabel={copy.kod} />
       </div>
     );
   }
