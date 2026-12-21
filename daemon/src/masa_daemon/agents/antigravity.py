@@ -239,13 +239,17 @@ class AntigravityWatcher:
         if self.on_quota_error is not None:
             for mtime in hits:
                 self.on_quota_error(int(mtime * 1000))
-        for fn in self.extra:  # Codex gibi ek okuyucular: (sağlayıcı, oturum, durum, cwd)
+        for fn in self.extra:  # Codex gibi ek okuyucular: (sağlayıcı, oturum, durum, cwd[, son yazma ms])
             with contextlib.suppress(Exception):
                 bulunan = await asyncio.to_thread(fn, self.now_fn())
                 simdi = set()
-                for provider, sid, s, cwd in bulunan:
+                now_ms = int(self.now_fn() * 1000)
+                for provider, sid, s, cwd, *son in bulunan:
                     simdi.add((provider, sid))
-                    self.registry.apply_polled(provider, sid, s, ts=int(self.now_fn() * 1000), cwd=cwd)
+                    # Codex'in hook'u yok: terminal, klasör ve son yazma zamanıyla eşlenir (yoksa sohbet görünümü,
+                    # sekme noktası ve "terminale git" bu oturumu hiç bulamaz)
+                    tid = self.registry.claim_terminal(provider, sid, cwd, son[0]) if son and s != "ended" else None
+                    self.registry.apply_polled(provider, sid, s, ts=now_ms, cwd=cwd, terminal_id=tid)
                 self._extra_sweep(fn, simdi)
 
     def _extra_sweep(self, fn: Any, simdi: set[tuple[str, str]]) -> None:

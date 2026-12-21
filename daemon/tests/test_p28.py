@@ -386,6 +386,8 @@ def test_ek_okuyucunun_birakan_oturumu_kapanir(tmp_path: Path):
     asyncio.run(w.poll_once())
     assert all(x.session_id != "cx-1" or x.state == "ended" for x in reg.list())
     assert not [x for x in reg.list() if x.session_id == "cx-1" and x.state == "your_turn"]
+
+
 def test_codex_64kb_ustu_session_meta_satiri_okunur(tmp_path: Path):
     """Talimat metni session_meta'ya girince ilk satır 64 KB'ı aşıyor, oturum hiç görünmüyordu."""
     d = tmp_path / "2026" / "12" / "19"
@@ -397,3 +399,42 @@ def test_codex_64kb_ustu_session_meta_satiri_okunur(tmp_path: Path):
     (d / "rollout-uzun-1.jsonl").write_text("\n".join(satirlar) + "\n", encoding="utf-8")
     got = {sid: (st, cwd) for _prov, sid, st, cwd in codex.scan(time.time(), tmp_path)}
     assert got == {"uzun-1": ("your_turn", "C:\\kod \"tırnak\"")}
+
+
+def test_codex_oturumu_masa_terminaline_baglanir(tmp_path: Path):
+    """Codex hook yollamaz; oturum hiçbir terminale bağlanmıyordu (sohbet görünümü ve sekme noktası çalışmıyordu)."""
+    now = [10.0]
+    reg = _reg([10_000])
+    proj = tmp_path / "proje"
+    proj.mkdir()
+    terms = {t.id: t for t in (_Term("t1", "codex", str(proj), 5_000), _Term("t_claude", "claude", str(proj), 6_000))}
+    reg.terminals_list = lambda: list(terms.values())
+    reg.get_terminal = terms.get
+    bulunan: list = [[("codex", "eski", "your_turn", str(proj), 1_000)]]
+    w = agy.AntigravityWatcher(reg, tmp_path / "yok", now_fn=lambda: now[0], proc_fn=lambda: True, extra=[lambda _t: bulunan[0]])
+
+    def tur() -> dict:
+        asyncio.run(w.poll_once())
+        return {a.session_id: a.terminal_id for a in reg.list() if a.state != "ended"}
+
+    assert tur() == {"eski": None}  # terminal açılmadan önce yazılmış dış oturum bağlanmaz
+    bulunan[0] = [("codex", "c1", "running", str(proj), 9_000)]
+    now[0] = 11.0
+    assert tur()["c1"] == "t1"
+    # /new: eski oturum boşta, aynı terminalde yenisi başladı → terminal yeniye geçer
+    bulunan[0] = [("codex", "c1", "your_turn", str(proj), 11_500)]
+    now[0] = 12.0
+    tur()
+    bulunan[0] = [("codex", "c1", "your_turn", str(proj), 11_500), ("codex", "c2", "running", str(proj), 13_000)]
+    now[0] = 13.0
+    assert tur() == {"c2": "t1"}
+    # iki boş Codex terminali: hangisi olduğu belirsiz, istem yanlış terminale gitmesin diye bağlanmaz
+    terms["t2"], terms["t3"] = _Term("t2", "codex", str(proj), 13_500), _Term("t3", "codex", str(proj), 13_600)
+    assert reg.claim_terminal("codex", "c3", str(proj), 14_000) is None
+
+
+def test_codex_uzun_arac_ciktisi_oturumu_bitmis_gostermez(tmp_path: Path):
+    f = _codex(tmp_path, ["task_started"], "uzun")
+    with f.open("a", encoding="utf-8") as fh:
+        fh.write("\n" + json.dumps({"type": "response_item", "payload": {"output": "x" * (codex.TAIL_BYTES * 2)}}) + "\n")
+    assert codex.read_session(f) == ("uzun", "running", "C:\\kod")

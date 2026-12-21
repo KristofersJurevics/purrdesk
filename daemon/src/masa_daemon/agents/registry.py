@@ -423,20 +423,44 @@ class AgentRegistry:
     def match_terminal(self, provider: str, cwd: str | None, ts: int) -> str | None:
         """P28: env kimliği gelmeyen agy oturumu için terminal: aynı profil, açık, oturumdan önce (TERMINAL_SLACK)
         açılmış, cwd verildiyse altında; başka canlı oturuma bağlı olmayan en yeni terminal. Belirsizse None."""
+        busy = {e.terminal_id for e in self._agents.values() if e.terminal_id and e.state not in state.FINAL}
+        cands = [t for t in self._open_terminals(provider, cwd, ts) if t.id not in busy]
+        return max(cands, key=lambda t: t.started_at).id if cands else None
+
+    def claim_terminal(self, provider: str, sid: str, cwd: str | None, last_write: int) -> str | None:
+        """Hook'u olmayan sağlayıcı (Codex) oturumunun terminali. İstem bu terminale yazılacağı için yalnız tek aday
+        varsa eşlenir. Aday yoksa ama tek terminalde aynı sağlayıcının boşta bekleyen eski oturumu varsa (Codex'te
+        /new ya da yeniden başlatma; kapanış olayı gelmez) eskisi kapatılır, terminal yeni oturuma geçer."""
+        e = self._agents.get(sid)
+        if cwd is None or sid in self._closed or (e is not None and (e.terminal_id or e.state in state.FINAL)):
+            return None
+        opened = self._open_terminals(provider, cwd, last_write, slack=0)
+        owner = {x.terminal_id: x for x in self._agents.values() if x.terminal_id and x.state not in state.FINAL}
+        free = [t for t in opened if t.id not in owner]
+        if free:
+            return free[0].id if len(free) == 1 else None
+        idle = [t for t in opened if owner[t.id].provider == provider and owner[t.id].state in ("your_turn", "error")
+                and owner[t.id].updated_at < last_write]
+        if len(opened) != 1 or not idle:
+            return None
+        self.apply_polled(provider, owner[idle[0].id].session_id, "ended", ts=self.now_fn())  # type: ignore[arg-type]
+        return idle[0].id
+
+    def _open_terminals(self, provider: str, cwd: str | None, ts: int, slack: int | None = None) -> "list[Any]":
         from .antigravity import TERMINAL_SLACK_MS
 
+        slack = TERMINAL_SLACK_MS if slack is None else slack
         profile = {"antigravity": "agy", "codex": "codex", "opencode": "opencode"}.get(provider)
-        busy = {e.terminal_id for e in self._agents.values() if e.terminal_id and e.state not in state.FINAL}
         cands = []
         for t in self.terminals_list():
-            if getattr(t, "profile", None) != profile or t.id in busy or getattr(t.session, "exited", False):
+            if getattr(t, "profile", None) != profile or getattr(t.session, "exited", False):
                 continue
-            if t.started_at - TERMINAL_SLACK_MS > ts:
+            if t.started_at - slack > ts:
                 continue
             if cwd and not paths.under(cwd, Path(t.cwd)) and not paths.under(str(t.cwd), Path(cwd)):
                 continue
             cands.append(t)
-        return max(cands, key=lambda t: t.started_at).id if cands else None
+        return cands
 
     def apply_polled(self, provider: p.Provider, sid: str, target: p.AgentState, *, ts: int | None = None,
                      cwd: str | None = None, terminal_id: str | None = None) -> p.Agent | None:

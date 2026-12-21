@@ -18,6 +18,7 @@ LOG = logging.getLogger("masa.agents.codex")
 ACTIVE_WINDOW_S = 30 * 60
 STALE_S = 10 * 60
 TAIL_BYTES = 64 * 1024
+TAIL_MAX_BYTES = 2 * 1024 * 1024
 _SESSION = re.compile(r"^[A-Za-z0-9_.:\-]{1,128}$")
 EVENT_STATES: dict[str, p.AgentState] = {
     "task_started": "running",
@@ -59,15 +60,33 @@ def _ham_meta(head: bytes) -> tuple[str | None, str | None]:
     return out[0], out[1]
 
 
+def _tail_state(tail: list[bytes]) -> p.AgentState | None:
+    state: p.AgentState | None = None
+    for line in tail:
+        try:
+            item = json.loads(line)
+        except ValueError:
+            continue  # yarım satır (kuyruk sınırı ya da yazılmakta)
+        if isinstance(item, dict) and item.get("type") == "event_msg" and isinstance(item.get("payload"), dict):
+            state = EVENT_STATES.get(item["payload"].get("type"), state)
+    return state
+
+
 def read_session(path: Path) -> tuple[str, p.AgentState, str | None] | None:
     """(oturum, durum, cwd) ya da kanıt yoksa None."""
+    state: p.AgentState | None = None
     try:
         with path.open("rb") as fh:
             head = fh.readline(TAIL_BYTES)
             fh.seek(0, os.SEEK_END)
             size = fh.tell()
-            fh.seek(max(0, size - TAIL_BYTES))
-            tail = fh.read().splitlines()
+            # Uzun araç çıktısı kuyruğu tek başına doldurabilir: olay bulunamazsa daha geriye bakılır, yoksa çalışan
+            # oturum "bitti" sayılıyordu.
+            for span in (TAIL_BYTES, TAIL_MAX_BYTES):
+                fh.seek(max(0, size - span))
+                state = _tail_state(fh.read(span).splitlines())
+                if state is not None or size <= span:
+                    break
     except OSError:
         return None
     sid, cwd = None, None
@@ -81,24 +100,21 @@ def read_session(path: Path) -> tuple[str, p.AgentState, str | None] | None:
         sid, cwd = _ham_meta(head)
     if not isinstance(sid, str) or not _SESSION.match(sid):
         return None
-    state: p.AgentState | None = None
-    for line in tail:
-        try:
-            item = json.loads(line)
-        except ValueError:
-            continue  # yarım satır (kuyruk sınırı ya da yazılmakta)
-        if isinstance(item, dict) and item.get("type") == "event_msg" and isinstance(item.get("payload"), dict):
-            state = EVENT_STATES.get(item["payload"].get("type"), state)
     if state is None:
         return None
     return sid, state, cwd if isinstance(cwd, str) else None
 
 
 def scan(now: float, root: Path | None = None) -> list[tuple[str, str, p.AgentState, str | None]]:
+    return [x[:4] for x in scan_with_time(now, root)]
+
+
+def scan_with_time(now: float, root: Path | None = None) -> list[tuple[str, str, p.AgentState, str | None, int]]:
+    """`scan` + son yazma zamanı (ms): oturumu Masa terminaline eşlemek için."""
     base = root or default_root()
     if not base.is_dir():
         return []
-    out: list[tuple[str, str, p.AgentState, str | None]] = []
+    out: list[tuple[str, str, p.AgentState, str | None, int]] = []
     for f in base.rglob("*.jsonl"):
         try:
             mtime = f.stat().st_mtime
@@ -113,5 +129,5 @@ def scan(now: float, root: Path | None = None) -> list[tuple[str, str, p.AgentSt
         if state == "error":
             LOG.warning("Codex oturum hatası", extra={"category": "agent", "diag_name": "codex.state",
                                                        "ok": False, "error_class": "codex_error"})
-        out.append(("codex", sid, state, cwd))
+        out.append(("codex", sid, state, cwd, int(mtime * 1000)))
     return out

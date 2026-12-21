@@ -89,7 +89,7 @@ def setup(app: FastAPI, hub: ControlHub, token: str) -> AgentRegistry:
         if q is not None:
             q.record_error("antigravity", ts_ms)
 
-    agy_watch = antigravity.AntigravityWatcher(agents, extra=[codex.scan], on_quota_error=_quota_error)
+    agy_watch = antigravity.AntigravityWatcher(agents, extra=[codex.scan_with_time], on_quota_error=_quota_error)
     app.state.agy_watcher = agy_watch
 
     async def _start() -> None:
