@@ -1660,3 +1660,97 @@ def test_opencode_gereksiz_oturumlar_ve_erken_durma_parse_etmez(tmp_path, monkey
     finally:
         db.close()
 
+
+
+def test_mesajsiz_ek_satir_arsivdeki_oturumu_silmez(env):
+    """Claude Code tur aralarında yalnız üst veri satırı (file-history-snapshot, system…) yazar; tarama tam o ana
+    denk gelince arşivdeki bütün oturum ve ham kopyası siliniyordu."""
+    db, home, cfg, tmp, _ = env
+    cf, _xf = _write_all(home)
+    _index(db, home, cfg)
+    aid = archive_id("claude", SID)
+    con = sqlite3.connect(tmp / "masa.db")
+    say = "SELECT COUNT(*) FROM archive_messages WHERE session_id=?"
+    once = con.execute(say, (aid,)).fetchone()[0]
+    ham = Path(con.execute("SELECT raw_path FROM archive_sessions WHERE id=?", (aid,)).fetchone()[0])
+    assert once > 0 and ham.is_file()
+    with open(cf, "a", encoding="utf-8", newline="\n") as f:
+        f.write(_l({"type": "file-history-snapshot", "messageId": "m1", "snapshot": {}}))
+    _index(db, home, cfg)
+    assert con.execute(say, (aid,)).fetchone()[0] == once
+    ham = Path(con.execute("SELECT raw_path FROM archive_sessions WHERE id=?", (aid,)).fetchone()[0])
+    assert ham.is_file() and ham.read_bytes() == cf.read_bytes()
+    # sıradaki gerçek mesaj kaldığı sıradan devam eder
+    with open(cf, "a", encoding="utf-8", newline="\n") as f:
+        f.write(_l({"type": "user", "timestamp": "2026-12-10T10:05:00Z", "message": {"role": "user", "content": "devam"}}))
+    _index(db, home, cfg)
+    son = con.execute("SELECT idx, text FROM archive_messages WHERE session_id=? ORDER BY idx DESC LIMIT 1", (aid,)).fetchone()
+    assert son == (once, "devam")
+    con.close()
+
+
+def test_temizlikle_silinen_oturum_buyuyunce_butun_doner(env):
+    db, home, cfg, tmp, _ = env
+    cf, _xf = _write_all(home)
+    _index(db, home, cfg)
+    aid = archive_id("claude", SID)
+    con = sqlite3.connect(tmp / "masa.db")
+    say = "SELECT COUNT(*) FROM archive_messages WHERE session_id=?"
+    once = con.execute(say, (aid,)).fetchone()[0]
+    con.execute("DELETE FROM archive_messages WHERE session_id=?", (aid,))
+    con.execute("DELETE FROM archive_sessions WHERE id=?", (aid,))
+    con.commit()
+    with open(cf, "a", encoding="utf-8", newline="\n") as f:
+        f.write(_l({"type": "user", "timestamp": "2026-12-10T10:05:00Z", "message": {"role": "user", "content": "devam"}}))
+    _index(db, home, cfg)
+    assert con.execute(say, (aid,)).fetchone()[0] == once + 1
+    con.close()
+
+
+def test_eski_surum_imleci_bir_kez_bastan_okunur(env):
+    """Eski sürümün mesajsız satırda sildiği oturum, kaynak dosya hiç değişmese de güncellemeden sonra geri gelir."""
+    db, home, cfg, tmp, _ = env
+    _write_all(home)
+    _index(db, home, cfg)
+    aid = archive_id("claude", SID)
+    con = sqlite3.connect(tmp / "masa.db")
+    con.execute("DELETE FROM archive_messages WHERE session_id=?", (aid,))
+    con.execute("DELETE FROM archive_sessions WHERE id=?", (aid,))
+    con.execute("UPDATE archive_cursors SET state_json='{}' WHERE session_id=?", (aid,))
+    con.commit()
+    assert _index(db, home, cfg).sessions == 1
+    assert con.execute("SELECT message_count FROM archive_sessions WHERE id=?", (aid,)).fetchone()[0] == 6
+    assert _index(db, home, cfg).sessions == 0  # ikinci taramada yeniden okunmaz
+    con.close()
+
+
+def test_claude_token_ayni_yanitin_satirlarinda_bir_kez_sayilir(env):
+    db, home, cfg, tmp, _ = env
+
+    def yanit(blok: dict, out: int) -> str:
+        return _l({"type": "assistant", "requestId": "req_1", "timestamp": "2026-12-10T10:01:00Z", "message": {
+            "id": "msg_1", "role": "assistant", "usage": {"input_tokens": 100, "output_tokens": out}, "content": [blok]}})
+
+    govde = (_l({"type": "user", "cwd": "C:\\code\\alfa", "timestamp": "2026-12-10T10:00:00Z",
+                 "message": {"role": "user", "content": "selam"}})
+             + yanit({"type": "text", "text": "bakıyorum"}, 40))
+    cf, _xf = _write_all(home, claude=govde)
+    _index(db, home, cfg)
+    with open(cf, "a", encoding="utf-8", newline="\n") as f:  # aynı yanıtın öteki blokları sonraki taramada gelir
+        f.write(yanit({"type": "tool_use", "id": "t1", "name": "Read", "input": {}}, 40))
+        f.write(yanit({"type": "tool_use", "id": "t2", "name": "Read", "input": {}}, 55))
+    _index(db, home, cfg)
+    con = sqlite3.connect(tmp / "masa.db")
+    got = con.execute("SELECT tokens_input, tokens_output FROM archive_sessions WHERE id=?",
+                      (archive_id("claude", SID),)).fetchone()
+    con.close()
+    assert got == (100, 55)
+
+
+def test_codex_ortam_bloklari_mesaj_degil():
+    ps = CodexParser(VAULT)
+    for metin in ("# AGENTS.md instructions for C:\\code\\alfa\n\n<INSTRUCTIONS>kurallar</INSTRUCTIONS>",
+                  "<environment_context>\n  <cwd>C:\\code\\alfa</cwd>\n</environment_context>", "Gerçek istem"):
+        ps.feed(_l({"timestamp": "2026-12-11T09:00:01Z", "type": "response_item", "payload": {
+            "type": "message", "role": "user", "content": [{"type": "input_text", "text": metin}]}}).encode())
+    assert [m.text for m in ps.messages] == ["Gerçek istem"]

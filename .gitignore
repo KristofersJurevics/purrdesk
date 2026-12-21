@@ -33,3 +33,6 @@ ui/e2e/__screenshots__/
 
 # Python derleme çıktısı
 *.egg-info/
+
+# Bağ (symlink) olarak da girmesin: "node_modules/" kalıbı yalnız klasörü yakalar
+node_modules

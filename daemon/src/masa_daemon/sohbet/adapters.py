@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from ..history.ingest import MAX_LINE, clean, clean_title, fold, is_private_cwd, strip_marks
+from ..history.ingest import CODEX_INJECTED_RE, MAX_LINE, clean, clean_title, fold, is_private_cwd, strip_marks
 from .redact import mask_secrets
 
 MAX_TEXT = 400_000
@@ -222,6 +222,30 @@ class ClaudeParser(Parser):
     provider = "claude"
     KNOWN = {"user", "assistant", "summary", "system", "file-history-snapshot", "attachment", "progress",
              "queue-operation", "custom-title", "tag"}
+    SON_YANIT = 16
+
+    def __init__(self, vault_name: str, next_idx: int = 0, account: str | None = None) -> None:
+        super().__init__(vault_name, next_idx, account)
+        # Claude Code bir API yanıtını içerik bloğu başına ayrı satıra yazar ve aynı `usage`ı her satırda yineler;
+        # yanıt kimliği başına sayılmış (girdi, çıktı) tutulur, yalnız artış eklenir. Taramalar arasında imleçte saklanır.
+        self._kullanim: dict[str, tuple[int, int]] = {}
+
+    def kullanim_yukle(self, val: Any) -> None:
+        if isinstance(val, dict):
+            self._kullanim = {str(k): (int(v[0]), int(v[1])) for k, v in val.items()
+                              if isinstance(v, list) and len(v) == 2 and all(isinstance(x, int) for x in v)}
+
+    def kullanim_durumu(self) -> dict[str, list[int]]:
+        return {k: list(v) for k, v in self._kullanim.items()}
+
+    def _yeni_token(self, key: str, t_in: int, t_out: int) -> tuple[int, int]:
+        if not key:
+            return t_in, t_out
+        once = self._kullanim.pop(key, (0, 0))
+        self._kullanim[key] = (max(once[0], t_in), max(once[1], t_out))
+        while len(self._kullanim) > self.SON_YANIT:
+            self._kullanim.pop(next(iter(self._kullanim)))
+        return max(0, t_in - once[0]), max(0, t_out - once[1])
 
     def feed(self, raw: bytes) -> None:
         obj = _load_obj(raw, self)
@@ -281,6 +305,8 @@ class ClaudeParser(Parser):
                 return v if isinstance(v, int) and not isinstance(v, bool) and v > 0 else 0
             t_in = _int("input_tokens") + _int("cache_creation_input_tokens") + _int("cache_read_input_tokens")
             t_out = _int("output_tokens")
+            rid = obj.get("requestId") or msg.get("id")
+            t_in, t_out = self._yeni_token(rid[:200] if isinstance(rid, str) else "", t_in, t_out)
             self.tokens_in_add += t_in
             self.tokens_out_add += t_out
             line_tok = t_in + t_out
@@ -341,7 +367,9 @@ class CodexParser(Parser):
             if ptype == "message":
                 role = payload.get("role")
                 text = _join_text(payload.get("content"))
-                if role in ("user", "assistant") and text.strip():
+                # AGENTS.md ve ortam bilgisi de kullanıcı rolüyle yazılır; istem değildir (geçmiş dizini de atlar)
+                if role in ("user", "assistant") and text.strip() \
+                        and not (role == "user" and CODEX_INJECTED_RE.match(text)):
                     self.emit(role, "text", ts, text=text.strip())
             elif ptype == "reasoning":
                 text = _join_text(payload.get("summary")) or _join_text(payload.get("content")) or _join_text(payload.get("text"))

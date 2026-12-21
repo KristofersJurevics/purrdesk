@@ -35,6 +35,9 @@ LOG = logging.getLogger("masa.sohbet")
 MAX_NORM = 30_000
 MAX_SAFE_NAME = 64
 QUARANTINE_SLACK_S = 2.0
+# Dosya çözümleme kuralı değişince artar: imlecinde eski sürüm yazan dosyalar (kaynağı duruyorsa) bir kez baştan okunur.
+# 2: mesajsız ek satırda silinen oturumlar geri gelir, Claude token sayımı tekilleşir, Codex ortam blokları mesaj sayılmaz.
+PARSER_SURUM = 2
 _SAFE = re.compile(r"[^A-Za-z0-9._-]+")
 _RESERVED_WIN = frozenset({"CON", "PRN", "AUX", "NUL", "CLOCK$"} | {f"COM{i}" for i in range(1, 10)}
                           | {f"LPT{i}" for i in range(1, 10)})
@@ -477,7 +480,7 @@ class ArchiveIndexer:
             " mtime=excluded.mtime, head=excluded.head, session_id=excluded.session_id, skip=excluded.skip,"
             " state_json=excluded.state_json, updated_at=excluded.updated_at",
             (key, provider, path, size, offset, mtime, head, sid, skip,
-             json.dumps(state or {}, ensure_ascii=False), int(time.time() * 1000)))
+             json.dumps({**(state or {}), "surum": PARSER_SURUM}, ensure_ascii=False), int(time.time() * 1000)))
 
     def _skip_private_file(self, key: str, provider: str, size: int, mtime: int, sid: str | None, *,
                            permanent: bool = True, skip: int = 1) -> None:
@@ -554,7 +557,14 @@ class ArchiveIndexer:
             if dbro is not None and self.is_hidden(dbro[0], dbro[1], key):
                 self._skip_private_file(key, provider, size, mtime, cur[3], permanent=False, skip=2)
                 return
-        if not full and cur is not None and cur[0] == size and cur[2] == mtime:
+        try:
+            state = json.loads(cur[6]) if cur and cur[6] else {}
+        except ValueError:
+            state = {}
+        if not isinstance(state, dict):
+            state = {}
+        eski_surum = cur is not None and state.get("surum") != PARSER_SURUM
+        if not full and cur is not None and cur[0] == size and cur[2] == mtime and not eski_surum:
             return
         takeover_raw: str | None = None
         force_restart = False
@@ -579,12 +589,6 @@ class ArchiveIndexer:
                     return
                 force_restart = True
                 takeover_raw = ex[1]
-        try:
-            state = json.loads(cur[6]) if cur and cur[6] else {}
-        except ValueError:
-            state = {}
-        if not isinstance(state, dict):
-            state = {}
         # B10: dosya başı + önceki kesim noktasına kadar tam sha256 (orta dosya değişikliği desync'i)
         prefix_ok = True
         if cur is not None and not full and not force_restart and cur[1] > 0:
@@ -596,7 +600,9 @@ class ArchiveIndexer:
                     prefix_ok = _sha256_prefix(path, cur[1]) == expected
                 except OSError:
                     prefix_ok = False
-        restart = (full or cur is None or size < cur[0] or cur[1] > size
+        # Kesim noktası ilerlemiş ama oturum arşivde yok (temizlik silmiş): yalnız kuyruğu yazmak yarım oturum bırakır
+        satir_var = self.conn.execute("SELECT 1 FROM archive_sessions WHERE id=?", (sid_guess,)).fetchone() is not None
+        restart = (full or cur is None or eski_surum or not satir_var or size < cur[0] or cur[1] > size
                    or not head_matches(path, cur[5] if cur else None) or not prefix_ok or force_restart)
         offset = 0 if restart else cur[1]
         event_messages = False
@@ -613,6 +619,8 @@ class ArchiveIndexer:
             next_idx = int(r[0] or 0) if r else 0
         parser = ClaudeParser(self.vault_name, next_idx, account) if provider == "claude" else \
             CodexParser(self.vault_name, next_idx, account, event_messages=event_messages)
+        if provider == "claude" and not restart:
+            parser.kullanim_yukle(state.get("kullanim"))
         end = offset
         read_any = False
         with open(path, "rb") as f:
@@ -703,7 +711,11 @@ class ArchiveIndexer:
                     self.conn.execute("ROLLBACK")
                     raise
                 return
-        if not parsed.messages:
+        if provider == "claude":
+            state["kullanim"] = parser.kullanim_durumu()
+        # Artımlı okumada yeni satırların hiçbiri mesaj değilse (Claude file-history-snapshot, Codex token_count…)
+        # oturum olduğu gibi kalır; silme yalnız dosyanın tamamı mesajsızsa yapılır.
+        if not parsed.messages and restart:
             # B2: yalnız geçerli satırı olan oturumlar kopyalanır; boş/bozuk dosya ham arşive alınmaz
             raws: list[str | None] = []
             self.conn.execute("BEGIN IMMEDIATE")

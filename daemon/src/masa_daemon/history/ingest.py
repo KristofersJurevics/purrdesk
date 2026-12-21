@@ -38,7 +38,7 @@ _FILE_KEYS = ("file_path", "notebook_path", "path")
 _ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_]|\x1bc")
 _CTRL_BIDI_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 # Codex, AGENTS.md metnini ve ortam bilgisini kullanıcı rolüyle response_item olarak yazar; bunlar istem değildir.
-_CODEX_INJECTED_RE = re.compile(
+CODEX_INJECTED_RE = re.compile(
     r"^\s*(?:<(?:user_instructions|environment_context|turn_aborted)\b"
     r"|# AGENTS\.md instructions for\b|<INSTRUCTIONS>)")
 _SYS_BLOCK_RE = re.compile(r"<(?:system-reminder|local-command-caveat)>.*?</(?:system-reminder|local-command-caveat)>", re.DOTALL)
@@ -696,7 +696,7 @@ class CodexParser:
                 role = payload.get("role")
                 text = _join_text(payload.get("content"))
                 if role == "user":
-                    if text.strip() and not _CODEX_INJECTED_RE.match(text):
+                    if text.strip() and not CODEX_INJECTED_RE.match(text):
                         self.turns.append(Turn(self.next_seq, ts, clean(text.strip()[:MAX_PROMPT])))
                         self.next_seq += 1
                 elif role == "assistant":
