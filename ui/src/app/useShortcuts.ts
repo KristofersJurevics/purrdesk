@@ -10,11 +10,18 @@ export function inTerminal(target: EventTarget | null): boolean {
   return typeof Element !== "undefined" && target instanceof Element && target.closest(".xterm") !== null;
 }
 
+/** Olay hedefi düzenlenebilir bir alansa (input, textarea, select, contenteditable) true. */
+export function inEditable(target: EventTarget | null): boolean {
+  if (typeof Element === "undefined" || !(target instanceof Element)) return false;
+  return target.closest("input, textarea, select, [contenteditable=''], [contenteditable='true']") !== null;
+}
+
 /** Genel kısayollar. Terminal paketine ait olanlar (sekme, bölme, yeni/kapat) tabloda var, burada işlenmez. */
 export function useShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.altKey && e.key === "ArrowLeft" && !e.ctrlKey && !e.metaKey) {
+      // Alt+← terminalde (kabukta sözcük geri) ve yazı alanlarında (imleç) kendi işini yapar; geri gitme yalnız dışarıda.
+      if (e.altKey && e.key === "ArrowLeft" && !e.ctrlKey && !e.metaKey && !inTerminal(e.target) && !inEditable(e.target)) {
         e.preventDefault();
         useStore.getState().back();
         return;

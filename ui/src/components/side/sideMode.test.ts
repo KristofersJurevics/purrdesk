@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { hashToRoute, routeToHash } from "../../lib/route";
 import { FONT_SIZE_KEY, GLASS_KEY, parseFontSize } from "../../lib/theme";
-import { inTerminal } from "../../app/useShortcuts";
+import { inEditable, inTerminal } from "../../app/useShortcuts";
 import { nextOnToggle, parseSideMode, SIDE_MODE_KEY, useSideMode } from "./sideMode";
 
 describe("sol panel durumu", () => {
@@ -36,6 +36,8 @@ describe("sol panel durumu", () => {
   it("terminal odaktayken Ctrl+B uygulamaya değil terminale kalır (hedef .xterm içinde mi)", () => {
     expect(inTerminal(null)).toBe(false);
     expect(inTerminal({} as EventTarget)).toBe(false);
+    expect(inEditable(null)).toBe(false);
+    expect(inEditable({} as EventTarget)).toBe(false);
   });
 
   it("yerleşim üç durumu ve dar pencerede ikon görünümünü tanımlar; gizli panel odak almaz", () => {
