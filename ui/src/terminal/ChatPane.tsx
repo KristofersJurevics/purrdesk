@@ -22,6 +22,8 @@ import { formatToolName } from "../lib/agents";
 const PAGE = 200;
 const POLL_MS = 3500;
 const INGEST_MS = 3000;
+// Arşiv taraması tüm dökümleri gezer: birden çok bölme sohbet görünümündeyken de en çok INGEST_MS'de bir istenir.
+const lastIngest = { at: 0 };
 
 function Tools({ item }: { item: Extract<ChatItem, { kind: "tools" }> }) {
   const [open, setOpen] = useState(false);
@@ -81,7 +83,6 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
   const [behind, setBehind] = useState(false);
   const nextOffset = useRef(0);
   const sidRef = useRef<string | null>(null);
-  const lastIngest = useRef(0);
   const stamp = agent?.updated_at ?? 0;
 
   useEffect(() => {
@@ -95,8 +96,8 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
     const tick = async () => {
       try {
         // Arşiv taraması tüm dökümleri gezer: ajan durumu sık değişse de en çok INGEST_MS'de bir istenir.
-        if (Date.now() - lastIngest.current >= INGEST_MS) {
-          lastIngest.current = Date.now();
+        if (Date.now() - lastIngest.at >= INGEST_MS) {
+          lastIngest.at = Date.now();
           const r = await client.request("sohbet.ingest", { full: false }).catch(() => null);
           // Tarama arka planda başlar; yeni satırlar arşive düşsün diye kısa bekle (yoksa bir tur geç görünür).
           if (r?.started && alive) await new Promise((res) => setTimeout(res, 900));
