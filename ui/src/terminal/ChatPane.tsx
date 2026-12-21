@@ -14,6 +14,8 @@ import type { ChatItem } from "./chatView";
 import { interruptTerminal, sendPromptToTerminal } from "./termPool";
 import { copyText } from "../lib/buildInfo";
 import { comboOf } from "../lib/shortcuts";
+import { ContextBadge } from "../components/ContextBadge";
+import { contextLevel } from "../lib/p27";
 import { formatToolName } from "../lib/agents";
 
 const PAGE = 200;
@@ -147,6 +149,14 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
       <header className="chat-pane-head">
         <span className="chat-badge">{t("Deneysel", "Experimental")}</span>
         <span className="meta faint">{agent ? `${formatToolName(agent.provider ?? "claude")} · ${agent.session_id.slice(0, 8)}` : t("Ajan yok", "No agent")}</span>
+        {agent && <ContextBadge agent={agent} />}
+        {agent && contextLevel(agent.context_pct) === "high" && state !== "ended" && !draft && (
+          // Bağlam doluyken tek tıkla /compact taslağa yazılır; gönderme kullanıcıda.
+          <button type="button" className="btn" data-variant="ghost" onClick={() => setDraft("/compact")}
+            title={t("Bağlam dolmak üzere; /compact istem kutusuna yazılır, sen gönderirsin", "Context is nearly full; /compact is put in the prompt box for you to send")}>
+            {t("Bağlamı sıkıştır", "Compact context")}
+          </button>
+        )}
         <span className="chat-pane-spacer" />
         {state === "busy" && (
           <button type="button" className="btn" data-variant="ghost" title={t("Ajanın çalışan turunu keser (Esc); oturum açık kalır", "Interrupts the agent's current turn (Esc); the session stays open")}
