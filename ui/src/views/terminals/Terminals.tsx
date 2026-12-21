@@ -44,6 +44,9 @@ export const KEEP_ALIVE = 3;
 /** P26: sekme kapatma 5 sn geri alınabilir (Notlar'daki kalıp). */
 export const CLOSE_UNDO_MS = 5000;
 
+/** Sohbet görünümünde açık bölmeler (Terminaller sayfası yeniden açılınca geri gelir). */
+const openChatPanes = new Set<string>();
+
 export function Terminals() {
   const terminals = useStore((s) => s.terminals);
   const browserPages = useStore((s) => s.browserPages);
@@ -52,7 +55,14 @@ export function Terminals() {
   const settings = useStore((s) => s.settings);
   // Deneysel sohbet görünümü: yalnız Ayarlar'dan açıldıysa; hangi bölmelerin sohbette olduğu bu oturumda tutulur.
   const chatOn = chatViewEnabled(settings);
-  const [chatPanes, setChatPanes] = useState<ReadonlySet<string>>(() => new Set());
+  // Hangi bölmelerin sohbette olduğu sayfa değişiminde de korunur (uygulama açıkken; modül belleğinde).
+  const [chatPanes, setChatPanesState] = useState<ReadonlySet<string>>(() => new Set(openChatPanes));
+  const setChatPanes = (fn: (prev: ReadonlySet<string>) => ReadonlySet<string>) => setChatPanesState((prev) => {
+    const next = fn(prev);
+    openChatPanes.clear();
+    for (const id of next) openChatPanes.add(id);
+    return next;
+  });
   const toggleChat = (id: string, on: boolean) => setChatPanes((prev) => {
     const next = new Set(prev);
     if (on) next.add(id); else next.delete(id);
