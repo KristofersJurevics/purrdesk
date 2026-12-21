@@ -3,7 +3,7 @@
   "version": "0.6.9",
   "tag": "v0.6.9",
   "channel": "preview",
-  "denendi": false,
-  "deneme_tarihi": "",
-  "notlar": "Cebrail onayı bekleniyor; onaydan sonra denendi=true yapılır"
+  "denendi": true,
+  "deneme_tarihi": "2026-12-21",
+  "notlar": "kullanıcı onayı 21.12, elle deneme yapılmadı"
 }

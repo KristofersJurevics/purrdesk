@@ -1,6 +1,6 @@
 # Değişiklik günlüğü
 
-## 0.6.9 — unreleased (preview)
+## 0.6.9 — 2026-12-21 (preview)
 
 Design and bug-fix release: a richer chat view and an English interface that is now nearly complete.
 
