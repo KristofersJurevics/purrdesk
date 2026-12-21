@@ -30,3 +30,6 @@ VERSION.lock
 shell/src-tauri/windows/hazirla-yolu.nsh
 
 ui/e2e/__screenshots__/
+
+# Python derleme çıktısı
+*.egg-info/
