@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { focusTopDialog } from "../components/ui";
 import { BrandMark } from "./BrandMark";
 import { introTiming, isSkipKey } from "./logic";
+import { t } from "../lib/dil";
 
 type Phase = "play" | "hold" | "out";
 
@@ -68,7 +69,7 @@ export function Intro({ reduced, ready, onDone }: { reduced: boolean; ready: boo
   return createPortal(
     <div ref={rootRef} tabIndex={-1} className="intro" data-phase={shown} data-reduced={reduced} data-testid="intro"
       style={{ ["--intro-fade" as string]: `${timing.fadeMs}ms` }}
-      role="dialog" aria-modal="true" aria-label="Purrdesk açılışı"
+      role="dialog" aria-modal="true" aria-label={t("Purrdesk açılışı", "Purrdesk intro")}
       onClick={() => setPhase("out")}>
       <p className="sr-only" role="status">{waiting ? "Purrdesk başlatılıyor." : "Purrdesk açılıyor."} Atlamak için Esc, boşluk ya da Enter tuşuna bas.</p>
       <div className="intro-glow" aria-hidden="true" />
@@ -80,9 +81,9 @@ export function Intro({ reduced, ready, onDone }: { reduced: boolean; ready: boo
       <div className="intro-center">
         <BrandMark animated={!reduced} />
         <span className="intro-line" aria-hidden="true" />
-        <p className="intro-note" data-show={waiting} aria-hidden={!waiting}>Purrdesk başlatılıyor…</p>
+        <p className="intro-note" data-show={waiting} aria-hidden={!waiting}>{t("Purrdesk başlatılıyor…", "Starting Purrdesk…")}</p>
       </div>
-      <p className="intro-skip" aria-hidden="true">Atlamak için tıkla ya da Esc</p>
+      <p className="intro-skip" aria-hidden="true">{t("Atlamak için tıkla ya da Esc", "Click or press Esc to skip")}</p>
     </div>,
     document.body,
   );

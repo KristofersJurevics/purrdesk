@@ -374,7 +374,7 @@ export function Terminals() {
       )}
       {pendingClose && (
         <div className="term-strip" role="status">
-          <span><b>{pendingClose.label}</b> kapatılıyor…</span>
+          <span><b>{pendingClose.label}</b> {L("kapatılıyor…", "closing…")}</span>
           <Button variant="ghost" onClick={undoClose}><Icon as={Undo2} size={14} />{L("Geri al", "Undo")}</Button>
         </div>
       )}

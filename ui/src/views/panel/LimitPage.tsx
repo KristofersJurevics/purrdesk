@@ -94,7 +94,7 @@ export function LimitPage() {
             </div>
             <span className="meta faint">
               Kaynak: {SOURCE_TEXT[sum.source]}
-              {sum.stale && <span className="stale-tag"> · ölçüm 30 dakikadan eski, güncel olmayabilir</span>}
+              {sum.stale && <span className="stale-tag"> · {t("ölçüm 30 dakikadan eski, güncel olmayabilir", "measured over 30 minutes ago, may be out of date")}</span>}
             </span>
             {sum.accountsStale && <span className="meta faint" data-testid="limit-hesap-eski">{TR.kota.hesapOnbellekEski}</span>}
           </>
@@ -184,7 +184,7 @@ export function LimitPage() {
         {api.length === 0 ? (
           <div className="box empty-box">
             <p className="empty-title">{t("API anahtarı eklenmemiş", "No API key added")}</p>
-            <p className="meta">Ayarlar &gt; Hesaplar bölümünden kendi LLM anahtarını ekleyebilirsin.</p>
+            <p className="meta">{t("Ayarlar > Hesaplar bölümünden kendi LLM anahtarını ekleyebilirsin.", "You can add your own LLM key in Settings > Accounts.")}</p>
           </div>
         ) : (
           <div className="box limit-kv">

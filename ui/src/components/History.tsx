@@ -10,7 +10,7 @@ import { useStore } from "../lib/store";
 import { type GecmisLang, type HistoryProviderFilter, gecmisCopy, providerFilterOptions, providerLabel } from "../metin/gecmis";
 import { SessionSummaryCard } from "./SessionSummaryCard";
 import { Dialog, EmptyState } from "./ui";
-import { t } from "../lib/dil";
+import { t, t as L } from "../lib/dil";
 
 export function Snippet({ parts }: { parts: HistorySnip[] }) {
   return (
@@ -131,7 +131,7 @@ function HistoryDetail({ sid, targetSeq }: { sid: string; targetSeq: number | nu
       <ol className="hist-turns">
         {detail.turns.map((t) => (
           <li key={t.seq} id={`hist-turn-${t.seq}`} className="hist-turn" data-active={targetSeq === t.seq ? "true" : undefined}>
-            <p className="hist-prompt">{t.prompt || <span className="faint">(istemsiz başlangıç)</span>}</p>
+            <p className="hist-prompt">{t.prompt || <span className="faint">{L("(istemsiz başlangıç)", "(started without a prompt)")}</span>}</p>
             {t.tools.length > 0 && <p className="meta faint mono">{t.tools.join(" · ")}</p>}
             {t.files.length > 0 && (
               <p className="meta faint mono hist-files" title={t.files.join("\n")}>

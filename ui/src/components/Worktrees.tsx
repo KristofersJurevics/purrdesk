@@ -57,8 +57,8 @@ function ConfirmRemove({ w, busy, error, onCancel, onConfirm }: {
           commit'ler ana dalda kalır.
         </p>
         <span className="meta mono wt-path" title={w.path}>{w.path}</span>
-        <span className="meta faint">Önce klasördeki bağlantılar (ör. node_modules) ayrılır, sonra <span className="mono">git worktree remove</span> ve
-          birleşmiş dal için <span className="mono">git branch -d</span> çalışır. Zorla silme yok.</span>
+        <span className="meta faint">{t("Önce klasördeki bağlantılar (ör. node_modules) ayrılır, sonra", "Links in the folder (such as node_modules) are detached first, then")} <span className="mono">git worktree remove</span>{t(" ve birleşmiş dal için ", " runs, and for a merged branch ")}
+          <span className="mono">git branch -d</span>{t(" çalışır. Zorla silme yok.", ". Nothing is force-deleted.")}</span>
         {error && <span className="meta error-text" role="alert">{error}</span>}
       </div>
       <div className="dialog-actions">

@@ -56,7 +56,7 @@ function AccountRow({ acc, multi }: { acc: AccountSummary; multi: boolean }) {
           }}>
           <Input aria-label={t("Yeni hesap adı", "New account name")} maxLength={40} value={draft} disabled={busy} autoFocus
             onChange={(e) => setDraft(e.target.value)} />
-          <button type="submit" className="btn" data-variant="primary" disabled={busy || !draft.trim()}>Kaydet</button>
+          <button type="submit" className="btn" data-variant="primary" disabled={busy || !draft.trim()}>{t("Kaydet", "Save")}</button>
           <button type="button" className="btn" data-variant="ghost" disabled={busy}
             onClick={() => { setMode("idle"); setDraft(acc.label); setError(""); }}>{t("Vazgeç", "Cancel")}</button>
         </form>

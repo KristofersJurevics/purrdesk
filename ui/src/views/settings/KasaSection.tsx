@@ -90,7 +90,7 @@ export function KasaSetupForm({
             autoComplete="new-password" value={pw2} disabled={r.busy}
             onChange={(e) => setPw2(e.target.value)} />
         </div>
-        <button type="submit" className="btn" data-variant="primary" disabled={r.busy || !check.valid}>Kur</button>
+        <button type="submit" className="btn" data-variant="primary" disabled={r.busy || !check.valid}>{t("Kur", "Set up")}</button>
       </div>
       {check.error && <span id={errId} className="meta error-text kasa-form-err" role="alert">{check.error}</span>}
     </form>
@@ -170,7 +170,7 @@ function EntryRow({ e, onChanged, r }: { e: KasaEntry; onChanged: () => void; r:
             onClick={() => void r.run(async () => { await kasaRevoke(e.site); onChanged(); }, t("Onay kaldırılamadı", "Could not remove the approval"))}>{t("Onayı kaldır", "Remove approval")}</button>
         )}
         <button type="button" className="btn" data-variant="ghost" disabled={r.busy}
-          onClick={() => void r.run(async () => { await kasaDelete(e.id, e.name); onChanged(); }, "Silinemedi")}>Sil</button>
+          onClick={() => void r.run(async () => { await kasaDelete(e.id, e.name); onChanged(); }, "Silinemedi")}>{t("Sil", "Delete")}</button>
       </div>
     </li>
   );
@@ -253,7 +253,7 @@ function SettingsRow({ st, r }: { st: KasaStatus; r: ReturnType<typeof useRunner
         <div className="row">
           <Input aria-label={t("Boşta kilit (dakika)", "Idle lock (minutes)")} inputMode="numeric" value={idle} onChange={(e) => setIdle(e.target.value)} />
           <Input aria-label={t("Pano temizleme (saniye)", "Clear clipboard (seconds)")} inputMode="numeric" value={clip} onChange={(e) => setClip(e.target.value)} />
-          <button type="submit" className="btn" disabled={r.busy || !valid}>Kaydet</button>
+          <button type="submit" className="btn" disabled={r.busy || !valid}>{t("Kaydet", "Save")}</button>
         </div>
       </form>
       <form className="setting-row" aria-label={t("Ana parolayı değiştir", "Change master password")} onSubmit={(e) => {
@@ -331,8 +331,8 @@ export function KasaSection() {
   }, [unlocked, refresh]);
 
   return (
-    <section ref={sectionRef} className="box" aria-label="Kasa">
-      <h2 className="section-label">Kasa</h2>
+    <section ref={sectionRef} className="box" aria-label={t("Kasa", "Password vault")}>
+      <h2 className="section-label">{t("Kasa", "Password vault")}</h2>
       <p className="meta faint">
         Şifreler bu bilgisayarda ana parolayla şifreli tek dosyada durur (Argon2id + AES-256-GCM); dosya başka PC'ye taşınabilir.
         Ajanlar şifreyi görmez, yalnız "bu site için kayıt var mı" bilgisini alır.
@@ -356,7 +356,7 @@ export function KasaSection() {
                 </span>
               )}
             </div>
-            <button type="button" className="btn" disabled={r.busy} onClick={() => void r.run(kasaLock, "Kilitlenemedi")}>Kilitle</button>
+            <button type="button" className="btn" disabled={r.busy} onClick={() => void r.run(kasaLock, "Kilitlenemedi")}>{t("Kilitle", "Lock")}</button>
           </div>
           <ImportRow st={st} r={r} onDone={refresh} />
           <div className="setting-row">

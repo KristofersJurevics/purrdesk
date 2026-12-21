@@ -220,7 +220,7 @@ export function Home() {
             <span className="meta faint">{sorted.length} · son harekete göre</span>
           </div>
           {shownProjects.length === 0 ? (
-            <div className="box"><span className="faint">Henüz proje yok · vault'ta projeler/&lt;Proje&gt;/&lt;Proje&gt;.md kartı açınca burada görünür</span></div>
+            <div className="box"><span className="faint">{t("Henüz proje yok · vault'ta projeler/<Proje>/<Proje>.md kartı açınca burada görünür", "No projects yet · they show up here once you add a projeler/<Project>/<Project>.md card to the vault")}</span></div>
           ) : (
             <div className="list proj-list list-motion" role="list">
               {shownProjects.map((p) => {
@@ -271,12 +271,12 @@ export function Home() {
                       <div className="proj-row-detail">
                         <dl className="proj-detail-kv meta">
                           <div className="proj-detail-pair">
-                            <dt>Durum</dt>
+                            <dt>{t("Durum", "Status")}</dt>
                             <dd>{p.status || t("Belirtilmemiş", "Not specified")}{bucket === "pasif" ? " (Pasif)" : ""}</dd>
                           </div>
                           {p.phase && (
                             <div className="proj-detail-pair">
-                              <dt>Faz</dt>
+                              <dt>{t("Faz", "Phase")}</dt>
                               <dd>{p.phase}</dd>
                             </div>
                           )}

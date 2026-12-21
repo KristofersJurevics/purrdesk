@@ -277,6 +277,6 @@ describe("U3: 6 adımlı sihirbaz durum makinesi ve doğrulamalar", () => {
 
     const kasaSrc = readFileSync(new URL("../views/settings/KasaSection.tsx", import.meta.url), "utf8");
     expect(kasaSrc).toContain("restoreDialogFocus(sectionRef.current)");
-    expect(kasaSrc).toContain('ref={sectionRef} className="box" aria-label="Kasa"');
+    expect(kasaSrc).toContain('ref={sectionRef} className="box" aria-label={t("Kasa", "Password vault")}');
   });
 });

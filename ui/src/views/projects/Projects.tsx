@@ -83,24 +83,24 @@ function Row({ p, bucket, attention, dots, now, expanded, onToggle }: {
         <div className="proj-row-detail">
           <dl className="proj-detail-kv meta">
             <div className="proj-detail-pair">
-              <dt>Durum</dt>
+              <dt>{t("Durum", "Status")}</dt>
               <dd>{p.status || "Belirtilmemiş"}{bucket === "pasif" ? " (Pasif)" : ""}</dd>
             </div>
             {p.phase && (
               <div className="proj-detail-pair">
-                <dt>Faz</dt>
+                <dt>{t("Faz", "Phase")}</dt>
                 <dd>{p.phase}</dd>
               </div>
             )}
             {p.next_action && (
               <div className="proj-detail-pair">
-                <dt>Sonraki eylem</dt>
+                <dt>{t("Sonraki eylem", "Next action")}</dt>
                 <dd>{p.next_action}</dd>
               </div>
             )}
             {p.updated && (
               <div className="proj-detail-pair">
-                <dt>Devir tarihi</dt>
+                <dt>{t("Devir tarihi", "Handoff date")}</dt>
                 <dd>{p.updated}</dd>
               </div>
             )}
@@ -171,8 +171,8 @@ export function Projects() {
     <div className="view-pad">
       <div className="page-head">
         <div>
-          <h1 className="page-title">Projeler</h1>
-          <p className="meta">Son değişen projeler üstte. Ayrıntı ve proje sayfası bağlantısı için satıra tıkla.</p>
+          <h1 className="page-title">{t("Projeler", "Projects")}</h1>
+          <p className="meta">{t("Son değişen projeler üstte. Ayrıntı ve proje sayfası bağlantısı için satıra tıkla.", "Recently changed projects first. Click a row for details and a link to the project page.")}</p>
         </div>
       </div>
       <div className="projects-bar">
@@ -183,7 +183,7 @@ export function Projects() {
       <section className="group" aria-label="Proje listesi">
         <div className="list proj-list list-motion" role="list">
           {visible.length === 0 && (
-            <div className="item"><span className="faint">Eşleşen proje yok</span></div>
+            <div className="item"><span className="faint">{t("Eşleşen proje yok", "No matching projects")}</span></div>
           )}
           {visible.map((p) => (
             <Row

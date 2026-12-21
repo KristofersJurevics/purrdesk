@@ -11,7 +11,7 @@ import { useStore } from "../lib/store";
 import { kurulumCopy, type KurulumLang } from "../metin/kurulum";
 import { SetupWizard } from "./SetupWizard";
 import { Button, Dialog, Input, restoreDialogFocus } from "./ui";
-import { t } from "../lib/dil";
+import { t, t as L } from "../lib/dil";
 
 export function SetupDialog() {
   const open = useStore((s) => s.setupOpen);
@@ -133,7 +133,7 @@ export function SetupDialog() {
                       </label>
                     )}
                     {(failed || (t.state === "yok" && !busy && prog?.phase !== "bitti")) && (
-                      <Button variant="ghost" onClick={() => void openExternalUrl(t.manual_url)}>Elle kurulum</Button>
+                      <Button variant="ghost" onClick={() => void openExternalUrl(t.manual_url)}>{L("Elle kurulum", "Manual setup")}</Button>
                     )}
                   </div>
                   <div className="setup-tool-meta">
@@ -148,11 +148,11 @@ export function SetupDialog() {
           </div>
           <div className="dialog-actions">
             {busy ? (
-              <Button onClick={() => void cancelSetup()}>İptal</Button>
+              <Button onClick={() => void cancelSetup()}>{t("İptal", "Cancel")}</Button>
             ) : (
               <>
                 {!restartNeeded && (
-                  <Button variant="ghost" onClick={() => setWizardOverride(true)}>Kurulum sihirbazı</Button>
+                  <Button variant="ghost" onClick={() => setWizardOverride(true)}>{t("Kurulum sihirbazı", "Setup wizard")}</Button>
                 )}
                 <Button variant={allDone ? "primary" : "ghost"} onClick={() => closeDialog()}>{allDone || restartNeeded ? "Kapat" : "Atla"}</Button>
                 {!allDone && (
@@ -163,7 +163,7 @@ export function SetupDialog() {
               </>
             )}
           </div>
-          {status?.tools.some((t) => isRunning(lastFor(status, t.target))) && <span className="sr-only" role="status">Kurulum sürüyor</span>}
+          {status?.tools.some((t) => isRunning(lastFor(status, t.target))) && <span className="sr-only" role="status">{t("Kurulum sürüyor", "Setup in progress")}</span>}
         </>
       )}
     </Dialog>

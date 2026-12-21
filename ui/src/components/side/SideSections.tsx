@@ -182,7 +182,7 @@ function LimitMini() {
     <button type="button" className="side-limit" title={`${text} · Limit sayfasını aç`} aria-label={`Limit: ${text}`}
       data-stale={sum.stale || undefined} onClick={() => go("panel", { panelId: "limit" })}>
       <span className="side-limit-line"><span>5s</span>{bar(sum.fivePct)}<span className="mono">{formatPct(sum.fivePct)}</span></span>
-      <span className="side-limit-line"><span>Hft</span>{bar(sum.weekPct)}<span className="mono">{formatPct(sum.weekPct)}</span></span>
+      <span className="side-limit-line"><span>{t("Hft", "Wk")}</span>{bar(sum.weekPct)}<span className="mono">{formatPct(sum.weekPct)}</span></span>
     </button>
   );
 }

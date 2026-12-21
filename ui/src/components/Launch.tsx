@@ -182,7 +182,7 @@ export function LaunchButton({
       onClick={() => void start(chosenId)}>
       <Icon as={agent.icon} size={14} />
       {busy ? t("Açılıyor", "Opening") : agent.label}
-      {!busy && needsLogin ? <span className="faint"> · giriş gerekli</span>
+      {!busy && needsLogin ? <span className="faint"> · {t("giriş gerekli", "sign-in required")}</span>
         : !busy && accountText ? <span className="faint"> · {accountText}</span> : null}
     </button>
   );
@@ -395,7 +395,7 @@ export function NewMenu() {
           </div>
           <div className="new-section">
             <div className="new-section-head">
-              <span className="section-label">Ajan</span>
+              <span className="section-label">{t("Ajan", "Agent")}</span>
               <label className="launch-secret meta" title={TR.gizli.baslatmaIpucu}>
                 <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} />
                 {TR.gizli.baslatma}
@@ -417,7 +417,7 @@ export function NewMenu() {
                       <span>{launcher.busy === a.profile ? t("Açılıyor…", "Opening…") : a.label}</span>
                       <span className="meta faint">
                         {unavailable ? unavailableShort(a.profile, profiles)
-                          : chosen?.logged_in === false ? `${chosen.label} · giriş gerekli`
+                          : chosen?.logged_in === false ? `${chosen.label} · ${t("giriş gerekli", "sign-in required")}`
                             : list.length > 1 && chosen ? chosen.label : ""}
                       </span>
                     </button>
@@ -442,7 +442,7 @@ export function NewMenu() {
           <div className="new-section new-section-templates">
             <TemplateChips target={target} compact manage={false} heading={t("Şablon", "Templates")} onOpened={() => close()} />
           </div>
-          <div className="new-foot meta faint"><Kbd>{comboOf("terminal.new")}</Kbd> açar · Esc kapatır</div>
+          <div className="new-foot meta faint"><Kbd>{comboOf("terminal.new")}</Kbd> {t("açar · Esc kapatır", "opens · Esc closes")}</div>
           {launcher.error && <span className="meta error-text" role="alert">{launcher.error}</span>}
         </div>
       )}

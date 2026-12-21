@@ -86,7 +86,7 @@ function ApiAccountRow({ acc }: { acc: ApiAccount }) {
           <Input aria-label={t("Aylık bütçe (USD)", "Monthly budget (USD)")} inputMode="decimal" placeholder={t("Aylık bütçe, USD (boş = uyarısız)", "Monthly budget, USD (empty = no warning)")} value={budget}
             disabled={busy} onChange={(e) => setBudget(e.target.value)} />
           <label className="meta"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> %100'de otomatik duraklat</label>
-          <button type="submit" className="btn" data-variant="primary" disabled={busy}>Kaydet</button>
+          <button type="submit" className="btn" data-variant="primary" disabled={busy}>{t("Kaydet", "Save")}</button>
           <button type="button" className="btn" data-variant="ghost" disabled={busy} onClick={() => setMode("idle")}>{t("Vazgeç", "Cancel")}</button>
         </form>
       )}
@@ -105,7 +105,7 @@ function ApiAccountRow({ acc }: { acc: ApiAccount }) {
             onClick={() => void run(() => setApiPaused(acc.id, !i.paused))}>{i.paused ? t("Duraklatmayı kaldır", "Resume") : "Duraklat"}</button>
           <button type="button" className="btn" data-variant="ghost" disabled={busy}
             onClick={() => { setBudget(i.budget_usd == null ? "" : String(i.budget_usd)); setAuto(i.auto_pause); setMode("budget"); }}>{t("Bütçe", "Budget")}</button>
-          <button type="button" className="btn" data-variant="danger" disabled={busy} onClick={() => setMode("confirm")}>Sil</button>
+          <button type="button" className="btn" data-variant="danger" disabled={busy} onClick={() => setMode("confirm")}>{t("Sil", "Delete")}</button>
         </div>
       )}
       {msg && <span className={`meta ${msg.ok ? "" : "error-text"}`} role={msg.ok ? "status" : "alert"}>{msg.text}</span>}

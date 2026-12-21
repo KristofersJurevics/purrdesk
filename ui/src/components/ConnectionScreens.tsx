@@ -50,7 +50,7 @@ export function OfflineScreen() {
       {failed && startError.tail.length > 0 && (
         <pre className="start-tail" aria-label={t("Hata çıktısının son satırları", "Last lines of the error output")}>{startError.tail.join("\n")}</pre>
       )}
-      {failed && startError.logPath && <p className="meta start-log">Günlük: <span className="mono">{startError.logPath}</span></p>}
+      {failed && startError.logPath && <p className="meta start-log">{t("Günlük:", "Log:")} <span className="mono">{startError.logPath}</span></p>}
       <div className="row">
         <Button variant="primary" onClick={() => client.retryNow()}>{t("Tekrar dene", "Try again")}</Button>
         <Button disabled={!insideTauri()} onClick={async () => setLogFailed(!(await openLogs()))}>{t("Günlüğü aç", "Open log")}</Button>

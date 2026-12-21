@@ -46,7 +46,7 @@ export function ComponentCard() {
         )}
       </div>
       {components.length === 0 ? (
-        <p className="meta faint">Tanımlı bileşen yok (masa.local.toml içinde [components.&lt;ad&gt;]).</p>
+        <p className="meta faint">{t("Tanımlı bileşen yok (masa.local.toml içinde [components.<ad>]).", "No components defined ([components.<name>] in masa.local.toml).")}</p>
       ) : (
         <ul className="comp-list" aria-label={t("Bileşen listesi", "Component list")}>
           {components.map((c) => {

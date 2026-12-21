@@ -11,6 +11,7 @@ import { splitTasks, TaskBoard } from "../../components/TaskBoard";
 import { PANEL_ICON, openTasks } from "../home/Home";
 import { LimitPage } from "./LimitPage";
 import { Routines } from "../routines/Routines";
+import { t } from "../../lib/dil";
 
 function Tasks() {
   const tasks = useStore((s) => s.tasks);
@@ -24,12 +25,12 @@ function Tasks() {
     <div className="group">
       <VaultWriteDialog edit={edit} onClose={() => setEdit(null)} />
       <div className="group-head">
-        <h2 className="section-label">Açık görevler</h2>
+        <h2 className="section-label">{t("Açık görevler", "Open tasks")}</h2>
         <span className="meta faint">{fresh.length}{old.length > 0 ? ` · ${old.length} eski` : ""}</span>
       </div>
       <div className="box">
         <TaskBoard tasks={open} now={now}
-          empty={<span className="faint">Açık görev yok</span>}
+          empty={<span className="faint">{t("Açık görev yok", "No open tasks")}</span>}
           actions={(t) => t.editable === false ? null : (
             // yalnız tablo satırının durumu yazılabilir; alıntı/kısa madde girdisi panoda elle güncellenir
             <span className="row vw-task">
@@ -51,7 +52,7 @@ function Tasks() {
 export function PanelPage() {
   const panelId = useStore((s) => s.panelId);
   const def = panelById(panelId);
-  if (!def) return <div className="view-pad"><h1 className="page-title">Panel bulunamadı</h1></div>;
+  if (!def) return <div className="view-pad"><h1 className="page-title">{t("Panel bulunamadı", "Panel not found")}</h1></div>;
   if (def.id === "automation") return <Routines />;
   return (
     <div className="view-pad" data-tour={`panel-${def.id}`}>

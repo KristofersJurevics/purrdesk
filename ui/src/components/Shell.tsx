@@ -151,10 +151,10 @@ export function TopBar() {
         <button type="button" className="btn" data-variant="ghost" role="alert" title={t("Kapatmak için tıkla", "Click to close")}
           onClick={() => set({ notice: "" })}><span className="error-text">{notice}</span></button>
       )}
-      {lost && <span className="sr-only" role="status">Bağlantı koptu</span>}
+      {lost && <span className="sr-only" role="status">{t("Bağlantı koptu", "Connection lost")}</span>}
       <LimitPill />
       <Button className="palette-trigger" onClick={() => set({ paletteOpen: true })} aria-label={t("Komut paletini aç", "Open command palette")}>
-        <span className="row"><Icon as={Search} size={15} /><span className="palette-trigger-text">Ara ya da komut</span></span>
+        <span className="row"><Icon as={Search} size={15} /><span className="palette-trigger-text">{t("Ara ya da komut", "Search or run a command")}</span></span>
         <Kbd>{comboOf("palette")}</Kbd>
       </Button>
     </header>

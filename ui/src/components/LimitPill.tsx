@@ -22,7 +22,7 @@ export function AccountLimitTable({ list, mainId, now }: { list: readonly Accoun
   return (
     <table className="limit-table">
       <thead>
-        <tr><th>Hesap</th><th>5 saat</th><th>Hafta</th><th>Veri</th></tr>
+        <tr><th>{t("Hesap", "Account")}</th><th>{t("5 saat", "5 hours")}</th><th>{t("Hafta", "Week")}</th><th>{t("Veri", "Data")}</th></tr>
       </thead>
       <tbody>
         {list.map((a) => (

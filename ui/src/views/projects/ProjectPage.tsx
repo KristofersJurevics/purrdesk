@@ -177,7 +177,7 @@ function GitBox({ projectId, git }: { projectId: string; git: GitStatus | null |
         <>
           <dl className="kv">
             <dt>Dal</dt><dd className="mono">{git.detached ? t("ayrık HEAD", "detached HEAD") : (git.branch ?? "?")}</dd>
-            <dt>İleri / geri</dt><dd>{git.ahead} / {git.behind}</dd>
+            <dt>{t("İleri / geri", "Forward / back")}</dt><dd>{git.ahead} / {git.behind}</dd>
             <dt>{t("Değişen dosya", "Changed files")}</dt><dd>{git.changed}</dd>
           </dl>
           <WorktreeSection key={projectId} projectId={projectId} git={git} />

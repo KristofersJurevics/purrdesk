@@ -3,12 +3,13 @@ import { useState } from "react";
 import { client } from "../app/connection";
 import { useStore } from "../lib/store";
 import { Button, Dialog, Input } from "./ui";
+import { t } from "../lib/dil";
 
 export function NoteDialog() {
   const open = useStore((s) => s.noteOpen);
   const close = () => useStore.getState().set({ noteOpen: false });
   return (
-    <Dialog open={open} onClose={close} title="Hızlı not (Vault inbox)">
+    <Dialog open={open} onClose={close} title={t("Hızlı not (Vault inbox)", "Quick note (vault inbox)")}>
       <NoteForm onDone={close} />
     </Dialog>
   );
@@ -36,12 +37,12 @@ function NoteForm({ onDone }: { onDone(): void }) {
         <span className="meta faint">
           Vault inbox dosyasına tek satır ekler.
         </span>
-        <Input aria-label="Not metni" placeholder="Vault inbox için tek satır not" value={text} onChange={(e) => setText(e.target.value)} />
+        <Input aria-label="Not metni" placeholder={t("Vault inbox için tek satır not", "One-line note for the vault inbox")} value={text} onChange={(e) => setText(e.target.value)} />
         {error && <span className="meta error-text" role="alert">Kaydedilemedi: {error}</span>}
       </div>
       <div className="dialog-actions">
-        <Button variant="ghost" onClick={onDone}>Vazgeç</Button>
-        <Button variant="primary" type="submit" disabled={busy || !text.trim()}>Kaydet</Button>
+        <Button variant="ghost" onClick={onDone}>{t("Vazgeç", "Cancel")}</Button>
+        <Button variant="primary" type="submit" disabled={busy || !text.trim()}>{t("Kaydet", "Save")}</Button>
       </div>
     </form>
   );

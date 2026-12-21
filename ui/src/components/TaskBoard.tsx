@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { Dot, Icon } from "./ui";
 import { isOldTask, taskProjectName, taskWhen } from "../lib/format";
 import type { Task } from "../lib/protocol.gen";
+import { t } from "../lib/dil";
 
 export function splitTasks(tasks: Task[], now: number): { fresh: Task[]; old: Task[] } {
   const fresh: Task[] = [];
@@ -59,7 +60,7 @@ export function TaskBoard({ tasks, now, onOpen, cap, onMore, actions, empty }: {
   if (tasks.length === 0) return <>{empty}</>;
   return (
     <div className="task-list">
-      {fresh.length === 0 && <span className="meta faint">Güncel açık görev yok</span>}
+      {fresh.length === 0 && <span className="meta faint">{t("Güncel açık görev yok", "No open tasks right now")}</span>}
       {shown.map((t) => <TaskRow key={t.id} task={t} now={now} onOpen={onOpen} actions={actions?.(t)} />)}
       {cap !== undefined && fresh.length > cap && onMore && (
         <button type="button" className="btn" onClick={onMore}>Tüm görevler ({fresh.length})</button>

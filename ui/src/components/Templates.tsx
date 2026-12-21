@@ -120,7 +120,7 @@ export function TemplateManagerBody({
             </span>
             {!t.builtin && (
               <Button variant="ghost" disabled={busy} aria-label={L(`${t.label} şablonunu sil`, `Delete template ${t.label}`)}
-                onClick={() => void run(() => client.request("template.delete", { id: t.id }))}>Sil</Button>
+                onClick={() => void run(() => client.request("template.delete", { id: t.id }))}>{L("Sil", "Delete")}</Button>
             )}
           </li>
         ))}
@@ -165,8 +165,8 @@ export function TemplateManagerBody({
           value={canPrompt ? prompt : ""} onChange={(e) => setPrompt(e.target.value)} />
         {error && <span className="meta error-text" role="alert">{error}</span>}
         <div className="row tpl-actions">
-          <Button variant="ghost" onClick={onClose}>Kapat</Button>
-          <Button variant="primary" type="submit" disabled={busy || !label.trim() || !chosen}>Ekle</Button>
+          <Button variant="ghost" onClick={onClose}>{L("Kapat", "Close")}</Button>
+          <Button variant="primary" type="submit" disabled={busy || !label.trim() || !chosen}>{L("Ekle", "Add")}</Button>
         </div>
       </form>
     </div>

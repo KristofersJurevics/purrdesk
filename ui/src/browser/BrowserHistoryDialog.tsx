@@ -178,7 +178,7 @@ function BrowserHistoryBody({ onClose }: { onClose(): void }) {
           ]}
         />
         <span className="term-bar-spacer" />
-        <Button variant="ghost" aria-label="Kapat" onClick={onClose}>
+        <Button variant="ghost" aria-label={t("Kapat", "Close")} onClick={onClose}>
           <Icon as={X} size={14} />
         </Button>
       </div>

@@ -21,7 +21,7 @@ export function SystemSection() {
         <h2 className="section-label">Kurulum</h2>
         <div className="setting-row">
           <div className="setting-copy">
-            <span className="launch-name">Claude Code ve Antigravity</span>
+            <span className="launch-name">{t("Claude Code ve Antigravity", "Claude Code and Antigravity")}</span>
             <span className="meta">{t("Kurulu mu bak, eksikleri onayınla kur ya da güncelle.", "Check what is installed; install or update missing parts with your approval.")}</span>
           </div>
           <button type="button" className="btn" onClick={() => useStore.getState().set({ setupOpen: true })}>{t("Kurulumu aç", "Open setup")}</button>
