@@ -2,7 +2,7 @@
 // ajanın oturum dökümünü baloncuk olarak gösterir ve yazılan istemi terminale gönderir. İzin istekleri terminalde
 // yanıtlanır (onay arayüzü TUI'nin kendisinde).
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Check, ChevronRight, Copy, MessageSquareText, Search, Square, SquareTerminal, Wrench, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronRight, Copy, CornerDownLeft, MessageSquareText, Search, Square, SquareTerminal, Wrench, X } from "lucide-react";
 import { client } from "../app/connection";
 import { Icon } from "../components/ui";
 import { RichText } from "../components/RichText";
@@ -76,6 +76,7 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
   const setDraft = (v: string) => { setDraftState(v); saveDraft(terminalId, v); };
   const [slashPick, setSlashPick] = useState(0);
   const histPos = useRef(-1);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const [note, setNote] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
@@ -261,6 +262,13 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
                 {it.kind === "assistant" && agent && <span className="chat-who">{formatToolName(agent.provider ?? "claude")}</span>}
                 <RichText text={it.text} />
                 {it.kind === "assistant" && <CopyMessage text={it.text} />}
+                {it.kind === "user" && state !== "ended" && state !== "none" && (
+                  <button type="button" className="chat-msg-copy" aria-label={t("İstemi kutuya al", "Put prompt back in the box")}
+                    title={t("İstemi kutuya al (düzenleyip yeniden gönder)", "Put prompt back in the box (edit and resend)")}
+                    onClick={() => { setDraft(it.text); histPos.current = -1; requestAnimationFrame(() => inputRef.current?.focus()); }}>
+                    <Icon as={CornerDownLeft} size={13} />
+                  </button>
+                )}
               </div>
             </div>
           ))}
@@ -296,7 +304,7 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
             ))}
           </ul>
         )}
-        <textarea className="chat-input" rows={1} value={draft} disabled={!agent || state === "ended"} autoFocus
+        <textarea ref={inputRef} className="chat-input" rows={1} value={draft} disabled={!agent || state === "ended"} autoFocus
           placeholder={agent ? t("Ajana yaz… (Enter gönderir, Shift+Enter yeni satır)", "Message the agent… (Enter sends, Shift+Enter new line)") : ""}
           aria-label={t("İstem", "Prompt")}
           role="combobox" aria-expanded={slash.length > 0} aria-controls={slash.length > 0 ? `chat-slash-${terminalId}` : undefined}
