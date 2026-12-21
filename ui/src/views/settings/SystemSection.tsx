@@ -18,7 +18,7 @@ export function SystemSection() {
   return (
     <>
       <section className="box" aria-label="Kurulum">
-        <h2 className="section-label">Kurulum</h2>
+        <h2 className="section-label">{t("Kurulum", "Setup")}</h2>
         <div className="setting-row">
           <div className="setting-copy">
             <span className="launch-name">{t("Claude Code ve Antigravity", "Claude Code and Antigravity")}</span>

@@ -105,7 +105,7 @@ export function LimitPill() {
         {who && <span className="meta">{who}</span>}
         <span>5s <QuotaValue cell={cells.five} /></span>
         <span className="meta faint">·</span>
-        <span>Hft <QuotaValue cell={cells.week} /></span>
+        <span>{t("Hft", "Wk")} <QuotaValue cell={cells.week} /></span>
         <span className="meta mono">{time}</span>
         {stale && <span className="limit-stale">{t("eski ölçüm", "old measurement")}</span>}
         {local && (

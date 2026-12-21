@@ -373,12 +373,12 @@ export function NewMenu() {
     <div className="new-menu" ref={wrap}>
       <button type="button" className="btn new-btn" data-variant="primary" aria-haspopup="dialog" aria-expanded={open}
         title={`Yeni terminal (${comboOf("terminal.new")})`} onClick={() => (open ? close() : set({ launchOpen: true }))}>
-        <Icon as={Plus} size={14} />Yeni<Icon as={ChevronDown} size={12} />
+        <Icon as={Plus} size={14} />{t("Yeni", "New")}<Icon as={ChevronDown} size={12} />
       </button>
       {open && (
         <div className="new-pop" role="dialog" aria-label={t("Yeni terminal", "New terminal")} onKeyDown={arrowNav}>
           <div className="new-section">
-            <span className="section-label">Nereye · <b>{targetLabel(target, name)}</b></span>
+            <span className="section-label">{t("Nereye", "Where")} · <b>{targetLabel(target, name)}</b></span>
             <input className="input new-search" autoFocus aria-label={t("Hedef ara", "Search targets")} placeholder={t("Şef ya da proje ara", "Search chiefs or projects")} value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && places[0]) { e.preventDefault(); pickPlace(places[0].id); } }} />

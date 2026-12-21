@@ -151,7 +151,7 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
                     <button type="button" className="btn" data-variant="ghost" disabled={!w.removable}
                       aria-label={t(`${title} worktree'sini sil`, `Delete worktree ${title}`)} title={removeHint(w)}
                       onClick={() => { setRemoveError(""); setConfirm(w); }}>
-                      Sil
+                      {t("Sil", "Remove")}
                     </button>
                   )}
                 </span>

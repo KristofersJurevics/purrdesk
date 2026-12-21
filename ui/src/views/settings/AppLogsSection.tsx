@@ -40,9 +40,9 @@ export function VersionRowView({ daemon }: { daemon: { daemon: string; protocol:
       <div className="setting-copy">
         <span className="launch-name">{t("Sürüm", "Version")}</span>
         <dl className="version-list">
-          <dt>Uygulama</dt><dd className="mono">{BUILD.version}</dd>
+          <dt>{t("Uygulama", "App")}</dt><dd className="mono">{BUILD.version}</dd>
           <dt>Commit</dt><dd className="mono">{BUILD.commit}</dd>
-          <dt>Derleme</dt><dd className="mono">{formatBuildDate(BUILD.date)}</dd>
+          <dt>{t("Derleme", "Build")}</dt><dd className="mono">{formatBuildDate(BUILD.date)}</dd>
           <dt>Daemon</dt><dd className="mono">{daemon ? `${daemon.daemon} · protokol ${daemon.protocol}` : t("bağlantı yok", "not connected")}</dd>
         </dl>
       </div>

@@ -71,11 +71,11 @@ export function NeedsYouSection({
   const openTarget = onOpen ?? ((att: AttentionItem) => openAgentTarget(att));
 
   return (
-    <section className="needs-you-section" aria-label="Senden bekleyenler" data-testid="needs-you-section">
+    <section className="needs-you-section" aria-label={t("Senden bekleyenler", "Waiting for you")} data-testid="needs-you-section">
       <div className="group-head">
         <span className="row">
           <Dot tone="violet" shape="diamond" />
-          <h2 className="section-label">Senden bekleyenler</h2>
+          <h2 className="section-label">{t("Senden bekleyenler", "Waiting for you")}</h2>
           <span className="meta">
             {approvals.length > 0 ? `${approvals.length} onay · ` : ""}
             {approvals.length + others.length} {t("öğe", "items")}

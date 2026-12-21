@@ -81,7 +81,7 @@ function AccountRow({ acc, multi }: { acc: AccountSummary; multi: boolean }) {
             <>
               <span>5s <QuotaValue cell={usageCells(acc.usage).five} />
                 {acc.usage.five_hour_resets_at != null && <span className="faint"> · sıfırlanma {clockText(acc.usage.five_hour_resets_at, now)}</span>}</span>
-              <span>Hft <QuotaValue cell={usageCells(acc.usage).week} />
+              <span>{t("Hft", "Wk")} <QuotaValue cell={usageCells(acc.usage).week} />
                 {acc.usage.weekly_resets_at != null && <span className="faint"> · {clockText(acc.usage.weekly_resets_at, now)}</span>}</span>
               <span className="faint">{usageAge(acc.usage, now)}{acc.usage.stale ? t(" · eski ölçüm", " · old measurement") : ""}</span>
               {full && <span className="error-text">limit dolu</span>}
@@ -122,7 +122,7 @@ function AccountRow({ acc, multi }: { acc: AccountSummary; multi: boolean }) {
           {!acc.uses_home_config && (
             <button type="button" className="btn" data-variant="danger" disabled={busy}
               onClick={() => setMode("confirm")}>
-              Sil
+              {t("Sil", "Delete")}
             </button>
           )}
         </div>

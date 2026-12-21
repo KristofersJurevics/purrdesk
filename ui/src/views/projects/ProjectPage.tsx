@@ -256,7 +256,7 @@ function ProjectTerminals({
       return (
         <section className="proj-term" aria-label={t("Proje terminalleri", "Project terminals")}>
           <div className="proj-term-head">
-            <span className="section-label">Terminaller</span>
+            <span className="section-label">{L("Terminaller", "Terminals")}</span>
             <span className="meta faint">{t("Açık terminal yok", "No open terminals")}</span>
           </div>
           <div className="proj-term-empty" role="region" aria-label={t("Proje klasörü tanımlı değil", "No project folder set")}>
@@ -283,7 +283,7 @@ function ProjectTerminals({
     return (
       <section className="proj-term" aria-label={t("Proje terminalleri", "Project terminals")}>
         <div className="proj-term-head">
-          <span className="section-label">Terminaller</span>
+          <span className="section-label">{L("Terminaller", "Terminals")}</span>
           <span className="meta faint">{t("Açık terminal yok", "No open terminals")}</span>
         </div>
         <div className="proj-term-empty" role="region" aria-label={t("Bu projede ajan aç", "Open an agent in this project")}>

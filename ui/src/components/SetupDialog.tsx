@@ -93,7 +93,7 @@ export function SetupDialog() {
                     <Button variant="primary"
                       disabled={vaultMissing(status) ? !vaultPath.trim() : !codePath.trim()}
                       onClick={() => void configureVault(vaultMissing(status) ? vaultPath : cfg.vault_root, codeMissing(status) ? codePath : undefined).then(setVaultError)}>
-                      Yolu kaydet
+                      {t("Yolu kaydet", "Save path")}
                     </Button>
                   </div>
                 )}
