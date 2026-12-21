@@ -37,7 +37,7 @@ function NoteForm({ onDone }: { onDone(): void }) {
         <span className="meta faint">
           {t("Vault inbox dosyasına tek satır ekler.", "Adds one line to the vault inbox file.")}
         </span>
-        <Input aria-label="Not metni" placeholder={t("Vault inbox için tek satır not", "One-line note for the vault inbox")} value={text} onChange={(e) => setText(e.target.value)} />
+        <Input aria-label={t("Not metni", "Note text")} placeholder={t("Vault inbox için tek satır not", "One-line note for the vault inbox")} value={text} onChange={(e) => setText(e.target.value)} />
         {error && <span className="meta error-text" role="alert">Kaydedilemedi: {error}</span>}
       </div>
       <div className="dialog-actions">

@@ -1,6 +1,7 @@
 // Canlı ajan/süreç çalışan terminalleri kapatırken tek koruma katmanı (madde 4).
 // Tüm kapatma yolları (sekme X, orta tık, bölme X, Ctrl+W / Ctrl+Shift+W, sekme menüsü, çoklu seçim, proje sayfası)
 // bu modülden geçer.
+import { t as L } from "../lib/dil";
 import { useSyncExternalStore } from "react";
 import { closePane, notifyActionError, setSetting } from "../app/actions";
 import { profileTool } from "../lib/accounts";
@@ -201,7 +202,7 @@ export async function confirmCloseNow(dontAskAgain: boolean): Promise<void> {
   emit();
   try {
     if (dontAskAgain) {
-      setSetting(CONFIRM_CLOSE_KEY, false).catch((e) => notifyActionError(e, "Ayar kaydedilemedi"));
+      setSetting(CONFIRM_CLOSE_KEY, false).catch((e) => notifyActionError(e, L("Ayar kaydedilemedi", "Couldn't save the setting")));
     }
     const s = useStore.getState();
     const { existingPaneIds } = evaluateCloseTargets(req.paneIds, s.terminals, s.agents, s.browserPages, req.labels);

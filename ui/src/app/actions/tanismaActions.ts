@@ -98,7 +98,7 @@ export async function saveTanismaDraft(
     }
     return { data, error: null };
   } catch (e) {
-    return { data: null, error: (e as Error).message || "Taslak kaydedilemedi" };
+    return { data: null, error: (e as Error).message || t("Taslak kaydedilemedi", "Couldn't save the draft") };
   }
 }
 

@@ -53,7 +53,7 @@ export async function configureVault(vaultRoot: string, codeRoot?: string): Prom
     useStore.setState((s) => ({ setup: s.setup ? { ...mergeRpcStatus(s.setup, reply), config: reply.config } : reply }));
     return null;
   } catch (e) {
-    return (e as Error).message || "Ayar kaydedilemedi";
+    return (e as Error).message || t("Ayar kaydedilemedi", "Couldn't save the setting");
   }
 }
 
@@ -62,7 +62,7 @@ export async function cancelSetup(): Promise<void> {
     const reply = await client.request("setup.cancel", {});
     useStore.setState((s) => ({ setup: mergeRpcStatus(s.setup, reply) }));
   } catch (e) {
-    notifyActionError(e, "Kurulum iptal edilemedi");
+    notifyActionError(e, t("Kurulum iptal edilemedi", "Couldn't cancel setup"));
   }
 }
 
@@ -75,7 +75,7 @@ export async function dismissSetup(opts?: { completed?: boolean }): Promise<void
   try {
     await setSetting(SETUP_DISMISSED_KEY, true);
   } catch (e) {
-    notifyActionError(e, "Kurulum tercihi kaydedilemedi");
+    notifyActionError(e, t("Kurulum tercihi kaydedilemedi", "Couldn't save the setup preference"));
   }
   if (st && codeMissing(st) && !vaultMissing(st) && st.config) {
     try {

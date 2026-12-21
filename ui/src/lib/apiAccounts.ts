@@ -90,7 +90,7 @@ export function newAlerts(accounts: readonly AccountSummary[], seen: Map<string,
 }
 
 const AGY_TEXT: Record<AgyQuota["status"], string> = {
-  limit_reached: "Kota doldu",
+  limit_reached: t("Kota doldu", "Quota used up"),
   reset_passed: t("Sıfırlanma süresi geçti", "Reset time has passed"),
   no_error_seen: t("Son günlüklerde kota hatası yok", "No quota errors in recent logs"),
   no_source: t("Veri yok", "No data"),

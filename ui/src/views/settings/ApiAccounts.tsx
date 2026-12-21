@@ -157,7 +157,7 @@ function ApiAddForm() {
         <Input aria-label={t("API hesap adı", "API account name")} placeholder={t("Ad (ör. OpenAI kişisel)", "Name (e.g. OpenAI personal)")} maxLength={40} value={label} disabled={busy}
           onChange={(e) => setLabel(e.target.value)} />
         {provider === "custom" && (
-          <Input aria-label="Adres" placeholder="https://.../v1" value={baseUrl} disabled={busy}
+          <Input aria-label={t("Adres", "Address")} placeholder="https://.../v1" value={baseUrl} disabled={busy}
             onChange={(e) => setBaseUrl(e.target.value)} />
         )}
         <Input aria-label={t("API anahtarı", "API key")} type="password" autoComplete="off" spellCheck={false} placeholder={t("Anahtar (yalnız bir kez yazılır)", "Key (typed only once)")}
