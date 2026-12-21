@@ -45,6 +45,9 @@ CONTEXT_MIN_S = 3.0
 # P28: yoklamayla (agy db / Codex jsonl) gelen durum, son hook olayından bu kadar sonra uygulanır (hook birincil).
 # İstisna: hook'un bildiremediği izin/hata ve iznin çözülmesi her zaman uygulanır.
 HOOK_FRESH_MS = 30_000
+# Esc ile kesilen turda Claude hiçbir hook göndermez; hook "çalışıyor/izin bekliyor"da kalır. Süreç bu süre boyunca
+# kesintisiz "idle" görünür ve arada hook gelmezse tur bitmiş sayılır (uzun araçta süreç "busy" der, karışmaz).
+IDLE_CONFIRM_MS = 8_000
 
 
 def _now_ms() -> int:
@@ -149,6 +152,7 @@ class _Entry:
     context_read_at: float = 0.0
     provider: p.Provider = "claude"
     last_hook_at: int = 0
+    idle_since: int | None = None
 
     def model(self) -> p.Agent:
         return p.Agent(
@@ -533,6 +537,17 @@ class AgentRegistry:
                         break
         return found
 
+    def _settle_idle(self, e: _Entry, now: int) -> None:
+        """Kesilen tur: durum "sıra sende" olur ama dikkat kalkmaz (turu kullanıcı kendisi kesti)."""
+        LOG.debug("ajan durumu (süreç boşta): %s %s→your_turn", e.provider, e.state,
+                  extra={"category": "agent", "diag_name": f"{e.provider}.state"})
+        e.state, e.updated_at, e.idle_since = "your_turn", now, None
+        e.attention, e.attention_since, e.error_reason = False, None, None
+        self.hub.publish("agent.updated", e.model())
+        if self.on_state is not None and e.terminal_id:
+            with contextlib.suppress(Exception):
+                self.on_state(e.terminal_id, e.state, "poll")
+
     def reconcile_processes(self, items: list[dict] | None, ts: int | None = None,
                             pid_terminals: dict[int, str] | None = None) -> None:
         if items is None:
@@ -565,6 +580,13 @@ class AgentRegistry:
                     if (tid := pid_terminals.get(pid)) is not None:
                         self._bind_context(e, tid, None, None, None)
             published = False
+            if item.get("status") != "idle" or e.state not in ("running", "tool", "permission"):
+                e.idle_since = None
+            elif e.idle_since is None or e.idle_since < e.last_hook_at:
+                e.idle_since = now
+            elif now - e.idle_since >= IDLE_CONFIRM_MS:
+                self._settle_idle(e, now)
+                published = True
             if (status := item.get("status")) in _PROC_MAP:
                 compat, target = _PROC_MAP[status]
                 if status == "waiting" and "permission" in str(item.get("waitingFor") or "").lower():

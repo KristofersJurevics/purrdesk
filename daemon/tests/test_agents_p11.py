@@ -398,6 +398,28 @@ def test_registry_daemon_yeniden_baslatma_ve_claude_agents_uzlastirma(caplog):
     assert any("çelişkisi" in r.message for r in caplog.records)
 
 
+@pytest.mark.parametrize("olay", ["UserPromptSubmit", "PreToolUse", "PermissionRequest"])
+def test_esc_ile_kesilen_tur_calisiyorda_takilmaz(olay):
+    """Esc hook göndermez: süreç kesintisiz boşta görünürse 'çalışıyor/izin bekliyor' iner, bildirim çıkmaz."""
+    reg = AgentRegistry(_make_hub())
+    bos = [{"sessionId": "s1", "status": "idle"}]
+    _send(reg, {"session_id": "s1", "hook_event_name": "UserPromptSubmit"}, ts=1000)
+    if olay != "UserPromptSubmit":
+        _send(reg, {"session_id": "s1", "hook_event_name": "PreToolUse", "tool_name": "Bash"}, ts=1100)
+    if olay == "PermissionRequest":
+        _send(reg, {"session_id": "s1", "hook_event_name": "PermissionRequest", "tool_name": "Bash"}, ts=1200)
+    once = _get(reg, "s1").state
+    reg.reconcile_processes(bos, ts=2000)
+    reg.reconcile_processes([{"sessionId": "s1", "status": "busy"}], ts=9000)  # araya giren "busy" sayacı sıfırlar
+    reg.reconcile_processes(bos, ts=11_000)
+    assert _get(reg, "s1").state == once
+    reg.reconcile_processes(bos, ts=20_000)
+    ag = _get(reg, "s1")
+    assert ag.state == "your_turn" and ag.attention is False and reg.attention() == []
+    _send(reg, {"session_id": "s1", "hook_event_name": "UserPromptSubmit"}, ts=21_000)
+    assert _get(reg, "s1").state == "running"
+
+
 # --- 4. hook_api.py: 401, 400, 413, token sızmaması, gecikme ve tam entegrasyon ---
 
 
