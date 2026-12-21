@@ -1,6 +1,7 @@
 // Durum sayfaları (ana ekrandan açılan görev panosu, limit, otomasyon). v3 (20.12.2026): ayrı "Paneller" sayfası
 // kalktı; uygulama yalnız kodlama/ajan işine odaklı. "Bugün" ve "Vault inbox" panelleri çıkarıldı (inbox notu kısayolla açılır).
 import type { Route } from "./route";
+import { t } from "./dil";
 
 export type PanelId =
   | "agents" | "projects" | "tasks" | "automation" | "limit";
@@ -15,11 +16,11 @@ export interface PanelDef {
 }
 
 export const PANELS: PanelDef[] = [
-  { id: "agents", title: "Ajanlar ve terminaller", live: true, caption: "Çalışan ajanlar, açık terminaller", route: { view: "terminals" } },
+  { id: "agents", title: "Ajanlar ve terminaller", live: true, caption: t("Çalışan ajanlar, açık terminaller", "Running agents, open terminals"), route: { view: "terminals" } },
   { id: "projects", title: "Projeler", live: true, caption: "Aktif ve pasif projeler", route: { view: "projects" } },
-  { id: "tasks", title: "Görev panosu", live: true, caption: "Ajanlara verilmiş açık işler", route: { view: "panel", panelId: "tasks" } },
-  { id: "limit", title: "Limit durumu", live: true, caption: "Beş saatlik ve haftalık kullanım", route: { view: "panel", panelId: "limit" } },
-  { id: "automation", title: "Otomasyon sağlığı", live: true, caption: "Zamanlanmış rutinlerin son durumu", route: { view: "routines" } },
+  { id: "tasks", title: t("Görev panosu", "Task board"), live: true, caption: t("Ajanlara verilmiş açık işler", "Open work given to agents"), route: { view: "panel", panelId: "tasks" } },
+  { id: "limit", title: "Limit durumu", live: true, caption: t("Beş saatlik ve haftalık kullanım", "Five-hour and weekly usage"), route: { view: "panel", panelId: "limit" } },
+  { id: "automation", title: t("Otomasyon sağlığı", "Automation health"), live: true, caption: t("Zamanlanmış rutinlerin son durumu", "Latest state of scheduled routines"), route: { view: "routines" } },
 ];
 
 export const panelById = (id: string | null | undefined): PanelDef | undefined => PANELS.find((p) => p.id === id);

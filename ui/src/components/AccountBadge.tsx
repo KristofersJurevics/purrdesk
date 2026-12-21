@@ -4,6 +4,7 @@ import { continueWithNextAccount } from "../app/actions";
 import { isTerminalRateLimited, nextAccountForTerminal } from "../lib/accounts";
 import type { Agent, Terminal } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
+import { t } from "../lib/dil";
 
 /** Terminal sekmesi ve ajan satırında gösterilen küçük hesap etiketi rozeti. */
 export function AccountBadge({ label, title }: { label: string | null | undefined; title?: string }) {
@@ -44,7 +45,7 @@ export function NextAccountButton({
       const opened = await continueWithNextAccount(terminal.id, { stay });
       if (opened) onSwitched?.(opened);
     } catch (e) {
-      setError((e as Error).message || "Sıradaki hesapla terminal açılamadı");
+      setError((e as Error).message || t("Sıradaki hesapla terminal açılamadı", "Couldn't open a terminal with the next account"));
     } finally {
       setBusy(false);
     }
@@ -58,9 +59,9 @@ export function NextAccountButton({
         data-variant="primary"
         disabled={busy}
         onClick={() => void onClick()}
-        title={`Aynı klasörde sıradaki hesapla (${nextAcc.label}) devam et`}
+        title={t(`Aynı klasörde sıradaki hesapla (${nextAcc.label}) devam et`, `Continue in the same folder with the next account (${nextAcc.label})`)}
       >
-        {busy ? "Açılıyor…" : `Sıradaki hesapla devam et (${nextAcc.label})`}
+        {busy ? t("Açılıyor…", "Opening…") : t(`Sıradaki hesapla devam et (${nextAcc.label})`, `Continue with the next account (${nextAcc.label})`)}
       </button>
       {error && <span className="meta error-text" role="alert">{error}</span>}
     </span>

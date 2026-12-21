@@ -20,6 +20,7 @@ import {
   writeLocalTanismaStatus,
 } from "../../onboarding/logic";
 import { setSetting } from "./sessionActions";
+import { t } from "../../lib/dil";
 
 export type TanismaIntent = "resume" | "restart" | "review";
 
@@ -80,7 +81,7 @@ export async function fetchTanisma(lang?: TanismaLang): Promise<{ data: TanismaG
     }
     return { data, error: null };
   } catch (e) {
-    return { data: null, error: (e as Error).message || "Tanışma soruları yüklenemedi" };
+    return { data: null, error: (e as Error).message || t("Tanışma soruları yüklenemedi", "Couldn't load the intro questions") };
   }
 }
 
@@ -113,7 +114,7 @@ export async function finishTanisma(
     }
     return { data, error: null };
   } catch (e) {
-    return { data: null, error: (e as Error).message || "Tanışma kaydedilemedi" };
+    return { data: null, error: (e as Error).message || t("Tanışma kaydedilemedi", "Couldn't save the intro") };
   }
 }
 
@@ -127,7 +128,7 @@ export async function dismissTanisma(
     void setSetting(TANISMA_INVITE_SEEN_KEY, true).catch(() => undefined);
     return { data, error: null };
   } catch (e) {
-    return { data: null, error: (e as Error).message || "Tanışma durumu güncellenemedi" };
+    return { data: null, error: (e as Error).message || t("Tanışma durumu güncellenemedi", "Couldn't update the intro status") };
   }
 }
 
@@ -150,7 +151,7 @@ export async function confirmDismissTanisma(reason = "user_dismiss"): Promise<{ 
   const [rpcRes] = await Promise.all([
     client.request("tanisma.dismiss", { reason }).then(
       () => ({ error: null as string | null }),
-      (e: Error) => ({ error: e.message || "Tanışma durumu güncellenemedi" }),
+      (e: Error) => ({ error: e.message || t("Tanışma durumu güncellenemedi", "Couldn't update the intro status") }),
     ),
     setSetting(TANISMA_STATUS_KEY, "reddedildi").catch(() => undefined),
     setSetting(TANISMA_INVITE_SEEN_KEY, true).catch(() => undefined),

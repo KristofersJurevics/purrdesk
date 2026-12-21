@@ -10,6 +10,7 @@ import {
 } from "../../terminal/layout";
 import type { Layout, SplitDir } from "../../terminal/layout";
 import { notifyActionError } from "./errorNotice";
+import { t } from "../../lib/dil";
 
 export type AgentProfile = "claude" | "agy" | "codex" | "opencode" | "pwsh";
 
@@ -82,7 +83,7 @@ export function commitLayout(next: Layout, opts?: { skipPersist?: boolean; skipP
   if ((opts?.skipPersistIfUnchanged || ephemeral.size > 0) && json === prevPersistedJson) return;
   lastPersistedLayoutJson = json;
   client.request("settings.set", { key: LAYOUT_KEY, value: persisted as unknown as JsonValue })
-    .catch((e) => notifyActionError(e, "Terminal düzeni kaydedilemedi"));
+    .catch((e) => notifyActionError(e, t("Terminal düzeni kaydedilemedi", "Couldn't save the terminal layout")));
 }
 
 /** Seçili terminali, onu içeren sekmenin odağına eşitler (bölme kapanınca/odak değişince görünüm sıçramasın). */
@@ -137,7 +138,7 @@ export async function sealTerminal(id: string): Promise<void> {
   try {
     useStore.getState().pushEvent("terminal.updated", await client.request("terminal.seal", { id }));
   } catch (e) {
-    notifyActionError(e, "Mühürlenemedi");
+    notifyActionError(e, t("Mühürlenemedi", "Couldn't seal"));
   }
 }
 
@@ -146,7 +147,7 @@ export async function cancelSeal(id: string): Promise<void> {
     useStore.getState().pushEvent("terminal.updated", await client.request("terminal.seal_cancel", { id }));
   } catch (e) {
     if ((e as ControlError).code !== "not_found") {
-      notifyActionError(e, "Mühürleme iptal edilemedi");
+      notifyActionError(e, t("Mühürleme iptal edilemedi", "Couldn't cancel sealing"));
     }
   }
 }
@@ -182,7 +183,7 @@ export async function closeTerminal(id: string): Promise<void> {
     await client.request("terminal.close", { id, force: false });
   } catch (e) {
     if ((e as ControlError).code !== "not_found") {
-      notifyActionError(e, "Terminal kapatılamadı");
+      notifyActionError(e, t("Terminal kapatılamadı", "Couldn't close the terminal"));
     }
   }
 }

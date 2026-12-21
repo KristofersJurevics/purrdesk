@@ -8,6 +8,7 @@ import type { InstallTarget } from "../../lib/setup";
 import { useStore } from "../../lib/store";
 import { notifyActionError } from "./errorNotice";
 import { setSetting } from "./sessionActions";
+import { t } from "../../lib/dil";
 
 export async function refreshSetup(): Promise<SetupStatus | null> {
   try {
@@ -37,7 +38,7 @@ export async function installSetupTargets(targets: InstallTarget[]): Promise<voi
       useStore.setState((s) => ({ setup: mergeRpcStatus(s.setup, reply) }));
       if ((await done).phase === "iptal") return;
     } catch (e) {
-      useStore.setState((s) => ({ setup: s.setup && { ...s.setup, busy: null, last: [...(s.setup.last ?? []), { target, phase: "hata", message: (e as Error).message || "Kurulum başlatılamadı" }] } }));
+      useStore.setState((s) => ({ setup: s.setup && { ...s.setup, busy: null, last: [...(s.setup.last ?? []), { target, phase: "hata", message: (e as Error).message || t("Kurulum başlatılamadı", "Couldn't start setup") }] } }));
     } finally {
       unsub();
     }
@@ -80,7 +81,7 @@ export async function dismissSetup(opts?: { completed?: boolean }): Promise<void
     try {
       await setSetting(SETUP_CODE_SKIP_KEY, st.config.code_root);
     } catch (e) {
-      notifyActionError(e, "Kod klasörü atlama tercihi kaydedilemedi");
+      notifyActionError(e, t("Kod klasörü atlama tercihi kaydedilemedi", "Couldn't save the skip-code-folder choice"));
     }
   }
 }
@@ -91,7 +92,7 @@ export async function inspectVaultPath(path: string): Promise<{ result: VaultIns
     const result = await client.request("setup.inspect_vault", { path });
     return { result, error: null };
   } catch (e) {
-    return { result: null, error: (e as Error).message || "Vault klasörü incelenemedi" };
+    return { result: null, error: (e as Error).message || t("Vault klasörü incelenemedi", "Couldn't check the vault folder") };
   }
 }
 
@@ -107,7 +108,7 @@ export async function scanCodeProjects(
     });
     return { projects: res.projects ?? [], error: null };
   } catch (e) {
-    return { projects: [], error: (e as Error).message || "Kod klasörü taranamadı" };
+    return { projects: [], error: (e as Error).message || t("Kod klasörü taranamadı", "Couldn't scan the code folder") };
   }
 }
 
@@ -132,6 +133,6 @@ export async function submitWizard(params: SetupWizardSubmitParams): Promise<str
     useStore.setState((s) => ({ setup: s.setup ? { ...mergeRpcStatus(s.setup, reply), config: reply.config } : reply }));
     return null;
   } catch (e) {
-    return (e as Error).message || "Kurulum tamamlanamadı";
+    return (e as Error).message || t("Kurulum tamamlanamadı", "Couldn't finish setup");
   }
 }

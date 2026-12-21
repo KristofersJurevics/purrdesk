@@ -2,6 +2,7 @@
 // Daemon alanı gelince yalnız `classifyProject` içi değişir; çağıranlar aynı kalır.
 import { OLD_TASK_MS } from "./format";
 import type { Project, WorkerLine } from "./protocol.gen";
+import { t, uiLang } from "./dil";
 
 export type Pin = "otomatik" | "aktif" | "pasif";
 export type Bucket = "aktif" | "pasif";
@@ -10,7 +11,8 @@ export const ACTIVE_DAYS = 14;
 export const RECENT_PROJECT_LIMIT = 5;
 export const SHOW_ALL_PROJECTS_KEY = "masa_show_all_projects";
 const DAY = 86_400_000;
-const SHORT_MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"] as const;
+const SHORT_MONTHS_TR = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"] as const;
+const SHORT_MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
 
 export function readShowAllProjects(): boolean {
   try {
@@ -94,7 +96,7 @@ export function safeDateMs(updated: string | null | undefined): number {
 
 /** Terminal açma engeli: klasörü olmayan projede başlatılamaz. */
 export function launchBlockReason(p: Project): string | null {
-  return p.folder ? null : "Projenin klasörü tanımlı değil";
+  return p.folder ? null : t("Projenin klasörü tanımlı değil", "The project has no folder set");
 }
 
 /** Etkinler önce (canlı çalışanlar en üstte), sonra son güncellenen, eşitlikte ad. */
@@ -207,7 +209,8 @@ export function formatShortDate(updated: string | null | undefined, now: number 
     const d = +m[3];
     if (!Number.isNaN(localMs(y, mo, d)) && mo >= 1 && mo <= 12) {
       const curYear = new Date(now).getFullYear();
-      return y === curYear ? `${d} ${SHORT_MONTHS[mo - 1]}` : `${d} ${SHORT_MONTHS[mo - 1]} ${y}`;
+      const mon = (uiLang() === "en" ? SHORT_MONTHS_EN : SHORT_MONTHS_TR)[mo - 1];
+      return y === curYear ? `${d} ${mon}` : `${d} ${mon} ${y}`;
     }
   }
   return trimmed;

@@ -93,7 +93,7 @@ export class DialogBoundary extends Component<
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <Dialog open onClose={this.dismiss} title={`${this.props.label} açılamadı`}>
+      <Dialog open onClose={this.dismiss} title={t(`${this.props.label} açılamadı`, `Couldn't open ${this.props.label}`)}>
         <div className="dialog-body stack" role="alert">
           <span className="meta">{t("Beklenmeyen bir hata oluştu. Pencereyi kapatıp çalışmaya devam edebilirsin.", "Something unexpected went wrong. You can close the window and keep working.")}</span>
         </div>

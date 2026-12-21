@@ -6,6 +6,7 @@ import type { AccountSwitch, Terminal } from "../../lib/protocol.gen";
 import { useStore } from "../../lib/store";
 import { notifyActionError } from "./errorNotice";
 import { commitLayout, liveLayout, openTerminal } from "./terminalActions";
+import { t } from "../../lib/dil";
 
 /**
  * Limit dolan terminali aynı klasörde sıradaki uygun hesapla sürdürür (P26: daemon `terminal.continue`
@@ -48,14 +49,14 @@ export async function autoSwitchTerminal(terminalId: string): Promise<Terminal |
   try {
     const opened = await continueWithNextAccount(terminalId, { stay: s.view !== "terminals", exclude: chain });
     if (!opened) {
-      useStore.getState().set({ notice: "Limit doldu; otomatik geçilecek uygun hesap yok (tümü dolu, denenmiş ya da girişsiz)." });
+      useStore.getState().set({ notice: t("Limit doldu; otomatik geçilecek uygun hesap yok (tümü dolu, denenmiş ya da girişsiz).", "Limit reached; no account left to switch to (all full, tried or signed out).") });
       return null;
     }
     switchChain.set(opened.id, chain);
-    useStore.getState().set({ notice: `Limit doldu; ${opened.account_label ?? "sıradaki hesap"} ile otomatik devam edildi.` });
+    useStore.getState().set({ notice: t(`Limit doldu; ${opened.account_label ?? "sıradaki hesap"} ile otomatik devam edildi.`, `Limit reached; continued automatically with ${opened.account_label ?? "the next account"}.`) });
     return opened;
   } catch (e) {
-    notifyActionError(e, "Otomatik hesap geçişi başarısız");
+    notifyActionError(e, t("Otomatik hesap geçişi başarısız", "Automatic account switch failed"));
     return null;
   }
 }

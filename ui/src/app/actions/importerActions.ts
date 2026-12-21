@@ -9,6 +9,7 @@ import type {
 } from "../../lib/protocol.gen";
 import type { IcerialLang } from "../../components/importer/importerLogic";
 import { useStore } from "../../lib/store";
+import { t } from "../../lib/dil";
 
 export function openImporter(): void {
   useStore.setState({ importerOpen: true });
@@ -25,7 +26,7 @@ export async function fetchImportSources(
     const data = await client.request("icerial.sources", lang ? { lang } : {});
     return { data, error: null };
   } catch (e) {
-    return { data: null, error: (e as Error).message || "Veri kaynakları rehberi yüklenemedi" };
+    return { data: null, error: (e as Error).message || t("Veri kaynakları rehberi yüklenemedi", "Couldn't load the data sources guide") };
   }
 }
 
@@ -36,7 +37,7 @@ export async function previewImportData(
     const data = await client.request("icerial.preview", params);
     return { data, error: null };
   } catch (e) {
-    return { data: null, error: (e as Error).message || "Önizleme oluşturulamadı" };
+    return { data: null, error: (e as Error).message || t("Önizleme oluşturulamadı", "Couldn't build the preview") };
   }
 }
 
@@ -47,6 +48,6 @@ export async function commitImportData(
     const data = await client.request("icerial.commit", params);
     return { data, error: null };
   } catch (e) {
-    return { data: null, error: (e as Error).message || "İçe aktarma tamamlanamadı" };
+    return { data: null, error: (e as Error).message || t("İçe aktarma tamamlanamadı", "Couldn't finish the import") };
   }
 }

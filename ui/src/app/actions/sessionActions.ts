@@ -10,6 +10,7 @@ import { useStore } from "../../lib/store";
 import { paneIdForPage, reconcile, removePane } from "../../terminal/layout";
 import { notifyActionError } from "./errorNotice";
 import { commitLayout, liveLayout } from "./terminalActions";
+import { t } from "../../lib/dil";
 
 /**
  * P27: son düzeni geri yükler. Daemon terminalleri aynı profil/proje/hesapla açar (Claude: --resume); açılanlar
@@ -33,12 +34,12 @@ export async function restoreLayout(): Promise<{ opened: number; failed: string[
     const failed = res.failed.map((f) => `${offerItems.get(f.key) ?? f.key}: ${f.reason}`);
     const notes = res.opened.filter((o) => o.note).map((o) => `${o.terminal.title} (${o.note})`);
     if (failed.length || notes.length) {
-      useStore.getState().set({ notice: [failed.length ? `Açılamadı: ${failed.join(" · ")}` : "", notes.join(" · ")].filter(Boolean).join(" — ") });
+      useStore.getState().set({ notice: [failed.length ? t(`Açılamadı: ${failed.join(" · ")}`, `Couldn't open: ${failed.join(" · ")}`) : "", notes.join(" · ")].filter(Boolean).join(" — ") });
     }
     if (res.opened[0]) useStore.getState().go("terminals", { terminalId: res.opened[0].terminal.id });
     return { opened: res.opened.length, failed };
   } catch (e) {
-    notifyActionError(e, "Son düzen geri yüklenemedi");
+    notifyActionError(e, t("Son düzen geri yüklenemedi", "Couldn't restore the last layout"));
     return null;
   } finally {
     restoring = false;
@@ -50,7 +51,7 @@ export async function dismissRestore(): Promise<void> {
   try {
     await client.request("restore.dismiss", {});
   } catch (e) {
-    notifyActionError(e, "Geri yükleme kapatma kaydedilemedi");
+    notifyActionError(e, t("Geri yükleme kapatma kaydedilemedi", "Couldn't save dismissing the restore"));
   }
 }
 
