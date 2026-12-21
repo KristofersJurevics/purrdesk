@@ -201,6 +201,7 @@
 .pane-grid[data-split="false"] .pane-chat-toggle { right: var(--sp-1); }
 .pane:hover .pane-chat-toggle, .pane[data-focus="true"] .pane-chat-toggle, .pane-chat-toggle:focus-visible { opacity: 1; }
 .pane-chat-toggle[data-waiting] { opacity: 1; }
+.proj-term-stage > .pane-chat-toggle { opacity: 1; right: var(--sp-1); }
 .pane-chat-toggle[data-waiting]::after {
   content: ""; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--text);
   box-shadow: 0 0 0 2px var(--bg);

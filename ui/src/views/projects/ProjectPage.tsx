@@ -27,6 +27,8 @@ import { TerminalView } from "../../terminal/TerminalView";
 import { KEEP_ALIVE } from "../terminals/Terminals";
 import { PinControl } from "./Projects";
 import { t, t as L } from "../../lib/dil";
+import { ChatPane, ChatToggle } from "../../terminal/ChatPane";
+import { chatViewEnabled, openChatPanes } from "../../terminal/chatView";
 
 const LONG_HANDOFF_CHARS = 280;
 
@@ -218,6 +220,12 @@ function ProjectTerminals({
   const recent = useStore((s) => s.recentProjectTerms);
   const touchProjectTerm = useStore((s) => s.touchProjectTerm);
   const launcher = useLauncher({ stay: true });
+  const chatOn = useStore((s) => chatViewEnabled(s.settings));
+  const [chatIds, setChatIds] = useState<ReadonlySet<string>>(() => new Set(openChatPanes));
+  const setChat = (tid: string, on: boolean) => {
+    if (on) openChatPanes.add(tid); else openChatPanes.delete(tid);
+    setChatIds(new Set(openChatPanes));
+  };
   const hasFolder = Boolean(project.folder?.trim());
   const target = { kind: "project", projectId: project.id } as const;
   const current = terminals.find((t) => t.id === activeId) ?? terminals[0] ?? null;
@@ -333,9 +341,12 @@ function ProjectTerminals({
       <div className="proj-term-stage">
         {terminals.filter((t) => mounted.includes(t.id)).map((t) => (
           <TerminalView key={t.id} id={t.id} visible={stageVisible && t.id === current.id}
-            focused={stageVisible && t.id === current.id}
+            focused={stageVisible && t.id === current.id && !(chatOn && chatIds.has(t.id))}
             ended={t.status === "exited" ? { code: t.exit_code ?? null } : null} />
         ))}
+        {/* Deneysel sohbet görünümü proje sayfasındaki terminalde de açılır (Terminaller sayfasıyla aynı seçim). */}
+        {chatOn && stageVisible && chatIds.has(current.id) && <ChatPane key={current.id} terminalId={current.id} onShowTerminal={() => setChat(current.id, false)} />}
+        {chatOn && stageVisible && !chatIds.has(current.id) && <ChatToggle terminalId={current.id} onOpen={() => setChat(current.id, true)} />}
       </div>
       <TerminalCloseDialog />
     </section>
