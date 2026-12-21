@@ -93,7 +93,7 @@ function AccountRow({ acc, multi }: { acc: AccountSummary; multi: boolean }) {
         <div className="row" role="group" aria-label={`${acc.label} silme onayı`}>
           <span className="meta">{t("Yalnız Purrdesk kaydı silinir; dizin ve açık terminaller yerinde kalır.", "Only the Purrdesk entry is removed; the folder and open terminals stay.")}</span>
           <button type="button" className="btn" data-variant="ghost" disabled={busy} onClick={() => setMode("idle")}>
-            Vazgeç
+            {t("Vazgeç", "Cancel")}
           </button>
           <button type="button" className="btn" data-variant="danger" disabled={busy}
             onClick={() => void run(() => removeAccount(acc.id), t("Hesap silinemedi", "Could not remove the account"))}>
@@ -112,12 +112,12 @@ function AccountRow({ acc, multi }: { acc: AccountSummary; multi: boolean }) {
           {multi && !acc.launch_default && (
             <button type="button" className="btn" disabled={busy}
               onClick={() => void run(() => setDefaultAccount(acc.id, acc.tool), t("Varsayılan yapılamadı", "Could not set as default"))}>
-              Varsayılan yap
+              {t("Varsayılan yap", "Make default")}
             </button>
           )}
           <button type="button" className="btn" data-variant="ghost" disabled={busy}
             onClick={() => { setDraft(acc.label); setMode("rename"); }}>
-            Yeniden adlandır
+            {t("Yeniden adlandır", "Rename")}
           </button>
           {!acc.uses_home_config && (
             <button type="button" className="btn" data-variant="danger" disabled={busy}
@@ -163,8 +163,8 @@ export function AccountsSection() {
     <section className="box" aria-label={t("AI hesapları", "AI accounts")}>
       <h2 className="section-label">{t("AI hesapları", "AI accounts")}</h2>
       <p className="meta faint">
-        Çoklu hesaplar makineye özgüdür (<span className="mono">masa.local.toml</span>). Kullanım yüzdesi her hesabın
-        kendi Claude önbelleğinden okunur; e-posta yalnız gösterim içindir, kimlik bilgisi okunmaz.
+        {t("Çoklu hesaplar makineye özgüdür", "Multiple accounts are specific to this machine")} (<span className="mono">masa.local.toml</span>).{" "}
+        {t("Kullanım yüzdesi her hesabın kendi Claude önbelleğinden okunur; e-posta yalnız gösterim içindir, kimlik bilgisi okunmaz.", "Each account's usage percentage is read from its own Claude cache; the email is only for display and no credentials are read.")}
       </p>
       {accounts.length === 0 ? (
         <EmptyState

@@ -41,7 +41,7 @@ export function ComponentCard() {
           <button type="button" className="btn" data-variant="danger" disabled={busy}
             title={t("Yalnız bileşen süreçlerini öldürür; terminallere dokunmaz", "Only stops component processes; terminals are not touched")}
             onClick={() => void run(() => client.request("component.emergency_stop", {}))}>
-            <Icon as={OctagonX} /> Acil Durdur (Bileşenler)
+            <Icon as={OctagonX} /> {t("Acil Durdur (Bileşenler)", "Emergency stop (components)")}
           </button>
         )}
       </div>
@@ -96,7 +96,7 @@ export function ComponentCrashBadge() {
     <button type="button" className="comp-badge" onClick={() => go("routines")}
       aria-label={t(`Bileşen sorunu: ${names}. Rutinler sayfasını aç`, `Component problem: ${names}. Open Routines`)}>
       <Dot tone="red" shape="square" />
-      <span>Bileşen çöktü: {names}</span>
+      <span>{t("Bileşen çöktü:", "Component crashed:")} {names}</span>
     </button>
   );
 }

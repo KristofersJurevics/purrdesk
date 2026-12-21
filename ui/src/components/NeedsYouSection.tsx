@@ -11,6 +11,7 @@ import type { ActivityItem, Agent, AttentionItem, Project, Terminal } from "../l
 import { useStore } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import { activityText, lastActivityFor } from "../views/home/homeView";
+import { t } from "../lib/dil";
 
 export const NEEDS_YOU_FOLD_LIMIT = 5;
 
@@ -75,7 +76,7 @@ export function NeedsYouSection({
           <h2 className="section-label">Senden bekleyenler</h2>
           <span className="meta">
             {approvals.length > 0 ? `${approvals.length} onay · ` : ""}
-            {approvals.length + others.length} öğe
+            {approvals.length + others.length} {t("öğe", "items")}
           </span>
         </span>
       </div>

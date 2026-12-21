@@ -30,7 +30,7 @@ export function RestoreCardContent({ offer, now }: { offer: RestoreOffer; now: n
       <div className="restore-main">
         <Icon as={History} size={16} />
         <div className="restore-copy">
-          <span className="launch-name">Son düzen: {offer.items.length} terminal</span>
+          <span className="launch-name">{t(`Son düzen: ${offer.items.length} terminal`, `Last layout: ${offer.items.length} terminal${offer.items.length === 1 ? "" : "s"}`)}</span>
           <span className="meta">
             <span data-old={age.old || undefined} className="restore-age">{age.text}</span>
             {offer.clean ? t(" · temiz kapanış", " · clean exit") : t(" · beklenmedik kapanış sonrası son anlık görüntü", " · last snapshot after an unexpected exit")}

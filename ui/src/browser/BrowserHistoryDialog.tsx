@@ -209,7 +209,7 @@ function BrowserHistoryBody({ onClose }: { onClose(): void }) {
                   {TR.tarayici.gecmisTemizleOnay}
                 </Button>
                 <Button variant="ghost" onClick={() => setConfirmClear(false)}>
-                  Vazgeç
+                  {t("Vazgeç", "Cancel")}
                 </Button>
               </div>
             )}

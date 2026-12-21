@@ -118,7 +118,7 @@ function UnlockForm({ st, r }: { st: KasaStatus; r: ReturnType<typeof useRunner>
         <Input type="password" placeholder={t("Ana parola", "Master password")} aria-label={t("Ana parola", "Master password")} autoComplete="current-password" value={pw} disabled={r.busy}
           onChange={(e) => setPw(e.target.value)} />
         <label className="meta row" title={t("Anahtar bu Windows kullanıcısına bağlı (DPAPI) saklanır; kasa dosyası yine taşınabilir kalır.", "The key is stored bound to this Windows user (DPAPI); the vault file stays portable.")}>
-          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Bu PC'de hatırla
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> {t("Bu PC'de hatırla", "Remember on this PC")}
         </label>
         <button type="submit" className="btn" data-variant="primary" disabled={r.busy || !pw}>{t("Aç", "Unlock")}</button>
         {st.remembered && (
@@ -129,8 +129,7 @@ function UnlockForm({ st, r }: { st: KasaStatus; r: ReturnType<typeof useRunner>
     </form>
     {remember && (
       <p className="meta error-text" role="note">
-        Uyarı: &quot;Bu PC&apos;de hatırla&quot; açıkken aynı Windows kullanıcısıyla çalışan programlar (terminaldeki ajanlar dahil)
-        kasayı açabilir. Yalnız güvendiğiniz bilgisayarda açın.
+        {t("Uyarı: \"Bu PC'de hatırla\" açıkken aynı Windows kullanıcısıyla çalışan programlar (terminaldeki ajanlar dahil) kasayı açabilir. Yalnız güvendiğiniz bilgisayarda açın.", "Warning: while \"Remember on this PC\" is on, programs running as the same Windows user (including agents in terminals) can open the vault. Only turn it on for a computer you trust.")}
       </p>
     )}
     </>
@@ -334,7 +333,7 @@ export function KasaSection() {
     <section ref={sectionRef} className="box" aria-label={t("Kasa", "Password vault")}>
       <h2 className="section-label">{t("Kasa", "Password vault")}</h2>
       <p className="meta faint">
-        Şifreler bu bilgisayarda ana parolayla şifreli tek dosyada durur (Argon2id + AES-256-GCM); dosya başka PC'ye taşınabilir.
+        {t("Şifreler bu bilgisayarda ana parolayla şifreli tek dosyada durur (Argon2id + AES-256-GCM); dosya başka PC'ye taşınabilir.", "Passwords are kept on this computer in one file encrypted with your master password (Argon2id + AES-256-GCM); the file can be moved to another PC.")}
         Ajanlar şifreyi görmez, yalnız "bu site için kayıt var mı" bilgisini alır.
       </p>
       {!st ? (
@@ -347,12 +346,11 @@ export function KasaSection() {
         <>
           <div className="setting-row">
             <div className="setting-copy">
-              <span className="launch-name">Kasa açık · {st.entry_count ?? 0} kayıt</span>
+              <span className="launch-name">{t(`Kasa açık · ${st.entry_count ?? 0} kayıt`, `Vault unlocked · ${st.entry_count ?? 0} entries`)}</span>
               <span className="meta">{locksAtText(st.locks_at, now)}{st.recovered ? t(" · Ana dosya bozuktu, yedekten geri yüklendi.", " · The main file was damaged and was restored from backup.") : ""}</span>
               {st.rollback && (
                 <span className="meta error-text" role="alert">
-                  Uyarı: kasa dosyası bu bilgisayarda bilinen son sürümden eski (geri alınmış ya da eski yedekten konmuş olabilir).
-                  Silinen kayıtlar ve kaldırılan onaylar geri gelmiş olabilir; kontrol edin.
+                  {t("Uyarı: kasa dosyası bu bilgisayarda bilinen son sürümden eski (geri alınmış ya da eski yedekten konmuş olabilir). Silinen kayıtlar ve kaldırılan onaylar geri gelmiş olabilir; kontrol edin.", "Warning: the vault file is older than the last version this computer knows (it may have been rolled back or restored from an old backup). Deleted entries and removed approvals may be back; please check.")}
                 </span>
               )}
             </div>
@@ -370,7 +368,7 @@ export function KasaSection() {
               {list?.entries.map((e) => <EntryRow key={e.id} e={e} r={r} onChanged={refresh} />)}
             </ul>
           )}
-          {list && list.total > list.entries.length && <p className="meta faint">İlk {list.entries.length} / {list.total} kayıt; aramayla daraltın.</p>}
+          {list && list.total > list.entries.length && <p className="meta faint">{t(`İlk ${list.entries.length} / ${list.total} kayıt; aramayla daraltın.`, `First ${list.entries.length} of ${list.total} entries; narrow it down with search.`)}</p>}
           <SettingsRow key={`${st.idle_minutes}-${st.clipboard_seconds}`} st={st} r={r} />
         </>
       )}

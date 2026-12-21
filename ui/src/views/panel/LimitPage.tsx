@@ -81,8 +81,7 @@ export function LimitPage() {
         {sum.source === "none" ? (
           <div className="box empty-box">
             <p className="empty-title">{t("Henüz limit ölçümü yok", "No limit measurement yet")}</p>
-            <p className="meta">Bir Claude oturumu açıldığında durum satırı yüzdeleri buraya yollar. Vault'taki
-              .runtime/limit.json da okunur; ikisi de yoksa değer uydurulmaz.</p>
+            <p className="meta">{t("Bir Claude oturumu açıldığında durum satırı yüzdeleri buraya yollar. Vault'taki .runtime/limit.json da okunur; ikisi de yoksa değer uydurulmaz.", "When a Claude session opens, its status line sends the percentages here. The vault's .runtime/limit.json is read too; if neither exists, no value is made up.")}</p>
           </div>
         ) : (
           <>
@@ -131,8 +130,8 @@ export function LimitPage() {
             </b>
           </div>
           <p className="meta faint limit-note" data-testid="agy-aciklama">{agyInfo.detail}</p>
-          <p className="meta faint limit-note">Kaynak: Antigravity CLI günlüğü (~/.gemini/antigravity-cli/log, salt okuma; yalnız sunucunun
-            "kota doldu" iletisi okunur). {TR.kota.agyYuzdeYok}; hesaplar: {agy.length > 0 ? agy.map((a) => a.label).join(", ") : t("tanımlı değil", "not set")}.</p>
+          <p className="meta faint limit-note">{t("Kaynak: Antigravity CLI günlüğü (~/.gemini/antigravity-cli/log, salt okuma; yalnız sunucunun \"kota doldu\" iletisi okunur).", "Source: Antigravity CLI log (~/.gemini/antigravity-cli/log, read-only; only the server's \"quota reached\" message is read).")}{" "}
+            {TR.kota.agyYuzdeYok}; {t("hesaplar", "accounts")}: {agy.length > 0 ? agy.map((a) => a.label).join(", ") : t("tanımlı değil", "not set")}.</p>
         </div>
       </section>
 
@@ -144,8 +143,8 @@ export function LimitPage() {
             <QuotaValue cell={{ text: TR.kota.bilinmiyor, label: null, unknown: true }} title={TR.kota.opencodeYuzdeYok} />
           </div>
           <p className="meta faint limit-note">
-            {TR.kota.opencodeYuzdeYok}; değer uydurulmaz. OpenCode oturumları şimdilik yalnız terminalde izlenir
-            (canlı ajan olayı yok). Hesaplar: {opencode.length > 0 ? opencode.map((a) => a.label).join(", ") : t("tanımlı değil", "not set")}.
+            {TR.kota.opencodeYuzdeYok}; {t("değer uydurulmaz. OpenCode oturumları şimdilik yalnız terminalde izlenir (canlı ajan olayı yok). Hesaplar:", "no value is made up. OpenCode sessions are only followed in the terminal for now (no live agent events). Accounts:")}{" "}
+            {opencode.length > 0 ? opencode.map((a) => a.label).join(", ") : t("tanımlı değil", "not set")}.
           </p>
         </div>
       </section>
@@ -172,8 +171,8 @@ export function LimitPage() {
           <details className="limit-details">
             <summary>{t("Yapılandırma ayrıntısı", "Configuration details")}</summary>
             <p className="mono">
-              masa.local.toml [quota] pool_file (JSON dosyası) ya da pool_url (yalnız http://127.0.0.1:port/yol) · beklenen alanlar:
-              {" {used_pct, updated, label}"} (kapalı klasörler hariç)
+              {t("masa.local.toml [quota] pool_file (JSON dosyası) ya da pool_url (yalnız http://127.0.0.1:port/yol) · beklenen alanlar:", "masa.local.toml [quota] pool_file (JSON file) or pool_url (only http://127.0.0.1:port/path) · expected fields:")}
+              {" {used_pct, updated, label}"} {t("(kapalı klasörler hariç)", "(closed folders excluded)")}
             </p>
           </details>
         </div>

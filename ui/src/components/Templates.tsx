@@ -128,11 +128,11 @@ export function TemplateManagerBody({
           <li className="tpl-empty">
             <strong className="tpl-empty-title">{L("Henüz başlatma şablonu yok", "No launch templates yet")}</strong>
             <span className="meta">
-              Şablonlar, seçtiğin ajan profili ve isteğe bağlı ilk mesajla tek tıkla terminal açmanı sağlar. Aşağıdaki formdan kendi şablonunu ekleyebilirsin.
+              {L("Şablonlar, seçtiğin ajan profili ve isteğe bağlı ilk mesajla tek tıkla terminal açmanı sağlar. Aşağıdaki formdan kendi şablonunu ekleyebilirsin.", "Templates open a terminal in one click with the agent profile you pick and an optional first message. Add your own template with the form below.")}
             </span>
             <div>
               <Button variant="ghost" onClick={() => labelRef.current?.focus()}>
-                <Icon as={Plus} size={14} />Yeni şablon ekle
+                <Icon as={Plus} size={14} />{L("Yeni şablon ekle", "Add new template")}
               </Button>
             </div>
           </li>
@@ -242,7 +242,7 @@ export function TemplateChips({
       {canManage && (
         <button type="button" className="btn" data-variant="ghost" aria-label={L("Şablonları düzenle", "Edit templates")} title={L("Şablonları düzenle", "Edit templates")}
           onClick={() => setManage(true)}>
-          <Icon as={Plus} size={14} />Şablonlar
+          <Icon as={Plus} size={14} />{L("Şablonlar", "Templates")}
         </button>
       )}
       {error && <span className="meta error-text" role="alert">{error}</span>}

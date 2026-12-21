@@ -124,7 +124,7 @@ function Row({ p, bucket, attention, dots, now, expanded, onToggle }: {
               onClick={() => go("project", { projectId: p.id })}
               aria-label={t(`${p.name} projesini aç`, `Open project ${p.name}`)}
             >
-              Proje sayfasına git
+              {t("Proje sayfasına git", "Go to the project page")}
             </button>
             <PinControl project={p} />
           </div>
@@ -202,11 +202,11 @@ export function Projects() {
           <div className="proj-more">
             {showAll ? (
               <button type="button" className="btn" data-variant="ghost" onClick={() => toggleShowAll(false)}>
-                Daha az göster
+                {t("Daha az göster", "Show less")}
               </button>
             ) : (
               <button type="button" className="btn" data-variant="ghost" onClick={() => toggleShowAll(true)}>
-                Tümünü gör ({sorted.length})
+                {t("Tümünü gör", "See all")} ({sorted.length})
               </button>
             )}
           </div>
@@ -214,7 +214,7 @@ export function Projects() {
         {remaining > 0 && (
           <div>
             <button type="button" className="btn" onClick={() => setLimit((prev) => prev + PAGE_SIZE)}>
-              Daha fazla göster ({remaining} kaldı)
+              {t(`Daha fazla göster (${remaining} kaldı)`, `Show more (${remaining} left)`)}
             </button>
           </div>
         )}

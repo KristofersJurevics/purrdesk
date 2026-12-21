@@ -144,7 +144,7 @@ describe("kaynak sözleşmesi (ARIA, klavye, azaltılmış hareket, token)", () 
     expect(tour).toContain('e.key !== "Escape"'); // Esc = atla (pencere düzeyinde)
     expect(tour).toContain('"ArrowRight"');
     expect(tour).toContain('"ArrowLeft"');
-    expect(tour).toContain("Adım {pos + 1}/{ids.length}");
+    expect(tour).toContain('{t("Adım", "Step")} {pos + 1}/{ids.length}');
   });
   it("tur yeniden boyutlanma, kaydırma ve rota değişimine tepki verir", () => {
     expect(tour).toContain('addEventListener("resize"');

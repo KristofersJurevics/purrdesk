@@ -272,7 +272,7 @@ function ProjectTerminals({
                   data-variant="primary"
                   onClick={() => { useStore.getState().set({ launchTarget: { kind: "chief" } }); go("terminals"); }}
                 >
-                  Şef terminaline git
+                  {t("Şef terminaline git", "Go to the chief terminal")}
                 </button>
               </div>
             </div>
@@ -325,7 +325,7 @@ function ProjectTerminals({
           ))}
           <button type="button" className="btn" data-variant="ghost"
             onClick={() => go("terminals", { terminalId: current.id })}>
-            Tüm terminaller
+            {t("Tüm terminaller", "All terminals")}
           </button>
         </div>
       </div>
@@ -409,10 +409,10 @@ export function ProjectPage() {
         <div className="proj-head-actions">
           <div className="tabs proj-tabs" role="tablist" aria-label={t("Proje görünümü", "Project view")}>
             <button type="button" role="tab" className="tab" aria-selected={tab === "work"} onClick={() => setTab("work")}>
-              Çalışma alanı
+              {t("Çalışma alanı", "Workspace")}
             </button>
             <button type="button" role="tab" className="tab" aria-selected={tab === "history"} onClick={() => setTab("history")}>
-              Geçmiş
+              {t("Geçmiş", "History")}
             </button>
           </div>
           <button type="button" className="btn" onClick={() => set({ asideOpen: !asideOpen })}

@@ -47,7 +47,7 @@ export function ObsidianButton({ note, label = t("Obsidian'da aç", "Open in Obs
           <span className="error-text">{problem.text}</span>
           {problem.missing && (
             <button type="button" className="btn" data-variant="ghost" onClick={() => void openExternalUrl(OBSIDIAN_DOWNLOAD_URL)}>
-              İndirme sayfası
+              {t("İndirme sayfası", "Download page")}
             </button>
           )}
         </span>

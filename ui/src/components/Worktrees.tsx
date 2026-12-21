@@ -29,13 +29,13 @@ function PlainList({ projectId, git }: { projectId: string; git: GitStatus }) {
   if (git.worktrees.length === 0) return null;
   return (
     <div className="stack">
-      <span className="section-label">Çalışma ağaçları ({git.worktrees.length})</span>
+      <span className="section-label">{t("Çalışma ağaçları", "Worktrees")} ({git.worktrees.length})</span>
       <ul className="wt-list">
         {git.worktrees.map((w) => (
           <li key={w.id} className="wt-row">
-            <span className="wt-info mono meta" title={`${w.branch ?? "ayrık"} · ${w.path}`}>{w.branch ?? "ayrık"} · {w.path}</span>
+            <span className="wt-info mono meta" title={`${w.branch ?? t("ayrık", "detached")} · ${w.path}`}>{w.branch ?? t("ayrık", "detached")} · {w.path}</span>
             <button type="button" className="btn" disabled={busy !== null} onClick={() => void open(w.id)}
-              aria-label={`${w.branch ?? w.id} için terminal aç`}>
+              aria-label={t(`${w.branch ?? w.id} için terminal aç`, `Open terminal for ${w.branch ?? w.id}`)}>
               {busy === w.id ? t("Açılıyor", "Opening") : t("Aç", "Open")}
             </button>
           </li>
@@ -53,8 +53,7 @@ function ConfirmRemove({ w, busy, error, onCancel, onConfirm }: {
     <Dialog open onClose={busy ? () => undefined : onCancel} title={t("Worktree'yi sil", "Remove worktree")}>
       <div className="dialog-body stack">
         <p style={{ margin: 0 }}>
-          <b className="mono">{wtTitle(w)}</b> worktree'si silinecek. Dal ana dala birleşmiş, klasör temiz ve kilitsiz;
-          commit'ler ana dalda kalır.
+          {t("Silinecek worktree:", "Worktree to remove:")} <b className="mono">{wtTitle(w)}</b>. {t("Dal ana dala birleşmiş, klasör temiz ve kilitsiz; commit'ler ana dalda kalır.", "The branch is merged into the main branch and the folder is clean and unlocked; the commits stay on the main branch.")}
         </p>
         <span className="meta mono wt-path" title={w.path}>{w.path}</span>
         <span className="meta faint">{t("Önce klasördeki bağlantılar (ör. node_modules) ayrılır, sonra", "Links in the folder (such as node_modules) are detached first, then")} <span className="mono">git worktree remove</span>{t(" ve birleşmiş dal için ", " runs, and for a merged branch ")}
@@ -63,7 +62,7 @@ function ConfirmRemove({ w, busy, error, onCancel, onConfirm }: {
       </div>
       <div className="dialog-actions">
         <Button variant="ghost" disabled={busy} onClick={onCancel}>{t("Vazgeç", "Cancel")}</Button>
-        <button type="button" className="btn" data-variant="danger" disabled={busy} onClick={onConfirm}>{busy ? "Siliniyor" : "Sil"}</button>
+        <button type="button" className="btn" data-variant="danger" disabled={busy} onClick={onConfirm}>{busy ? t("Siliniyor", "Removing") : t("Sil", "Remove")}</button>
       </div>
     </Dialog>
   );

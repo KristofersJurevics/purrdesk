@@ -187,7 +187,7 @@ export function AppLogsSection() {
           <span className="meta">{tauri ? t("Daemon ve kabuk günlüklerini Gezginde aç.", "Open the daemon and shell logs in Explorer.") : t("Yalnız masaüstü (Tauri) kabuğunda etkin.", "Only active in the desktop (Tauri) shell.")}</span>
         </div>
         <button type="button" className="btn" disabled={!tauri} onClick={() => void onOpenLogs()}>
-          Günlük klasörünü aç
+          {t("Günlük klasörünü aç", "Open log folder")}
         </button>
       </div>
       {logError && <span className="meta error-text" role="alert">{logError}</span>}
@@ -195,16 +195,16 @@ export function AppLogsSection() {
       <div className="setting-row">
         <div className="setting-copy">
           <span className="launch-name">{t("Çıkış ve terminal temizliği", "Quit and terminal cleanup")}</span>
-          <span className="meta">Açık {terminalCount} terminali ve daemon sürecini güvenli şekilde kapatır.</span>
+          <span className="meta">{t(`Açık ${terminalCount} terminali ve daemon sürecini güvenli şekilde kapatır.`, `Safely closes ${terminalCount} open terminal${terminalCount === 1 ? "" : "s"} and the daemon process.`)}</span>
         </div>
         {!confirmQuit ? (
           <button type="button" className="btn" data-variant="danger" onClick={() => setConfirmQuit(true)}>
-            Çık ve terminalleri kapat
+            {t("Çık ve terminalleri kapat", "Quit and close terminals")}
           </button>
         ) : (
           <div className="row">
             <button type="button" className="btn" data-variant="ghost" disabled={quitting} onClick={() => { setConfirmQuit(false); void cancelQuitAll(); }}>
-              Vazgeç
+              {t("Vazgeç", "Cancel")}
             </button>
             <button type="button" className="btn" data-variant="danger" disabled={quitting} onClick={() => void onConfirmQuit()}>
               {quitting ? t("Kapatılıyor…", "Closing…") : "Evet, kapat"}

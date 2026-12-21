@@ -128,7 +128,7 @@ export function LimitPill() {
           </div>
           <span className="meta faint">{t("Sıfırlanma saatleri yerel saat. Veri hesabın Claude oturumu açıkken tazelenir.", "Reset times are local time. Data refreshes while the account's Claude session is open.")}</span>
           <button type="button" className="btn" data-variant="ghost" onClick={() => { setOpen(false); go("panel", { panelId: "limit" }); }}>
-            Limit panelini aç
+            {t("Limit panelini aç", "Open the Limits page")}
           </button>
         </div>
       )}

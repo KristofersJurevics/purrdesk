@@ -71,11 +71,11 @@ function ApiAccountRow({ acc }: { acc: ApiAccount }) {
         {i.last_error_at != null && <span className="faint">{t("son hata", "last error")} {clockText(i.last_error_at, now)}{i.last_error ? `: ${i.last_error}` : ""}</span>}
       </div>
       {!i.paid_ack && (
-        <div className="meta error-text" role="note">{PAID_WARNING} İlk kullanımdan önce onay gerekir.</div>
+        <div className="meta error-text" role="note">{PAID_WARNING} {t("İlk kullanımdan önce onay gerekir.", "Approval is needed before first use.")}</div>
       )}
       {mode === "ack" && (
         <div className="row" role="group" aria-label={t("Ücretli kullanım onayı", "Paid usage confirmation")}>
-          <span className="meta">{PAID_WARNING} Devam edersen onay bu hesap için hatırlanır.</span>
+          <span className="meta">{PAID_WARNING} {t("Devam edersen onay bu hesap için hatırlanır.", "If you continue, the approval is remembered for this account.")}</span>
           <button type="button" className="btn" data-variant="ghost" disabled={busy} onClick={() => setMode("idle")}>{t("Vazgeç", "Cancel")}</button>
           <button type="button" className="btn" data-variant="primary" disabled={busy}
             onClick={() => void run(async () => { await ackApiPaid(acc.id); await test(); })}>{t("Onaylıyorum, dene", "I agree, test it")}</button>
@@ -146,8 +146,8 @@ function ApiAddForm() {
     <form className="setting-row" aria-label={t("API anahtarı ekle", "Add API key")} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <div className="setting-copy">
         <span className="launch-name">{t("API anahtarı ekle", "Add API key")}</span>
-        <span className="meta">Kendi LLM anahtarın Windows Credential Manager'a yazılır; dosyalara, kayıtlara ve vault'a girmez.
-          Kasaya yazılamazsa kayıt reddedilir. {PAID_WARNING}</span>
+        <span className="meta">{t("Kendi LLM anahtarın Windows Credential Manager'a yazılır; dosyalara, kayıtlara ve vault'a girmez. Kasaya yazılamazsa kayıt reddedilir.", "Your own LLM key is written to Windows Credential Manager; it never goes into files, logs or the vault. If it can't be stored there, saving is refused.")}{" "}
+          {PAID_WARNING}</span>
       </div>
       <div className="row">
         <select className="select" aria-label={t("Sağlayıcı", "Provider")} value={provider} disabled={busy}

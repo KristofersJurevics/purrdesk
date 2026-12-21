@@ -7,6 +7,7 @@ import {
   SESSION_TOUR_STEP, STEP_BY_ID, TOUR_STEPS, dropStep, initialStepIds, needsScroll, padRect, placeCard, rectVisible, safeSession,
 } from "./logic";
 import type { Rect } from "./logic";
+import { t } from "../lib/dil";
 
 /** unavailable: hiçbir adımın hedefi bulunamadı (görüldü sayılmaz). */
 export type TourEnd = "done" | "skipped" | "external" | "unavailable";
@@ -226,10 +227,10 @@ export function Tour({ onEnd, reduced }: { onEnd(why: TourEnd): void; reduced: b
       <div ref={cardRef} className="tour-card" role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={`${progressId} ${bodyId}`}
         tabIndex={-1} onKeyDown={onKey} data-side={place?.side ?? "center"} data-step={step.id}
         style={{ left: place?.left ?? 0, top: place?.top ?? 0, opacity: place ? 1 : 0 }}>
-        <p id={progressId} className="tour-progress meta faint">Adım {pos + 1}/{ids.length}</p>
+        <p id={progressId} className="tour-progress meta faint">{t("Adım", "Step")} {pos + 1}/{ids.length}</p>
         <h2 id={titleId} ref={titleRef} tabIndex={-1} className="tour-title">{step.title}</h2>
         <p id={bodyId} className="tour-body">{step.body}</p>
-        {skipped > 0 && <p className="tour-note meta faint" role="status">{skipped} adım bu ekranda bulunamadığı için atlandı.</p>}
+        {skipped > 0 && <p className="tour-note meta faint" role="status">{t(`${skipped} adım bu ekranda bulunamadığı için atlandı.`, `${skipped} step${skipped === 1 ? " was" : "s were"} skipped because ${skipped === 1 ? "it isn't" : "they aren't"} on this screen.`)}</p>}
         <div className="tour-actions">
           <Button variant="ghost" onClick={() => finish("skipped")}>Atla</Button>
           <span className="tour-spacer" />

@@ -33,7 +33,7 @@ export function QuitDialog() {
     <Dialog open={open} onClose={onCancel} title={t("Çık ve terminalleri kapat", "Quit and close terminals")}>
       <div className="dialog-body stack">
         <span className="meta">
-          Açık {running} terminal ve daemon süreci kapatılacak. Devam etmek istiyor musun?
+          {t(`Açık ${running} terminal ve daemon süreci kapatılacak. Devam etmek istiyor musun?`, `${running} open terminal${running === 1 ? "" : "s"} and the daemon process will be closed. Continue?`)}
         </span>
       </div>
       <div className="dialog-actions">

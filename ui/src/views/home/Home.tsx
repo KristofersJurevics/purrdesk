@@ -76,9 +76,9 @@ function Summary({ id }: { id: PanelId }) {
       const tabNames = readTabNames(s.settings);
       return (
         <>
-          <div className="panel-stat">{live.length}<small>ajan · {open} terminal açık</small></div>
+          <div className="panel-stat">{live.length}<small>{t(`ajan · ${open} terminal açık`, `agents · ${open} terminals open`)}</small></div>
           <div className="panel-list">
-            {s.attention.length > 0 && <span className="meta">{s.attention.length} ajan senden bir şey bekliyor</span>}
+            {s.attention.length > 0 && <span className="meta">{t(`${s.attention.length} ajan senden bir şey bekliyor`, `${s.attention.length} agent${s.attention.length === 1 ? " needs" : "s need"} something from you`)}</span>}
             {live.slice(0, 3).map((a) => {
               const l = AGENT_LABEL[a.state] ?? AGENT_LABEL.unknown;
               const row = describeAgentRow(a, termMap, projMap, tabNames);
@@ -217,7 +217,7 @@ export function Home() {
         <section className="group" aria-label={t("Proje kartları", "Project cards")} data-tour="home-projects">
           <div className="group-head">
             <h2 className="section-label">{t("Projeler", "Projects")}</h2>
-            <span className="meta faint">{sorted.length} · son harekete göre</span>
+            <span className="meta faint">{sorted.length} · {t("son harekete göre", "by latest activity")}</span>
           </div>
           {shownProjects.length === 0 ? (
             <div className="box"><span className="faint">{t("Henüz proje yok · vault'ta projeler/<Proje>/<Proje>.md kartı açınca burada görünür", "No projects yet · they show up here once you add a projeler/<Project>/<Project>.md card to the vault")}</span></div>
@@ -302,7 +302,7 @@ export function Home() {
                                 {workerStale(w, now) && <span className="stale-tag">{t("eski (&gt;2sa)", "old (&gt;2h)")}</span>}
                               </span>
                             ))}
-                            {p.workers.length > 3 && <span className="meta faint">+{p.workers.length - 3} çalışan</span>}
+                            {p.workers.length > 3 && <span className="meta faint">+{p.workers.length - 3} {t("çalışan", "working")}</span>}
                           </div>
                         )}
                         <div className="proj-detail-actions">
@@ -313,7 +313,7 @@ export function Home() {
                             onClick={() => go("project", { projectId: p.id })}
                             aria-label={`${p.name} projesini aç`}
                           >
-                            Proje sayfasına git
+                            {t("Proje sayfasına git", "Go to the project page")}
                           </button>
                         </div>
                       </div>
@@ -327,11 +327,11 @@ export function Home() {
             <div className="proj-more">
               {showAllProjects ? (
                 <button type="button" className="btn" data-variant="ghost" onClick={() => toggleShowAll(false)}>
-                  Daha az göster
+                  {t("Daha az göster", "Show less")}
                 </button>
               ) : (
                 <button type="button" className="btn" data-variant="ghost" onClick={() => toggleShowAll(true)}>
-                  Tümünü gör ({sorted.length})
+                  {t("Tümünü gör", "See all")} ({sorted.length})
                 </button>
               )}
             </div>

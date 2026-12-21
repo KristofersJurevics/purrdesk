@@ -101,12 +101,11 @@ export function SetupDialog() {
             )}
             {cfg && cfg.accounts === 0 && (
               <span className="meta faint" data-testid="kurulum-hesap">
-                AI hesabı tanımlı değil. Ayarlar &gt; AI hesapları bölümünden hesap ekleyebilirsin.
+                {t("AI hesabı tanımlı değil. Ayarlar > AI hesapları bölümünden hesap ekleyebilirsin.", "No AI account is set up. You can add one in Settings > AI accounts.")}
               </span>
             )}
             <span className="meta">
-              Purrdesk, Claude Code ve Antigravity ile çalışır. Seçtiklerin resmi kurulum betikleriyle, pencere açmadan kurulur.
-              Sen onaylamadan hiçbir şey indirilmez.
+              {t("Purrdesk, Claude Code ve Antigravity ile çalışır. Seçtiklerin resmi kurulum betikleriyle, pencere açmadan kurulur. Sen onaylamadan hiçbir şey indirilmez.", "Purrdesk works with Claude Code and Antigravity. What you pick is installed with the official install scripts, without opening a window. Nothing is downloaded until you approve.")}
             </span>
             {(status?.tools ?? []).map((t) => {
               const prog = lastFor(status, t.target);
