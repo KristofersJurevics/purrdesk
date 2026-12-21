@@ -13,6 +13,7 @@ import { ControlError } from "../../lib/socket";
 import { useStore } from "../../lib/store";
 import { kasaGirdiText } from "../../metin/kasa";
 import { markBrowserPagePasswordField } from "./browserActions";
+import { t } from "../../lib/dil";
 
 export type KasaGrantAction = "approve" | "copy" | "unlock_remembered" | "settings" | "delete" | "setup" | "list" | "import";
 
@@ -23,15 +24,15 @@ interface TauriWindow { __TAURI_INTERNALS__?: { invoke(cmd: string, args?: unkno
 
 /** Kabuktan onay belirteci (Rust `kasa_onay`). Belirteç saklanmaz, yalnız tek isteğe eklenir. */
 export async function kasaGrant(action: KasaGrantAction, target: string, label: string): Promise<string> {
-  const t = (globalThis as unknown as TauriWindow).__TAURI_INTERNALS__;  // tarayıcıda globalThis === window
-  if (!t) throw new ControlError("confirm_required", "Bu işlem yalnız Purrdesk uygulamasında (kullanıcı onayıyla) yapılabilir.");
+  const tauri = (globalThis as unknown as TauriWindow).__TAURI_INTERNALS__;  // tarayıcıda globalThis === window
+  if (!tauri) throw new ControlError("confirm_required", t("Bu işlem yalnız Purrdesk uygulamasında (kullanıcı onayıyla) yapılabilir.", "This can only be done in the Purrdesk app (with your approval)."));
   let g: unknown;
   try {
-    g = await t.invoke("kasa_onay", { action, target, label });
+    g = await tauri.invoke("kasa_onay", { action, target, label });
   } catch (e) {
-    throw new ControlError("confirm_required", typeof e === "string" && e ? e : "Kasa onayı alınamadı.");
+    throw new ControlError("confirm_required", typeof e === "string" && e ? e : t("Kasa onayı alınamadı.", "Couldn't get vault approval."));
   }
-  if (typeof g !== "string" || !g) throw new KasaCancelled("İptal edildi");
+  if (typeof g !== "string" || !g) throw new KasaCancelled(t("İptal edildi", "Cancelled"));
   return g;
 }
 
@@ -57,7 +58,7 @@ export const kasaForgetDevice = async () => keep(await client.request("kasa.forg
 export const kasaLock = async () => keep(await client.request("kasa.lock", {}));
 export const kasaSettings = async (idleMinutes: number, clipboardSeconds: number) => {
   const grant = await kasaGrant("settings", settingsTarget(idleMinutes, clipboardSeconds),
-    `Boşta kilit ${idleMinutes} dk · pano temizleme ${clipboardSeconds} sn`);
+    t(`Boşta kilit ${idleMinutes} dk · pano temizleme ${clipboardSeconds} sn`, `Idle lock ${idleMinutes} min · clipboard clear ${clipboardSeconds} s`));
   return keep(await client.request("kasa.settings", { idle_minutes: idleMinutes, clipboard_seconds: clipboardSeconds, grant }));
 };
 export const kasaChangePassword = async (oldPassword: string, newPassword: string) =>
@@ -106,7 +107,7 @@ export async function kasaFillBrowserPage(
 ): Promise<BrowserFillResult> {
   const res = await invokeBrowser("browser_kasa_fill", { pageId, entryId, entryHost, label });
   if (!res) {
-    throw new ControlError("confirm_required", "Şifre doldurma yalnız Purrdesk masaüstü uygulamasında çalışır.");
+    throw new ControlError("confirm_required", t("Şifre doldurma yalnız Purrdesk masaüstü uygulamasında çalışır.", "Password fill only works in the Purrdesk desktop app."));
   }
   if (res.filledPassword) markBrowserPagePasswordField(pageId);
   return res;
@@ -128,8 +129,8 @@ export function kasaErrorText(e: unknown, fallback: string): string {
   const guard = kasaGirdiText(raw);
   if (guard) return guard;
   if (e instanceof ControlError) {
-    if (e.code === "locked") return "Kasa kilitli; yeniden açın.";
-    if (e.code === "timeout" || e.code === "closed") return "Daemon'a ulaşılamadı.";
+    if (e.code === "locked") return t("Kasa kilitli; yeniden açın.", "The vault is locked; unlock it again.");
+    if (e.code === "timeout" || e.code === "closed") return t("Daemon'a ulaşılamadı.", "Couldn't reach the daemon.");
     return (e.message || fallback).slice(0, 200);
   }
   return fallback;
@@ -139,15 +140,15 @@ export function kasaErrorText(e: unknown, fallback: string): string {
 export function locksAtText(locksAt: number | null | undefined, now: number): string {
   if (locksAt == null) return "";
   const left = Math.max(0, Math.round((locksAt - now) / 60000));
-  return left <= 1 ? "1 dk içinde kilitlenir" : `${left} dk sonra kilitlenir`;
+  return left <= 1 ? t("1 dk içinde kilitlenir", "Locks within 1 min") : t(`${left} dk sonra kilitlenir`, `Locks in ${left} min`);
 }
 
 export function importSummary(r: KasaImportResult): string {
-  const parts = [`${r.added} yeni kayıt`];
-  if (r.detected_format) parts.push(`biçim: ${r.detected_format}`);
-  if (r.duplicates) parts.push(`${r.duplicates} yinelenen atlandı`);
-  if (r.skipped_non_login) parts.push(`${r.skipped_non_login} giriş olmayan (kart/not/kimlik) atlandı`);
-  if (r.skipped_invalid) parts.push(`${r.skipped_invalid} eksik/geçersiz atlandı`);
+  const parts = [t(`${r.added} yeni kayıt`, `${r.added} new entries`)];
+  if (r.detected_format) parts.push(t(`biçim: ${r.detected_format}`, `format: ${r.detected_format}`));
+  if (r.duplicates) parts.push(t(`${r.duplicates} yinelenen atlandı`, `${r.duplicates} duplicates skipped`));
+  if (r.skipped_non_login) parts.push(t(`${r.skipped_non_login} giriş olmayan (kart/not/kimlik) atlandı`, `${r.skipped_non_login} non-login items (card/note/identity) skipped`));
+  if (r.skipped_invalid) parts.push(t(`${r.skipped_invalid} eksik/geçersiz atlandı`, `${r.skipped_invalid} incomplete/invalid skipped`));
   return parts.join(" · ");
 }
 

@@ -3,6 +3,7 @@
 import { isRebindingHost, isSafeHttpUrl } from "../lib/daemon";
 import type { BrowserExclusions } from "../lib/protocol.gen";
 import { BROWSER_TEXT_MAX } from "./ipc";
+import { t } from "../lib/dil";
 
 /** Varsayılan (silinemez) hariç tutma kalıplarının istemci yedeği (daemon yanıtı gelene dek fail-closed). */
 export const DEFAULT_EXCLUSION_PATTERNS: readonly string[] = [
@@ -73,13 +74,13 @@ export function normalizeAddressInput(
   raw: string,
 ): { ok: true; url: string } | { ok: false; error: string } {
   const trimmed = raw.trim();
-  if (!trimmed) return { ok: false, error: "Adres boş olamaz." };
-  if (trimmed.length > 2048) return { ok: false, error: "Adres çok uzun." };
+  if (!trimmed) return { ok: false, error: t("Adres boş olamaz.", "The address can't be empty.") };
+  if (trimmed.length > 2048) return { ok: false, error: t("Adres çok uzun.", "The address is too long.") };
   if (/\s/.test(trimmed) || CONTROL_TEST_RE.test(trimmed)) {
-    return { ok: false, error: "Adreste boşluk veya geçersiz karakter var." };
+    return { ok: false, error: t("Adreste boşluk veya geçersiz karakter var.", "The address has a space or an invalid character.") };
   }
   if (containsForbiddenLocalPath(trimmed)) {
-    return { ok: false, error: "Yerel dosya yolları ve özel dizinler yasaktır." };
+    return { ok: false, error: t("Yerel dosya yolları ve özel dizinler yasaktır.", "Local file paths and special folders aren't allowed.") };
   }
 
   let candidate = trimmed;
@@ -90,12 +91,12 @@ export function normalizeAddressInput(
   if (schemeMatch) {
     const scheme = schemeMatch[1].toLowerCase();
     if (scheme !== "http" && scheme !== "https") {
-      return { ok: false, error: `Desteklenmeyen şema (${scheme}:) — yalnız http:// ve https:// açılabilir.` };
+      return { ok: false, error: t(`Desteklenmeyen şema (${scheme}:) — yalnız http:// ve https:// açılabilir.`, `Unsupported scheme (${scheme}:). Only http:// and https:// can be opened.`) };
     }
   } else {
     // Şemasız girdi: yalnız geçerli alan adı biçimindeyse https:// ekle
     if (trimmed.startsWith("/") || trimmed.includes("\\")) {
-      return { ok: false, error: "Yalnız http:// ve https:// adresleri açılabilir." };
+      return { ok: false, error: t("Yalnız http:// ve https:// adresleri açılabilir.", "Only http:// and https:// addresses can be opened.") };
     }
     candidate = `https://${trimmed}`;
   }
@@ -104,20 +105,20 @@ export function normalizeAddressInput(
   try {
     const parsed = new URL(candidate);
     if (parsed.username || parsed.password) {
-      return { ok: false, error: "Kimlik bilgisi (kullanıcı:parola@) içeren adresler reddedilir." };
+      return { ok: false, error: t("Kimlik bilgisi (kullanıcı:parola@) içeren adresler reddedilir.", "Addresses with credentials (user:password@) are refused.") };
     }
     if (isRebindingHost(parsed.hostname)) {
-      return { ok: false, error: "Yerel adrese çözümlenen adlar (nip.io, sslip.io vb.) güvenlik nedeniyle engellenir." };
+      return { ok: false, error: t("Yerel adrese çözümlenen adlar (nip.io, sslip.io vb.) güvenlik nedeniyle engellenir.", "Names that resolve to local addresses (nip.io, sslip.io etc.) are blocked for safety.") };
     }
   } catch {
-    return { ok: false, error: "Geçerli bir web adresi değil." };
+    return { ok: false, error: t("Geçerli bir web adresi değil.", "Not a valid web address.") };
   }
 
   if (!isSafeHttpUrl(candidate)) {
-    return { ok: false, error: "Yerel ağ, loopback veya yasaklı adreslere erişilemez." };
+    return { ok: false, error: t("Yerel ağ, loopback veya yasaklı adreslere erişilemez.", "Local network, loopback and blocked addresses can't be opened.") };
   }
   if (containsForbiddenLocalPath(candidate)) {
-    return { ok: false, error: "Yerel dosya yolları ve özel dizinler yasaktır." };
+    return { ok: false, error: t("Yerel dosya yolları ve özel dizinler yasaktır.", "Local file paths and special folders aren't allowed.") };
   }
   return { ok: true, url: candidate };
 }

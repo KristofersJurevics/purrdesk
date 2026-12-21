@@ -17,6 +17,7 @@ import {
 } from "../../browser/url";
 import { TR } from "../../metin/tr";
 import { closeTerminal, commitLayout, liveLayout, resetLayoutPersistCache } from "./terminalActions";
+import { t } from "../../lib/dil";
 
 // --- P48 / P49 / v0.3: Dahili Tarayıcı, Gezinme Kaydı, H2 ve Sayfa Paylaşımı ---
 
@@ -266,7 +267,7 @@ export async function unshareBrowserPage(pageId: string, notifyDaemon = true): P
 const sharingPages = new Set<string>();
 
 async function shareBrowserPageNow(pageId: string): Promise<{ ok: boolean; error?: string }> {
-  if (sharingPages.has(pageId)) return { ok: false, error: "Sayfa paylaşımı zaten sürüyor." };
+  if (sharingPages.has(pageId)) return { ok: false, error: t("Sayfa paylaşımı zaten sürüyor.", "A page share is already in progress.") };
   sharingPages.add(pageId);
   try {
     return await shareBrowserPageNowInner(pageId);
@@ -278,13 +279,13 @@ async function shareBrowserPageNow(pageId: string): Promise<{ ok: boolean; error
 async function shareBrowserPageNowInner(pageId: string): Promise<{ ok: boolean; error?: string }> {
   const s = useStore.getState();
   const page = findBrowserTab(s.browserPages, pageId)?.tab;
-  if (!page) return { ok: false, error: "Sayfa bulunamadı." };
+  if (!page) return { ok: false, error: t("Sayfa bulunamadı.", "Page not found.") };
   if (page.incognito) return { ok: false, error: TR.tarayici.paylasYasakKayitsiz };
   if (page.excluded || isHostExcluded(page.url, s.browserExclusions)) {
     return { ok: false, error: TR.tarayici.paylasYasakHaric };
   }
   if (!page.url || !isSafeHttpUrl(page.url) || containsForbiddenLocalPath(page.url)) {
-    return { ok: false, error: "Paylaşmak için geçerli bir http(s) sayfası açık olmalıdır." };
+    return { ok: false, error: t("Paylaşmak için geçerli bir http(s) sayfası açık olmalıdır.", "Open a valid http(s) page to share it.") };
   }
 
   let extracted: string;
@@ -293,7 +294,7 @@ async function shareBrowserPageNowInner(pageId: string): Promise<{ ok: boolean; 
       const raw = await invokeBrowser("browser_extract_text", { pageId });
       extracted = sanitizeSharedText(raw ?? "");
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e || "Sayfa metni okunamadı");
+      const msg = e instanceof Error ? e.message : String(e || t("Sayfa metni okunamadı", "Couldn't read the page text"));
       return { ok: false, error: msg };
     }
   } else {
@@ -304,11 +305,11 @@ async function shareBrowserPageNowInner(pageId: string): Promise<{ ok: boolean; 
   // Metin çıkarılırken sayfa değiştiyse/kapandıysa eski URL ile yeni sayfanın metni paylaşılmasın (G10.2 yarışı).
   const after = findBrowserTab(useStore.getState().browserPages, pageId)?.tab;
   if (!after || after.url !== page.url || after.incognito || after.excluded) {
-    return { ok: false, error: "Sayfa değişti; paylaşım iptal edildi." };
+    return { ok: false, error: t("Sayfa değişti; paylaşım iptal edildi.", "The page changed; sharing was cancelled.") };
   }
 
   if (containsForbiddenLocalPath(extracted)) {
-    return { ok: false, error: "Sayfa içeriğinde yasaklı yerel dosya yolu tespit edildi." };
+    return { ok: false, error: t("Sayfa içeriğinde yasaklı yerel dosya yolu tespit edildi.", "The page contains a blocked local file path.") };
   }
 
   try {
@@ -325,7 +326,7 @@ async function shareBrowserPageNowInner(pageId: string): Promise<{ ok: boolean; 
     if (!now || now.url !== page.url) {
       // İstek sürerken sayfa değişti/kapandı: daemon'daki eski metni hemen geri al.
       void client.request("browser.page.share", { page_id: pageId, shared: false, incognito: false }).catch(() => undefined);
-      return { ok: false, error: "Sayfa değişti; paylaşım iptal edildi." };
+      return { ok: false, error: t("Sayfa değişti; paylaşım iptal edildi.", "The page changed; sharing was cancelled.") };
     }
     updateBrowserPage(pageId, {
       shared: true,
@@ -335,7 +336,7 @@ async function shareBrowserPageNowInner(pageId: string): Promise<{ ok: boolean; 
     });
     return { ok: true };
   } catch (e) {
-    const msg = (e as Error).message || "Sayfa metni paylaşılamadı";
+    const msg = (e as Error).message || t("Sayfa metni paylaşılamadı", "Couldn't share the page text");
     return { ok: false, error: msg };
   }
 }
@@ -392,7 +393,7 @@ export async function evaluateBrowserSharePolicy(pageId: string): Promise<void> 
 export async function toggleBrowserShare(pageId: string): Promise<{ ok: boolean; error?: string }> {
   const s = useStore.getState();
   const page = findBrowserTab(s.browserPages, pageId)?.tab;
-  if (!page) return { ok: false, error: "Sayfa bulunamadı." };
+  if (!page) return { ok: false, error: t("Sayfa bulunamadı.", "Page not found.") };
   if (page.incognito) return { ok: false, error: TR.tarayici.paylasYasakKayitsiz };
   if (page.excluded || isHostExcluded(page.url, s.browserExclusions)) {
     return { ok: false, error: TR.tarayici.paylasYasakHaric };
@@ -556,7 +557,7 @@ export function openBrowserUrl(url: string, opts?: { preferSplit?: boolean }): b
 export async function navigateBrowserPage(pageId: string, rawUrl: string): Promise<{ ok: boolean; error?: string }> {
   const s = useStore.getState();
   const page = findBrowserTab(s.browserPages, pageId)?.tab;
-  if (!page) return { ok: false, error: "Sayfa bulunamadı." };
+  if (!page) return { ok: false, error: t("Sayfa bulunamadı.", "Page not found.") };
 
   const norm = normalizeAddressInput(rawUrl);
   if (!norm.ok) {
@@ -606,7 +607,7 @@ export async function navigateBrowserPage(pageId: string, rawUrl: string): Promi
       try {
         await invokeBrowser("browser_navigate", { pageId, url: norm.url });
       } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e || "Sayfa açılamadı");
+        const msg = e instanceof Error ? e.message : String(e || t("Sayfa açılamadı", "Couldn't open the page"));
         updateBrowserPage(pageId, { loading: false, error: msg });
         return { ok: false, error: msg };
       }
@@ -795,7 +796,7 @@ export function applyBrowserCrashedEvent(ev: BrowserEvents["masa://browser-crash
   markPageMounted(ev.pageId, false);
   const page = findBrowserTab(useStore.getState().browserPages, ev.pageId)?.tab;
   if (page?.shared) void unshareBrowserPage(ev.pageId, !page.incognito);
-  updateBrowserPage(ev.pageId, { crashed: ev.reason || "Tarayıcı süreci kapandı.", loading: false });
+  updateBrowserPage(ev.pageId, { crashed: ev.reason || t("Tarayıcı süreci kapandı.", "The browser process closed."), loading: false });
 }
 
 /** Kapanışta (`masa://browser-shutdown`) açık normal sekmelerin kalış sürelerini daemon'a yazar; kayıtsız/hariç sekmeye istek atılmaz. */
