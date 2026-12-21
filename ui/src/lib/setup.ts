@@ -3,6 +3,7 @@ import type {
   ProjectSuggestion, SetupConfigStatus, SetupProgress, SetupStatus, SetupToolStatus,
   VaultInspectResult, WizardState, WizardToolStatus,
 } from "./protocol.gen";
+import { t, t as tr } from "./dil";
 
 export const SETUP_DISMISSED_KEY = "setup_dismissed";
 /** Paket D: kod klasörü yokken pencere kapatıldıysa o yol için bir daha kendiliğinden açılmaz (yol değişirse yine uyarır). */
@@ -13,8 +14,8 @@ export type InstallTarget = SetupProgress["target"];
 
 export const TARGET_LABEL: Record<SetupTarget, string> = { claude: "Claude Code", agy: "Antigravity (agy)" };
 export const LOGIN_HINT: Record<SetupTarget, string> = {
-  claude: "Terminalde `claude` yaz, tarayıcıda hesabınla giriş yap.",
-  agy: "Antigravity'yi aç ve Google ile giriş yap: terminalde `agy` yaz, tarayıcı açılır.",
+  claude: t("Terminalde `claude` yaz, tarayıcıda hesabınla giriş yap.", "Type `claude` in a terminal and sign in with your account in the browser."),
+  agy: t("Antigravity'yi aç ve Google ile giriş yap: terminalde `agy` yaz, tarayıcı açılır.", "Open Antigravity and sign in with Google: type `agy` in a terminal and a browser opens."),
 };
 
 const RUNNING = new Set<SetupProgress["phase"]>(["hazirlaniyor", "kuruluyor", "dogrulaniyor"]);
@@ -70,23 +71,23 @@ export function applyProgress(status: SetupStatus | null, prog: SetupProgress): 
 }
 
 export function toolText(t: SetupToolStatus): string {
-  if (t.state === "kurulu") return `Kurulu${t.version ? ` · ${t.version}` : ""}`;
-  if (t.state === "eski") return `Eski sürüm${t.version ? ` · ${t.version}` : ""} · güncellenecek`;
-  if (t.state === "dogrulanamadi") return "Doğrulanamadı · sürüm yanıt vermedi";
-  return "Yok";
+  if (t.state === "kurulu") return `${tr("Kurulu", "Installed")}${t.version ? ` · ${t.version}` : ""}`;
+  if (t.state === "eski") return `${tr("Eski sürüm", "Old version")}${t.version ? ` · ${t.version}` : ""} · ${tr("güncellenecek", "will be updated")}`;
+  if (t.state === "dogrulanamadi") return tr("Doğrulanamadı · sürüm yanıt vermedi", "Couldn't verify · version check didn't answer");
+  return tr("Yok", "Not installed");
 }
 
 export function phaseText(p: SetupProgress | undefined): string | null {
   if (!p) return null;
   if (p.message) return p.message;
   switch (p.phase) {
-    case "hazirlaniyor": return "Hazırlanıyor";
-    case "kuruluyor": return "Kuruluyor";
-    case "dogrulaniyor": return "Doğrulanıyor";
-    case "bitti": return "Bitti";
-    case "iptal": return "İptal edildi";
-    case "atlandi-ag": return "Ağ yok, atlandı";
-    default: return "Hata";
+    case "hazirlaniyor": return t("Hazırlanıyor", "Preparing");
+    case "kuruluyor": return t("Kuruluyor", "Installing");
+    case "dogrulaniyor": return t("Doğrulanıyor", "Verifying");
+    case "bitti": return t("Bitti", "Done");
+    case "iptal": return t("İptal edildi", "Cancelled");
+    case "atlandi-ag": return t("Ağ yok, atlandı", "No network, skipped");
+    default: return t("Hata", "Error");
   }
 }
 
@@ -107,12 +108,12 @@ export type SkillProfileId = "minimal" | "yazilim" | "web" | "oyun";
 export type WizardToolId = WizardToolStatus["target"];
 
 export const WIZARD_STEPS: readonly { id: WizardStepId; title: string }[] = [
-  { id: "dil", title: "Dil" },
-  { id: "hitap", title: "Hitap" },
-  { id: "vault", title: "Vault yeri" },
-  { id: "kod", title: "Kod klasörü" },
-  { id: "araclar", title: "Ajan araçları" },
-  { id: "profil", title: "Skill profili" },
+  { id: "dil", title: t("Dil", "Language") },
+  { id: "hitap", title: t("Hitap", "Name") },
+  { id: "vault", title: t("Vault yeri", "Vault location") },
+  { id: "kod", title: t("Kod klasörü", "Code folder") },
+  { id: "araclar", title: t("Ajan araçları", "Agent tools") },
+  { id: "profil", title: t("Skill profili", "Skill profile") },
 ];
 
 export const WIZARD_TOOL_LABEL: Record<WizardToolId, string> = {
@@ -125,10 +126,10 @@ export const WIZARD_TOOL_LABEL: Record<WizardToolId, string> = {
 };
 
 export const SKILL_PROFILES: readonly { id: SkillProfileId; label: string; desc: string }[] = [
-  { id: "minimal", label: "Minimal", desc: "Yalnız temel oturum ve devir kuralları." },
-  { id: "yazilim", label: "Yazılım", desc: "Genel yazılım geliştirme, test ve inceleme akışları." },
-  { id: "web", label: "Web", desc: "Arayüz, API ve modern web projeleri için profiller." },
-  { id: "oyun", label: "Oyun", desc: "Oyun motoru, sahne ve yayın kontrol akışları." },
+  { id: "minimal", label: "Minimal", desc: t("Yalnız temel oturum ve devir kuralları.", "Only the basic session and handoff rules.") },
+  { id: "yazilim", label: t("Yazılım", "Software"), desc: t("Genel yazılım geliştirme, test ve inceleme akışları.", "General software development, testing and review flows.") },
+  { id: "web", label: "Web", desc: t("Arayüz, API ve modern web projeleri için profiller.", "Profiles for UI, API and modern web projects.") },
+  { id: "oyun", label: t("Oyun", "Games"), desc: t("Oyun motoru, sahne ve yayın kontrol akışları.", "Game engine, scene and release-check flows.") },
 ];
 
 export interface WizardDraft {
