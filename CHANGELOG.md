@@ -8,7 +8,7 @@ Design and bug-fix release: a richer chat view and an English interface that is 
 - Settings: a failed save rolls back only that setting instead of every setting changed meanwhile.
 - Routines: a one-time routine can no longer be saved without a time or with a past time (it would never run); interval, timeout and max-failure limits are checked in the form.
 - Shortcuts: Alt+Left no longer navigates back while you type in a terminal or a text field.
-- English: about 150 more strings translated (home sentence and activity feed, agent rows, projects, sign-in status, launcher, sidebar, worktrees, setup, password vault, browser address errors, tour, shortcuts, limits and API details). Still Turkish: the system tray menu and messages that browser agents read.
+- English: about 230 more strings translated, including tooltips and screen-reader labels (home sentence and activity feed, agent rows, projects, sign-in status, launcher, sidebar, worktrees, setup, password vault, browser address and history, tour, shortcuts, limits and API details, quit dialog). Still Turkish: the system tray menu and messages that browser agents read.
 - Repository: removed a Python build folder (egg-info) that had been committed by mistake.
 
 ## 0.6.8 — 2026-12-20 (preview)
