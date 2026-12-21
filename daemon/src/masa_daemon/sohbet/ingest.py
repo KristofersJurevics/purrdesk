@@ -118,8 +118,11 @@ def _msg_norm(m: ArcMsg) -> str:
     return fold(joined)[:MAX_NORM]
 
 
-def estimate_cost(provider: str, tok_in: int, tok_out: int) -> float | None:
-    """Kaba maliyet tahmini (USD): Claude ~$3/$15, Codex ~$2.5/$10 milyon token. Kesin fatura değildir."""
+def estimate_cost(provider: str, tok_in: float, tok_out: int) -> float | None:
+    """Kaba maliyet tahmini (USD): Claude ~$3/$15, Codex ~$2.5/$10 milyon token. Kesin fatura değildir.
+
+    `tok_in` önbellek ağırlıklı giriştir: ajan oturumunda girişin çoğu önbellekten okunur ve onda birine
+    fiyatlanır; hepsini tam fiyattan saymak tahmini birkaç kat şişiriyordu."""
     if tok_in <= 0 and tok_out <= 0:
         return None
     if provider == "claude":
@@ -417,7 +420,13 @@ class ArchiveIndexer:
         base_out = prev[4] if (prev and not restart) else 0
         tok_in = max(base_in + parsed.tokens_in_add, parsed.tokens_in_max)
         tok_out = max(base_out + parsed.tokens_out_add, parsed.tokens_out_max)
-        cost = parsed.cost if parsed.cost is not None else estimate_cost(provider, tok_in, tok_out)
+        base_billed = prev_meta.get("billed_in") if prev else None
+        if isinstance(base_billed, bool) or not isinstance(base_billed, (int, float)):
+            base_billed = base_in
+        billed = max(base_billed + parsed.billed_in_add, parsed.billed_in_max)
+        if billed > 0:
+            meta["billed_in"] = round(billed, 1)
+        cost = parsed.cost if parsed.cost is not None else estimate_cost(provider, billed or tok_in, tok_out)
         if cost is None and prev and not restart:
             cost = prev[5]
         self.conn.execute("BEGIN IMMEDIATE")

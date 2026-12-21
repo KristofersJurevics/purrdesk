@@ -115,6 +115,26 @@ describe("otomatik geçiş: eşik, tavan, giriş, döngü", () => {
     expect(useStore.getState().notice).toContain("uygun hesap yok");
   });
 
+  it("arayüz yeniden yüklenince limiti dolu eski terminal ikinci kez geçirilmez", async () => {
+    const store = new Map<string, string>();
+    Object.assign(window, { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) } });
+    expect(await actions.autoSwitchTerminal("t1")).not.toBeNull();
+    actions.resetAutoSwitchState(); // sayfa yenilendi: bellek boş, depolama duruyor
+    expect(await actions.autoSwitchTerminal("t1")).toBeNull();
+    expect(calls.filter((c) => c.method === "terminal.continue")).toHaveLength(1);
+  });
+
+  it("uygun hesap yokken bir kez bildirir; hesap boşalınca geçer", async () => {
+    syncStore({ accountSwitch: { auto: true, threshold_pct: 95, caps: { b: 15 } } });
+    expect(await actions.autoSwitchTerminal("t1")).toBeNull();
+    expect(useStore.getState().notice).toContain("uygun hesap yok");
+    syncStore({ notice: "" });
+    expect(await actions.autoSwitchTerminal("t1")).toBeNull();
+    expect(useStore.getState().notice).toBe("");
+    syncStore({ accountSwitch: { auto: true, threshold_pct: 95, caps: {} } });
+    expect((await actions.autoSwitchTerminal("t1"))?.account_id).toBe("b");
+  });
+
   it("tek hesap / tümü dolu: geçiş yok, yalnız bildirim", async () => {
     syncStore({ accounts: [ACC[0]] });
     expect(await actions.autoSwitchTerminal("t1")).toBeNull();

@@ -18,7 +18,7 @@ export function useAutoSwitch() {
       if (t.status !== "running" || !t.account_id) continue;
       if (isTerminalRateLimited(t, agents.find((a) => a.terminal_id === t.id))) void autoSwitchTerminal(t.id);
     }
-  }, [auto, terminals, agents]);
+  }, [auto, terminals, agents, accounts, sw]); // hesap boşalınca bekleyen terminal de geçsin
   // P27: kullanım eşiği aşılınca çalışan terminal de geçer — yalnız ajan boştayken (your_turn); eski terminal kapanır
   useEffect(() => {
     if (!running) return;

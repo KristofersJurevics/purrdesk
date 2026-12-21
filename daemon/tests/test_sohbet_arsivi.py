@@ -1806,3 +1806,29 @@ def test_codex_catal_oturum_ust_oturumu_ezmez(env):
     got = dict(con.execute("SELECT id, message_count FROM archive_sessions WHERE provider='codex'"))
     con.close()
     assert got[f"codex:{CXID}"] + 1 == got[f"codex:{fork}"]
+
+
+def test_maliyet_tahmini_onbellek_okumasini_tam_fiyattan_saymaz(env):
+    """Girişin çoğu önbellekten okunur (~%10 fiyat); hepsi tam fiyattan sayılınca tahmin birkaç kat şişiyordu."""
+    db, home, cfg, tmp, _ = env
+
+    def yanit(n: int) -> str:
+        return _l({"type": "assistant", "requestId": f"req_{n}", "timestamp": f"2026-12-10T10:0{n}:00Z", "message": {
+            "id": f"m{n}", "role": "assistant", "content": [{"type": "text", "text": f"yanit {n}"}],
+            "usage": {"input_tokens": 1000, "cache_creation_input_tokens": 2000,
+                      "cache_read_input_tokens": 100_000, "output_tokens": 500}}})
+
+    ilk = _l({"type": "user", "timestamp": "2026-12-10T10:00:00Z", "cwd": "C:\\code\\alfa",
+              "message": {"role": "user", "content": "soru"}})
+    cf, _xf = _write_all(home, claude=ilk + yanit(1))
+    _index(db, home, cfg)
+    with cf.open("a", encoding="utf-8", newline="\n") as f:
+        f.write(yanit(2))  # artımlı tarama da aynı ağırlığı kullanır
+    _index(db, home, cfg)
+    con = sqlite3.connect(tmp / "masa.db")
+    tin, cost = con.execute("SELECT tokens_input, cost_estimate FROM archive_sessions WHERE provider='claude'").fetchone()
+    cx = con.execute("SELECT cost_estimate FROM archive_sessions WHERE provider='codex'").fetchone()[0]
+    con.close()
+    assert tin == 206_000
+    assert cost == pytest.approx(2 * ((1000 + 2500 + 10_000) * 3 + 500 * 15) / 1_000_000)
+    assert cx == pytest.approx(((500 - 90) * 2.5 + 120 * 10) / 1_000_000)

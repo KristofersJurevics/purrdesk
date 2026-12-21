@@ -33,26 +33,66 @@ export async function continueWithNextAccount(
 /** P26: otomatik geçiş zinciri — yeni terminal, kaynağın denediği hesapları devralır (döngü koruması). */
 const switchChain = new Map<string, string[]>();
 const autoHandled = new Set<string>();
+/** Uygun hesap yokken yalnız bir kez bildirim; hesap boşalınca geçiş yeniden denenir. */
+const noAccountNoticed = new Set<string>();
+
+// Arayüz yeniden yüklenince (daemon ve terminaller yaşarken) limiti dolu eski terminal ikinci kez geçirilmesin.
+const HANDLED_KEY = "masa.autoSwitch";
+const HANDLED_MAX = 200;
+let handledLoaded = false;
+
+function loadHandled(): void {
+  if (handledLoaded) return;
+  handledLoaded = true;
+  try {
+    const raw: unknown = JSON.parse(window.localStorage.getItem(HANDLED_KEY) ?? "{}");
+    const { handled, chain } = (raw ?? {}) as { handled?: unknown; chain?: unknown };
+    if (Array.isArray(handled)) for (const id of handled) if (typeof id === "string") autoHandled.add(id);
+    if (Array.isArray(chain)) {
+      for (const row of chain) {
+        if (Array.isArray(row) && typeof row[0] === "string" && Array.isArray(row[1])) switchChain.set(row[0], row[1].map(String));
+      }
+    }
+  } catch {
+    // depolama yok ya da bozuk: bellek içi koruma sürer
+  }
+}
+
+function saveHandled(): void {
+  try {
+    window.localStorage.setItem(HANDLED_KEY, JSON.stringify({
+      handled: [...autoHandled].slice(-HANDLED_MAX), chain: [...switchChain].slice(-HANDLED_MAX),
+    }));
+  } catch {
+    // depolama kapalı: bellek içi koruma sürer
+  }
+}
 
 /**
- * Otomatik geçiş açıkken limit dolan terminal için bir kez çağrılır: onay beklemeden sıradaki uygun hesapta
+ * Otomatik geçiş açıkken limit dolan terminal bir kez geçirilir: onay beklemeden sıradaki uygun hesapta
  * sürdürür. Zincirde denenmiş, dolu ya da girişsiz hesaba geçmez; uygun yoksa yalnız bildirim.
  * Dönen: yeni terminal ya da null (geçiş yok).
  */
 export async function autoSwitchTerminal(terminalId: string): Promise<Terminal | null> {
+  loadHandled();
   if (autoHandled.has(terminalId)) return null;
-  autoHandled.add(terminalId);
   const s = useStore.getState();
   const term = s.terminals.find((t) => t.id === terminalId);
   if (!term || term.status !== "running") return null;
   const chain = [...(switchChain.get(terminalId) ?? []), ...(term.account_id ? [term.account_id] : [])];
+  if (!nextAccountForTerminal(term, s.accounts, { sw: s.accountSwitch, exclude: chain })) {
+    if (noAccountNoticed.has(terminalId)) return null;
+    noAccountNoticed.add(terminalId);
+    useStore.getState().set({ notice: t("Limit doldu; otomatik geçilecek uygun hesap yok (tümü dolu, denenmiş ya da girişsiz).", "Limit reached; no account left to switch to (all full, tried or signed out).") });
+    return null;
+  }
+  autoHandled.add(terminalId);
+  saveHandled();
   try {
     const opened = await continueWithNextAccount(terminalId, { stay: s.view !== "terminals", exclude: chain });
-    if (!opened) {
-      useStore.getState().set({ notice: t("Limit doldu; otomatik geçilecek uygun hesap yok (tümü dolu, denenmiş ya da girişsiz).", "Limit reached; no account left to switch to (all full, tried or signed out).") });
-      return null;
-    }
+    if (!opened) return null;
     switchChain.set(opened.id, chain);
+    saveHandled();
     useStore.getState().set({ notice: t(`Limit doldu; ${opened.account_label ?? "sıradaki hesap"} ile otomatik devam edildi.`, `Limit reached; continued automatically with ${opened.account_label ?? "the next account"}.`) });
     return opened;
   } catch (e) {
@@ -65,6 +105,8 @@ export async function autoSwitchTerminal(terminalId: string): Promise<Terminal |
 export function resetAutoSwitchState(): void {
   switchChain.clear();
   autoHandled.clear();
+  noAccountNoticed.clear();
+  handledLoaded = false;
 }
 
 export async function setAccountSwitch(next: AccountSwitch): Promise<void> {

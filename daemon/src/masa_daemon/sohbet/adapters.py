@@ -84,6 +84,10 @@ class ArcMsg:
     tokens: int | None = None
 
 
+ONBELLEK_OKUMA_FARK = 0.9
+ONBELLEK_YAZMA_FARK = 0.25
+
+
 @dataclass
 class ParsedSession:
     sid: str
@@ -98,6 +102,9 @@ class ParsedSession:
     tokens_out_add: int = 0
     tokens_in_max: int = 0
     tokens_out_max: int = 0
+    # Maliyet ağırlıklı giriş: önbellekten okunan token girişin ~%10'una, önbelleğe yazılan ~%125'ine fiyatlanır.
+    billed_in_add: float = 0.0
+    billed_in_max: float = 0.0
     cost: float | None = None
     meta: dict[str, Any] = field(default_factory=dict)
     private: bool = False
@@ -140,6 +147,8 @@ class Parser:
         self.tokens_out_add = 0
         self.tokens_in_max = 0
         self.tokens_out_max = 0
+        self.billed_in_add = 0.0
+        self.billed_in_max = 0.0
         self.meta: dict[str, Any] = {}
         self.sid: str | None = None
 
@@ -199,6 +208,7 @@ class Parser:
             started=self.started, ended=self.ended, messages=self.messages,
             tokens_in_add=self.tokens_in_add, tokens_out_add=self.tokens_out_add,
             tokens_in_max=self.tokens_in_max, tokens_out_max=self.tokens_out_max,
+            billed_in_add=self.billed_in_add, billed_in_max=self.billed_in_max,
             meta=meta, private=self.private, bad=self.bad, unknown=self.unknown,
         )
 
@@ -303,11 +313,14 @@ class ClaudeParser(Parser):
             def _int(key: str) -> int:
                 v = usage.get(key)
                 return v if isinstance(v, int) and not isinstance(v, bool) and v > 0 else 0
-            t_in = _int("input_tokens") + _int("cache_creation_input_tokens") + _int("cache_read_input_tokens")
+            yazilan, okunan = _int("cache_creation_input_tokens"), _int("cache_read_input_tokens")
+            t_in = _int("input_tokens") + yazilan + okunan
+            agirlik = (t_in + ONBELLEK_YAZMA_FARK * yazilan - ONBELLEK_OKUMA_FARK * okunan) / t_in if t_in else 1.0
             t_out = _int("output_tokens")
             rid = obj.get("requestId") or msg.get("id")
             t_in, t_out = self._yeni_token(rid[:200] if isinstance(rid, str) else "", t_in, t_out)
             self.tokens_in_add += t_in
+            self.billed_in_add += t_in * agirlik
             self.tokens_out_add += t_out
             line_tok = t_in + t_out
         first = len(self.messages)
@@ -403,6 +416,9 @@ class CodexParser(Parser):
                     ti, to = total.get("input_tokens"), total.get("output_tokens")
                     if isinstance(ti, int) and not isinstance(ti, bool) and ti >= 0:
                         self.tokens_in_max = max(self.tokens_in_max, ti)
+                        okunan = total.get("cached_input_tokens")  # girişin içindedir, ayrıca eklenmez
+                        okunan = min(okunan, ti) if isinstance(okunan, int) and not isinstance(okunan, bool) and okunan > 0 else 0
+                        self.billed_in_max = max(self.billed_in_max, ti - ONBELLEK_OKUMA_FARK * okunan)
                     if isinstance(to, int) and not isinstance(to, bool) and to >= 0:
                         self.tokens_out_max = max(self.tokens_out_max, to)
                 return
