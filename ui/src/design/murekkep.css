@@ -312,3 +312,6 @@
 .chat-code-copy:focus-visible { outline: var(--focus-ring); outline-offset: 1px; }
 .chat-code pre { margin: 0; padding: var(--sp-2) var(--sp-3); font: 0.82rem/1.5 var(--font-mono); overflow-x: auto; white-space: pre; }
 .chat-text { white-space: pre-wrap; }
+
+/* Sohbet görünümü: uzun oturumda eski mesajları yükleme */
+.chat-older { align-self: center; margin-block: var(--sp-1) var(--sp-2); }

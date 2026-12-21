@@ -82,6 +82,10 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
   // Kullanıcı yukarıdayken yeni içerik gelirse "en alta" düğmesi çıkar; kendiliğinden kaydırılmaz.
   const [behind, setBehind] = useState(false);
   const nextOffset = useRef(0);
+  // Uzun oturumda ilk açılış son sayfayı yükler; bu, yüklü ilk satırın arşiv sırasıdır (0 ise baştan yüklü).
+  const [firstOffset, setFirstOffset] = useState(0);
+  const [olderBusy, setOlderBusy] = useState(false);
+  const keepScroll = useRef<number | null>(null);
   const sidRef = useRef<string | null>(null);
   const stamp = agent?.updated_at ?? 0;
 
@@ -89,7 +93,7 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
     if (!sid) return;
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    if (sidRef.current !== sid) { sidRef.current = sid; nextOffset.current = 0; }
+    if (sidRef.current !== sid) { sidRef.current = sid; nextOffset.current = 0; setFirstOffset(0); }
     // "Henüz hiçbir sayfa yüklenmedi" ise son sayfadan başla. Yalnız oturum değişimine bakmak yetmez: ilk istek bitmeden
     // ajan durumu (stamp) değişirse etki yeniden kurulur ve uzun oturumun ilk 200 mesajı gösterilip son mesajlar kaçardı.
     let fresh = nextOffset.current === 0;
@@ -106,6 +110,7 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
         // İlk açılışta uzun oturumun son sayfası gösterilir (baştan 200 mesaj değil).
         if (fresh && d.total > PAGE) d = await client.request("sohbet.get", { id: sid, offset: d.total - PAGE, limit: PAGE });
         if (!alive) return;
+        if (fresh) setFirstOffset(Math.max(0, d.total - PAGE));
         nextOffset.current = Math.max(nextOffset.current, d.total);
         const first = fresh;
         fresh = false;
@@ -129,10 +134,29 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
 
   useEffect(() => {
     const el = listRef.current;
+    // Eski mesajlar başa eklendiyse okunan yer kaymasın: yükseklik farkı kadar aşağı itilir.
+    if (el && keepScroll.current !== null) { el.scrollTop += el.scrollHeight - keepScroll.current; keepScroll.current = null; return; }
     if (el && atBottom.current) el.scrollTop = el.scrollHeight;
     else if (el && items.length > 0) setBehind(true);
     // Uzayan son mesaj (aynı sayıda öğe) da alta kaydırır; kullanıcı yukarı kaydırdıysa dokunulmaz.
   }, [items]);
+
+  const loadOlder = async () => {
+    if (!sid || olderBusy || firstOffset <= 0) return;
+    const from = Math.max(0, firstOffset - PAGE);
+    setOlderBusy(true);
+    try {
+      const d = await client.request("sohbet.get", { id: sid, offset: from, limit: firstOffset - from });
+      if (sidRef.current !== sid) return;
+      keepScroll.current = listRef.current?.scrollHeight ?? null;
+      setMessages((prev) => mergeByIdx(d.messages, prev));
+      setFirstOffset(from);
+    } catch {
+      setNote(t("Eski mesajlar yüklenemedi.", "Could not load older messages."));
+    } finally {
+      setOlderBusy(false);
+    }
+  };
 
   const state = composerState(agent);
   // İzin beklerken dökümdeki son araç çağrısı (çıktısı yoksa) büyük olasılıkla onay bekleyen adımdır (çıkarım; TUI kesin olanı gösterir).
@@ -192,6 +216,11 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
               {todos.map((x, i) => <li key={i} data-status={x.status}>{x.text}</li>)}
             </ol>
           </details>
+        )}
+        {!isPrivate && agent && items.length > 0 && firstOffset > 0 && (
+          <button type="button" className="btn chat-older" data-variant="ghost" disabled={olderBusy} onClick={() => void loadOlder()}>
+            {olderBusy ? t("Yükleniyor…", "Loading…") : t(`Daha eski mesajlar (${firstOffset})`, `Older messages (${firstOffset})`)}
+          </button>
         )}
         {isPrivate && <p className="chat-empty meta">{t("Gizli oturum: döküm arşive yazılmadığı için sohbet görünümü kullanılamaz. Terminalde devam et.", "Private session: the transcript is not archived, so the chat view is not available. Keep working in the terminal.")}</p>}
         {!isPrivate && archiveOff && <p className="chat-empty meta">{t("Sohbet arşivi kapalı, bu yüzden döküm gösterilemiyor. Sohbet Geçmişi ayarlarından açabilirsin.", "The chat archive is off, so the transcript cannot be shown. You can turn it on in Chat history settings.")}</p>}
