@@ -126,3 +126,23 @@ export function slashSuggestions(provider: string | null | undefined, draft: str
   const q = draft.toLowerCase();
   return list.filter((c) => c.cmd.startsWith(q) && c.cmd !== q).slice(0, 6);
 }
+
+/** Gönderilen istemler (terminal başına, en çok 50, oturum belleğinde): boş kutuda ↑/↓ ile geri çağrılır. */
+const sentHistory = new Map<string, string[]>();
+export function rememberPrompt(terminalId: string, text: string): void {
+  const v = text.trim();
+  if (!v) return;
+  const list = (sentHistory.get(terminalId) ?? []).filter((x) => x !== v);
+  list.push(v);
+  sentHistory.set(terminalId, list.slice(-50));
+}
+/** pos: -1 = taslak (geçmişte değil). dir -1 = daha eski, +1 = daha yeni. Yeni konum ve metni döner; hareket yoksa null. */
+export function stepPromptHistory(terminalId: string, pos: number, dir: -1 | 1): { pos: number; text: string } | null {
+  const list = sentHistory.get(terminalId) ?? [];
+  if (list.length === 0) return null;
+  const cur = pos < 0 ? list.length : pos;
+  const next = cur + dir;
+  if (next < 0) return null;
+  if (next >= list.length) return pos < 0 ? null : { pos: -1, text: "" };
+  return { pos: next, text: list[next] };
+}

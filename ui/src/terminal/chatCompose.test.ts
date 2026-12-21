@@ -21,3 +21,22 @@ describe("sohbet görünümü yazma yardımcıları", () => {
     expect(slashSuggestions("claude", "/ex")).toEqual([]);
   });
 });
+
+import { rememberPrompt, stepPromptHistory } from "./chatView";
+
+describe("istem geçmişi", () => {
+  it("↑ eskiye, ↓ yeniye gider; sonda taslağa döner; tekrarlar tekilleşir", () => {
+    expect(stepPromptHistory("h1", -1, -1)).toBeNull();
+    rememberPrompt("h1", "bir");
+    rememberPrompt("h1", "iki");
+    rememberPrompt("h1", "bir");
+    const a = stepPromptHistory("h1", -1, -1);
+    expect(a).toEqual({ pos: 1, text: "bir" });
+    const b = stepPromptHistory("h1", a!.pos, -1);
+    expect(b).toEqual({ pos: 0, text: "iki" });
+    expect(stepPromptHistory("h1", 0, -1)).toBeNull();
+    expect(stepPromptHistory("h1", 0, 1)).toEqual({ pos: 1, text: "bir" });
+    expect(stepPromptHistory("h1", 1, 1)).toEqual({ pos: -1, text: "" });
+    expect(stepPromptHistory("h1", -1, 1)).toBeNull();
+  });
+});

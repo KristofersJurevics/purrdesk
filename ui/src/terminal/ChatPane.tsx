@@ -9,7 +9,7 @@ import { RichText } from "../components/RichText";
 import { useStore } from "../lib/store";
 import { t } from "../lib/dil";
 import type { SohbetMessage } from "../lib/protocol.gen";
-import { agentForTerminal, archiveIdFor, composerState, mergeByIdx, readDraft, saveDraft, slashSuggestions, toChatItems } from "./chatView";
+import { agentForTerminal, archiveIdFor, composerState, mergeByIdx, readDraft, rememberPrompt, saveDraft, slashSuggestions, stepPromptHistory, toChatItems } from "./chatView";
 import type { ChatItem } from "./chatView";
 import { interruptTerminal, sendPromptToTerminal } from "./termPool";
 import { copyText } from "../lib/buildInfo";
@@ -69,6 +69,7 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
   const [draft, setDraftState] = useState(() => readDraft(terminalId));
   const setDraft = (v: string) => { setDraftState(v); saveDraft(terminalId, v); };
   const [slashPick, setSlashPick] = useState(0);
+  const histPos = useRef(-1);
   const [note, setNote] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
@@ -135,7 +136,7 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
   const send = () => {
     // Boş taslakta Enter sessizce yok sayılır ("terminal bağlı değil" uyarısı yanlış olurdu).
     if (!draft.trim() || state === "permission" || state === "none" || state === "ended") return;
-    if (sendPromptToTerminal(terminalId, draft)) { setDraft(""); atBottom.current = true; }
+    if (sendPromptToTerminal(terminalId, draft)) { rememberPrompt(terminalId, draft); histPos.current = -1; setDraft(""); atBottom.current = true; }
     else setNote(t("Terminal bağlı değil; istem gönderilemedi.", "The terminal is not connected; the prompt was not sent."));
   };
 
@@ -214,7 +215,7 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
           aria-label={t("İstem", "Prompt")}
           role="combobox" aria-expanded={slash.length > 0} aria-controls={slash.length > 0 ? `chat-slash-${terminalId}` : undefined}
           aria-activedescendant={slash.length > 0 ? `chat-slash-${terminalId}-${pick}` : undefined} aria-autocomplete="list"
-          onChange={(e) => { setDraft(e.target.value); setSlashOff(false); setSlashPick(0); }}
+          onChange={(e) => { setDraft(e.target.value); setSlashOff(false); setSlashPick(0); histPos.current = -1; }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
             if (slash.length > 0) {
@@ -223,6 +224,12 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
               if (e.key === "ArrowUp") { e.preventDefault(); setSlashPick((pick - 1 + slash.length) % slash.length); return; }
               if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) { e.preventDefault(); acceptSlash(slash[pick].cmd); return; }
               if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setSlashOff(true); return; }
+            }
+            // Kutu boşken ya da geçmişte gezinirken ↑/↓ önceki istemleri getirir (kabuktaki gibi); yazılan metne dokunmaz.
+            if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !e.shiftKey && !e.altKey && (draft === "" || histPos.current >= 0)) {
+              const step = stepPromptHistory(terminalId, histPos.current, e.key === "ArrowUp" ? -1 : 1);
+              if (step) { e.preventDefault(); histPos.current = step.pos; setDraftState(step.text); saveDraft(terminalId, ""); }
+              return;
             }
             if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
           }} />
