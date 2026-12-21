@@ -1,5 +1,6 @@
 // v0.4 P4: Veri Kaynakları Rehberi ve Yerel İçe Aktarma saf mantık yardımcıları.
 import type { IcerialGuideSource, IcerialPreviewResult } from "../../lib/protocol.gen";
+import { foldSearch } from "../../lib/format";
 
 export type IcerialLang = "tr" | "en";
 export type ImporterFilter = "all" | "parser" | "guide";
@@ -9,7 +10,7 @@ export function filterSources(
   filter: ImporterFilter,
   query: string,
 ): IcerialGuideSource[] {
-  const q = query.trim().toLocaleLowerCase("tr");
+  const q = foldSearch(query.trim());
   return sources.filter((src) => {
     if (filter === "parser" && !src.has_parser) return false;
     if (filter === "guide" && src.has_parser) return false;
@@ -20,10 +21,9 @@ export function filterSources(
       src.best_data,
       src.file_structure,
       ...(src.formats ?? []),
-    ]
-      .join(" ")
-      .toLocaleLowerCase("tr");
-    return hay.includes(q);
+    ];
+    const folded = foldSearch(hay.join(" "));
+    return folded.includes(q);
   });
 }
 

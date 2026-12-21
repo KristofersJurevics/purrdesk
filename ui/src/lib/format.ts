@@ -8,6 +8,14 @@ export type Tone = "gray" | "green" | "violet" | "red" | "accent";
 export type Shape = "circle" | "diamond" | "triangle" | "square";
 
 /** "şimdi", "42 sn", "3 dk", "2 sa", "1 g". Zaman damgası milisaniye. */
+/**
+ * Arama için harf katlama: Türkçe küçültme ("İ"→"i", "I"→"ı") ardından ı/i eşitlenir. Böylece "ide" yazınca
+ * "Ideas" (tr küçültmede "ıdeas") ve "IŞIK" bulunur; yalnız arama karşılaştırması içindir, gösterilmez.
+ */
+export function foldSearch(s: string): string {
+  return s.toLocaleLowerCase("tr").replace(/ı/g, "i");
+}
+
 export function ago(ts: number, now: number): string {
   const s = Math.max(0, Math.floor((now - ts) / 1000));
   if (s < 5) return t("şimdi", "now");

@@ -21,6 +21,7 @@ import type { Project } from "../../lib/protocol.gen";
 import { useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
 import { t } from "../../lib/dil";
+import { foldSearch } from "../../lib/format";
 
 const PAGE_SIZE = 50;
 
@@ -152,14 +153,14 @@ export function Projects() {
 
   const pins = readPins(settings);
   const attnIds = new Set(attention.flatMap((a) => (a.project_id ? [a.project_id] : [])));
-  const q = query.trim().toLocaleLowerCase("tr");
+  const q = foldSearch(query.trim());
   const ordered = useMemo(() => recentProjects(projects, now), [projects, now]);
   const sorted = useMemo(
     () =>
       ordered.filter((p) => {
         if (!q) return true;
-        const hay = [p.name, p.phase ?? "", p.status ?? "", p.next_action ?? ""].join(" ").toLocaleLowerCase("tr");
-        return hay.includes(q);
+        const hay = [p.name, p.phase ?? "", p.status ?? "", p.next_action ?? ""].join(" ");
+        return foldSearch(hay).includes(q);
       }),
     [ordered, q],
   );
