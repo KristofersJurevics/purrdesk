@@ -925,6 +925,7 @@ class ArchiveIndexer:
         except sqlite3.Error:
             return
         live: set[str] = set()
+        mevcut = {str(x[0]) for x in self.conn.execute("SELECT id FROM archive_sessions WHERE source_kind='masa_db'")}
         for r in rows:
             old_id, prov, account, project, cwd, transcript, title, _turns, ctx, _hidden, started, ended = r
             sid_m = archive_id("masa", old_id)
@@ -945,6 +946,9 @@ class ArchiveIndexer:
                                              (archive_id("claude", old_id), archive_id("codex", old_id),
                                               archive_id("opencode", old_id))).fetchone())
             if covered:
+                # Dosya arşive sonradan girdi: eski Masa kopyası listede aynı sohbeti ikinci kez göstermesin
+                if sid_m in mevcut:
+                    self._purge_rows("id=?", (sid_m,), tombstone_it=False)
                 continue
             # yalnız dosya arşivinde karşılığı olmayan Masa kayıtları kopyalanır
             sid = archive_id("masa", old_id)
@@ -953,6 +957,17 @@ class ArchiveIndexer:
             live.add(sid)
             ts = self.conn.execute("SELECT seq, ts, prompt, tools_json, files_json, reply_head FROM turns WHERE session_id=? ORDER BY seq",
                                    (old_id,)).fetchall()
+            if not ts:
+                live.discard(sid)
+                if sid in mevcut:
+                    self._purge_rows("id=?", (sid,), tombstone_it=False)
+                continue  # turu olmayan oturum boş sohbet olarak listelenmez
+            # Değişmeyen oturum yeniden yazılmaz (sohbet görünümü açıkken tarama 3 sn'de bir koşar)
+            imza = _sha1(repr((PARSER_SURUM, r, ts)))
+            if not full and self.conn.execute(
+                    "SELECT 1 FROM archive_sessions WHERE id=? AND deleted=0 AND json_extract(meta_json, '$.imza')=?",
+                    (sid, imza)).fetchone():
+                continue
             msgs: list[ArcMsg] = []
             idx = 0
             for _seq, tts, prompt, tools_json, _files_json, reply in ts:
@@ -972,7 +987,7 @@ class ArchiveIndexer:
                     idx += 1
             p = ParsedSession(sid=sid, provider="masa", account=account, title=clean_title(title, vault_name=self.vault_name),
                               cwd=cwd, started=started, ended=ended, tokens_in_max=ctx if isinstance(ctx, int) else 0,
-                              meta={"masa_session_id": old_id, "cwd": cwd, "transcript_path": transcript, "source_provider": prov})
+                              meta={"masa_session_id": old_id, "cwd": cwd, "transcript_path": transcript, "source_provider": prov, "imza": imza})
             # B15: önce maskele, sonra kırp (clean + mask + clamp); başlık _write_session'ta maskelenir
             for m in msgs:
                 if m.text:

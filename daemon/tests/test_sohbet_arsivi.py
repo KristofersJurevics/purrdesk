@@ -1754,3 +1754,24 @@ def test_codex_ortam_bloklari_mesaj_degil():
         ps.feed(_l({"timestamp": "2026-12-11T09:00:01Z", "type": "response_item", "payload": {
             "type": "message", "role": "user", "content": [{"type": "input_text", "text": metin}]}}).encode())
     assert [m.text for m in ps.messages] == ["Gerçek istem"]
+
+
+def test_masa_kopyasi_yinelenmez_ve_degismeyen_yeniden_yazilmaz(env):
+    db, home, cfg, tmp, _ = env
+    db.with_conn(lambda c: c.execute("INSERT INTO sessions(id, provider, transcript_path, title, turns) VALUES (?,?,?,?,?)",
+                                     (SID, "claude", "", "Zemin", 1)), write=True)
+    db.with_conn(lambda c: c.execute("INSERT INTO sessions(id, transcript_path) VALUES ('bos', '')"), write=True)
+    db.with_conn(lambda c: c.execute("INSERT INTO turns(session_id, seq, ts, prompt, tools_json, files_json, reply_head, norm)"
+                                     " VALUES (?,?,?,?,?,?,?,?)", (SID, 0, 1000, "Istem", "[]", "[]", "Yanıt", "")), write=True)
+    con = sqlite3.connect(tmp / "masa.db")
+
+    def ids() -> list[str]:
+        return sorted(r[0] for r in con.execute("SELECT id FROM archive_sessions WHERE hidden=0"))
+
+    assert _index(db, home, cfg).masa == 1
+    assert ids() == [f"masa:{SID}"]  # turu olmayan "bos" oturum listelenmez
+    assert _index(db, home, cfg).masa == 0  # değişmedi: silip yeniden yazılmaz
+    _write_all(home, codex="")
+    _index(db, home, cfg)
+    assert ids() == [archive_id("claude", SID)]  # aynı sohbet iki kez görünmez
+    con.close()
