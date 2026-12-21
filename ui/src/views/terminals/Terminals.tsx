@@ -397,7 +397,7 @@ export function Terminals() {
       <RestoreCard />
       {limited && (
         <div className="term-strip" role="region" aria-label={L("Limit geçişi", "Limit switch")}>
-          <span className="meta"><b>{limited.title}</b>{limited.account_label ? ` (${limited.account_label})` : ""} limit doldu</span>
+          <span className="meta"><b>{limited.title}</b>{limited.account_label ? ` (${limited.account_label})` : ""} {L("limit doldu", "limit reached")}</span>
           <NextAccountButton terminal={limited} agent={agents.find((a) => a.terminal_id === limited.id)} stay />
         </div>
       )}
@@ -446,7 +446,7 @@ export function Terminals() {
                     <div className="pane" data-focus={activePane === id} data-pane={id}
                       onFocusCapture={() => focusOn(t.id, id)} onMouseDownCapture={() => focusOn(t.id, id)}>
                       <TerminalView id={id} visible={active} focused={activePane === id && !(chatOn && chatPanes.has(id))} panes={t.panes.length} ended={ended} />
-                      {chatOn && chatPanes.has(id) && <ChatPane terminalId={id} onShowTerminal={() => toggleChat(id, false)} />}
+                      {chatOn && chatPanes.has(id) && <ChatPane terminalId={id} focused={active && activePane === id} onShowTerminal={() => toggleChat(id, false)} />}
                       {chatOn && !chatPanes.has(id) && (
                         <ChatToggle terminalId={id} onOpen={() => toggleChat(id, true)} />
                       )}
@@ -464,7 +464,7 @@ export function Terminals() {
         ) : (
           <div className="term-hold">
             <h1 className="card-title">{L("Henüz açık terminal yok", "No open terminals yet")}</h1>
-            <span className="meta">Bir ajan seç; terminal burada tam yükseklikte açılır. Sonra {comboOf("terminal.new")} ile yenisini ekle.</span>
+            <span className="meta">{L(`Bir ajan seç; terminal burada tam yükseklikte açılır. Sonra ${comboOf("terminal.new")} ile yenisini ekle.`, `Pick an agent; the terminal opens here at full height. Then add another with ${comboOf("terminal.new")}.`)}</span>
             <LaunchPanel />
           </div>
         )}
@@ -482,7 +482,7 @@ export function Terminals() {
             <HiddenToggle term={current} />
             {(!agent || current.status === "exited") && <span>{current.status === "running" ? L("Çalışıyor", "Running") : `${L("Bitti", "Done")}${current.exit_code != null ? ` · ${L("çıkış", "exit")} ${current.exit_code}` : ""}`}</span>}
             <span className="mono">{current.cwd}</span>
-            <span>Son etkinlik {ago(current.last_activity_at, now)}</span>
+            <span>{L("Son etkinlik", "Last activity")} {ago(current.last_activity_at, now)}</span>
           </>
         ) : currentPage ? (
           <>
@@ -492,7 +492,7 @@ export function Terminals() {
             {currentPage.shared && <span>{TR.tarayici.paylasiliyor}</span>}
             <span className="mono">{currentPage.url || L("Boş sekme", "Empty tab")}</span>
           </>
-        ) : <span>{terminals.length} terminal{browserPages.length > 0 ? ` · ${browserPages.length} sayfa` : ""}</span>}
+        ) : <span>{terminals.length} terminal{browserPages.length > 0 ? ` · ${browserPages.length} ${L("sayfa", "pages")}` : ""}</span>}
       </div>
       <TabContextMenu
         menu={tabMenu}

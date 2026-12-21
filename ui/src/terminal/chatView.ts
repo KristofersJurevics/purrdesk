@@ -79,8 +79,10 @@ export function toChatItems(messages: readonly SohbetMessage[]): ChatItem[] {
         const call = { name: m.tool_name || "tool", summary: toolSummary(m) };
         if (group) group.calls.push(call); else out.push({ kind: "tools", idx: m.idx, calls: [call] });
       } else if (group && group.calls.length) {
-        const c = group.calls[group.calls.length - 1];
-        if (c.output === undefined) c.output = (m.tool_output_text || "").slice(0, 600);
+        // Paralel çağrılarda dökümde önce bütün çağrılar, sonra aynı sırayla sonuçlar gelir: sonuç, çıktısı henüz
+        // gelmemiş ilk çağrınındır (son çağrıya yazmak çıktıları kaydırıyor, ötekileri düşürüyordu).
+        const c = group.calls.find((x) => x.output === undefined);
+        if (c) c.output = (m.tool_output_text || "").slice(0, 600);
       }
       continue;
     }
@@ -105,6 +107,41 @@ export function mergeByIdx(prev: readonly SohbetMessage[], next: readonly Sohbet
   return [...map.values()].sort((a, b) => a.idx - b.idx);
 }
 
+export interface ChatPage { messages: SohbetMessage[]; total: number }
+
+/** [from, to) aralığını getirir. Yanıt satır sınırından ya da 4 MB bütçesinden dolayı kısa gelebilir; eksik kalmasın
+ *  diye gelen kadar ilerlenir. `to` verilmezse arşivin sonuna kadar. */
+async function fetchRange(get: (offset: number, limit: number) => Promise<ChatPage>, from: number, to: number | null, page: number) {
+  const messages: SohbetMessage[] = [];
+  let at = from;
+  for (;;) {
+    const d = await get(at, to === null ? page : Math.min(page, to - at));
+    messages.push(...d.messages);
+    at += d.messages.length;
+    if (d.messages.length === 0 || at >= (to ?? d.total)) return { messages, next: at };
+  }
+}
+
+/** Daha eski sayfa: [from, to). */
+export async function fetchOlder(get: (offset: number, limit: number) => Promise<ChatPage>, from: number, to: number, page = 200): Promise<SohbetMessage[]> {
+  return (await fetchRange(get, from, to, page)).messages;
+}
+
+/** Yeni mesajları getirir. `next` 0 ise (ilk açılış) son sayfadan başlar; arşiv kısaldıysa (oturum baştan yazıldı)
+ *  ilk açılış gibi davranır. `first` null değilse liste baştan kurulur ve yüklü ilk satırın sırasıdır. */
+export async function fetchNew(get: (offset: number, limit: number) => Promise<ChatPage>, next: number, page = 200): Promise<{ messages: SohbetMessage[]; first: number | null; next: number }> {
+  const head = await get(next, page);
+  if (next > 0 && head.total >= next) {
+    const at = next + head.messages.length;
+    if (head.messages.length === 0 || at >= head.total) return { messages: head.messages, first: null, next: at };
+    const rest = await fetchRange(get, at, null, page);
+    return { messages: [...head.messages, ...rest.messages], first: null, next: rest.next };
+  }
+  const first = Math.max(0, head.total - page);
+  const all = await fetchRange(get, first, null, page);
+  return { messages: all.messages, first, next: all.next };
+}
+
 /** Ajan durumuna göre gönderme izni: izin isteğinde ve çalışırken metin terminale yazılmaz. */
 export function composerState(agent: Pick<Agent, "state"> | null): "ready" | "busy" | "permission" | "ended" | "none" {
   if (!agent) return "none";
@@ -113,6 +150,12 @@ export function composerState(agent: Pick<Agent, "state"> | null): "ready" | "bu
   if (agent.state === "permission") return "permission";
   if (agent.state === "running" || agent.state === "tool" || agent.state === "starting") return "busy";
   return "ready";
+}
+
+/** Kullanıcı turu kesince Claude Code hiçbir olay bildirmez, ajan durumu "çalışıyor"da kalır. Dökümün son satırı kesilme
+ *  notuysa tur bitmiştir: "çalışıyor" göstergesi ve Durdur düğmesi takılı kalmasın. */
+export function stateAfterInterrupt(state: ReturnType<typeof composerState>, items: readonly ChatItem[]): ReturnType<typeof composerState> {
+  return state === "busy" && items[items.length - 1]?.kind === "note" ? "ready" : state;
 }
 
 /** Sohbet görünümünde terminale geçip dönünce yarım istem kaybolmasın: terminal başına taslak (oturum belleğinde). */

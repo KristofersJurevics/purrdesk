@@ -18,7 +18,7 @@ import type { GitStatus, Handoff, Project, Terminal, VaultEditParams } from "../
 import { pickMounted } from "../../lib/keepAlive";
 import { projectNote } from "../../lib/obsidian";
 import { workerStale } from "../../lib/projects";
-import { useStore } from "../../lib/store";
+import { isAnyOverlayOpen, useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
 import { eventCombo, resolveShortcut } from "../../lib/shortcuts";
 import { isCloseConfirmOpen, requestTerminalClose } from "../../terminal/closeGuard";
@@ -251,13 +251,15 @@ function ProjectTerminals({
       const isCtrlW = combo === "Ctrl+W";
       const hit = combo ? resolveShortcut(combo) : null;
       const s = useStore.getState();
-      if ((!isCtrlW && hit?.id !== "terminal.close") || s.paletteOpen || s.noteOpen || s.quitConfirmOpen || isCloseConfirmOpen()) return;
+      const chatKey = hit?.id === "chat.toggle" && chatOn;
+      if ((!isCtrlW && hit?.id !== "terminal.close" && !chatKey) || isAnyOverlayOpen(s) || s.quitConfirmOpen || isCloseConfirmOpen()) return;
       e.preventDefault();
+      if (chatKey) { setChat(current.id, !openChatPanes.has(current.id)); return; }
       closeProjectTerm(current);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [stageVisible, current, closeProjectTerm]);
+  }, [stageVisible, current, closeProjectTerm, chatOn]);
 
   if (!current) {
     if (!hasFolder) {

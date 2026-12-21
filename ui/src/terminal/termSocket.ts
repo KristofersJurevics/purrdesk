@@ -70,8 +70,9 @@ export class TermSocket {
     void this.connect();
   }
 
-  write(text: string): void {
-    this.sendBytes(encoder.encode(text));
+  /** Yazıldıysa true; soket kopuk ya da yeniden bağlanıyorsa false. */
+  write(text: string): boolean {
+    return this.sendBytes(encoder.encode(text));
   }
 
   writeBinary(s: string): void {
@@ -85,8 +86,10 @@ export class TermSocket {
     this.sendText({ type: "resize", cols, rows });
   }
 
-  private sendBytes(b: Uint8Array): void {
-    if (this.ws?.readyState === WebSocket.OPEN && this.state === "online" && b.length) this.ws.send(b);
+  private sendBytes(b: Uint8Array): boolean {
+    if (this.ws?.readyState !== WebSocket.OPEN || this.state !== "online" || !b.length) return false;
+    this.ws.send(b);
+    return true;
   }
 
   private sendText(frame: object): void {

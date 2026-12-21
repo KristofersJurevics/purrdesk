@@ -319,7 +319,9 @@ export function sendPromptToTerminal(id: string, text: string): boolean {
   // eslint-disable-next-line no-control-regex
   const body = text.replace(/\r\n?/g, "\n").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "").trim();
   if (!body) return false;
-  inst.sock.write(body.includes("\n") ? `\x1b[200~${body}\x1b[201~` : body);
+  // Sekme karakteri de yapıştırma olarak gider: tek başına Tab tuşu sayılır (tamamlama, kip değiştirme).
+  // Soket o an yeniden bağlanıyorsa yazılamaz: false döner ki taslak silinmesin.
+  if (!inst.sock.write(/[\n\t]/.test(body) ? `\x1b[200~${body}\x1b[201~` : body)) return false;
   setTimeout(() => inst.sock.write("\r"), 30);
   return true;
 }
@@ -329,6 +331,5 @@ export function sendPromptToTerminal(id: string, text: string): boolean {
 export function interruptTerminal(id: string): boolean {
   const inst = pool.get(id);
   if (!inst || inst.state !== "online") return false;
-  inst.sock.write("\x1b");
-  return true;
+  return inst.sock.write("\x1b");
 }
