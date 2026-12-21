@@ -41,7 +41,7 @@ export function RestoreCardContent({ offer, now }: { offer: RestoreOffer; now: n
           </span>
         </div>
         <Button variant="primary" disabled={busy || n === 0} onClick={() => void run()}>
-          {busy ? t("Açılıyor…", "Opening…") : `Son düzeni geri yükle (${n} terminal)`}
+          {busy ? t("Açılıyor…", "Opening…") : t(`Son düzeni geri yükle (${n} terminal)`, `Restore last layout (${n} terminal${n === 1 ? "" : "s"})`)}
         </Button>
         <Button variant="ghost" disabled={busy} onClick={() => void dismissRestore()}>Yoksay</Button>
       </div>

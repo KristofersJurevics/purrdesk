@@ -196,7 +196,7 @@ export function HistoryList({ projectId }: { projectId: string }) {
       {state.error && <p className="meta error-text" role="alert">{state.error}</p>}
       {!state.loading && !state.error && items.length === 0 && (
         <EmptyState title={t("Bu projede doğrudan açılmış oturum yok", "No sessions opened directly in this project")}
-          hint="Geçmiş, oturumun açıldığı klasöre göre projeye bağlanır. İşler şef masasından yürütülmüş olabilir; o oturumlar şefin kendi projesinde görünür." />
+          hint={t("Geçmiş, oturumun açıldığı klasöre göre projeye bağlanır. İşler şef masasından yürütülmüş olabilir; o oturumlar şefin kendi projesinde görünür.", "History is tied to a project by the folder the session was opened in. Work may have been run from the chief desk; those sessions show up in the chief's own project.")} />
       )}
       <ul className="hist-sessions">
         {items.map((s) => (

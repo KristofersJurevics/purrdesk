@@ -84,7 +84,7 @@ function Row({ p, bucket, attention, dots, now, expanded, onToggle }: {
           <dl className="proj-detail-kv meta">
             <div className="proj-detail-pair">
               <dt>{t("Durum", "Status")}</dt>
-              <dd>{p.status || "Belirtilmemiş"}{bucket === "pasif" ? " (Pasif)" : ""}</dd>
+              <dd>{p.status || t("Belirtilmemiş", "Not set")}{bucket === "pasif" ? t(" (Pasif)", " (Inactive)") : ""}</dd>
             </div>
             {p.phase && (
               <div className="proj-detail-pair">

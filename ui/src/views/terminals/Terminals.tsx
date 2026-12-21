@@ -309,7 +309,7 @@ export function Terminals() {
                 .sort((x, y) => (y.context_pct ?? 0) - (x.context_pct ?? 0))[0];
               const level = contextLevel(ag?.context_pct);
               const text = contextText(ag);
-              const badge = ag && text && level && level !== "ok" ? { text, level, title: `Bağlam ${text}` } : undefined;
+              const badge = ag && text && level && level !== "ok" ? { text, level, title: `${L("Bağlam", "Context")} ${text}` } : undefined;
               // P30/P48: bölmelerden biri gizli terminal veya kayıtsız tarayıcıysa sekme rozeti
               const hasHiddenTerm = t.panes.some((id) => terminals.find((x) => x.id === id)?.hidden);
               const hasIncognitoPage = t.panes.some((id) => {
@@ -343,7 +343,7 @@ export function Terminals() {
           {tab && (
             <>
               <button type="button" className="btn" data-variant="ghost" disabled={tab.panes.length >= MAX_PANES} onClick={() => split("cols")}
-                title={`Yan yana böl (${comboOf("split")})`} aria-label={L("Yan yana böl", "Split right")}><Icon as={Columns2} size={14} /></button>
+                title={`${L("Yan yana böl", "Split right")} (${comboOf("split")})`} aria-label={L("Yan yana böl", "Split right")}><Icon as={Columns2} size={14} /></button>
               <button type="button" className="btn" data-variant="ghost" disabled={tab.panes.length >= MAX_PANES} onClick={() => split("rows")}
                 title={L("Alt alta böl", "Split down")} aria-label={L("Alt alta böl", "Split down")}><Icon as={Rows2} size={14} /></button>
             </>
@@ -466,7 +466,7 @@ export function Terminals() {
             <ContextBadge agent={agent} />
             <SealControls term={current} />
             <HiddenToggle term={current} />
-            {(!agent || current.status === "exited") && <span>{current.status === "running" ? "Çalışıyor" : `Bitti${current.exit_code != null ? ` · çıkış ${current.exit_code}` : ""}`}</span>}
+            {(!agent || current.status === "exited") && <span>{current.status === "running" ? L("Çalışıyor", "Running") : `${L("Bitti", "Done")}${current.exit_code != null ? ` · ${L("çıkış", "exit")} ${current.exit_code}` : ""}`}</span>}
             <span className="mono">{current.cwd}</span>
             <span>Son etkinlik {ago(current.last_activity_at, now)}</span>
           </>

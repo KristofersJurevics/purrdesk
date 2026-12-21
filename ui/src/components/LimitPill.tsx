@@ -101,7 +101,7 @@ export function LimitPill() {
       onMouseLeave={() => { clearTimeout(hoverTimer.current); hoverTimer.current = setTimeout(() => setOpen(false), 300); }}>
       <button type="button" className="limit-pill" data-stale={stale} aria-haspopup="dialog" aria-expanded={open}
         onClick={() => setOpen(!open)}
-        aria-label={`Limit durumu${who ? ` (${who})` : ""}: 5 saat ${cells.five.text}${cells.five.label ? ` (${cells.five.label})` : ""}, hafta ${cells.week.text}${cells.week.label ? ` (${cells.week.label})` : ""}, ölçüm ${time}${stale ? t(", eski ölçüm", ", old measurement") : ""}. Tüm hesaplar için tıkla`}>
+        aria-label={`${t("Limit durumu", "Limit status")}${who ? ` (${who})` : ""}: ${t("5 saat", "5 hours")} ${cells.five.text}${cells.five.label ? ` (${cells.five.label})` : ""}, ${t("hafta", "week")} ${cells.week.text}${cells.week.label ? ` (${cells.week.label})` : ""}, ${t("ölçüm", "measured")} ${time}${stale ? t(", eski ölçüm", ", old measurement") : ""}. ${t("Tüm hesaplar için tıkla", "Click for all accounts")}`}>
         {who && <span className="meta">{who}</span>}
         <span>5s <QuotaValue cell={cells.five} /></span>
         <span className="meta faint">·</span>

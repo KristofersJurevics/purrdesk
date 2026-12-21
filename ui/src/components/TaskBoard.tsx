@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { Dot, Icon } from "./ui";
 import { isOldTask, taskProjectName, taskWhen } from "../lib/format";
 import type { Task } from "../lib/protocol.gen";
-import { t } from "../lib/dil";
+import { t, t as L } from "../lib/dil";
 
 export function splitTasks(tasks: Task[], now: number): { fresh: Task[]; old: Task[] } {
   const fresh: Task[] = [];
@@ -35,7 +35,7 @@ export function TaskRow({ task: t, now, onOpen, actions }: {
       </button>
       {details.length > 0 && (
         <button type="button" className="btn task-more" data-variant="ghost" aria-expanded={open}
-          aria-label={open ? "Ayrıntıyı gizle" : "Ayrıntıyı göster"} onClick={() => setOpen(!open)}>
+          aria-label={open ? L("Ayrıntıyı gizle", "Hide details") : L("Ayrıntıyı göster", "Show details")} onClick={() => setOpen(!open)}>
           <Icon as={open ? ChevronDown : ChevronRight} size={14} />
         </button>
       )}

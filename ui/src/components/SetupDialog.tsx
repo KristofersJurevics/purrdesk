@@ -75,8 +75,8 @@ export function SetupDialog() {
                     {cfg.restart_needed
                       ? t("Değişiklik Purrdesk yeniden açılınca geçerli olur: sistem tepsisindeki Purrdesk simgesinden çık, sonra yeniden aç.", "The change takes effect when Purrdesk reopens: quit from the Purrdesk icon in the system tray, then open it again.")
                       : vaultMissing(status)
-                        ? `Proje ve notlar bu yüzden görünmüyor (aranan: ${cfg.vault_root}). Vault klasörünün tam yolunu yaz.`
-                        : `Kod klasörü görünmüyor (aranan: ${cfg.code_root}). Kod klasörünün tam yolunu yaz.`}
+                        ? t(`Proje ve notlar bu yüzden görünmüyor (aranan: ${cfg.vault_root}). Vault klasörünün tam yolunu yaz.`, `That is why projects and notes are missing (looked in: ${cfg.vault_root}). Type the full path of your vault folder.`)
+                        : t(`Kod klasörü görünmüyor (aranan: ${cfg.code_root}). Kod klasörünün tam yolunu yaz.`, `The code folder can't be found (looked in: ${cfg.code_root}). Type the full path of your code folder.`)}
                   </span>
                 </div>
                 {!cfg.restart_needed && (

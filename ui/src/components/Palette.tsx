@@ -124,7 +124,7 @@ function useCommands(): Command[] {
     browserPages.forEach((p) =>
       cmds.push({
         id: `bp.${p.id}`,
-        label: `Sayfaya git · ${p.incognito ? t("Kayıtsız sekme", "Private tab") : (p.title || p.url || t("Tarayıcı", "Browser"))}`,
+        label: `${t("Sayfaya git", "Go to page")} · ${p.incognito ? t("Kayıtsız sekme", "Private tab") : (p.title || p.url || t("Tarayıcı", "Browser"))}`,
         run: () => go("terminals", { terminalId: paneIdForPage(p.id) }),
       }));
     return cmds;

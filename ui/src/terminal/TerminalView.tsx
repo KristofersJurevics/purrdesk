@@ -119,7 +119,7 @@ export function TerminalView({ id, visible, focused = true, panes = 1, ended = n
 
   const code = exitCode ?? ended?.code ?? null;
   const message = state === "exited" || (ended && !BLOCKING.has(state))
-    ? `Süreç çıktı${code != null ? ` · çıkış kodu ${code}` : ""}`
+    ? `${t("Süreç çıktı", "Process exited")}${code != null ? ` · ${t("çıkış kodu", "exit code")} ${code}` : ""}`
     : state === "online" ? "" : `${MESSAGE[state] ?? ""}${state === "failed" && detail ? `: ${detail}` : ""}`;
   const blocking = BLOCKING.has(state);
   return (

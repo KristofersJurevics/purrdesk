@@ -115,7 +115,7 @@ export function TemplateManagerBody({
                   </span>
                 )}
               </span>
-              <span className="meta faint">{WHERE_LABEL[t.where]} · {t.profile}{t.builtin ? " · hazır" : ""}</span>
+              <span className="meta faint">{WHERE_LABEL[t.where]} · {t.profile}{t.builtin ? L(" · hazır", " · built-in") : ""}</span>
               {t.prompt && <span className="meta faint tpl-prompt" title={t.prompt}>{t.prompt}</span>}
             </span>
             {!t.builtin && (
@@ -161,7 +161,7 @@ export function TemplateManagerBody({
         {role && <span className="meta faint tpl-role-hint">{sablonRolIpucu(role, lang)}</span>}
         {roleBlocked && <span className="meta error-text" role="status">{sablonPlanProfiliYok(lang)}</span>}
         <textarea className="input tpl-text" aria-label={L("İlk mesaj", "First message")} rows={3} maxLength={1500} disabled={!canPrompt}
-          placeholder={canPrompt ? "İlk mesaj (tek satır). Yer tutucular: {proje} {klasor} {yonetim}" : L("Bu profil ilk mesajı desteklemiyor", "This profile does not support a first message")}
+          placeholder={canPrompt ? L("İlk mesaj (tek satır). Yer tutucular: {proje} {klasor} {yonetim}", "First message (one line). Placeholders: {proje} {klasor} {yonetim}") : L("Bu profil ilk mesajı desteklemiyor", "This profile does not support a first message")}
           value={canPrompt ? prompt : ""} onChange={(e) => setPrompt(e.target.value)} />
         {error && <span className="meta error-text" role="alert">{error}</span>}
         <div className="row tpl-actions">

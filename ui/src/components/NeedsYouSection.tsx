@@ -158,7 +158,7 @@ export function NeedsYouSection({
             onClick={() => setExpanded((v) => !v)}
           >
             <Icon as={expanded ? ChevronDown : ChevronRight} size={14} />
-            {expanded ? "Daha az göster" : `${hiddenCount} bekleyen daha göster`}
+            {expanded ? t("Daha az göster", "Show less") : t(`${hiddenCount} bekleyen daha göster`, `Show ${hiddenCount} more waiting`)}
           </button>
         </div>
       )}
