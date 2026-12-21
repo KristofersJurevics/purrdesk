@@ -1,5 +1,17 @@
 # Değişiklik günlüğü
 
+## 0.6.11 — 2026-12-22 (preview)
+
+Bug-fix release: about 30 fixes in chat history, agent status and the chat view. The installer has not been tried by hand on Windows yet.
+
+- Chat history: a session could disappear from the archive when its file got only non-message lines; lost sessions come back if their original file still exists. Duplicates and empty sessions are no longer listed, forked Codex sessions no longer overwrite their parent, and token counts and cost estimates are no longer inflated.
+- Codex: sessions are now linked to their terminal, so the chat view, tab dot and "go to terminal" work.
+- Agent status: a turn stopped with Esc no longer stays on "running" or "waiting for permission"; an idle new or resumed session no longer counts as working; a routine interrupted by a restart no longer stays on "running".
+- Chat view: no skipped messages in long sessions, parallel tool outputs go to the right step, and a prompt sent while reconnecting is kept.
+- Terminals: splitting a resumed session no longer opens the same conversation twice, and splitting a worktree terminal stays in the worktree.
+- Automatic account switching no longer opens a second terminal after a reload, and tries again when an account frees up.
+- English: about 75 remaining Turkish strings are translated.
+
 ## 0.6.10 — 2026-12-21 (preview)
 
 Chat view release: the experimental chat view gets the everyday tools you would expect from a chat app.

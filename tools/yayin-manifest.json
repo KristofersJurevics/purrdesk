@@ -1,9 +1,9 @@
 {
   "$schema": "masa-yayin-manifest-v1",
-  "version": "0.6.10",
-  "tag": "v0.6.10",
+  "version": "0.6.11",
+  "tag": "v0.6.11",
   "channel": "preview",
-  "denendi": true,
-  "deneme_tarihi": "2026-12-21",
-  "notlar": "kullanıcı onayı 21.12, elle deneme yapılmadı"
+  "denendi": false,
+  "deneme_tarihi": "",
+  "notlar": "Windows'ta elle denenmedi; etiketten önce Cebrail işaretler"
 }
