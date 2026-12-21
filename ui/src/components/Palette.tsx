@@ -274,7 +274,7 @@ function PaletteBody() {
           ))}
         </div>
       )}
-      <div ref={listRef} id="palette-list" className="palette-list" role="listbox" aria-label="Komutlar">
+      <div ref={listRef} id="palette-list" className="palette-list" role="listbox" aria-label={t("Komutlar", "Commands")}>
         <SlideMarker selector='.palette-item[aria-selected="true"]' active={active} className="palette-marker" />
         {shown.map((c, i) => (
           <Fragment key={c.id}>

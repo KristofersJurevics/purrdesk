@@ -382,7 +382,7 @@ export function NewMenu() {
             <input className="input new-search" autoFocus aria-label={t("Hedef ara", "Search targets")} placeholder={t("Şef ya da proje ara", "Search chiefs or projects")} value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && places[0]) { e.preventDefault(); pickPlace(places[0].id); } }} />
-            <div className="new-places" role="radiogroup" aria-label="Hedefler">
+            <div className="new-places" role="radiogroup" aria-label={t("Hedefler", "Targets")}>
               {places.slice(0, 8).map((pl) => {
                 const on = (target.kind === "chief" && !pl.id) || (target.kind === "project" && target.projectId === pl.id);
                 return (

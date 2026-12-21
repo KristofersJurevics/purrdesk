@@ -698,7 +698,7 @@ export function BrowserPane({
             type="button"
             className="btn browser-icon-btn"
             data-variant="ghost"
-            aria-label="Hata bildirimini kapat"
+            aria-label={t("Hata bildirimini kapat", "Dismiss error")}
             onClick={() => {
               setFormError("");
               patchActiveTab({ error: null });
@@ -731,7 +731,7 @@ export function BrowserPane({
             type="button"
             className="btn browser-icon-btn"
             data-variant="ghost"
-            aria-label="Bildirimi kapat"
+            aria-label={t("Bildirimi kapat", "Dismiss notice")}
             onClick={dismissBlocked}
           >
             <Icon as={X} size={12} />

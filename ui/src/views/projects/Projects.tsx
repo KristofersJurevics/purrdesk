@@ -178,10 +178,10 @@ export function Projects() {
       </div>
       <div className="projects-bar">
         <input type="search" className="input projects-search" value={query}
-          onChange={(e) => setQuery(e.target.value)} placeholder="Proje ara…" aria-label="Proje ara" />
+          onChange={(e) => setQuery(e.target.value)} placeholder={t("Proje ara…", "Search projects…")} aria-label={t("Proje ara", "Search projects")} />
         <span className="meta faint">{ visible.length } / {projects.length} proje</span>
       </div>
-      <section className="group" aria-label="Proje listesi">
+      <section className="group" aria-label={t("Proje listesi", "Project list")}>
         <div className="list proj-list list-motion" role="list">
           {visible.length === 0 && (
             <div className="item"><span className="faint">{t("Eşleşen proje yok", "No matching projects")}</span></div>

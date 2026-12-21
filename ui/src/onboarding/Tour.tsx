@@ -232,10 +232,10 @@ export function Tour({ onEnd, reduced }: { onEnd(why: TourEnd): void; reduced: b
         <p id={bodyId} className="tour-body">{step.body}</p>
         {skipped > 0 && <p className="tour-note meta faint" role="status">{t(`${skipped} adım bu ekranda bulunamadığı için atlandı.`, `${skipped} step${skipped === 1 ? " was" : "s were"} skipped because ${skipped === 1 ? "it isn't" : "they aren't"} on this screen.`)}</p>}
         <div className="tour-actions">
-          <Button variant="ghost" onClick={() => finish("skipped")}>Atla</Button>
+          <Button variant="ghost" onClick={() => finish("skipped")}>{t("Atla", "Skip")}</Button>
           <span className="tour-spacer" />
-          <Button onClick={back} disabled={pos === 0}>Geri</Button>
-          <Button variant="primary" data-tour-primary="" onClick={next}>{last ? "Bitir" : "İleri"}</Button>
+          <Button onClick={back} disabled={pos === 0}>{t("Geri", "Back")}</Button>
+          <Button variant="primary" data-tour-primary="" onClick={next}>{last ? t("Bitir", "Finish") : t("İleri", "Next")}</Button>
         </div>
       </div>
     </div>

@@ -17,7 +17,7 @@ export function SystemSection() {
 
   return (
     <>
-      <section className="box" aria-label="Kurulum">
+      <section className="box" aria-label={t("Kurulum", "Setup")}>
         <h2 className="section-label">{t("Kurulum", "Setup")}</h2>
         <div className="setting-row">
           <div className="setting-copy">

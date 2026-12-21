@@ -191,7 +191,7 @@ export function HomeStrips({ activity }: { activity?: readonly ActivityItem[] } 
                 setHidden(new Set([...hidden, ...finished.map((r) => r.key)]));
                 setShowFinished(false);
               }}>
-              Temizle
+              {t("Temizle", "Clear")}
             </button>
           </div>
           {showFinished && (
