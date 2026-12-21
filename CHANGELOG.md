@@ -1,5 +1,16 @@
 # Değişiklik günlüğü
 
+## 0.6.9 — unreleased (preview)
+
+Design and bug-fix release: a richer chat view and an English interface that is now nearly complete.
+
+- Chat view: agent replies show headings, lists, quotes, inline code and bold; code blocks have a language header and a Copy button (with a fallback when the clipboard API refuses); assistant bubbles are labelled Claude or Codex; a "New messages" button appears when you have scrolled up. Long sessions now open on their latest messages even when the agent's state changes during the first load. Chat history uses the same formatted text.
+- Settings: a failed save rolls back only that setting instead of every setting changed meanwhile.
+- Routines: a one-time routine can no longer be saved without a time or with a past time (it would never run); interval, timeout and max-failure limits are checked in the form.
+- Shortcuts: Alt+Left no longer navigates back while you type in a terminal or a text field.
+- English: about 150 more strings translated (home sentence and activity feed, agent rows, projects, sign-in status, launcher, sidebar, worktrees, setup, password vault, browser address errors, tour, shortcuts, limits and API details). Still Turkish: the system tray menu and messages that browser agents read.
+- Repository: removed a Python build folder (egg-info) that had been committed by mistake.
+
 ## 0.6.8 — 2026-12-20 (preview)
 
 Seven fixes from deeper sweeps of the chat view, split panes and themes.

@@ -1,9 +1,9 @@
 {
   "$schema": "masa-yayin-manifest-v1",
-  "version": "0.6.8",
-  "tag": "v0.6.8",
+  "version": "0.6.9",
+  "tag": "v0.6.9",
   "channel": "preview",
-  "denendi": true,
-  "deneme_tarihi": "2026-12-20",
-  "notlar": "kullanıcı onayı 20.12, elle deneme yapılmadı"
+  "denendi": false,
+  "deneme_tarihi": "",
+  "notlar": "Cebrail onayı bekleniyor; onaydan sonra denendi=true yapılır"
 }
