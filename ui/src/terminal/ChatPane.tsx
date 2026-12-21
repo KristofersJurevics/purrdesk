@@ -2,7 +2,7 @@
 // ajanın oturum dökümünü baloncuk olarak gösterir ve yazılan istemi terminale gönderir. İzin istekleri terminalde
 // yanıtlanır (onay arayüzü TUI'nin kendisinde).
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Check, ChevronRight, Copy, CornerDownLeft, MessageSquareText, Search, Square, SquareTerminal, Wrench, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronRight, ClipboardCopy, Copy, CornerDownLeft, MessageSquareText, Search, Square, SquareTerminal, Wrench, X } from "lucide-react";
 import { client } from "../app/connection";
 import { Icon } from "../components/ui";
 import { RichText } from "../components/RichText";
@@ -10,7 +10,7 @@ import { useStore } from "../lib/store";
 import { t, uiLocale } from "../lib/dil";
 import { formatClock } from "../lib/sohbet";
 import type { SohbetMessage } from "../lib/protocol.gen";
-import { agentForTerminal, archiveIdFor, chatItemMatches, composerState, latestTodos, mergeByIdx, readDraft, rememberPrompt, saveDraft, slashSuggestions, stepPromptHistory, toChatItems } from "./chatView";
+import { agentForTerminal, archiveIdFor, chatItemMatches, chatToMarkdown, composerState, latestTodos, mergeByIdx, readDraft, rememberPrompt, saveDraft, slashSuggestions, stepPromptHistory, toChatItems } from "./chatView";
 import type { ChatItem } from "./chatView";
 import { interruptTerminal, sendPromptToTerminal } from "./termPool";
 import { copyText } from "../lib/buildInfo";
@@ -88,6 +88,7 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
   const [olderBusy, setOlderBusy] = useState(false);
   const keepScroll = useRef<number | null>(null);
   const [find, setFind] = useState<string | null>(null);
+  const [mdCopied, setMdCopied] = useState(false);
   const findRef = useRef<HTMLInputElement>(null);
   const sidRef = useRef<string | null>(null);
   const stamp = agent?.updated_at ?? 0;
@@ -205,6 +206,16 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
           <button type="button" className="btn" data-variant="ghost" title={t("Ajanın çalışan turunu keser (Esc); oturum açık kalır", "Interrupts the agent's current turn (Esc); the session stays open")}
             onClick={() => { if (!interruptTerminal(terminalId)) setNote(t("Terminal bağlı değil; durdurulamadı.", "The terminal is not connected; could not interrupt.")); }}>
             <Icon as={Square} size={13} />{t("Durdur", "Stop")}
+          </button>
+        )}
+        {items.length > 0 && (
+          <button type="button" className="btn" data-variant="ghost" title={t("Yüklü dökümü Markdown olarak kopyala", "Copy the loaded transcript as Markdown")}
+            onClick={() => void copyText(chatToMarkdown(items, formatToolName(agent?.provider ?? "claude"), t("Sen", "You"))).then((ok) => {
+              setNote(ok ? "" : t("Döküm kopyalanamadı.", "Could not copy the transcript."));
+              setMdCopied(ok);
+              if (ok) setTimeout(() => setMdCopied(false), 1400);
+            })}>
+            <Icon as={mdCopied ? Check : ClipboardCopy} size={14} />{mdCopied ? t("Kopyalandı", "Copied") : t("Dökümü kopyala", "Copy transcript")}
           </button>
         )}
         <button type="button" className="btn" data-variant="ghost" onClick={onShowTerminal}>

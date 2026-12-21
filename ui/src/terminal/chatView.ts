@@ -217,3 +217,14 @@ export function chatItemMatches(item: ChatItem, query: string): boolean {
   if (item.kind === "tools") return item.calls.some((c) => foldSearch(`${c.name} ${c.summary} ${c.output ?? ""}`).includes(q));
   return foldSearch(item.text).includes(q);
 }
+
+/** Yüklü dökümü Markdown olarak verir (kopyalayıp nota ya da hataya yapıştırmak için). Araç adımları tek satır özetlenir. */
+export function chatToMarkdown(items: readonly ChatItem[], agentName: string, you: string): string {
+  const out: string[] = [];
+  for (const it of items) {
+    if (it.kind === "user") out.push(`**${you}:**\n\n${it.text}`);
+    else if (it.kind === "assistant") out.push(`**${agentName}:**\n\n${it.text}`);
+    else if (it.kind === "tools") out.push(it.calls.map((c) => `- \`${c.name}\`${c.summary ? ` ${c.summary}` : ""}`).join("\n"));
+  }
+  return out.join("\n\n") + (out.length ? "\n" : "");
+}

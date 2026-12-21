@@ -106,3 +106,17 @@ describe("chatItemMatches", () => {
     expect(chatItemMatches({ kind: "note", idx: 4, note: "interrupted" }, "x")).toBe(false);
   });
 });
+
+import { chatToMarkdown } from "./chatView";
+describe("chatToMarkdown", () => {
+  it("konuşmayı ve araç özetlerini sırayla yazar, notları atlar", () => {
+    const md = chatToMarkdown([
+      { kind: "user", idx: 1, text: "testleri koş" },
+      { kind: "tools", idx: 2, calls: [{ name: "Bash", summary: "npm test" }, { name: "Read", summary: "" }] },
+      { kind: "note", idx: 3, note: "interrupted" },
+      { kind: "assistant", idx: 4, text: "Hepsi geçti." },
+    ], "Claude", "Sen");
+    expect(md).toBe("**Sen:**\n\ntestleri koş\n\n- `Bash` npm test\n- `Read`\n\n**Claude:**\n\nHepsi geçti.\n");
+    expect(chatToMarkdown([], "Claude", "Sen")).toBe("");
+  });
+});
