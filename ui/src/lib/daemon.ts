@@ -1,5 +1,6 @@
 // Port ve token kaynağı: Tauri'de `daemon_info` komutu, tarayıcıda (geliştirme/test) adres satırı.
 import type { DaemonInfo } from "./socket";
+import { t as L } from "./dil";
 
 interface TauriWindow {
   __TAURI_INTERNALS__?: { invoke(cmd: string, args?: unknown): Promise<unknown> };
@@ -41,7 +42,7 @@ export function parseStartError(e: unknown): StartError {
     const tail = Array.isArray(o.tail) ? o.tail.filter((l): l is string => typeof l === "string").slice(-20) : [];
     return { reason: o.reason.trim(), logPath: typeof o.log_path === "string" && o.log_path ? o.log_path : null, tail };
   }
-  return { reason: "Daemon başlatılamadı (kabuk neden bildirmedi).", logPath: null, tail: [] };
+  return { reason: L("Daemon başlatılamadı (kabuk neden bildirmedi).", "The daemon could not start (the shell gave no reason)."), logPath: null, tail: [] };
 }
 
 /**
@@ -244,11 +245,11 @@ export async function openExternalUrl(url: string): Promise<boolean> {
 /** W2-E madde 20: Obsidian'da vault'u (ve isteğe bağlı notu) açar. Hata iletisi (kurulu değil dahil) döner, başarıda null. */
 export async function openObsidian(vault: string, file?: string | null): Promise<string | null> {
   const t = tauri();
-  if (!t) return "Obsidian bağlantısı yalnız Purrdesk uygulamasında açılır.";
+  if (!t) return L("Obsidian bağlantısı yalnız Purrdesk uygulamasında açılır.", "Obsidian links only open in the Purrdesk app.");
   try {
     await t.invoke("open_obsidian", { vault, file: file ?? null });
     return null;
   } catch (e) {
-    return typeof e === "string" ? e : (e as Error)?.message || "Obsidian açılamadı";
+    return typeof e === "string" ? e : (e as Error)?.message || L("Obsidian açılamadı", "Could not open Obsidian");
   }
 }

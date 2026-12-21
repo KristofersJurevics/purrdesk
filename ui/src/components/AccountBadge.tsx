@@ -10,7 +10,7 @@ import { t } from "../lib/dil";
 export function AccountBadge({ label, title }: { label: string | null | undefined; title?: string }) {
   if (!label) return null;
   return (
-    <span className="account-badge" title={title ?? `Hesap: ${label}`}>
+    <span className="account-badge" title={title ?? `${t("Hesap", "Account")}: ${label}`}>
       {label}
     </span>
   );

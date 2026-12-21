@@ -19,7 +19,7 @@ import { TR } from "../metin/tr";
 import { NextAccountButton } from "./AccountBadge";
 import { TemplateChips } from "./Templates";
 import { Dialog, Icon, Kbd, Segmented } from "./ui";
-import { t } from "../lib/dil";
+import { t, t as L } from "../lib/dil";
 
 export interface AgentDef { profile: AgentProfile; label: string; icon: LucideIcon }
 
@@ -283,7 +283,7 @@ export function LaunchPanel({
         <div className="limit-switch-bar" role="region" aria-label={t("Limit geçişi", "Limit switch")}>
           <span className="meta">
             <strong>{limitedTerminal.title}</strong>
-            {limitedLabel ? ` (${limitedLabel})` : ""} limit doldu
+            {limitedLabel ? ` (${limitedLabel})` : ""} {L("limit doldu", "limit reached")}
           </span>
           <NextAccountButton
             terminal={limitedTerminal}
@@ -372,7 +372,7 @@ export function NewMenu() {
   return (
     <div className="new-menu" ref={wrap}>
       <button type="button" className="btn new-btn" data-variant="primary" aria-haspopup="dialog" aria-expanded={open}
-        title={`Yeni terminal (${comboOf("terminal.new")})`} onClick={() => (open ? close() : set({ launchOpen: true }))}>
+        title={`${L("Yeni terminal", "New terminal")} (${comboOf("terminal.new")})`} onClick={() => (open ? close() : set({ launchOpen: true }))}>
         <Icon as={Plus} size={14} />{t("Yeni", "New")}<Icon as={ChevronDown} size={12} />
       </button>
       {open && (
@@ -454,7 +454,7 @@ export function NewMenu() {
 export function SideNewButton() {
   const set = useStore((s) => s.set);
   return (
-    <button type="button" className="side-btn side-new" data-tour="nav-new" title={`Yeni terminal (${comboOf("terminal.new")})`} aria-label={t("Yeni terminal", "New terminal")}
+    <button type="button" className="side-btn side-new" data-tour="nav-new" title={`${L("Yeni terminal", "New terminal")} (${comboOf("terminal.new")})`} aria-label={t("Yeni terminal", "New terminal")}
       onClick={() => set({ launchOpen: true })}>
       <Icon as={Plus} size={18} /><span className="side-label">{t("Yeni terminal", "New terminal")}</span>
     </button>

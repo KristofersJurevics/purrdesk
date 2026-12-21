@@ -8,7 +8,7 @@ import { useStore } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import { removeHint, wtFlags, wtMeta, wtTitle } from "../lib/worktrees";
 import { Button, Dialog } from "./ui";
-import { t } from "../lib/dil";
+import { t, t as L } from "../lib/dil";
 
 type Load = { phase: "loading" } | { phase: "failed" } | { phase: "ready"; data: WorktreeList };
 
@@ -88,7 +88,7 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
     listWorktrees(projectId)
       .then((data) => {
         if (mine !== seq.current) return;
-        if (typeof data?.available !== "boolean" || !Array.isArray(data.items)) throw new Error("beklenmeyen yanıt");
+        if (typeof data?.available !== "boolean" || !Array.isArray(data.items)) throw new Error(L("beklenmeyen yanıt", "unexpected response"));
         setLoad({ phase: "ready", data });
       })
       .catch(() => { if (mine === seq.current) setLoad((l) => (l.phase === "ready" ? l : { phase: "failed" })); });

@@ -10,7 +10,7 @@ import { usageCells } from "../../lib/quota";
 import { useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
 import { ApiAccountsBlock } from "./ApiAccounts";
-import { t } from "../../lib/dil";
+import { t, t as L } from "../../lib/dil";
 
 export const ADD_HINT: Record<TerminalTool, string> = {
   claude: t("Ayrı bir Claude dizini hazırlanır ve terminal açılır; orada yeni hesapla giriş yap. Ayarlar, skill'ler ortak kalır.", "A separate Claude folder is prepared and a terminal opens; sign in with the new account there. Settings and skills stay shared."),
@@ -80,11 +80,11 @@ function AccountRow({ acc, multi }: { acc: AccountSummary; multi: boolean }) {
           {acc.usage ? (
             <>
               <span>5s <QuotaValue cell={usageCells(acc.usage).five} />
-                {acc.usage.five_hour_resets_at != null && <span className="faint"> · sıfırlanma {clockText(acc.usage.five_hour_resets_at, now)}</span>}</span>
+                {acc.usage.five_hour_resets_at != null && <span className="faint"> · {L("sıfırlanma", "resets")} {clockText(acc.usage.five_hour_resets_at, now)}</span>}</span>
               <span>{t("Hft", "Wk")} <QuotaValue cell={usageCells(acc.usage).week} />
                 {acc.usage.weekly_resets_at != null && <span className="faint"> · {clockText(acc.usage.weekly_resets_at, now)}</span>}</span>
               <span className="faint">{usageAge(acc.usage, now)}{acc.usage.stale ? t(" · eski ölçüm", " · old measurement") : ""}</span>
-              {full && <span className="error-text">limit dolu</span>}
+              {full && <span className="error-text">{L("limit dolu", "limit reached")}</span>}
             </>
           ) : <span className="faint">{t("Kullanım: veri yok (hesapla bir Claude oturumu açılınca gelir)", "Usage: no data (arrives once a Claude session runs with this account)")}</span>}
         </div>
@@ -97,7 +97,7 @@ function AccountRow({ acc, multi }: { acc: AccountSummary; multi: boolean }) {
           </button>
           <button type="button" className="btn" data-variant="danger" disabled={busy}
             onClick={() => void run(() => removeAccount(acc.id), t("Hesap silinemedi", "Could not remove the account"))}>
-            {busy ? "Siliniyor…" : "Evet, sil"}
+            {busy ? L("Siliniyor…", "Deleting…") : L("Evet, sil", "Yes, delete")}
           </button>
         </div>
       ) : mode === "idle" && (

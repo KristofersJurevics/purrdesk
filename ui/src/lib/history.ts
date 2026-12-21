@@ -1,5 +1,6 @@
 // P29: geçmiş araması yardımcıları (saf işlevler; bileşenler bunları kullanır).
 import type { HistoryHit, HistorySessionSummary } from "./protocol.gen";
+import { t as L } from "./dil";
 
 export const HISTORY_MIN_QUERY = 2;
 export const HISTORY_PALETTE_LIMIT = 8;
@@ -10,10 +11,10 @@ export function historyQueryOk(query: string): boolean {
   return query.replace(/[^\p{L}\p{N}]/gu, "").length >= HISTORY_MIN_QUERY;
 }
 
-/** Oturum başlığı: boşsa "Adsız oturum"; etiket biçimli parçalar (<command-name> vb.) atılır. */
+/** Oturum başlığı: boşsa L("Adsız oturum", "Untitled session"); etiket biçimli parçalar (<command-name> vb.) atılır. */
 export function sessionTitle(s: Pick<HistorySessionSummary, "title"> | Pick<HistoryHit, "title">): string {
   const raw = (s.title ?? "").replace(/<[^>]{1,40}>/g, " ").replace(/\s+/g, " ").trim();
-  return raw || "Adsız oturum";
+  return raw || L("Adsız oturum", "Untitled session");
 }
 
 /** Kısa tarih: bugünse saat, bu yılsa gün.ay, değilse gün.ay.yıl. */

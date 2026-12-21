@@ -14,6 +14,7 @@ import { useNow } from "../../lib/useNow";
 import { TR } from "../../metin/tr";
 import { heroDate, homeCounts, lastActivityFor, activityText, liveSentence, ringValue } from "./homeView";
 import type { ActivityItem } from "../../lib/protocol.gen";
+import { t as L } from "../../lib/dil";
 
 function FocusCard({ activity, now }: { activity: readonly ActivityItem[]; now: number }) {
   const attention = useStore((s) => s.attention);
@@ -115,7 +116,7 @@ export function UsageRing() {
       </div>
       <div className="usage-ring">
         <svg viewBox="0 0 168 168" role="img" aria-label={none ? TR.ana.olcumYok
-          : `5 saat ${formatPct(sum.fivePct)}, hafta ${formatPct(sum.weekPct)}`}>
+          : L(`5 saat ${formatPct(sum.fivePct)}, hafta ${formatPct(sum.weekPct)}`, `5 hours ${formatPct(sum.fivePct)}, week ${formatPct(sum.weekPct)}`)}>
           <Arc r={R_OUT} pct={none ? null : sum.fivePct} cls="ring-five" />
           <Arc r={R_IN} pct={none ? null : sum.weekPct} cls="ring-week" />
         </svg>

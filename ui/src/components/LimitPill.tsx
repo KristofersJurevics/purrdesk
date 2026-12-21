@@ -40,7 +40,7 @@ export function AccountLimitTable({ list, mainId, now }: { list: readonly Accoun
                 <td className="meta">{usageAge(a.usage, now)}{a.usage.stale ? " · eski" : ""}</td>
               </>
             ) : (
-              <td colSpan={3} className="meta faint">veri yok{a.tool !== "claude" ? t(" (bu araç kullanım bildirmiyor)", " (this tool does not report usage)") : ""}</td>
+              <td colSpan={3} className="meta faint">{t("veri yok", "no data")}{a.tool !== "claude" ? t(" (bu araç kullanım bildirmiyor)", " (this tool does not report usage)") : ""}</td>
             )}
           </tr>
         ))}
@@ -118,7 +118,7 @@ export function LimitPill() {
         <div className="limit-pop" role="dialog" aria-label={t("Hesap limitleri", "Account limits")}>
           <KotaSeridi />
           {list.length === 0 ? (
-            <span className="meta">Hesap başına veri yok; yalnız tek ölçüm var (5s {formatPct(sum.fivePct)}, Hft {formatPct(sum.weekPct)}).</span>
+            <span className="meta">{t(`Hesap başına veri yok; yalnız tek ölçüm var (5s ${formatPct(sum.fivePct)}, Hft ${formatPct(sum.weekPct)}).`, `No per-account data; only one measurement (5h ${formatPct(sum.fivePct)}, week ${formatPct(sum.weekPct)}).`)}</span>
           ) : (
             <AccountLimitTable list={list} mainId={sum.mainId} now={now} />
           )}

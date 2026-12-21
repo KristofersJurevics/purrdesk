@@ -95,7 +95,7 @@ function ApiAccountRow({ acc }: { acc: ApiAccount }) {
           <span className="meta">{t("Hesap ve Credential Manager'daki anahtar silinir.", "The account and its key in Credential Manager are deleted.")}</span>
           <button type="button" className="btn" data-variant="ghost" disabled={busy} onClick={() => setMode("idle")}>{t("Vazgeç", "Cancel")}</button>
           <button type="button" className="btn" data-variant="danger" disabled={busy}
-            onClick={() => void run(() => removeAccount(acc.id))}>{busy ? "Siliniyor…" : "Evet, sil"}</button>
+            onClick={() => void run(() => removeAccount(acc.id))}>{busy ? t("Siliniyor…", "Deleting…") : t("Evet, sil", "Yes, delete")}</button>
         </div>
       ) : (
         <div className="row account-actions">

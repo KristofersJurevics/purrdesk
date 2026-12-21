@@ -207,7 +207,7 @@ export function AppLogsSection() {
               {t("Vazgeç", "Cancel")}
             </button>
             <button type="button" className="btn" data-variant="danger" disabled={quitting} onClick={() => void onConfirmQuit()}>
-              {quitting ? t("Kapatılıyor…", "Closing…") : "Evet, kapat"}
+              {quitting ? t("Kapatılıyor…", "Closing…") : t("Evet, kapat", "Yes, quit")}
             </button>
           </div>
         )}

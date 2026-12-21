@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { focusTopDialog } from "../components/ui";
 import { BrandMark } from "./BrandMark";
 import { introTiming, isSkipKey } from "./logic";
-import { t } from "../lib/dil";
+import { t, t as L } from "../lib/dil";
 
 type Phase = "play" | "hold" | "out";
 
@@ -71,7 +71,7 @@ export function Intro({ reduced, ready, onDone }: { reduced: boolean; ready: boo
       style={{ ["--intro-fade" as string]: `${timing.fadeMs}ms` }}
       role="dialog" aria-modal="true" aria-label={t("Purrdesk açılışı", "Purrdesk intro")}
       onClick={() => setPhase("out")}>
-      <p className="sr-only" role="status">{waiting ? "Purrdesk başlatılıyor." : "Purrdesk açılıyor."} Atlamak için Esc, boşluk ya da Enter tuşuna bas.</p>
+      <p className="sr-only" role="status">{waiting ? L("Purrdesk başlatılıyor.", "Purrdesk is starting.") : L("Purrdesk açılıyor.", "Purrdesk is opening.")} {L("Atlamak için Esc, boşluk ya da Enter tuşuna bas.", "Press Esc, Space or Enter to skip.")}</p>
       <div className="intro-glow" aria-hidden="true" />
       <div className="intro-particles" aria-hidden="true">
         {PARTICLES.map((p, i) => (

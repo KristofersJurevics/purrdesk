@@ -24,7 +24,7 @@ import { sablonPaletHint, sablonProfilEngeli, sablonRolEtiket, sablonSefKlasoru 
 import { ProviderBadge, Snippet } from "./History";
 import { loadTemplates, templateAccountFor, useTemplateStore } from "./Templates";
 import { Dialog, Kbd } from "./ui";
-import { t } from "../lib/dil";
+import { t, t as L } from "../lib/dil";
 
 const PALETTE_CAP = 50;
 interface Command { id: string; label: string; hint?: string; disabled?: string; res?: SearchGlobalResult; run(): void }
@@ -321,7 +321,7 @@ function PaletteBody() {
         </div>
       )}
       {filtered.length > PALETTE_CAP && (
-        <div className="meta faint palette-item" role="status">{shown.length} / {filtered.length} komut gösteriliyor · daraltmak için yaz</div>
+        <div className="meta faint palette-item" role="status">{L(`${shown.length} / ${filtered.length} komut gösteriliyor · daraltmak için yaz`, `Showing ${shown.length} of ${filtered.length} commands · type to narrow down`)}</div>
       )}
     </>
   );

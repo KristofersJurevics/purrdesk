@@ -3,6 +3,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import "./charts.css";
+import { t as L } from "../../lib/dil";
 
 export interface ChartText {
   empty: string;
@@ -26,22 +27,22 @@ export interface ChartText {
 }
 
 export const DEFAULT_TEXT: ChartText = {
-  empty: "Veri yok",
-  noValue: "değer yok",
-  colX: "Tarih",
-  colY: "Değer",
-  colLabel: "Ad",
-  colValue: "Değer",
-  colWhen: "Tarih",
-  colEvent: "Olay",
-  less: "Az",
-  more: "Çok",
-  lineSummary: (t, s, mn, mx, l) => `${t} değer${s < t ? `, ${s} noktada gösteriliyor` : ""}. En düşük ${mn}, en yüksek ${mx}, son ${l}.`,
-  barSummary: (t, s, mx) => `${t} çubuk${s < t ? `, son ${s} tanesi gösteriliyor` : ""}. En yüksek ${mx}.`,
-  heatSummary: (d, a, mx) => `${d} gün, ${a} gününde etkinlik var. En yoğun gün ${mx}.`,
-  timelineSummary: (n, f, l) => `${n} olay, ${f} ile ${l} arasında.`,
-  hint: "Ok tuşlarıyla gezin.",
-  weekdays: ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"],
+  empty: L("Veri yok", "No data"),
+  noValue: L("değer yok", "no value"),
+  colX: L("Tarih", "Date"),
+  colY: L("Değer", "Value"),
+  colLabel: L("Ad", "Name"),
+  colValue: L("Değer", "Value"),
+  colWhen: L("Tarih", "Date"),
+  colEvent: L("Olay", "Event"),
+  less: L("Az", "Less"),
+  more: L("Çok", "More"),
+  lineSummary: (t, s, mn, mx, l) => L(`${t} değer${s < t ? `, ${s} noktada gösteriliyor` : ""}. En düşük ${mn}, en yüksek ${mx}, son ${l}.`, `${t} values${s < t ? `, shown in ${s} points` : ""}. Lowest ${mn}, highest ${mx}, latest ${l}.`),
+  barSummary: (t, s, mx) => L(`${t} çubuk${s < t ? `, son ${s} tanesi gösteriliyor` : ""}. En yüksek ${mx}.`, `${t} bars${s < t ? `, showing the last ${s}` : ""}. Highest ${mx}.`),
+  heatSummary: (d, a, mx) => L(`${d} gün, ${a} gününde etkinlik var. En yoğun gün ${mx}.`, `${d} days, active on ${a}. Busiest day ${mx}.`),
+  timelineSummary: (n, f, l) => L(`${n} olay, ${f} ile ${l} arasında.`, `${n} events between ${f} and ${l}.`),
+  hint: L("Ok tuşlarıyla gezin.", "Use the arrow keys to move."),
+  weekdays: [L("Pzt", "Mon"), L("Sal", "Tue"), L("Çar", "Wed"), L("Per", "Thu"), L("Cum", "Fri"), L("Cmt", "Sat"), L("Paz", "Sun")],
 };
 
 export const mergeText = (t?: Partial<ChartText>): ChartText => (t ? { ...DEFAULT_TEXT, ...t } : DEFAULT_TEXT);

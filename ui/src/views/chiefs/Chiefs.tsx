@@ -118,7 +118,7 @@ export function Chiefs() {
       <section className="box" aria-label={L("Görev panosu", "Task board")}>
         <div className="group-head">
           <h2 className="section-label">{L("Görev panosu", "Task board")}</h2>
-          <span className="meta faint">{shownTasks.length - oldCount} açık{oldCount > 0 ? ` · ${oldCount} eski` : ""}</span>
+          <span className="meta faint">{shownTasks.length - oldCount} {L("açık", "open")}{oldCount > 0 ? ` · ${oldCount} ${L("eski", "old")}` : ""}</span>
         </div>
         <TaskBoard tasks={shownTasks} now={now}
           onOpen={(t) => {

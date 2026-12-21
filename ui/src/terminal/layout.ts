@@ -1,6 +1,7 @@
 // Sekme ve bölme düzeni: saf işlevler. Sekme = bir ya da birkaç bölme (terminal ya da `page:<id>` tarayıcı sayfası);
 // düzen `settings`'te saklanır. Kayıtsız (`incognito`) veya hariç tutulan sekmeler asla `settings`'e yazılmaz.
 // Kayıt bozuk ya da bayat olabilir: parseLayout atar, reconcile gerçek bölme listesine uydurur.
+import { t as L } from "../lib/dil";
 export const LAYOUT_KEY = "terminal_layout";
 export const PAGE_PREFIX = "page:";
 export const MAX_PANES = 4;
@@ -201,12 +202,12 @@ function hostFromUrl(url: string | undefined): string {
 }
 
 function pageDisplayName(page: TabPageMeta | undefined): string {
-  if (!page) return "Tarayıcı";
+  if (!page) return L("Tarayıcı", "Browser");
   const title = page.title ? clampName(page.title) : "";
   if (title) return title;
   const host = hostFromUrl(page.url);
   if (host) return clampName(host);
-  return page.incognito ? "Kayıtsız sekme" : "Tarayıcı";
+  return page.incognito ? L("Kayıtsız sekme", "Private tab") : L("Tarayıcı", "Browser");
 }
 
 export interface TabTermMeta {
@@ -282,7 +283,7 @@ export function tabDisplayInfo(
     if (term.profile && isBareProfileTitle(term.title, term.profile)) {
       const tool = toolLabelOf(term.profile);
       if (hidden) return { base: tool, fullTitle: tool, hidden: true };
-      const loc = term.project_id ? (projById.get(term.project_id) ?? term.project_id) : "Şef";
+      const loc = term.project_id ? (projById.get(term.project_id) ?? term.project_id) : L("Şef", "Chief");
       const fallback = truncateDisplay(`${tool} · ${loc}`, MAX_NAME) || tool;
       return { base: fallback, fullTitle: `${tool} · ${loc}`, hidden: false };
     }

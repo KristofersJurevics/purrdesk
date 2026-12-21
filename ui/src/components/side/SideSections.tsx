@@ -87,7 +87,7 @@ function ActiveAgents() {
         </SideRow>
       ))}
       {view.total > MAX_AGENTS && (
-        <SideRow title={t("Tüm ajanlar ve terminaller", "All agents and terminals")} onClick={() => go("terminals")}>+{view.total - MAX_AGENTS} ajan daha</SideRow>
+        <SideRow title={t("Tüm ajanlar ve terminaller", "All agents and terminals")} onClick={() => go("terminals")}>+{view.total - MAX_AGENTS} {t("ajan daha", "more agents")}</SideRow>
       )}
     </>
   );
@@ -181,7 +181,7 @@ function LimitMini() {
   return (
     <button type="button" className="side-limit" title={`${text} · ${t("Limit sayfasını aç", "open the Limits page")}`} aria-label={`Limit: ${text}`}
       data-stale={sum.stale || undefined} onClick={() => go("panel", { panelId: "limit" })}>
-      <span className="side-limit-line"><span>5s</span>{bar(sum.fivePct)}<span className="mono">{formatPct(sum.fivePct)}</span></span>
+      <span className="side-limit-line"><span>{t("5s", "5h")}</span>{bar(sum.fivePct)}<span className="mono">{formatPct(sum.fivePct)}</span></span>
       <span className="side-limit-line"><span>{t("Hft", "Wk")}</span>{bar(sum.weekPct)}<span className="mono">{formatPct(sum.weekPct)}</span></span>
     </button>
   );

@@ -1,5 +1,6 @@
 // W2-E madde 20: Obsidian'da aç. Kabuk yalnız `obsidian://open?vault=&file=` üretir (open_obsidian); burada yalnız
 // vault klasör adı ve not adı hesaplanır, hata kodu insan diline çevrilir.
+import { t as L } from "./dil";
 export const OBSIDIAN_DOWNLOAD_URL = "https://obsidian.md/download";
 /** Kabuğun "Obsidian kurulu değil" hata kodu (shell/src-tauri/src/obsidian.rs NOT_INSTALLED). */
 export const OBSIDIAN_MISSING = "OBSIDIAN_YOK";
@@ -44,7 +45,7 @@ export function projectNote(project: { name: string; card_path?: string | null }
 
 export function obsidianErrorText(message: string): { text: string; missing: boolean } {
   if (message.includes(OBSIDIAN_MISSING)) {
-    return { text: "Obsidian kurulu görünmüyor. İndirme sayfasından kurabilirsin.", missing: true };
+    return { text: L("Obsidian kurulu görünmüyor. İndirme sayfasından kurabilirsin.", "Obsidian does not seem to be installed. You can get it from the download page."), missing: true };
   }
-  return { text: message || "Obsidian açılamadı", missing: false };
+  return { text: message || L("Obsidian açılamadı", "Could not open Obsidian"), missing: false };
 }

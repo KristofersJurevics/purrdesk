@@ -1,6 +1,7 @@
 // Kontrol soketi istemcisi (plan §4.3-4.4): hello, artan beklemeli yeniden bağlanma, istek/yanıt, olay akışı.
 import { PROTOCOL_VERSION } from "./protocol.gen";
 import type { Commands, ErrorCode, Events, HelloResult, Snapshot } from "./protocol.gen";
+import { t as L } from "./dil";
 
 export type ConnState = "connecting" | "online" | "offline" | "mismatch" | "unauthorized";
 export interface DaemonInfo { port: number; token: string }
@@ -109,13 +110,13 @@ export class ControlClient {
   private send(cmd: string, data: unknown): Promise<unknown> {
     const ws = this.ws;
     if (!ws || ws.readyState !== WebSocket.OPEN) {
-      return Promise.reject(new ControlError("closed", "Bağlantı yok"));
+      return Promise.reject(new ControlError("closed", L("Bağlantı yok", "Not connected")));
     }
     const id = String(this.nextId++);
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new ControlError("timeout", "Yanıt gelmedi"));
+        reject(new ControlError("timeout", L("Yanıt gelmedi", "No response")));
       }, REQUEST_TIMEOUT_MS);
       this.pending.set(id, { resolve, reject, timer });
       ws.send(JSON.stringify({ v: PROTOCOL_VERSION, id, cmd, data }));
@@ -192,14 +193,14 @@ export class ControlClient {
     if (msg.ok === true) p.resolve(msg.data);
     else {
       const err = (msg.error ?? {}) as { code?: ErrorCode; message?: string };
-      p.reject(new ControlError(err.code ?? "internal", err.message ?? "Bilinmeyen hata"));
+      p.reject(new ControlError(err.code ?? "internal", err.message ?? L("Bilinmeyen hata", "Unknown error")));
     }
   }
 
   private failPending(): void {
     for (const p of this.pending.values()) {
       clearTimeout(p.timer);
-      p.reject(new ControlError("closed", "Bağlantı koptu"));
+      p.reject(new ControlError("closed", L("Bağlantı koptu", "Connection lost")));
     }
     this.pending.clear();
   }

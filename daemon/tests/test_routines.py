@@ -502,3 +502,22 @@ def test_cron_gecersiz_adim_ve_uzun_ifade_reddedilir(tmp_path):
         _clean_cron(long_expr)
     assert exc.value.code == "bad_request"
     assert _clean_cron(" 0 9 * * * ") == "0 9 * * *"
+
+
+def test_yarim_kalan_rutin_satirda_calisiyor_kalmaz(tmp_path):
+    """Daemon çalışma sırasında kapanınca listede rutin sonsuza dek 'çalışıyor' görünüyordu."""
+    from masa_daemon.db.register import MIGRATIONS_DIR
+    from masa_daemon.db.store import Database
+    from masa_daemon.routines import repo as _repo
+
+    db = Database(tmp_path / "masa.db", MIGRATIONS_DIR)
+    base = {c: None for c in _repo.ROUTINE_COLS} | {
+        "name": "x", "description": "", "action": "command", "command": "cmd", "args_json": "[]", "timeout_s": 5,
+        "enabled": 1, "failure_count": 0, "max_failures": 3, "created_at": 1, "updated_at": 1, "last_status": "running"}
+    db.with_conn(lambda c: _repo.insert_routine(c, base | {"id": "r-1", "schedule": "once", "run_at": 5}), write=True)
+    db.with_conn(lambda c: _repo.insert_routine(c, base | {"id": "r-2", "schedule": "interval", "interval_s": 60,
+                                                           "next_run_at": 99}), write=True)
+    db.with_conn(lambda c: _repo.recover_stale_runs(c, 50), write=True)
+    rows = db.with_conn(lambda c: c.execute("SELECT id, last_status, enabled FROM routines ORDER BY id").fetchall())
+    db.close()
+    assert [tuple(r) for r in rows] == [("r-1", "error", 0), ("r-2", "error", 1)]

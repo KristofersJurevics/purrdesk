@@ -63,13 +63,13 @@ export function TaskBoard({ tasks, now, onOpen, cap, onMore, actions, empty }: {
       {fresh.length === 0 && <span className="meta faint">{t("Güncel açık görev yok", "No open tasks right now")}</span>}
       {shown.map((t) => <TaskRow key={t.id} task={t} now={now} onOpen={onOpen} actions={actions?.(t)} />)}
       {cap !== undefined && fresh.length > cap && onMore && (
-        <button type="button" className="btn" onClick={onMore}>Tüm görevler ({fresh.length})</button>
+        <button type="button" className="btn" onClick={onMore}>{L("Tüm görevler", "All tasks")} ({fresh.length})</button>
       )}
       {old.length > 0 && (
         <button type="button" className="btn task-old-toggle" data-variant="ghost" aria-expanded={showOld}
           onClick={() => setShowOld(!showOld)}>
           <Icon as={showOld ? ChevronDown : ChevronRight} size={14} />
-          Eski ve bayat görevler ({old.length})
+          {L("Eski ve bayat görevler", "Old and stale tasks")} ({old.length})
         </button>
       )}
       {showOld && old.map((t) => <TaskRow key={t.id} task={t} now={now} onOpen={onOpen} actions={actions?.(t)} />)}

@@ -93,7 +93,7 @@ const AGY_TEXT: Record<AgyQuota["status"], string> = {
   limit_reached: "Kota doldu",
   reset_passed: t("Sıfırlanma süresi geçti", "Reset time has passed"),
   no_error_seen: t("Son günlüklerde kota hatası yok", "No quota errors in recent logs"),
-  no_source: "Veri yok",
+  no_source: t("Veri yok", "No data"),
 };
 
 export function agyStatusText(q: AgyQuota | null | undefined, now: number): { headline: string; detail: string; tone: "bad" | "ok" | "unknown" } {

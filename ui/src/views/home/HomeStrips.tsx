@@ -22,7 +22,7 @@ import { activityText, lastActivityFor } from "./homeView";
 import { useStore } from "../../lib/store";
 import { ContextBadge } from "../../components/ContextBadge";
 import { useNow } from "../../lib/useNow";
-import { t } from "../../lib/dil";
+import { t, t as L } from "../../lib/dil";
 
 export interface StripRow {
   key: string;
@@ -122,7 +122,7 @@ function Row({ r, now, index = 0, activity }: { r: StripRow; now: number; index?
               ? <span className="attn-kind">{r.row.stateText}</span>
               : <span className="meta agent-state">{r.row.stateText}</span>}
             <ContextBadge agent={a} />
-            {a && a.subagents > 0 && <span className="meta agent-sub">+{a.subagents} alt ajan</span>}
+            {a && a.subagents > 0 && <span className="meta agent-sub">+{a.subagents} {L("alt ajan", a.subagents === 1 ? "subagent" : "subagents")}</span>}
           </span>
           {a?.error_reason
             ? <span className="meta error-text agent-err agent-last" title={a.error_reason}>{a.error_reason}</span>

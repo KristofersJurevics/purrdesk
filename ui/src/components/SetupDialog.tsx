@@ -153,7 +153,7 @@ export function SetupDialog() {
                 {!restartNeeded && (
                   <Button variant="ghost" onClick={() => setWizardOverride(true)}>{t("Kurulum sihirbazı", "Setup wizard")}</Button>
                 )}
-                <Button variant={allDone ? "primary" : "ghost"} onClick={() => closeDialog()}>{allDone || restartNeeded ? "Kapat" : "Atla"}</Button>
+                <Button variant={allDone ? "primary" : "ghost"} onClick={() => closeDialog()}>{allDone || restartNeeded ? L("Kapat", "Close") : L("Atla", "Skip")}</Button>
                 {!allDone && (
                   <Button variant="primary" disabled={targets.length === 0} onClick={() => void installSetupTargets(targets)}>
                     {installLabel(status, targets)}

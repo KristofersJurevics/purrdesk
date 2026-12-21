@@ -150,4 +150,12 @@ def recover_stale_runs(conn: sqlite3.Connection, now_ms: int) -> int:
         "UPDATE routine_runs SET status = 'error', finished_at = ?, error = ? WHERE status = 'running'",
         (now_ms, "daemon yeniden başladı; yarım kalan çalışma kesildi"),
     )
+    # Rutin satırındaki son durum da kapanır (yoksa listede sonsuza dek "çalışıyor" görünür); başlatılıp yarım kalan
+    # tek seferlik rutin bitmiş sayılır: etkin kalırsa adı değiştirilince hemen yeniden çalışırdı.
+    conn.execute(
+        "UPDATE routines SET last_status = 'error', last_error = ?, updated_at = ?,"
+        " enabled = CASE WHEN schedule = 'once' AND next_run_at IS NULL THEN 0 ELSE enabled END"
+        " WHERE last_status = 'running'",
+        ("daemon yeniden başladı; yarım kalan çalışma kesildi", now_ms),
+    )
     return int(cur.rowcount or 0)

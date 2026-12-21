@@ -92,7 +92,7 @@ export function LimitPage() {
                 reset={clockText(main?.usage?.weekly_resets_at, now) || undefined} />
             </div>
             <span className="meta faint">
-              Kaynak: {SOURCE_TEXT[sum.source]}
+              {t("Kaynak", "Source")}: {SOURCE_TEXT[sum.source]}
               {sum.stale && <span className="stale-tag"> · {t("ölçüm 30 dakikadan eski, güncel olmayabilir", "measured over 30 minutes ago, may be out of date")}</span>}
             </span>
             {sum.accountsStale && <span className="meta faint" data-testid="limit-hesap-eski">{TR.kota.hesapOnbellekEski}</span>}
@@ -105,14 +105,14 @@ export function LimitPage() {
         )}
         {sum.source === "accounts" && file.visible && (
           <span className="meta faint" data-testid="limit-file-line">
-            Vault ölçümü (limit.json): 5s {formatPct(file.fiveHourPct)}, hafta {formatPct(file.weeklyPct)}, saat {file.timeText}
+            {t("Vault ölçümü (limit.json): 5s", "Vault measurement (limit.json): 5h")} {formatPct(file.fiveHourPct)}, {t("hafta", "week")} {formatPct(file.weeklyPct)}, {t("saat", "at")} {file.timeText}
             {file.stale ? " · eski" : ""}
           </span>
         )}
       </section>
 
       <section className="group" aria-label="Antigravity">
-        <SectionHead title="Antigravity (Gemini)" note={agy.length > 0 ? `${agy.length} hesap` : undefined} />
+        <SectionHead title="Antigravity (Gemini)" note={agy.length > 0 ? `${agy.length} ${t("hesap", "accounts")}` : undefined} />
         <div className="box limit-kv">
           <div className="limit-kv-row">
             <span className="meta">{t("Kota durumu", "Quota status")}</span>
@@ -136,7 +136,7 @@ export function LimitPage() {
       </section>
 
       <section className="group" aria-label={TR.kota.opencodeBaslik}>
-        <SectionHead title={TR.kota.opencodeBaslik} note={opencode.length > 0 ? `${opencode.length} hesap` : undefined} />
+        <SectionHead title={TR.kota.opencodeBaslik} note={opencode.length > 0 ? `${opencode.length} ${t("hesap", "accounts")}` : undefined} />
         <div className="box limit-kv" data-testid="opencode-limit">
           <div className="limit-kv-row">
             <span className="meta">{t("Kullanım yüzdesi", "Usage percent")}</span>
@@ -179,7 +179,7 @@ export function LimitPage() {
       </section>
 
       <section className="group" aria-label={t("API anahtarları", "API keys")}>
-        <SectionHead title={t("Kendi API anahtarların", "Your own API keys")} note={api.length > 0 ? `${api.length} hesap` : undefined} />
+        <SectionHead title={t("Kendi API anahtarların", "Your own API keys")} note={api.length > 0 ? `${api.length} ${t("hesap", "accounts")}` : undefined} />
         {api.length === 0 ? (
           <div className="box empty-box">
             <p className="empty-title">{t("API anahtarı eklenmemiş", "No API key added")}</p>

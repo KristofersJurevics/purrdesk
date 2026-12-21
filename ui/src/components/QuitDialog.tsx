@@ -3,7 +3,7 @@ import { quitAndCloseTerminals } from "../app/actions";
 import { cancelQuitAll, quitApp } from "../lib/daemon";
 import { useStore } from "../lib/store";
 import { Button, Dialog } from "./ui";
-import { t } from "../lib/dil";
+import { t, t as L } from "../lib/dil";
 
 /** Tepsi "Çık ve terminalleri kapat" onayı: açılırken 5 sn zamanlayıcı iptal edilir; Vazgeç'te de güvenle tekrarlanır. */
 export function QuitDialog() {
@@ -39,7 +39,7 @@ export function QuitDialog() {
       <div className="dialog-actions">
         <Button variant="ghost" disabled={busy} onClick={onCancel}>{t("Vazgeç", "Cancel")}</Button>
         <Button variant="primary" disabled={busy} onClick={onConfirm}>
-          {busy ? t("Kapatılıyor…", "Closing…") : "Evet, kapat"}
+          {busy ? t("Kapatılıyor…", "Closing…") : L("Evet, kapat", "Yes, close")}
         </Button>
       </div>
     </Dialog>

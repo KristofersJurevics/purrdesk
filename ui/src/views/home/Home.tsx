@@ -39,7 +39,7 @@ import { TR } from "../../metin/tr";
 import "./home.css";
 import { RestoreCard } from "../../components/RestoreCard";
 import { TaskBoard, splitTasks } from "../../components/TaskBoard";
-import { t } from "../../lib/dil";
+import { t, t as L } from "../../lib/dil";
 
 const HOME_TASK_CAP = 12;
 
@@ -121,7 +121,7 @@ function Summary({ id }: { id: PanelId }) {
       const { fresh, old } = splitTasks(openTasks(s), now);
       return (
         <>
-          <div className="panel-stat">{fresh.length}<small>açık görev{old.length > 0 ? ` · ${old.length} eski` : ""}</small></div>
+          <div className="panel-stat">{fresh.length}<small>{L("açık görev", "open tasks")}{old.length > 0 ? ` · ${old.length} ${L("eski", "old")}` : ""}</small></div>
           <div className="panel-list">
             {fresh.slice(0, 3).map((t) => (
               <span className="row" key={t.id} title={`${t.project} · ${t.title}`}>
@@ -137,7 +137,7 @@ function Summary({ id }: { id: PanelId }) {
       const sum = limitSummary(accounts, selected, s.limit, now);
       return sum.source !== "none" ? (
         <>
-          <div className="panel-stat"><QuotaValue cell={sum.five} /><small>5 saat{sum.who ? ` · ${sum.who}` : ""}{sum.stale ? " · eski" : ""}</small></div>
+          <div className="panel-stat"><QuotaValue cell={sum.five} /><small>{L("5 saat", "5 hours")}{sum.who ? ` · ${sum.who}` : ""}{sum.stale ? L(" · eski", " · old") : ""}</small></div>
           <div className="panel-list">
             <Meter value={sum.fivePct} />
             <span className="meta">Hafta {sum.week.text}</span>
@@ -253,7 +253,7 @@ export function Home() {
                         </span>
                       )}
                       {dots.length > 1 && (
-                        <span className="proj-agent-dots" aria-label={`${dots.length} etkin oturum`}>
+                        <span className="proj-agent-dots" aria-label={`${dots.length} ${L("etkin oturum", "active sessions")}`}>
                           {dots.slice(1, 5).map((d) => <Dot key={d.sessionId} tone={d.tone} pulse={d.pulse} shape={d.shape} />)}
                           {dots.length > 5 && <span className="meta faint">+{dots.length - 5}</span>}
                         </span>

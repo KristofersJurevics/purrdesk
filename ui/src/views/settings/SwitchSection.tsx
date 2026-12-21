@@ -71,7 +71,7 @@ export function SwitchSection() {
       </ul>
       <div className="row">
         <button type="button" className="btn" data-variant="primary" disabled={busy || !ok} onClick={() => void save()}>
-          {busy ? "Kaydediliyor…" : "Kaydet"}
+          {busy ? t("Kaydediliyor…", "Saving…") : t("Kaydet", "Save")}
         </button>
         {!ok && <span className="meta error-text">{t("Yüzdeler 1-100 arası tam sayı olmalı.", "Percentages must be whole numbers from 1 to 100.")}</span>}
         {msg && <span className="meta" role="status">{msg}</span>}

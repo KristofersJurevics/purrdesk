@@ -11,7 +11,7 @@ import { splitTasks, TaskBoard } from "../../components/TaskBoard";
 import { PANEL_ICON, openTasks } from "../home/Home";
 import { LimitPage } from "./LimitPage";
 import { Routines } from "../routines/Routines";
-import { t } from "../../lib/dil";
+import { t, t as L } from "../../lib/dil";
 
 function Tasks() {
   const tasks = useStore((s) => s.tasks);
@@ -44,7 +44,7 @@ function Tasks() {
             </span>
           )} />
       </div>
-      {done > 0 && <span className="meta faint">{done} biten görev gizli</span>}
+      {done > 0 && <span className="meta faint">{done} {L("biten görev gizli", "finished tasks hidden")}</span>}
     </div>
   );
 }

@@ -11,7 +11,7 @@ import type { ActivityItem, Agent, AttentionItem, Project, Terminal } from "../l
 import { useStore } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import { activityText, lastActivityFor } from "../views/home/homeView";
-import { t } from "../lib/dil";
+import { t, t as L } from "../lib/dil";
 import { chatViewEnabled, openChatPanes } from "../terminal/chatView";
 
 export const NEEDS_YOU_FOLD_LIMIT = 5;
@@ -77,7 +77,7 @@ export function NeedsYouSection({
           <Dot tone="violet" shape="diamond" />
           <h2 className="section-label">{t("Senden bekleyenler", "Waiting for you")}</h2>
           <span className="meta">
-            {approvals.length > 0 ? `${approvals.length} onay · ` : ""}
+            {approvals.length > 0 ? `${approvals.length} ${L("onay", approvals.length === 1 ? "approval" : "approvals")} · ` : ""}
             {approvals.length + others.length} {t("öğe", "items")}
           </span>
         </span>

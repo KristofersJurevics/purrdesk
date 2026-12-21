@@ -31,7 +31,7 @@ export function SystemSection() {
       <section className="box" aria-label={t("Kökler ve profiller", "Roots and profiles")}>
         <h2 className="section-label">{t("Kökler ve profiller", "Roots and profiles")}</h2>
         <p className="meta faint">
-          Kök yollar ve profil listesi daemon yapılandırmasından okunur; burada yalnız salt-okunur özet gösterilir.
+          {t("Kök yollar ve profil listesi daemon yapılandırmasından okunur; burada yalnız salt-okunur özet gösterilir.", "Root paths and the profile list come from the daemon configuration; this is a read-only summary.")}
         </p>
         <dl className="kv">
           <div className="kv-pair">

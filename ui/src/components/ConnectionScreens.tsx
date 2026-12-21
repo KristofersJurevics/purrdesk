@@ -6,7 +6,7 @@ import { PROTOCOL_VERSION } from "../lib/protocol.gen";
 import { STARTUP_SLOW_MS } from "../lib/startup";
 import { useStore } from "../lib/store";
 import { Button, Dot } from "./ui";
-import { t } from "../lib/dil";
+import { t, t as L } from "../lib/dil";
 
 export function ConnectingScreen({ starting = false }: { starting?: boolean }) {
   const [slow, setSlow] = useState(false);
@@ -66,7 +66,7 @@ export function MismatchScreen() {
     <div className="fullpage" role="alert">
       <Dot tone="red" />
       <h1 className="page-title">{t("Sürüm uyuşmuyor", "Version mismatch")}</h1>
-      <p>Arayüz protokol {PROTOCOL_VERSION} bekliyor. {detail && `Daemon: ${detail}.`} Purrdesk'i güncelleyip yeniden başlat.</p>
+      <p>{L(`Arayüz protokol ${PROTOCOL_VERSION} bekliyor.`, `The interface expects protocol ${PROTOCOL_VERSION}.`)} {detail && `Daemon: ${detail}.`} {L("Purrdesk'i güncelleyip yeniden başlat.", "Update Purrdesk and restart it.")}</p>
       <Button variant="primary" onClick={() => client.retryNow()}>{t("Tekrar dene", "Try again")}</Button>
     </div>
   );

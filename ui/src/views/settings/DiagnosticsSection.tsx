@@ -6,6 +6,7 @@ import { insideTauri, openLogs } from "../../lib/daemon";
 import type { DiagEvent, DiagQueryParams, DiagQueryResult, DiagStats } from "../../lib/protocol.gen";
 import { TR_TANILAMA, tanilamaCopy } from "../../metin/tanilama";
 import type { TanilamaCopy } from "../../metin/tanilama";
+import { t as L } from "../../lib/dil";
 
 export interface TanilamaFiltresi {
   source: "events" | "shell";
@@ -48,11 +49,11 @@ export function formatSure(ms: number | null | undefined): string {
   if (ms === null || ms === undefined || !Number.isFinite(ms)) return "—";
   if (ms < 1000) return `${Math.round(ms)} ms`;
   const s = ms / 1000;
-  if (s < 60) return `${s.toFixed(1)} sn`;
+  if (s < 60) return `${s.toFixed(1)} ${L("sn", "s")}`;
   const dk = Math.floor(s / 60);
   const kalan = Math.round(s % 60);
-  if (dk < 60) return `${dk} dk ${kalan} sn`;
-  return `${Math.floor(dk / 60)} sa ${dk % 60} dk`;
+  if (dk < 60) return `${dk} ${L("dk", "min")} ${kalan} ${L("sn", "s")}`;
+  return `${Math.floor(dk / 60)} ${L("sa", "h")} ${dk % 60} ${L("dk", "min")}`;
 }
 
 export function formatZaman(ts: number): string {

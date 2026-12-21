@@ -1,6 +1,6 @@
 // F3-1: toplayıcı panelleri (data/panels/<ad>.json) için saf yardımcılar. Sözleşme: docs/paneller.md.
 import type { DataPanel } from "./protocol.gen";
-import { uiLocale } from "./dil";
+import { uiLocale, t as L } from "./dil";
 
 const ROW_CAP = 8;
 const TEXT_CAP = 160;
@@ -21,8 +21,8 @@ function short(value: unknown): string {
   if (value === null || value === undefined) return "—";
   if (typeof value === "string") return value.length > TEXT_CAP ? `${value.slice(0, TEXT_CAP - 1)}…` : value;
   if (typeof value === "number") return Number.isFinite(value) ? new Intl.NumberFormat(uiLocale()).format(value) : "—";
-  if (typeof value === "boolean") return value ? "evet" : "hayır";
-  if (Array.isArray(value)) return `${value.length} öğe`;
+  if (typeof value === "boolean") return value ? L("evet", "yes") : L("hayır", "no");
+  if (Array.isArray(value)) return `${value.length} ${L("öğe", "items")}`;
   return `${Object.keys(value as object).length} alan`;
 }
 
