@@ -7,7 +7,8 @@ import { client } from "../app/connection";
 import { Icon } from "../components/ui";
 import { RichText } from "../components/RichText";
 import { useStore } from "../lib/store";
-import { t } from "../lib/dil";
+import { t, uiLocale } from "../lib/dil";
+import { formatClock } from "../lib/sohbet";
 import type { SohbetMessage } from "../lib/protocol.gen";
 import { agentForTerminal, archiveIdFor, composerState, mergeByIdx, readDraft, rememberPrompt, saveDraft, slashSuggestions, stepPromptHistory, toChatItems } from "./chatView";
 import type { ChatItem } from "./chatView";
@@ -184,7 +185,7 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
           : it.kind === "note"
           ? <p key={`n${it.idx}`} className="chat-turn-note meta faint">{t("Tur durduruldu", "Turn interrupted")}</p>
           : (
-            <div key={it.idx} className="chat-msg" data-role={it.kind}>
+            <div key={it.idx} className="chat-msg" data-role={it.kind} title={it.ts ? formatClock(it.ts, uiLocale()) : undefined}>
               <div className="chat-bubble">
                 {it.kind === "assistant" && agent && <span className="chat-who">{formatToolName(agent.provider ?? "claude")}</span>}
                 <RichText text={it.text} />
