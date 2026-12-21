@@ -1,5 +1,6 @@
 // Ajan, dikkat sırası, dış oturum, limit ve proje durumu yardımcıları.
 import { AGENT_LABEL, type Shape, type Tone } from "./format";
+import { t as L } from "./dil";
 import type {
   Agent, AttentionItem, AttentionState, Confidence, Limit, Project, Terminal,
 } from "./protocol.gen";
@@ -154,12 +155,12 @@ export function agentDisplayName(
 ): string {
   if (!agent.terminal_id && agent.desktop) {
     const proj = agent.project_id ? projects?.get(agent.project_id) : undefined;
-    return proj?.name ? `${proj.name} · Claude Desktop` : "Claude Desktop oturumu";
+    return proj?.name ? `${proj.name} · Claude Desktop` : L("Claude Desktop oturumu", "Claude Desktop session");
   }
   if (!agent.terminal_id) {
     const proj = agent.project_id ? projects?.get(agent.project_id) : undefined;
     const loc = proj?.name ?? folderBasename(proj?.folder) ?? (agent.project_id || null);
-    return loc ? `${loc} · Purrdesk dışında açılmış oturum` : "Purrdesk dışında açılmış oturum";
+    return loc ? `${loc} · ${L("Purrdesk dışında açılmış oturum", "session opened outside Purrdesk")}` : L("Purrdesk dışında açılmış oturum", "Session opened outside Purrdesk");
   }
 
   const t = terminals.get(agent.terminal_id);
@@ -167,7 +168,7 @@ export function agentDisplayName(
   const proj = pid ? projects?.get(pid) : undefined;
   // P26: Masa'dan projesiz (şef) açılan terminal "Şef" adını alır (klasör adı "yonetim" değil)
   const cwdName = folderBasename(t?.cwd);
-  const chiefName = !cwdName || cwdName.toLocaleLowerCase("tr") === "yonetim" ? "Şef" : `Şef · ${cwdName}`;
+  const chiefName = !cwdName || cwdName.toLocaleLowerCase("tr") === "yonetim" ? L("Şef", "Chief") : `${L("Şef", "Chief")} · ${cwdName}`;
   const location = proj?.name ?? folderBasename(proj?.folder) ?? (t && !pid ? chiefName : cwdName) ?? (pid || null);
   const customTab = tabNames?.get(agent.terminal_id)?.trim() || null;
   const parsed = parseTerminalTitle(t?.title);
@@ -182,7 +183,7 @@ export function agentDisplayName(
   }
   if (location) return location;
   if (tabLabel) return tabLabel;
-  return `${agentToolLabel(agent, t)} oturumu`;
+  return L(`${agentToolLabel(agent, t)} oturumu`, `${agentToolLabel(agent, t)} session`);
 }
 
 export function projectDisplayName(
@@ -192,7 +193,7 @@ export function projectDisplayName(
   toolOrProfile?: string | null,
 ): string {
   if (projectId) return projects.get(projectId)?.name ?? projectId;
-  return external ? "Purrdesk dışı" : formatToolName(toolOrProfile ?? "claude");
+  return external ? L("Purrdesk dışı", "Outside Purrdesk") : formatToolName(toolOrProfile ?? "claude");
 }
 
 export function agentActionHint(
@@ -205,40 +206,40 @@ export function agentActionHint(
   },
   external: boolean = isExternalSession(item),
 ): string {
-  const idSuffix = `Oturum kimliği: ${item.session_id}`;
+  const idSuffix = `${L("Oturum kimliği", "Session ID")}: ${item.session_id}`;
   if (external) {
-    const target = item.project_id ? "tıkla, proje sayfasını aç" : "açtığın dış pencereden kontrol et";
+    const target = item.project_id ? L("tıkla, proje sayfasını aç", "click to open the project page") : L("açtığın dış pencereden kontrol et", "check it in the window you opened it from");
     switch (item.state) {
       case "your_turn":
-        return `Purrdesk dışında açılmış oturum senden yanıt bekliyor; ${target} · ${idSuffix}`;
+        return L(`Purrdesk dışında açılmış oturum senden yanıt bekliyor; ${target} · ${idSuffix}`, `Session opened outside Purrdesk is waiting for your reply; ${target} · ${idSuffix}`);
       case "permission":
-        return `Purrdesk dışında açılmış oturum izin bekliyor; ${target} · ${idSuffix}`;
+        return L(`Purrdesk dışında açılmış oturum izin bekliyor; ${target} · ${idSuffix}`, `Session opened outside Purrdesk needs permission; ${target} · ${idSuffix}`);
       case "error":
-        return `Purrdesk dışında açılmış oturum hata verdi${item.error_reason ? ` (${item.error_reason})` : ""}; ${target} · ${idSuffix}`;
+        return L(`Purrdesk dışında açılmış oturum hata verdi${item.error_reason ? ` (${item.error_reason})` : ""}; ${target} · ${idSuffix}`, `Session opened outside Purrdesk failed${item.error_reason ? ` (${item.error_reason})` : ""}; ${target} · ${idSuffix}`);
       case "ended":
-        return `Purrdesk dışında açılmış oturum tamamlandı · ${idSuffix}`;
+        return L(`Purrdesk dışında açılmış oturum tamamlandı · ${idSuffix}`, `Session opened outside Purrdesk finished · ${idSuffix}`);
       default:
-        return `Purrdesk dışında açılmış oturum; ${target} · ${idSuffix}`;
+        return L(`Purrdesk dışında açılmış oturum; ${target} · ${idSuffix}`, `Session opened outside Purrdesk; ${target} · ${idSuffix}`);
     }
   }
   switch (item.state) {
     case "your_turn":
-      return `Ajan senden yanıt bekliyor; tıkla, terminaline geç · ${idSuffix}`;
+      return L(`Ajan senden yanıt bekliyor; tıkla, terminaline geç · ${idSuffix}`, `Agent is waiting for your reply; click to go to its terminal · ${idSuffix}`);
     case "permission":
-      return `Ajan izin onayı bekliyor; tıkla, terminaline geç · ${idSuffix}`;
+      return L(`Ajan izin onayı bekliyor; tıkla, terminaline geç · ${idSuffix}`, `Agent needs permission; click to go to its terminal · ${idSuffix}`);
     case "error":
-      return `Ajan hata verdi${item.error_reason ? ` (${item.error_reason})` : ""}; tıkla, terminaline geç · ${idSuffix}`;
+      return L(`Ajan hata verdi${item.error_reason ? ` (${item.error_reason})` : ""}; tıkla, terminaline geç · ${idSuffix}`, `Agent failed${item.error_reason ? ` (${item.error_reason})` : ""}; click to go to its terminal · ${idSuffix}`);
     case "tool":
-      return `Ajan araç çalıştırıyor; tıkla, terminaline geç · ${idSuffix}`;
+      return L(`Ajan araç çalıştırıyor; tıkla, terminaline geç · ${idSuffix}`, `Agent is running a tool; click to go to its terminal · ${idSuffix}`);
     case "running":
     case "starting":
-      return `Ajan çalışıyor; tıkla, terminaline geç · ${idSuffix}`;
+      return L(`Ajan çalışıyor; tıkla, terminaline geç · ${idSuffix}`, `Agent is working; click to go to its terminal · ${idSuffix}`);
     case "ended":
-      return `Oturum tamamlandı; tıkla, terminaline geç · ${idSuffix}`;
+      return L(`Oturum tamamlandı; tıkla, terminaline geç · ${idSuffix}`, `Session finished; click to go to its terminal · ${idSuffix}`);
     case "interrupted":
-      return `Oturum kesildi; tıkla, terminaline geç · ${idSuffix}`;
+      return L(`Oturum kesildi; tıkla, terminaline geç · ${idSuffix}`, `Session interrupted; click to go to its terminal · ${idSuffix}`);
     default:
-      return `Tıkla, terminaline geç · ${idSuffix}`;
+      return L(`Tıkla, terminaline geç · ${idSuffix}`, `Click to go to its terminal · ${idSuffix}`);
   }
 }
 
@@ -277,7 +278,7 @@ export function describeAgentRow(
   const name = agentDisplayName(item, terminals, projects, tabNames);
   // P28: Masa dışı Antigravity/Codex penceresi sağlayıcı rozetiyle (Claude dışı oturum "Masa dışı" diye karışmasın)
   const badge = external
-    ? (item.desktop ? "Desktop" : item.provider && item.provider !== "claude" ? formatToolName(item.provider) : "Purrdesk dışı")
+    ? (item.desktop ? "Desktop" : item.provider && item.provider !== "claude" ? formatToolName(item.provider) : L("Purrdesk dışı", "Outside Purrdesk"))
     : agentToolLabel(item, t);
   const startClock = formatStartClock(item.started_at ?? t?.started_at ?? fallbackStartTs);
   const tooltip = agentActionHint(item, external);

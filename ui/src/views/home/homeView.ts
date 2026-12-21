@@ -2,7 +2,7 @@
 // Hepsi gerçek veriden türetilir; veri yoksa null/boş döner (sahte veri yok). Metinler düz metin düğümü olarak basılır.
 import { formatToolName, normalizeTsMs } from "../../lib/agents";
 import type { ActivityItem, Agent, AttentionItem } from "../../lib/protocol.gen";
-import { uiLocale } from "../../lib/dil";
+import { t, uiLang, uiLocale } from "../../lib/dil";
 
 export interface HomeCounts {
   waiting: number;
@@ -23,8 +23,23 @@ const sayi = (n: number, buyuk: boolean) => {
   return buyuk ? w : w.toLocaleLowerCase("tr-TR");
 };
 
+const EN_NUM = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
+const enNum = (n: number, upper: boolean) => {
+  const w = n <= 10 ? EN_NUM[n] : String(n);
+  return upper ? w : w.toLowerCase();
+};
+
 /** Ana ekranın tek gösterişli cümlesi: kimin seni beklediği önde, kaç ajanın çalıştığı arkada. */
 export function liveSentence(c: HomeCounts): string {
+  if (uiLang() === "en") {
+    const agents = (n: number) => (n === 1 ? "agent" : "agents");
+    if (c.waiting > 0) {
+      const head = `${enNum(c.waiting, true)} ${agents(c.waiting)} waiting for you`;
+      return c.working === 0 ? head : `${head}, ${enNum(c.working, false)} at work`;
+    }
+    if (c.working > 0) return `${enNum(c.working, true)} ${agents(c.working)} working, nothing needs you`;
+    return "Purrdesk is quiet; ready to start something new";
+  }
   if (c.waiting > 0) {
     const head = `${sayi(c.waiting, true)} ajan seni bekliyor`;
     if (c.working === 0) return head;
@@ -39,19 +54,19 @@ export function activityText(item: Pick<ActivityItem, "kind" | "detail">): strin
   const raw = item.detail?.tool_name;
   const tool = typeof raw === "string" && raw ? formatToolName(raw) : null;
   switch (item.kind) {
-    case "session.start": return "Oturum başladı";
-    case "session.end": return "Oturum bitti";
-    case "prompt": return "Yeni istek aldı";
-    case "tool.start": return tool ? `${tool} çalıştırıyor` : "Araç çalıştırıyor";
-    case "tool.end": return tool ? `${tool} bitti` : "Araç bitti";
-    case "tool.error": return tool ? `${tool} hata verdi` : "Araç hata verdi";
-    case "permission.request": return tool ? `${tool} için izin istiyor` : "İzin istiyor";
-    case "waiting.user": return "Senden yanıt bekliyor";
-    case "turn.end": return "Turu bitirdi";
-    case "turn.error": return "Tur hatayla bitti";
-    case "subagent.start": return "Alt ajan açtı";
-    case "subagent.end": return "Alt ajan bitti";
-    case "compact": return "Bağlamı sıkıştırdı";
+    case "session.start": return t("Oturum başladı", "Session started");
+    case "session.end": return t("Oturum bitti", "Session ended");
+    case "prompt": return t("Yeni istek aldı", "Got a new request");
+    case "tool.start": return tool ? t(`${tool} çalıştırıyor`, `${tool} running`) : t("Araç çalıştırıyor", "Running a tool");
+    case "tool.end": return tool ? t(`${tool} bitti`, `${tool} done`) : t("Araç bitti", "Tool done");
+    case "tool.error": return tool ? t(`${tool} hata verdi`, `${tool} failed`) : t("Araç hata verdi", "Tool failed");
+    case "permission.request": return tool ? t(`${tool} için izin istiyor`, `${tool} needs permission`) : t("İzin istiyor", "Needs permission");
+    case "waiting.user": return t("Senden yanıt bekliyor", "Waiting for your reply");
+    case "turn.end": return t("Turu bitirdi", "Finished its turn");
+    case "turn.error": return t("Tur hatayla bitti", "Turn ended with an error");
+    case "subagent.start": return t("Alt ajan açtı", "Started a subagent");
+    case "subagent.end": return t("Alt ajan bitti", "Subagent done");
+    case "compact": return t("Bağlamı sıkıştırdı", "Compacted context");
   }
 }
 
