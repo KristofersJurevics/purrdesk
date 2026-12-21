@@ -88,6 +88,11 @@ describe("masaüstü bildirim denetleyicisi", () => {
     ctrl.evaluate({ agents: [agent("s1", "your_turn")], attention: [], projects, settings: { notifications: false } });
     expect(sent).toHaveLength(0);
 
+    // Kullanıcının Esc ile kestiği tur (dikkat yok) bildirim üretmez
+    ctrl.evaluate({ agents: [agent("s9", "running")], attention: [], projects, settings: { notifications: true } });
+    ctrl.evaluate({ agents: [agent("s9", "your_turn", 1, { attention: false })], attention: [], projects, settings: { notifications: true } });
+    expect(sent).toHaveLength(0);
+
     // Hızlı değişim: 60 sn içinde yalnız 1 bildirim
     ctrl.evaluate({ agents: [agent("s1", "running")], attention: [], projects, settings: { notifications: true } });
     ctrl.evaluate({ agents: [agent("s1", "permission", 1, { project_id: "p1", terminal_id: "t1" })], attention: [], projects, settings: { notifications: true } });

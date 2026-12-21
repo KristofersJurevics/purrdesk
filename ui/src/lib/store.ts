@@ -461,6 +461,7 @@ export function nextAttention(
   if (items.length === 0) return null;
   const sorted = sortAttention(items);
   let i = currentTerminalId ? sorted.findIndex((x) => x.terminal_id === currentTerminalId) : -1;
-  if (i === -1 && currentProjectId) i = sorted.findIndex((x) => x.project_id === currentProjectId);
+  // açık terminal dikkat istemiyorsa sıradaki en öncelikli iştir; aynı projedeki başka terminal atlanmaz
+  if (i === -1 && !currentTerminalId && currentProjectId) i = sorted.findIndex((x) => x.project_id === currentProjectId);
   return sorted[(i + 1) % sorted.length];
 }

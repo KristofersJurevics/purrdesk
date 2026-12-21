@@ -54,6 +54,14 @@ describe("splitTab yarışı", () => {
     await Promise.all([p1, p2, p3]);
     expect(useStore.getState().terminals).toHaveLength(2);
   });
+  it("sürdürülmüş oturumu bölünce aynı konuşma ikinci kez açılmaz; worktree ve gizlilik korunur", async () => {
+    useStore.setState({ profiles: [], terminals: [{ ...mk("a"), profile: "claude-surdur", project_id: "p1", worktree_id: "w1", hidden: true }] });
+    const p = splitTab("tab-a", "cols");
+    await flush();
+    expect(calls.find((c) => c.method === "terminal.open")?.params).toMatchObject({ profile: "claude", project_id: "p1", worktree_id: "w1", hidden: true });
+    release[0]();
+    await p;
+  });
   it("await sonrası sınır aşılmışsa fazla terminali kapatır, yetim sekme yok", async () => {
     const p = splitTab("tab-a", "cols");
     await flush();

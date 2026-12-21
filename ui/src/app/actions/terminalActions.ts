@@ -1,6 +1,7 @@
 // Terminal yaşam döngüsü, sekme/bölme düzeni, mühürleme, şablon ve worktree eylemleri.
 import { client } from "../connection";
 import type { JsonValue, LaunchTemplate, Terminal } from "../../lib/protocol.gen";
+import { splitProfile } from "../../lib/accounts";
 import type { ControlError } from "../../lib/socket";
 import { useStore } from "../../lib/store";
 import type { BrowserPageState, LaunchTarget } from "../../lib/store";
@@ -181,6 +182,10 @@ export async function closeTerminal(id: string): Promise<void> {
 
   try {
     await client.request("terminal.close", { id, force: false });
+    // kapanış sürerken gelen başlık olayı sekmeyi geri eklemiş olabilir
+    if (useStore.getState().terminals.some((t) => t.id === id)) {
+      useStore.setState((s) => ({ terminals: s.terminals.filter((t) => t.id !== id) }));
+    }
   } catch (e) {
     if ((e as ControlError).code !== "not_found") {
       notifyActionError(e, t("Terminal kapatılamadı", "Couldn't close the terminal"));
@@ -189,7 +194,7 @@ export async function closeTerminal(id: string): Promise<void> {
 }
 
 const splitting = new Set<string>();
-/** Sekmeyi böler: odaktaki terminalin profil ve projesiyle yeni terminal açılır. Sekme başına tek uçuşta bölme; await sonrası sınır aşılmışsa terminal kapatılır. */
+/** Sekmeyi böler: odaktaki terminalin profil, proje, worktree ve gizliliğiyle yeni terminal açılır. Sekme başına tek uçuşta bölme; await sonrası sınır aşılmışsa terminal kapatılır. */
 export async function splitTab(tabId: string, dir: SplitDir): Promise<void> {
   if (splitting.has(tabId)) return;
   const s = useStore.getState();
@@ -199,8 +204,10 @@ export async function splitTab(tabId: string, dir: SplitDir): Promise<void> {
   splitting.add(tabId);
   try {
     const t = await client.request("terminal.open", {
-      profile: src.profile,
+      profile: splitProfile(src.profile, s.profiles),
       project_id: src.project_id ?? null,
+      ...(src.worktree_id ? { worktree_id: src.worktree_id } : {}),
+      ...(src.hidden ? { hidden: true } : {}),
       ...(src.account_id ? { account_id: src.account_id } : {}),
     });
     useStore.getState().pushEvent("terminal.opened", t);

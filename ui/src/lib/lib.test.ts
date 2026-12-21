@@ -89,6 +89,8 @@ describe("store", () => {
     expect(nextAttention(items, null)?.session_id).toBe("a");
     expect(nextAttention(items, "p2")?.session_id).toBe("b");
     expect(nextAttention(items, "p1")?.session_id).toBe("a");
+    // terminal sayfasında: aynı projedeki BAŞKA terminalin izin isteği atlanmaz
+    expect(nextAttention(items, "p2", "baska-terminal")?.session_id).toBe("a");
     expect(nextAttention([], null)).toBeNull();
   });
 });

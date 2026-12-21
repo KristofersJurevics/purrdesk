@@ -25,6 +25,8 @@ interface Candidate {
   state: AgentState;
   project_id?: string | null;
   terminal_id?: string | null;
+  /** Kullanıcının kendisi kestiği (Esc) ya da zaten gördüğü oturum bildirim istemez. */
+  quiet?: boolean;
 }
 
 function collectCandidates(agents: Agent[], attention: AttentionItem[]): Candidate[] {
@@ -43,6 +45,7 @@ function collectCandidates(agents: Agent[], attention: AttentionItem[]): Candida
       state: a.state,
       project_id: a.project_id ?? null,
       terminal_id: a.terminal_id ?? null,
+      quiet: a.attention === false,
     });
   }
   return [...byId.values()];
@@ -89,7 +92,7 @@ export function createNotificationController(deps: {
         const prev = prevStates.get(c.session_id);
         prevStates.set(c.session_id, c.state);
         if (!seeded || !enabled || focused) continue;
-        if (!isNotifyState(c.state) || prev === c.state) continue;
+        if (c.quiet || !isNotifyState(c.state) || prev === c.state) continue;
         const last = lastSentAt.get(c.session_id);
         if (last !== undefined && ts - last < NOTIFY_COOLDOWN_MS) continue;
 

@@ -203,6 +203,16 @@ export function usageAge(usage: AccountUsage | null | undefined, now: number): s
   return h < 48 ? t(`${h} sa önce`, `${h} h ago`) : t(`${Math.round(h / 24)} gün önce`, `${Math.round(h / 24)} d ago`);
 }
 
+/**
+ * Bölmede açılacak profil: sürdürme profilleri oturum kimliği olmadan `claude -c` çalıştırır, yani yeni bölme
+ * yandaki konuşmanın aynısını ikinci kez açardı. Yeni bölme aynı aracın temiz oturumuyla açılır.
+ */
+export function splitProfile(profile: string, profiles: readonly ProfileSummary[]): string {
+  const want = profile === "claude-plan-surdur" ? "claude-plan-ilk"
+    : ["claude-surdur", "claude-devam", "claude-ilk"].includes(profile) ? "claude" : profile;
+  return profiles.length === 0 || profiles.some((p) => p.name === want) ? want : profile;
+}
+
 export function resumeProfileForTerminal(
   terminal: Pick<Terminal, "profile">,
   profiles: readonly ProfileSummary[],
