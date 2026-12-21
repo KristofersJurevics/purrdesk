@@ -20,6 +20,7 @@ import type { Pin } from "../../lib/projects";
 import type { Project } from "../../lib/protocol.gen";
 import { useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
+import { t } from "../../lib/dil";
 
 const PAGE_SIZE = 50;
 
@@ -32,7 +33,7 @@ export function PinControl({ project }: { project: Project }) {
   const [error, setError] = useState("");
   return (
     <>
-      <Segmented label={`${project.name} sabitleme`} value={pin} options={PIN_OPTIONS}
+      <Segmented label={t(`${project.name} sabitleme`, `${project.name} pinning`)} value={pin} options={PIN_OPTIONS}
         onChange={(p) => { setError(""); setProjectPin(project.id, p).catch((e: Error) => setError(e.message)); }} />
       {error && <span className="meta error-text" role="alert">{error}</span>}
     </>
@@ -121,7 +122,7 @@ function Row({ p, bucket, attention, dots, now, expanded, onToggle }: {
               className="btn"
               data-variant="primary"
               onClick={() => go("project", { projectId: p.id })}
-              aria-label={`${p.name} projesini aç`}
+              aria-label={t(`${p.name} projesini aç`, `Open project ${p.name}`)}
             >
               Proje sayfasına git
             </button>

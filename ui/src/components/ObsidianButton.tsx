@@ -6,6 +6,7 @@ import { openExternalUrl, openObsidian } from "../lib/daemon";
 import { OBSIDIAN_DOWNLOAD_URL, obsidianErrorText, vaultFolderName } from "../lib/obsidian";
 import { useStore } from "../lib/store";
 import { Icon } from "./ui";
+import { t } from "../lib/dil";
 
 interface Props {
   /** Vault içi not adı (yoksa vault kökü açılır). */
@@ -15,12 +16,12 @@ interface Props {
   variant?: "side" | "button";
 }
 
-export function ObsidianButton({ note, label = "Obsidian'da aç", variant = "button" }: Props) {
+export function ObsidianButton({ note, label = t("Obsidian'da aç", "Open in Obsidian"), variant = "button" }: Props) {
   const vaultRoot = useStore((s) => s.vaultRoot);
   const [problem, setProblem] = useState<{ text: string; missing: boolean } | null>(null);
   const vault = vaultFolderName(vaultRoot);
   const disabled = !vault;
-  const title = disabled ? "Vault klasörü tanımlı değil" : note ? `${note} notunu Obsidian'da aç` : "Vault'u Obsidian'da aç";
+  const title = disabled ? t("Vault klasörü tanımlı değil", "No vault folder set") : note ? t(`${note} notunu Obsidian'da aç`, `Open ${note} in Obsidian`) : t("Vault'u Obsidian'da aç", "Open vault in Obsidian");
   const onClick = async () => {
     setProblem(null);
     const err = await openObsidian(vault, note);

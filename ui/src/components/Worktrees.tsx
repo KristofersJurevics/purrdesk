@@ -145,12 +145,12 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
                 <span className="wt-name mono" title={`${title} · ${w.path}`}>{title}</span>
                 <span className="wt-actions">
                   <button type="button" className="btn" disabled={busyOpen !== null || w.missing}
-                    aria-label={`${title} için terminal aç`} onClick={() => void open(w)}>
+                    aria-label={t(`${title} için terminal aç`, `Open terminal for ${title}`)} onClick={() => void open(w)}>
                     {busyOpen === w.id ? t("Açılıyor", "Opening") : t("Aç", "Open")}
                   </button>
                   {!w.is_main && (
                     <button type="button" className="btn" data-variant="ghost" disabled={!w.removable}
-                      aria-label={`${title} worktree'sini sil`} title={removeHint(w)}
+                      aria-label={t(`${title} worktree'sini sil`, `Delete worktree ${title}`)} title={removeHint(w)}
                       onClick={() => { setRemoveError(""); setConfirm(w); }}>
                       Sil
                     </button>

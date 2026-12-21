@@ -16,7 +16,7 @@ export function RestoreCardContent({ offer, now }: { offer: RestoreOffer; now: n
   const age = restoreAge(offer.saved_at, now);
   const flagged = offer.items.filter((i) => i.problem || i.note);
   const problems = flagged.filter((i) => i.problem).length;
-  const flagLabel = problems > 0 ? `${flagged.length} uyarı` : `${flagged.length} bilgi`;
+  const flagLabel = problems > 0 ? t(`${flagged.length} uyarı`, `${flagged.length} warning${flagged.length === 1 ? "" : "s"}`) : t(`${flagged.length} bilgi`, `${flagged.length} note${flagged.length === 1 ? "" : "s"}`);
   const run = async () => {
     setBusy(true);
     try {

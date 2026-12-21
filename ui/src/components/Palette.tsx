@@ -86,7 +86,7 @@ function useCommands(): Command[] {
       { id: "a.pwsh", label: t("PowerShell başlat · şef olarak", "Start PowerShell · as chief"), run: () => launch("pwsh", { kind: "chief" }) },
       ...(activeProject ? [
         ...([["claude", "Claude"], ["agy", "Antigravity"], ["opencode", "OpenCode"], ["pwsh", "PowerShell"]] as const).map(([profile, name]) => ({
-          id: `ap.${profile}`, label: `${name} başlat · ${activeProject.name}`,
+          id: `ap.${profile}`, label: t(`${name} başlat · ${activeProject.name}`, `Start ${name} · ${activeProject.name}`),
           disabled: launchBlockReason(activeProject) ?? (profile === "opencode" ? ocDisabled : undefined),
           run: () => launch(profile, { kind: "project", projectId: activeProject.id }),
         })),

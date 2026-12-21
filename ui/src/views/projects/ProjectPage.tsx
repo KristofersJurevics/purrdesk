@@ -26,7 +26,7 @@ import { TerminalCloseDialog } from "../../terminal/TerminalCloseDialog";
 import { TerminalView } from "../../terminal/TerminalView";
 import { KEEP_ALIVE } from "../terminals/Terminals";
 import { PinControl } from "./Projects";
-import { t } from "../../lib/dil";
+import { t, t as L } from "../../lib/dil";
 
 const LONG_HANDOFF_CHARS = 280;
 
@@ -310,7 +310,7 @@ function ProjectTerminals({
                   <span className="tab-label">{t.title}</span>
                   <AccountBadge label={accountLabelForTerminal(t, accounts)} />
                 </button>
-                <button type="button" className="tab-close" aria-label={`${t.title} terminalini kapat`}
+                <button type="button" className="tab-close" aria-label={L(`${t.title} terminalini kapat`, `Close terminal ${t.title}`)}
                   onClick={() => closeProjectTerm(t)}>
                   <Icon as={X} size={12} />
                 </button>

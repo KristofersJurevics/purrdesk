@@ -161,7 +161,7 @@ export function TabBar({ tabs, active, onSelect, onClose, onRename, onContextMen
           <span key={t.id} className="tab-wrap" role="presentation" data-active={t.id === active}
             data-multi-selected={t.selected ? "true" : undefined}>
             {tab}
-            <button type="button" className="tab-close" aria-label={`${t.label} sekmesini kapat`} title={L("Kapat", "Close")}
+            <button type="button" className="tab-close" aria-label={L(`${t.label} sekmesini kapat`, `Close tab ${t.label}`)} title={L("Kapat", "Close")}
               tabIndex={-1} onClick={() => onClose(t.id)}><Icon as={X} size={12} /></button>
           </span>
         );

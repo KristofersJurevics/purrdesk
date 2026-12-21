@@ -66,13 +66,13 @@ export function ComponentCard() {
                 </span>
                 <span className="comp-actions">
                   {canStartComponent(c) && (
-                    <Button disabled={busy} aria-label={`${name} başlat`} onClick={() => act("component.start", c.name)}>{t("Başlat", "Start")}</Button>
+                    <Button disabled={busy} aria-label={t(`${name} başlat`, `Start ${name}`)} onClick={() => act("component.start", c.name)}>{t("Başlat", "Start")}</Button>
                   )}
                   {canStopComponent(c) && (
-                    <Button variant="ghost" disabled={busy} aria-label={`${name} durdur`} onClick={() => act("component.stop", c.name)}>Durdur</Button>
+                    <Button variant="ghost" disabled={busy} aria-label={t(`${name} durdur`, `Stop ${name}`)} onClick={() => act("component.stop", c.name)}>{t("Durdur", "Stop")}</Button>
                   )}
                   {c.enabled && (
-                    <Button variant="ghost" disabled={busy} aria-label={`${name} yeniden başlat`} onClick={() => act("component.restart", c.name)}>{t("Yeniden başlat", "Restart")}</Button>
+                    <Button variant="ghost" disabled={busy} aria-label={t(`${name} yeniden başlat`, `Restart ${name}`)} onClick={() => act("component.restart", c.name)}>{t("Yeniden başlat", "Restart")}</Button>
                   )}
                 </span>
               </li>
@@ -94,7 +94,7 @@ export function ComponentCrashBadge() {
   const names = bad.map((c) => c.label || c.name).join(", ");
   return (
     <button type="button" className="comp-badge" onClick={() => go("routines")}
-      aria-label={`Bileşen sorunu: ${names}. Paneller sayfasını aç`}>
+      aria-label={t(`Bileşen sorunu: ${names}. Rutinler sayfasını aç`, `Component problem: ${names}. Open Routines`)}>
       <Dot tone="red" shape="square" />
       <span>Bileşen çöktü: {names}</span>
     </button>

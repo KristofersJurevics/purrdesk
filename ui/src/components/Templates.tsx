@@ -119,7 +119,7 @@ export function TemplateManagerBody({
               {t.prompt && <span className="meta faint tpl-prompt" title={t.prompt}>{t.prompt}</span>}
             </span>
             {!t.builtin && (
-              <Button variant="ghost" disabled={busy} aria-label={`${t.label} şablonunu sil`}
+              <Button variant="ghost" disabled={busy} aria-label={L(`${t.label} şablonunu sil`, `Delete template ${t.label}`)}
                 onClick={() => void run(() => client.request("template.delete", { id: t.id }))}>Sil</Button>
             )}
           </li>
