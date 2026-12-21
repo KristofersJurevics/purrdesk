@@ -1,7 +1,7 @@
 {
   "$schema": "masa-yayin-manifest-v1",
-  "version": "0.6.9",
-  "tag": "v0.6.9",
+  "version": "0.6.10",
+  "tag": "v0.6.10",
   "channel": "preview",
   "denendi": true,
   "deneme_tarihi": "2026-12-21",

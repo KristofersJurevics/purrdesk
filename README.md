@@ -214,7 +214,7 @@ The full developer guide is in Turkish: [GELISTIRME.md](GELISTIRME.md).
 - [x] Global search, chat history, routines, MCP server and client
 - [x] Public source code (MIT)
 - [x] English interface option (0.6.5, most pages in 0.6.6)
-- [x] Experimental chat view for agent sessions (0.6.6)
+- [x] Experimental chat view for agent sessions (0.6.6; Stop, search, prompt history and plan in 0.6.10)
 - [ ] Signed installer and auto-update
 - [ ] First stable release
 

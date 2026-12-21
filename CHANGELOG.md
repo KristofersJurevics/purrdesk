@@ -1,5 +1,17 @@
 # Değişiklik günlüğü
 
+## 0.6.10 — 2026-12-21 (preview)
+
+Chat view release: the experimental chat view gets the everyday tools you would expect from a chat app.
+
+- Chat view controls: a Stop button interrupts the agent (sends Esc, the session stays open); Ctrl+Shift+M opens or closes the chat view in the focused pane; the chat button stays visible with a dot when the agent waits for you.
+- Writing: the half-typed prompt is kept per terminal; "/" suggests common Claude and Codex commands; ↑/↓ in an empty box recalls earlier prompts; a button on your own message puts the prompt back in the box to edit and resend.
+- Reading: copy any agent reply; context usage badge, with "Compact context" filling in /compact when it is high; the agent's plan (TodoWrite / update_plan) sticks to the top; interrupted turns are marked; tool steps show short file paths; message time on hover; while a permission prompt waits, the pending tool step is shown.
+- Long sessions: "Older messages" loads earlier pages without jumping; Ctrl+F searches the loaded chat; "Copy transcript" copies it as Markdown.
+- Chat history: Claude command tags and reminders are shown as readable text; "Continue in terminal" resumes a Claude session.
+- The chat view also works on the project page terminal, and open chat panes survive page changes. "Needs you" items have an "Open in chat" button.
+- English: the remaining short strings are translated.
+
 ## 0.6.9 — 2026-12-21 (preview)
 
 Design and bug-fix release: a richer chat view and an English interface that is now nearly complete.
