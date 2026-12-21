@@ -1775,3 +1775,34 @@ def test_masa_kopyasi_yinelenmez_ve_degismeyen_yeniden_yazilmaz(env):
     _index(db, home, cfg)
     assert ids() == [archive_id("claude", SID)]  # aynı sohbet iki kez görünmez
     con.close()
+
+
+def test_codex_ilk_satiri_yazilmadan_taranirsa_kimlik_dogru_kalir(env):
+    """Codex dosyayı açıp session_meta satırını sonra yazar; tarama araya girerse oturum yanlış kimlikle kalıyordu."""
+    db, home, cfg, tmp, _ = env
+    govde = _codex_body()
+    _cf, xf = _write_all(home, codex="")
+    _index(db, home, cfg)
+    xf.write_text(govde[:40], encoding="utf-8", newline="\n")  # yarım ilk satır
+    _index(db, home, cfg)
+    xf.write_text(govde, encoding="utf-8", newline="\n")
+    _index(db, home, cfg)
+    con = sqlite3.connect(tmp / "masa.db")
+    assert [r[0] for r in con.execute("SELECT id FROM archive_sessions WHERE provider='codex'")] == [f"codex:{CXID}"]
+    con.close()
+
+
+def test_codex_catal_oturum_ust_oturumu_ezmez(env):
+    db, home, cfg, tmp, _ = env
+    _write_all(home)
+    fork = "77777777-2222-3333-4444-555555555555"
+    meta = _l({"timestamp": "2026-12-12T09:00:00Z", "type": "session_meta", "payload": {"id": fork, "cwd": "C:\\code\\alfa"}})
+    yeni = _l({"timestamp": "2026-12-12T09:01:00Z", "type": "response_item", "payload": {
+        "type": "message", "role": "user", "content": [{"type": "input_text", "text": "çatal istemi"}]}})
+    p2 = home / ".codex" / "sessions" / "2026" / "12" / "15" / f"rollout-2026-12-16T09-00-00-{fork}.jsonl"
+    p2.write_text(meta + _codex_body() + yeni, encoding="utf-8", newline="\n")
+    _index(db, home, cfg)
+    con = sqlite3.connect(tmp / "masa.db")
+    got = dict(con.execute("SELECT id, message_count FROM archive_sessions WHERE provider='codex'"))
+    con.close()
+    assert got[f"codex:{CXID}"] + 1 == got[f"codex:{fork}"]

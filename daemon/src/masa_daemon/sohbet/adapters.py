@@ -349,7 +349,9 @@ class CodexParser(Parser):
         if not isinstance(payload, dict):
             return
         if rtype == "session_meta":
-            self.sid = payload.get("id") if isinstance(payload.get("id"), str) else self.sid
+            # Çatallanan (fork) oturum üst oturumun session_meta satırını da kopyalar: kimlik dosyanın ilk satırındadır
+            if self.sid is None and isinstance(payload.get("id"), str) and payload["id"].strip():
+                self.sid = payload["id"]
             self._cwd(payload.get("cwd"))
             self._ts(ms_of(payload.get("timestamp")))
             for key in ("cli_version", "originator", "model_provider"):

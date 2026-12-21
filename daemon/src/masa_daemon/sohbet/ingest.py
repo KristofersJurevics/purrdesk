@@ -664,7 +664,9 @@ class ArchiveIndexer:
             sid = archive_id("claude", path.stem.lower())
         else:
             raw_id = parser.sid or (cur[3].split(":", 1)[1] if cur and cur[3] and ":" in cur[3] else path.stem)
-            sid = archive_id("codex", raw_id) if not cur or not cur[3] else cur[3]
+            # İlk taramada session_meta satırı henüz yazılmamışsa imleçte dosya adından geçici kimlik kalır; baştan
+            # okunurken gerçek kimlik gelince ona geçilir (sohbet görünümü oturumu gerçek kimliğiyle arar).
+            sid = archive_id("codex", raw_id) if restart or not cur or not cur[3] else cur[3]
             if provider == "codex" and self._db_hidden("codex", str(raw_id)):
                 self._skip_private_file(key, provider, size, mtime, sid, permanent=True)
                 return

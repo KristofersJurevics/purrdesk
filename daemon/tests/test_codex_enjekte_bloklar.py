@@ -63,3 +63,43 @@ def test_etiketle_baslamayan_gercek_istem_korunur(tmp_path: Path):
         assert c.execute("SELECT turns FROM sessions").fetchone() == (1,)
     finally:
         c.close()
+
+
+def _dosya(tmp_path: Path, ad: str) -> Path:
+    gun = tmp_path / "codex" / "sessions" / "2026" / "12" / "19"
+    gun.mkdir(parents=True, exist_ok=True)
+    return gun / f"rollout-2026-12-19T10-00-00-{ad}.jsonl"
+
+
+def _tara(tmp_path: Path) -> dict[str, int]:
+    db_yolu = tmp_path / "masa.db"
+    Database(db_yolu, MIGRATIONS_DIR).close()
+    idx = Indexer(db_yolu)
+    idx.run([Root(tmp_path / "codex", None, "codex")])
+    idx.close()
+    c = sqlite3.connect(db_yolu)
+    try:
+        return dict(c.execute("SELECT id, turns FROM sessions").fetchall())
+    finally:
+        c.close()
+
+
+def _meta(tmp_path: Path, sid: str) -> str:
+    return _satir({"timestamp": TS, "type": "session_meta", "payload": {"id": sid, "cwd": str(tmp_path / "alfa")}})
+
+
+def test_ilk_satiri_yarim_dosya_kalici_atlanmaz(tmp_path: Path):
+    f = _dosya(tmp_path, "abc-1")
+    f.write_text("", encoding="utf-8")
+    assert _tara(tmp_path) == {}
+    f.write_text(_meta(tmp_path, "abc-1")[:30], encoding="utf-8")
+    assert _tara(tmp_path) == {}
+    f.write_text(_meta(tmp_path, "abc-1") + _kullanici("merhaba"), encoding="utf-8")
+    assert _tara(tmp_path) == {"abc-1": 1}
+
+
+def test_catal_oturum_ust_oturumun_yerine_gecmez(tmp_path: Path):
+    ust = _meta(tmp_path, "ust-1") + _kullanici("ilk istem")
+    _dosya(tmp_path, "ust-1").write_text(ust, encoding="utf-8")
+    _dosya(tmp_path, "catal-1").write_text(_meta(tmp_path, "catal-1") + ust + _kullanici("çatal istemi"), encoding="utf-8")
+    assert _tara(tmp_path) == {"ust-1": 1, "catal-1": 2}

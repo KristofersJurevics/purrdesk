@@ -601,6 +601,7 @@ class CodexParser:
         self.turns: list[Turn] = [open_turn] if open_turn is not None else []
         self.next_seq = next_seq
         self.sid = sid
+        self.sid_kesin = False  # dosyanın ilk session_meta kimliği alındı
         self.cwd: str | None = None
         self.private = False
         self.hidden = False
@@ -673,8 +674,10 @@ class CodexParser:
             return
         if rtype == "session_meta":
             pid = payload.get("id")
-            if isinstance(pid, str) and pid.strip():
+            # Çatallanan (fork) oturum üst oturumun session_meta satırını da kopyalar: ilk satırdaki kimlik geçerlidir
+            if isinstance(pid, str) and pid.strip() and not self.sid_kesin:
                 self.sid = clean(pid.strip())
+                self.sid_kesin = True
             self._set_cwd(payload.get("cwd"))
             self._touch(_ms_value(payload.get("timestamp")))
             if _hidden_marker(payload):
@@ -1185,6 +1188,7 @@ class Indexer:
         parser = CodexParser(open_turn, next_seq, self.vault_name, sid=sid,
                              cwd=(prev[0] if prev is not None and prev[0] else meta_cwd),
                              event_messages=codex_uses_event_messages(path))
+        parser.sid_kesin = not restart or (isinstance(raw_sid, str) and bool(raw_sid.strip()))
         offset = 0 if restart else cur[1]
         end = offset
         with open(path, "rb") as f:
@@ -1207,6 +1211,8 @@ class Indexer:
         if parser.private or parser.hidden:
             self._skip(key, size, mtime, final_sid)
             return
+        if end == 0:
+            return  # ilk satır (session_meta) henüz tam yazılmadı: karar verilmez, sonraki turda yeniden bakılır
         if not parser.cwd:
             self._skip(key, size, mtime, final_sid)  # fail-closed: klasörü bilinmeyen oturum dizine girmez
             return

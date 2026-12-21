@@ -216,6 +216,8 @@ export function Sohbet() {
       setDurum(d);
       setDurumError("");
       setExportDir((cur) => cur || d.export_dir || "");
+      // Tarama bitince "Taranıyor…" bildirimi kalkar
+      if (!d.indexing) setNotice((n) => (n === copy.taraniyor ? "" : n));
     } catch (e) {
       setDurumError((e as Error).message || copy.hataDurum);
     }
@@ -331,8 +333,11 @@ export function Sohbet() {
     return () => clearTimeout(t);
   }, [sohbetTarget, openSession]);
 
+  // Vurgulanan mesaja yalnız oturum açılınca bir kez kaydırılır; sonra sayfa yüklemek okuyanı oraya geri atmasın.
+  const scrolledFor = useRef(0);
   useEffect(() => {
-    if (highlightIdx == null || !detail) return;
+    if (highlightIdx == null || !detail || scrolledFor.current === detailSeq.current) return;
+    scrolledFor.current = detailSeq.current;
     const el = document.getElementById(`sohbet-m-${highlightIdx}`);
     el?.scrollIntoView?.({ block: "center" });
   }, [detail, highlightIdx]);
