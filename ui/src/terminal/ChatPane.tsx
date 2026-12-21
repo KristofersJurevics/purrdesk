@@ -10,7 +10,7 @@ import { useStore } from "../lib/store";
 import { t, uiLocale } from "../lib/dil";
 import { formatClock } from "../lib/sohbet";
 import type { SohbetMessage } from "../lib/protocol.gen";
-import { agentForTerminal, archiveIdFor, composerState, mergeByIdx, readDraft, rememberPrompt, saveDraft, slashSuggestions, stepPromptHistory, toChatItems } from "./chatView";
+import { agentForTerminal, archiveIdFor, composerState, latestTodos, mergeByIdx, readDraft, rememberPrompt, saveDraft, slashSuggestions, stepPromptHistory, toChatItems } from "./chatView";
 import type { ChatItem } from "./chatView";
 import { interruptTerminal, sendPromptToTerminal } from "./termPool";
 import { copyText } from "../lib/buildInfo";
@@ -125,6 +125,7 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
   }, [sid, stamp]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const items = useMemo(() => (loadedFor === sid ? toChatItems(messages) : []), [messages, loadedFor, sid]);
+  const todos = useMemo(() => (loadedFor === sid ? latestTodos(messages) : null), [messages, loadedFor, sid]);
 
   useEffect(() => {
     const el = listRef.current;
@@ -180,6 +181,18 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
           atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
           if (atBottom.current) setBehind(false);
         }}>
+        {todos && (
+          // Ajanın son planı listenin üstünde yapışık durur; açılınca adımlar görünür.
+          <details className="chat-plan">
+            <summary className="meta">
+              {t("Plan", "Plan")} · {todos.filter((x) => x.status === "completed").length}/{todos.length}
+              {(() => { const cur = todos.find((x) => x.status === "in_progress"); return cur ? <span className="faint"> · {cur.text}</span> : null; })()}
+            </summary>
+            <ol>
+              {todos.map((x, i) => <li key={i} data-status={x.status}>{x.text}</li>)}
+            </ol>
+          </details>
+        )}
         {isPrivate && <p className="chat-empty meta">{t("Gizli oturum: döküm arşive yazılmadığı için sohbet görünümü kullanılamaz. Terminalde devam et.", "Private session: the transcript is not archived, so the chat view is not available. Keep working in the terminal.")}</p>}
         {!isPrivate && archiveOff && <p className="chat-empty meta">{t("Sohbet arşivi kapalı, bu yüzden döküm gösterilemiyor. Sohbet Geçmişi ayarlarından açabilirsin.", "The chat archive is off, so the transcript cannot be shown. You can turn it on in Chat history settings.")}</p>}
         {!isPrivate && !archiveOff && !agent && otherProvider && <p className="chat-empty meta">{t(`Sohbet görünümü şimdilik yalnız Claude ve Codex oturumlarında çalışır; bu terminalde ${formatToolName(otherProvider)} var. Terminalde devam et.`, `The chat view only works with Claude and Codex sessions for now; this terminal runs ${formatToolName(otherProvider)}. Keep working in the terminal.`)}</p>}

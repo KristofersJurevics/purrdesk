@@ -77,3 +77,17 @@ describe("araç özeti", () => {
     expect(calls).toEqual(["src/App.tsx", "1/2", "npm test"]);
   });
 });
+
+import { latestTodos } from "./chatView";
+
+describe("ajan planı", () => {
+  it("son TodoWrite ya da update_plan listesini okur", () => {
+    const msgs = [
+      { idx: 1, kind: "tool_call", tool_name: "TodoWrite", tool_input_json: JSON.stringify({ todos: [{ content: "eski", status: "pending" }] }) },
+      { idx: 2, kind: "tool_call", tool_name: "update_plan", tool_input_json: JSON.stringify({ plan: [{ step: "a", status: "completed" }, { step: "b", status: "in_progress" }] }) },
+      { idx: 3, kind: "text", role: "assistant", text: "tamam" },
+    ] as never;
+    expect(latestTodos(msgs)).toEqual([{ text: "a", status: "completed" }, { text: "b", status: "in_progress" }]);
+    expect(latestTodos([] as never)).toBeNull();
+  });
+});

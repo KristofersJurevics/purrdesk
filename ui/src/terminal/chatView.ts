@@ -181,3 +181,29 @@ export function stepPromptHistory(terminalId: string, pos: number, dir: -1 | 1):
 /** Sohbet görünümünde açık bölmeler (uygulama açıkken). Terminaller sayfası açılışta buradan okur; başka yerden
  *  (ör. "Senden bekleyenler") bir bölmeyi sohbette açmak için de kullanılır. */
 export const openChatPanes = new Set<string>();
+
+export interface AgentTodo { text: string; status: "pending" | "in_progress" | "completed" }
+
+/** Ajanın son yapılacaklar listesi (Claude TodoWrite, Codex update_plan); yoksa null. Yalnız dökümden okunur. */
+export function latestTodos(messages: readonly SohbetMessage[]): AgentTodo[] | null {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m.kind !== "tool_call" || !m.tool_input_json) continue;
+    if (m.tool_name !== "TodoWrite" && m.tool_name !== "update_plan") continue;
+    try {
+      const v = JSON.parse(m.tool_input_json) as { todos?: unknown; plan?: unknown };
+      const raw = Array.isArray(v.todos) ? v.todos : Array.isArray(v.plan) ? v.plan : null;
+      if (!raw) continue;
+      const out: AgentTodo[] = [];
+      for (const x of raw as Record<string, unknown>[]) {
+        const text = typeof x.content === "string" ? x.content : typeof x.step === "string" ? x.step : "";
+        const st = x.status === "completed" || x.status === "in_progress" ? x.status : "pending";
+        if (text.trim()) out.push({ text: text.trim().slice(0, 200), status: st });
+      }
+      return out.length ? out : null;
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
