@@ -2,9 +2,9 @@
 // sağda konuşma okuyucu (araç çağrıları katlanabilir, kod blokları, sayfalı mesajlar), silme ve dışa aktarma.
 // Tüm içerik React metin düğümü olarak basılır; HTML yorumlanmaz.
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Download, RefreshCw, Search, Settings2, Trash2 } from "lucide-react";
+import { Download, Play, RefreshCw, Search, Settings2, Trash2 } from "lucide-react";
 import { client } from "../../app/connection";
-import { setSetting } from "../../app/actions";
+import { continueHistory, setSetting } from "../../app/actions";
 import { Button, Dialog, EmptyState, Icon, Input } from "../../components/ui";
 import { RichText } from "../../components/RichText";
 import {
@@ -16,6 +16,7 @@ import type {
   SohbetDurum, SohbetHit, SohbetMessage, SohbetSessionDetail, SohbetSessionSummary,
 } from "../../lib/protocol.gen";
 import { useStore } from "../../lib/store";
+import { t } from "../../lib/dil";
 
 const PAGE = 30;
 const MSG_PAGE = MESSAGE_PAGE;
@@ -186,6 +187,7 @@ export function Sohbet() {
   const [detail, setDetail] = useState<SohbetSessionDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
+  const [resumeBusy, setResumeBusy] = useState(false);
   const [highlightIdx, setHighlightIdx] = useState<number | null>(null);
   const [msgNext, setMsgNext] = useState(0);
   const [msgPrevEnd, setMsgPrevEnd] = useState(0);
@@ -596,6 +598,20 @@ export function Sohbet() {
                   </span>
                 </div>
                 <div className="sohbet-reader-actions">
+                  {detail.session.provider === "claude" && !detail.session.deleted && (
+                    // Claude oturumu doğru hesapta `claude --resume` ile yeni bir terminalde sürer (Geçmiş'teki ile aynı yol).
+                    <Button variant="default" disabled={resumeBusy}
+                      title={t("Bu oturumu yeni bir terminalde claude --resume ile sürdürür", "Resumes this session in a new terminal with claude --resume")}
+                      onClick={() => {
+                        setResumeBusy(true);
+                        setDetailError("");
+                        void continueHistory(detail.session.id.replace(/^claude:/, ""))
+                          .catch((e: Error) => setDetailError(e.message || t("Oturum sürdürülemedi", "Could not resume the session")))
+                          .finally(() => setResumeBusy(false));
+                      }}>
+                      <Icon as={Play} size={14} /> {resumeBusy ? t("Açılıyor…", "Opening…") : t("Terminalde sürdür", "Resume in terminal")}
+                    </Button>
+                  )}
                   <details className="sohbet-export">
                     <summary className="btn"><Icon as={Download} size={14} /> {copy.disaAktar}</summary>
                     <div className="sohbet-export-body">
