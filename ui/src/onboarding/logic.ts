@@ -2,6 +2,7 @@
 import { TANISMA_STATUS_KEY } from "../components/tanisma/tanismaLogic";
 import type { TanismaStatus } from "../components/tanisma/tanismaLogic";
 import { LAYOUT_KEY } from "../terminal/layout";
+import { t } from "../lib/dil";
 
 /** Daemon ayar anahtarları (kalıcı kaynak). Yeniden kurulum/sürüm yükseltmede veri silinmediği sürece tekrar oynamaz. */
 export const INTRO_KEY = "ilk_acilis_goruldu";
@@ -102,16 +103,16 @@ export interface TourStep {
 }
 
 export const TOUR_STEPS: TourStep[] = [
-  { id: "home", selector: '[data-tour="home-projects"]', view: "home", title: "Ana ekran ve proje kartları",
-    body: "Vault'taki projelerin burada kart olarak görünür. Karttan projeyi açar, çalışan ajanlarını ve son durumunu görürsün." },
-  { id: "terminals", selector: '[data-tour="nav-terminals"]', title: "Terminaller",
-    body: "Claude, Antigravity ve Codex ajanları burada terminalde çalışır. Soldaki “Yeni terminal” düğmesiyle yenisini açarsın." },
-  { id: "sidebar", selector: '[data-tour="sidebar"]', title: "Yan panel",
-    body: "Ana ekran, terminaller, projeler, paneller, şefler ve ayarlar arasında buradan geçersin." },
-  { id: "limit", selector: '[data-tour="panel-limit"]', view: "panel", panelId: "limit", title: "Limit ve API bütçesi",
-    body: "Hesapların beş saatlik ve haftalık kullanımı burada. Kendi API anahtarını Ayarlar'dan ekleyip bütçe sınırı koyabilirsin." },
-  { id: "settings", selector: '[data-tour="settings-page"]', view: "settings", title: "Ayarlar",
-    body: "Tema, bildirimler, hesaplar ve API anahtarları burada. Bu turu ve açılış tanıtımını da buradan yeniden başlatabilirsin." },
+  { id: "home", selector: '[data-tour="home-projects"]', view: "home", title: t("Ana ekran ve proje kartları", "Home and project cards"),
+    body: t("Vault'taki projelerin burada kart olarak görünür. Karttan projeyi açar, çalışan ajanlarını ve son durumunu görürsün.", "Your vault projects show up here as cards. Open a project from its card and see its running agents and latest status.") },
+  { id: "terminals", selector: '[data-tour="nav-terminals"]', title: t("Terminaller", "Terminals"),
+    body: t("Claude, Antigravity ve Codex ajanları burada terminalde çalışır. Soldaki “Yeni terminal” düğmesiyle yenisini açarsın.", "Claude, Antigravity and Codex agents run in terminals here. Open a new one with the “New terminal” button on the left.") },
+  { id: "sidebar", selector: '[data-tour="sidebar"]', title: t("Yan panel", "Sidebar"),
+    body: t("Ana ekran, terminaller, projeler, şefler ve ayarlar arasında buradan geçersin.", "Move between home, terminals, projects, chiefs and settings from here.") },
+  { id: "limit", selector: '[data-tour="panel-limit"]', view: "panel", panelId: "limit", title: t("Limit ve API bütçesi", "Limits and API budget"),
+    body: t("Hesapların beş saatlik ve haftalık kullanımı burada. Kendi API anahtarını Ayarlar'dan ekleyip bütçe sınırı koyabilirsin.", "Five-hour and weekly usage of your accounts is here. You can add your own API key in Settings and set a budget.") },
+  { id: "settings", selector: '[data-tour="settings-page"]', view: "settings", title: t("Ayarlar", "Settings"),
+    body: t("Tema, bildirimler, hesaplar ve API anahtarları burada. Bu turu ve açılış tanıtımını da buradan yeniden başlatabilirsin.", "Theme, notifications, accounts and API keys live here. You can also restart this tour and the intro from here.") },
 ];
 
 export const STEP_BY_ID: Record<string, TourStep> = Object.fromEntries(TOUR_STEPS.map((s) => [s.id, s]));

@@ -3,6 +3,7 @@ import type { AccountSummary, AccountSwitch, Agent, RestoreOffer, Terminal } fro
 import { isAccountFull } from "./accounts";
 import { parseLayout } from "../terminal/layout";
 import type { Layout } from "../terminal/layout";
+import { t } from "./dil";
 
 export const RESTORE_AUTO_KEY = "restore_auto";
 export const SWITCH_RUNNING_KEY = "account_switch_running";
@@ -31,8 +32,8 @@ export function restoreCount(offer: RestoreOffer | null | undefined): number {
 export function restoreAge(savedAt: number, now: number): { text: string; old: boolean } {
   const diff = Math.max(0, now - savedAt);
   const min = Math.floor(diff / 60000);
-  const text = min < 1 ? "az önce" : min < 60 ? `${min} dk önce` : min < 1440 ? `${Math.floor(min / 60)} sa önce`
-    : `${Math.floor(min / 1440)} gün önce`;
+  const text = min < 1 ? t("az önce", "just now") : min < 60 ? t(`${min} dk önce`, `${min} min ago`) : min < 1440 ? t(`${Math.floor(min / 60)} sa önce`, `${Math.floor(min / 60)} h ago`)
+    : t(`${Math.floor(min / 1440)} gün önce`, `${Math.floor(min / 1440)} d ago`);
   return { text, old: diff > RESTORE_OLD_MS };
 }
 
@@ -63,8 +64,8 @@ export function shouldSwitchRunning(
 }
 
 export const SEAL_TEXT: Record<NonNullable<Terminal["seal"]>, string> = {
-  waiting: "Mühür: ajanın bitirmesi bekleniyor",
-  sent: "Mühür: devir notu yazılıyor",
-  done: "Mühürlendi ve kapatıldı",
-  timeout: "Mühür süresi doldu; terminal açık",
+  waiting: t("Mühür: ajanın bitirmesi bekleniyor", "Seal: waiting for the agent to finish"),
+  sent: t("Mühür: devir notu yazılıyor", "Seal: writing the handoff note"),
+  done: t("Mühürlendi ve kapatıldı", "Sealed and closed"),
+  timeout: t("Mühür süresi doldu; terminal açık", "Seal timed out; the terminal is still open"),
 };

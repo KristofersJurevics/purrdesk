@@ -13,7 +13,7 @@ import { useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
 import { t, uiLocale } from "../../lib/dil";
 
-const STATE_TEXT = { none: "", ok: "bütçe içinde", warn: "bütçenin %80'i aşıldı", over: "bütçe doldu" } as const;
+const STATE_TEXT = { none: "", ok: t("bütçe içinde", "within budget"), warn: t("bütçenin %80'i aşıldı", "over 80% of budget"), over: t("bütçe doldu", "budget used up") } as const;
 
 function ApiAccountRow({ acc }: { acc: ApiAccount }) {
   const now = useNow();
@@ -82,7 +82,7 @@ function ApiAccountRow({ acc }: { acc: ApiAccount }) {
         </div>
       )}
       {mode === "budget" && (
-        <form className="row" aria-label={`${acc.label} bütçe`} onSubmit={(e) => { e.preventDefault(); void saveBudget(); }}>
+        <form className="row" aria-label={t(`${acc.label} bütçe`, `${acc.label} budget`)} onSubmit={(e) => { e.preventDefault(); void saveBudget(); }}>
           <Input aria-label={t("Aylık bütçe (USD)", "Monthly budget (USD)")} inputMode="decimal" placeholder={t("Aylık bütçe, USD (boş = uyarısız)", "Monthly budget, USD (empty = no warning)")} value={budget}
             disabled={busy} onChange={(e) => setBudget(e.target.value)} />
           <label className="meta"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> %100'de otomatik duraklat</label>
@@ -91,7 +91,7 @@ function ApiAccountRow({ acc }: { acc: ApiAccount }) {
         </form>
       )}
       {mode === "confirm" ? (
-        <div className="row" role="group" aria-label={`${acc.label} silme onayı`}>
+        <div className="row" role="group" aria-label={t(`${acc.label} silme onayı`, `Confirm deleting ${acc.label}`)}>
           <span className="meta">{t("Hesap ve Credential Manager'daki anahtar silinir.", "The account and its key in Credential Manager are deleted.")}</span>
           <button type="button" className="btn" data-variant="ghost" disabled={busy} onClick={() => setMode("idle")}>{t("Vazgeç", "Cancel")}</button>
           <button type="button" className="btn" data-variant="danger" disabled={busy}

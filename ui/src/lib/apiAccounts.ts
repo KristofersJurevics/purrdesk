@@ -16,12 +16,12 @@ export const PROVIDER_LABEL: Record<ApiProviderId, string> = {
   groq: "Groq",
   mistral: "Mistral",
   deepseek: "DeepSeek",
-  custom: "Özel (OpenAI uyumlu adres)",
+  custom: t("Özel (OpenAI uyumlu adres)", "Custom (OpenAI-compatible address)"),
 };
 
 export const PROVIDERS = Object.keys(PROVIDER_LABEL) as ApiProviderId[];
 
-export const PAID_WARNING = "Bu anahtar ücretli; kullanım faturana yansır.";
+export const PAID_WARNING = t("Bu anahtar ücretli; kullanım faturana yansır.", "This key is paid; usage shows up on your bill.");
 
 /** Sınırlama (arayüzde açıkça yazılır): Masa sağlayıcının fatura/kullanım API'sini okumaz. */
 export const USAGE_LIMITATION =
@@ -34,7 +34,7 @@ export function apiAccounts(accounts: readonly AccountSummary[]): ApiAccount[] {
 }
 
 export function maskedKey(info: Pick<ApiInfo, "key_present" | "key_hint">): string {
-  if (!info.key_present) return "anahtar yok (Credential Manager'da bulunamadı)";
+  if (!info.key_present) return t("anahtar yok (Credential Manager'da bulunamadı)", "no key (not found in Credential Manager)");
   return `••••••••${info.key_hint ?? ""}`;
 }
 
@@ -91,27 +91,27 @@ export function newAlerts(accounts: readonly AccountSummary[], seen: Map<string,
 
 const AGY_TEXT: Record<AgyQuota["status"], string> = {
   limit_reached: "Kota doldu",
-  reset_passed: "Sıfırlanma süresi geçti",
-  no_error_seen: "Son günlüklerde kota hatası yok",
+  reset_passed: t("Sıfırlanma süresi geçti", "Reset time has passed"),
+  no_error_seen: t("Son günlüklerde kota hatası yok", "No quota errors in recent logs"),
   no_source: "Veri yok",
 };
 
 export function agyStatusText(q: AgyQuota | null | undefined, now: number): { headline: string; detail: string; tone: "bad" | "ok" | "unknown" } {
-  if (!q) return { headline: "Veri yok", detail: "Daemon henüz Antigravity günlüğünü okumadı.", tone: "unknown" };
+  if (!q) return { headline: t("Veri yok", "No data"), detail: t("Daemon henüz Antigravity günlüğünü okumadı.", "The daemon hasn't read the Antigravity log yet."), tone: "unknown" };
   const detail: string[] = [q.reason];
-  if (q.status === "limit_reached" && q.resets_at != null) detail.unshift(`Sıfırlanma ≈ ${clockText(q.resets_at, now)}`);
-  if (q.last_error_at != null) detail.push(`Son kota hatası ${clockText(q.last_error_at, now)} (${ago(q.last_error_at, now)} önce)`);
+  if (q.status === "limit_reached" && q.resets_at != null) detail.unshift(t(`Sıfırlanma ≈ ${clockText(q.resets_at, now)}`, `Resets ≈ ${clockText(q.resets_at, now)}`));
+  if (q.last_error_at != null) detail.push(t(`Son kota hatası ${clockText(q.last_error_at, now)} (${ago(q.last_error_at, now)} önce)`, `Last quota error ${clockText(q.last_error_at, now)} (${ago(q.last_error_at, now)} ago)`));
   const tone = q.status === "limit_reached" ? "bad" : q.status === "no_error_seen" ? "ok" : "unknown";
   return { headline: AGY_TEXT[q.status], detail: detail.join(" · "), tone };
 }
 
 export function poolStatusText(s: PoolStatus | null | undefined, now: number): string {
-  if (!s) return "Durum bilinmiyor";
+  if (!s) return t("Durum bilinmiyor", "Status unknown");
   const parts = [s.reason];
   if (s.source === "url") {
-    parts.push(`${s.requests} yoklama`);
-    if (s.last_ok_at != null) parts.push(`son başarılı ${ago(s.last_ok_at, now)} önce`);
-    if (s.last_error_at != null) parts.push(`son hata ${ago(s.last_error_at, now)} önce`);
+    parts.push(t(`${s.requests} yoklama`, `${s.requests} checks`));
+    if (s.last_ok_at != null) parts.push(t(`son başarılı ${ago(s.last_ok_at, now)} önce`, `last success ${ago(s.last_ok_at, now)} ago`));
+    if (s.last_error_at != null) parts.push(t(`son hata ${ago(s.last_error_at, now)} önce`, `last error ${ago(s.last_error_at, now)} ago`));
   }
   return parts.join(" · ");
 }

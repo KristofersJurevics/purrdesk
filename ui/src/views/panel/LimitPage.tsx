@@ -33,7 +33,7 @@ function Figure({ label, cell, pct, reset }: { label: string; cell: QuotaCell; p
       <span className="meta">{label}</span>
       <span className="limit-figure-value"><QuotaValue cell={cell} /></span>
       <Meter value={pct} />
-      <span className="meta faint">{reset ? `Sıfırlanma ${reset}` : t("Sıfırlanma saati yok", "No reset time")}</span>
+      <span className="meta faint">{reset ? t(`Sıfırlanma ${reset}`, `Resets ${reset}`) : t("Sıfırlanma saati yok", "No reset time")}</span>
     </div>
   );
 }
@@ -77,7 +77,7 @@ export function LimitPage() {
 
       <section className="group" aria-label="Claude">
         <SectionHead title="Claude"
-          note={sum.source === "none" ? t("Ölçüm yok", "No measurement") : `${sum.who ? `${sum.who} · ` : ""}ölçüm ${sum.time}${sum.measuredAt != null ? ` (${agoText(sum.measuredAt, now)})` : ""}`} />
+          note={sum.source === "none" ? t("Ölçüm yok", "No measurement") : `${sum.who ? `${sum.who} · ` : ""}${t("ölçüm", "measured")} ${sum.time}${sum.measuredAt != null ? ` (${agoText(sum.measuredAt, now)})` : ""}`} />
         {sum.source === "none" ? (
           <div className="box empty-box">
             <p className="empty-title">{t("Henüz limit ölçümü yok", "No limit measurement yet")}</p>
@@ -127,12 +127,12 @@ export function LimitPage() {
           <div className="limit-kv-row">
             <span className="meta">{t("Son kota hatası", "Last quota error")}</span>
             <b className={agyErr == null ? "quota-unknown" : "mono"}>
-              {agyErr == null ? "kayıt yok" : `${lastErrorText(agyErr)} (${agoText(agyErr, now)})`}
+              {agyErr == null ? t("kayıt yok", "no records") : `${lastErrorText(agyErr)} (${agoText(agyErr, now)})`}
             </b>
           </div>
           <p className="meta faint limit-note" data-testid="agy-aciklama">{agyInfo.detail}</p>
           <p className="meta faint limit-note">Kaynak: Antigravity CLI günlüğü (~/.gemini/antigravity-cli/log, salt okuma; yalnız sunucunun
-            "kota doldu" iletisi okunur). {TR.kota.agyYuzdeYok}; hesaplar: {agy.length > 0 ? agy.map((a) => a.label).join(", ") : "tanımlı değil"}.</p>
+            "kota doldu" iletisi okunur). {TR.kota.agyYuzdeYok}; hesaplar: {agy.length > 0 ? agy.map((a) => a.label).join(", ") : t("tanımlı değil", "not set")}.</p>
         </div>
       </section>
 
@@ -145,7 +145,7 @@ export function LimitPage() {
           </div>
           <p className="meta faint limit-note">
             {TR.kota.opencodeYuzdeYok}; değer uydurulmaz. OpenCode oturumları şimdilik yalnız terminalde izlenir
-            (canlı ajan olayı yok). Hesaplar: {opencode.length > 0 ? opencode.map((a) => a.label).join(", ") : "tanımlı değil"}.
+            (canlı ajan olayı yok). Hesaplar: {opencode.length > 0 ? opencode.map((a) => a.label).join(", ") : t("tanımlı değil", "not set")}.
           </p>
         </div>
       </section>
@@ -192,7 +192,7 @@ export function LimitPage() {
               <div className="limit-kv-row" key={a.id} data-testid={`limit-api-${a.id}`}>
                 <span className="meta">{a.label} · {PROVIDER_LABEL[a.api.provider]} · <span className="mono">{maskedKey(a.api)}</span></span>
                 <b className={a.api.budget_state === "over" ? "error-text" : "mono"}>
-                  {spendText(a.api)}{a.api.paused ? " · duraklatıldı" : ""}
+                  {spendText(a.api)}{a.api.paused ? t(" · duraklatıldı", " · paused") : ""}
                 </b>
                 {a.api.budget_pct != null && <Meter value={Math.min(100, a.api.budget_pct)} />}
               </div>
