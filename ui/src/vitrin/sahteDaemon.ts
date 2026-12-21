@@ -26,6 +26,28 @@ results.snapshot = {
   settings: { ...((snap.settings as Json) ?? {}), setup_dismissed: true, ilk_acilis_goruldu: true, tur_goruldu: true, tanisma_davet_goruldu: true },
   projects: (snap.projects as Json[]).map(shift),
 };
+// Vitrin: deneysel sohbet görünümü açık gelsin, t1'deki Claude oturumunun örnek dökümü olsun.
+{
+  const sn = results.snapshot as Json;
+  sn.settings = { ...(sn.settings as Json), experimental_chat_view: true };
+  sn.agents = (sn.agents as Json[]).map((a) => (a.terminal_id === "t1" ? { ...a, state: "your_turn" } : a));
+}
+const now = Date.now();
+const demo: Json[] = [
+  { idx: 0, role: "user", kind: "text", ts: now - 240_000, text: "Terminal bölmelerinin ayracını sürüklenebilir yap, boyutlar hatırlansın." },
+  { idx: 1, role: "assistant", kind: "text", ts: now - 230_000, text: "Önce bölme düzenini okuyorum, sonra **ayraç bileşenini** ekleyeceğim." },
+  { idx: 2, role: "assistant", kind: "tool_call", ts: now - 225_000, tool_name: "Read", tool_input_json: "{\"file_path\":\"ui/src/views/terminals/Terminals.tsx\"}" },
+  { idx: 3, role: "user", kind: "tool_result", ts: now - 224_000, tool_output_text: "520 satır okundu" },
+  { idx: 4, role: "assistant", kind: "tool_call", ts: now - 220_000, tool_name: "Edit", tool_input_json: "{\"file_path\":\"ui/src/terminal/PaneDivider.tsx\"}" },
+  { idx: 5, role: "assistant", kind: "tool_call", ts: now - 210_000, tool_name: "Bash", tool_input_json: "{\"command\":\"npx vitest run\"}" },
+  { idx: 6, role: "user", kind: "tool_result", ts: now - 200_000, tool_output_text: "Tests  806 passed (806)" },
+  { idx: 7, role: "assistant", kind: "text", ts: now - 190_000, text: "## Bitti\n\nAyraç artık sürüklenebiliyor:\n\n- Sürükleme başlangıç oranlarından mutlak hesaplanıyor.\n- `Home` ya da çift tıklama bölmeleri eşitliyor.\n- Oranlar sürükleme bitince `localStorage`'a yazılıyor.\n\nAsıl hesap şu:\n\n```ts\nexport function moveDivider(sizes: number[], i: number, delta: number) {\n  const pair = sizes[i] + sizes[i + 1];\n  const next = Math.min(pair - MIN_SHARE, Math.max(MIN_SHARE, sizes[i] + delta));\n  return [...sizes.slice(0, i), next, pair - next, ...sizes.slice(i + 2)];\n}\n```\n\nTestler geçti (806/806)." },
+];
+results["sohbet.get"] = {
+  session: { id: "claude:s-masa", provider: "claude", title: "Bölme ayracı", message_count: demo.length },
+  messages: demo, total: demo.length, more: false,
+};
+results["sohbet.ingest"] = { started: false, already_running: false };
 const projectIds = new Set(((results.snapshot as Json).projects as Json[]).map((p) => p.id));
 
 class SahteSoket extends EventTarget {
