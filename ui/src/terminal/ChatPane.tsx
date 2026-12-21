@@ -65,8 +65,10 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
     if (!sid) return;
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    let fresh = false;
-    if (sidRef.current !== sid) { sidRef.current = sid; nextOffset.current = 0; fresh = true; }
+    if (sidRef.current !== sid) { sidRef.current = sid; nextOffset.current = 0; }
+    // "Henüz hiçbir sayfa yüklenmedi" ise son sayfadan başla. Yalnız oturum değişimine bakmak yetmez: ilk istek bitmeden
+    // ajan durumu (stamp) değişirse etki yeniden kurulur ve uzun oturumun ilk 200 mesajı gösterilip son mesajlar kaçardı.
+    let fresh = nextOffset.current === 0;
     const tick = async () => {
       try {
         // Arşiv taraması tüm dökümleri gezer: ajan durumu sık değişse de en çok INGEST_MS'de bir istenir.
@@ -102,11 +104,13 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
   useEffect(() => {
     const el = listRef.current;
     if (el && atBottom.current) el.scrollTop = el.scrollHeight;
-  }, [items.length]);
+    // Uzayan son mesaj (aynı sayıda öğe) da alta kaydırır; kullanıcı yukarı kaydırdıysa dokunulmaz.
+  }, [items]);
 
   const state = composerState(agent);
   const send = () => {
-    if (state === "permission" || state === "none" || state === "ended") return;
+    // Boş taslakta Enter sessizce yok sayılır ("terminal bağlı değil" uyarısı yanlış olurdu).
+    if (!draft.trim() || state === "permission" || state === "none" || state === "ended") return;
     if (sendPromptToTerminal(terminalId, draft)) { setDraft(""); atBottom.current = true; }
     else setNote(t("Terminal bağlı değil; istem gönderilemedi.", "The terminal is not connected; the prompt was not sent."));
   };
