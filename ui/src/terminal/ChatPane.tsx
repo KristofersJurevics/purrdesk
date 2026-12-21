@@ -12,6 +12,7 @@ import type { SohbetMessage } from "../lib/protocol.gen";
 import { agentForTerminal, archiveIdFor, composerState, mergeByIdx, toChatItems } from "./chatView";
 import type { ChatItem } from "./chatView";
 import { sendPromptToTerminal } from "./termPool";
+import { formatToolName } from "../lib/agents";
 
 const PAGE = 200;
 const POLL_MS = 3500;
@@ -124,7 +125,7 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
       onKeyDown={(e) => { if (e.key === "Escape" && !e.nativeEvent.isComposing) { e.preventDefault(); onShowTerminal(); } }}>
       <header className="chat-pane-head">
         <span className="chat-badge">{t("Deneysel", "Experimental")}</span>
-        <span className="meta faint">{agent ? `${agent.provider} · ${agent.session_id.slice(0, 8)}` : t("Ajan yok", "No agent")}</span>
+        <span className="meta faint">{agent ? `${formatToolName(agent.provider ?? "claude")} · ${agent.session_id.slice(0, 8)}` : t("Ajan yok", "No agent")}</span>
         <span className="chat-pane-spacer" />
         <button type="button" className="btn" data-variant="ghost" onClick={onShowTerminal}>
           <Icon as={SquareTerminal} size={14} />{t("Terminale dön", "Back to terminal")}
@@ -138,7 +139,7 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
         }}>
         {isPrivate && <p className="chat-empty meta">{t("Gizli oturum: döküm arşive yazılmadığı için sohbet görünümü kullanılamaz. Terminalde devam et.", "Private session: the transcript is not archived, so the chat view is not available. Keep working in the terminal.")}</p>}
         {!isPrivate && archiveOff && <p className="chat-empty meta">{t("Sohbet arşivi kapalı, bu yüzden döküm gösterilemiyor. Sohbet Geçmişi ayarlarından açabilirsin.", "The chat archive is off, so the transcript cannot be shown. You can turn it on in Chat history settings.")}</p>}
-        {!isPrivate && !archiveOff && !agent && otherProvider && <p className="chat-empty meta">{t(`Sohbet görünümü şimdilik yalnız Claude ve Codex oturumlarında çalışır; bu terminalde ${otherProvider} var. Terminalde devam et.`, `The chat view only works with Claude and Codex sessions for now; this terminal runs ${otherProvider}. Keep working in the terminal.`)}</p>}
+        {!isPrivate && !archiveOff && !agent && otherProvider && <p className="chat-empty meta">{t(`Sohbet görünümü şimdilik yalnız Claude ve Codex oturumlarında çalışır; bu terminalde ${formatToolName(otherProvider)} var. Terminalde devam et.`, `The chat view only works with Claude and Codex sessions for now; this terminal runs ${formatToolName(otherProvider)}. Keep working in the terminal.`)}</p>}
         {!isPrivate && !archiveOff && !agent && !otherProvider && <p className="chat-empty meta">{t("Sohbet görünümü bu terminalde çalışan bir Claude ya da Codex oturumu bulunca açılır.", "The chat view opens once a Claude or Codex session runs in this terminal.")}</p>}
         {!isPrivate && !archiveOff && agent && items.length === 0 && <p className="chat-empty meta">{note || t("Döküm yükleniyor…", "Loading transcript…")}</p>}
         {items.map((it) => it.kind === "tools"
@@ -146,7 +147,7 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
           : (
             <div key={it.idx} className="chat-msg" data-role={it.kind}>
               <div className="chat-bubble">
-                {it.kind === "assistant" && agent && <span className="chat-who">{agent.provider === "codex" ? "Codex" : "Claude"}</span>}
+                {it.kind === "assistant" && agent && <span className="chat-who">{formatToolName(agent.provider ?? "claude")}</span>}
                 <RichText text={it.text} />
               </div>
             </div>
