@@ -65,3 +65,15 @@ describe("kesilen tur", () => {
     expect(items.map((i) => i.kind)).toEqual(["user", "note"]);
   });
 });
+
+describe("araç özeti", () => {
+  it("dosya yolunun son iki parçası, yapılacaklar sayısı, komutun ilk satırı", () => {
+    const items = toChatItems([
+      { idx: 1, role: "assistant", kind: "tool_call", tool_name: "Edit", tool_input_json: JSON.stringify({ file_path: "C:\\\\code\\\\masa\\\\ui\\\\src\\\\App.tsx" }) },
+      { idx: 2, role: "assistant", kind: "tool_call", tool_name: "TodoWrite", tool_input_json: JSON.stringify({ todos: [{ status: "completed" }, { status: "pending" }] }) },
+      { idx: 3, role: "assistant", kind: "tool_call", tool_name: "Bash", tool_input_json: JSON.stringify({ command: "npm test\necho x" }) },
+    ] as never);
+    const calls = items[0].kind === "tools" ? items[0].calls.map((c) => c.summary) : [];
+    expect(calls).toEqual(["src/App.tsx", "1/2", "npm test"]);
+  });
+});

@@ -39,7 +39,7 @@ describe("sohbet görünümü", () => {
     expect(items.map((i) => i.kind)).toEqual(["user", "tools", "assistant"]);
     const tools = items[1];
     if (tools.kind !== "tools") throw new Error("araç grubu yok");
-    expect(tools.calls).toEqual([{ name: "Bash", summary: "ls -la", output: "a.txt" }, { name: "Read", summary: "/x" }]);
+    expect(tools.calls).toEqual([{ name: "Bash", summary: "ls -la", output: "a.txt" }, { name: "Read", summary: "x" }]);
     expect(items[2]).toMatchObject({ text: "bitti" });
   });
 

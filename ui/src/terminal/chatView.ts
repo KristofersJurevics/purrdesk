@@ -36,7 +36,14 @@ function toolSummary(m: SohbetMessage): string {
   if (!m.tool_input_json) return "";
   try {
     const v = JSON.parse(m.tool_input_json) as Record<string, unknown>;
-    const pick = v.command ?? v.file_path ?? v.path ?? v.pattern ?? v.url ?? v.query ?? v.description;
+    // Uzun mutlak yollar yerine son iki parça (klasör/dosya) okunur; yapılacaklar listesi sayıyla özetlenir.
+    const file = v.file_path ?? v.notebook_path;
+    if (typeof file === "string" && file) return file.split(/[\\/]+/).filter(Boolean).slice(-2).join("/");
+    if (Array.isArray(v.todos)) {
+      const done = v.todos.filter((x) => (x as { status?: string })?.status === "completed").length;
+      return `${done}/${v.todos.length}`;
+    }
+    const pick = v.command ?? v.path ?? v.pattern ?? v.url ?? v.query ?? v.description ?? v.prompt;
     if (typeof pick === "string") return pick.split("\n")[0].slice(0, 140);
   } catch { /* ham metin */ }
   return m.tool_input_json.replace(/\s+/g, " ").slice(0, 140);
