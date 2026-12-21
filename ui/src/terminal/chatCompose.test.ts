@@ -40,3 +40,16 @@ describe("istem geçmişi", () => {
     expect(stepPromptHistory("h1", -1, 1)).toBeNull();
   });
 });
+
+import { cleanUserText } from "./chatView";
+
+describe("kullanıcı mesajı temizliği", () => {
+  it("komut etiketlerini komuta, hatırlatma ve boş çıktıyı yoka çevirir", () => {
+    expect(cleanUserText("<command-message>compact</command-message>\n<command-name>/compact</command-name>\n<command-args></command-args>")).toBe("/compact");
+    expect(cleanUserText("<command-name>/model</command-name><command-args>opus</command-args>")).toBe("/model opus");
+    expect(cleanUserText("<local-command-stdout></local-command-stdout>")).toBe("");
+    expect(cleanUserText("<local-command-stdout>Compacted</local-command-stdout>")).toBe("Compacted");
+    expect(cleanUserText("selam <system-reminder>gizli</system-reminder>")).toBe("selam");
+    expect(cleanUserText("düz metin")).toBe("düz metin");
+  });
+});

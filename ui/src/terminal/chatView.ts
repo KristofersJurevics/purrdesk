@@ -41,6 +41,23 @@ function toolSummary(m: SohbetMessage): string {
   return m.tool_input_json.replace(/\s+/g, " ").slice(0, 140);
 }
 
+/**
+ * Claude Code dökümündeki kullanıcı mesajı iç işaretlerini okunur hâle getirir: "/compact" gibi komutlar
+ * <command-name>/<command-args> etiketleriyle, yerel komut çıktısı <local-command-stdout> ile, hatırlatmalar
+ * <system-reminder> ile yazılır. Komut adı ve argümanı kalır, hatırlatmalar ve boş çıktılar düşer.
+ */
+export function cleanUserText(text: string): string {
+  let t = text.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, "");
+  const name = /<command-name>([\s\S]*?)<\/command-name>/.exec(t);
+  if (name) {
+    const args = /<command-args>([\s\S]*?)<\/command-args>/.exec(t);
+    return `${name[1].trim()}${args && args[1].trim() ? ` ${args[1].trim()}` : ""}`;
+  }
+  t = t.replace(/<local-command-stdout>([\s\S]*?)<\/local-command-stdout>/g, (_m, inner: string) => inner.trim());
+  t = t.replace(/<command-message>[\s\S]*?<\/command-message>/g, "");
+  return t.trim();
+}
+
 /** Arşiv mesajlarını baloncuklara çevirir: art arda araç çağrıları tek bir katlanır satırda toplanır, düşünme gizli. */
 export function toChatItems(messages: readonly SohbetMessage[]): ChatItem[] {
   const out: ChatItem[] = [];
@@ -58,7 +75,8 @@ export function toChatItems(messages: readonly SohbetMessage[]): ChatItem[] {
       }
       continue;
     }
-    const text = (m.text || "").trim();
+    const raw = (m.text || "").trim();
+    const text = m.role === "user" ? cleanUserText(raw) : raw;
     if (!text) continue;
     out.push({ kind: m.role === "user" ? "user" : "assistant", idx: m.idx, text, ts: m.ts });
   }
