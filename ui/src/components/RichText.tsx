@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { Icon } from "./ui";
 import { splitCodeBlocks } from "../lib/sohbet";
+import { copyText } from "../lib/buildInfo";
 import { t } from "../lib/dil";
 import { parseBlocks, parseInline } from "../terminal/chatMarkdown";
 
@@ -18,20 +19,21 @@ function Rich({ text }: { text: string }) {
 }
 
 export function CodeBlock({ lang, value, label }: { lang: string; value: string; label?: string }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"" | "ok" | "fail">("");
   const name = label ?? t("kod", "code");
+  // Clipboard API reddederse (odak/izin) gizli textarea yedeği denenir; ikisi de olmazsa kullanıcıya söylenir.
   const copy = () => {
-    void navigator.clipboard?.writeText(value).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1400);
-    }).catch(() => undefined);
+    void copyText(value).then((ok) => {
+      setCopied(ok ? "ok" : "fail");
+      setTimeout(() => setCopied(""), 1400);
+    });
   };
   return (
     <div className="chat-code">
       <div className="chat-code-head">
         <span className="mono">{lang || name}</span>
         <button type="button" className="chat-code-copy" onClick={copy} aria-label={t("Kodu kopyala", "Copy code")}>
-          <Icon as={copied ? Check : Copy} size={13} />{copied ? t("Kopyalandı", "Copied") : t("Kopyala", "Copy")}
+          <Icon as={copied === "ok" ? Check : Copy} size={13} />{copied === "ok" ? t("Kopyalandı", "Copied") : copied === "fail" ? t("Kopyalanamadı", "Copy failed") : t("Kopyala", "Copy")}
         </button>
       </div>
       <pre aria-label={lang ? `${name}: ${lang}` : name}><code>{value}</code></pre>
