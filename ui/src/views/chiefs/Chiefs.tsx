@@ -126,7 +126,7 @@ export function Chiefs() {
             if (target) go("project", { projectId: target.id });
             else go("panel", { panelId: "tasks" });
           }}
-          empty={<EmptyState title={L("Açık görev yok", "No open tasks")} hint="Yönetim - devir.md 'Açık görevler' bölümüne görev eklenince burada görünür." />} />
+          empty={<EmptyState title={L("Açık görev yok", "No open tasks")} hint={L("Yönetim - devir.md 'Açık görevler' bölümüne görev eklenince burada görünür.", "Tasks show up here once they are added to the 'Açık görevler' section of Yönetim - devir.md.")} />} />
 
       </section>
     </div>

@@ -46,7 +46,7 @@ export function VersionRowView({ daemon }: { daemon: { daemon: string; protocol:
           <dt>Daemon</dt><dd className="mono">{daemon ? `${daemon.daemon} · protokol ${daemon.protocol}` : t("bağlantı yok", "not connected")}</dd>
         </dl>
       </div>
-      <button type="button" className="btn" onClick={() => void onCopy()} aria-label={`Sürüm bilgisini kopyala: ${text}`}>
+      <button type="button" className="btn" onClick={() => void onCopy()} aria-label={`${t("Sürüm bilgisini kopyala", "Copy version info")}: ${text}`}>
         {copied === "ok" ? t("Kopyalandı", "Copied") : copied === "fail" ? t("Kopyalanamadı", "Could not copy") : "Kopyala"}
       </button>
     </div>

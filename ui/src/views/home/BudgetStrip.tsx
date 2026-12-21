@@ -5,6 +5,7 @@ import { KotaSeridi } from "../../components/KotaSeridi";
 import { alertText, budgetAlerts, newAlerts } from "../../lib/apiAccounts";
 import { kotaCopy } from "../../metin/kota";
 import { useStore } from "../../lib/store";
+import { t } from "../../lib/dil";
 
 export function BudgetStrip() {
   const accounts = useStore((s) => s.accounts);
@@ -18,7 +19,7 @@ export function BudgetStrip() {
     <div className="budget-strip-wrap" data-testid="butce-ve-kota-serit">
       {alerts.length > 0 && (
         <button type="button" className="comp-badge" data-testid="butce-satiri" onClick={() => go("panel", { panelId: "limit" })}
-          aria-label={`API bütçe uyarısı: ${alerts.map(alertText).join("; ")}. Limit sayfasını aç`}>
+          aria-label={t(`API bütçe uyarısı: ${alerts.map(alertText).join("; ")}. Limit sayfasını aç`, `API budget warning: ${alerts.map(alertText).join("; ")}. Open the Limits page`)}>
           <Dot tone={alerts.some((a) => a.state === "over") ? "red" : "violet"} shape="square" />
           <span>{alerts.map(alertText).join(" · ")}</span>
         </button>

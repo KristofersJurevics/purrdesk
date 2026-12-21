@@ -112,7 +112,7 @@ function UnlockForm({ st, r }: { st: KasaStatus; r: ReturnType<typeof useRunner>
     <form className="setting-row" aria-label={t("Kasayı aç", "Unlock vault")} onSubmit={submit}>
       <div className="setting-copy">
         <span className="launch-name">{t("Kasa kilitli", "The vault is locked")}</span>
-        <span className="meta">{waitS > 0 ? `Çok fazla yanlış deneme: ${waitS} sn bekleyin.` : t("Ana parolayla açın.", "Unlock with the master password.")}</span>
+        <span className="meta">{waitS > 0 ? t(`Çok fazla yanlış deneme: ${waitS} sn bekleyin.`, `Too many wrong attempts: wait ${waitS} s.`) : t("Ana parolayla açın.", "Unlock with the master password.")}</span>
       </div>
       <div className="row">
         <Input type="password" placeholder={t("Ana parola", "Master password")} aria-label={t("Ana parola", "Master password")} autoComplete="current-password" value={pw} disabled={r.busy}
@@ -139,7 +139,7 @@ function UnlockForm({ st, r }: { st: KasaStatus; r: ReturnType<typeof useRunner>
 function EntryRow({ e, onChanged, r }: { e: KasaEntry; onChanged: () => void; r: ReturnType<typeof useRunner> }) {
   const doCopy = async (field: "password" | "username") => {
     const res = await kasaCopy(e.id, field);
-    r.setNote(`${field === "password" ? t("Şifre", "Password") : t("Kullanıcı adı", "Username")} panoya kopyalandı; ${res.clear_after_s} sn sonra silinir.`);
+    r.setNote(`${field === "password" ? t("Şifre", "Password") : t("Kullanıcı adı", "Username")} ${t("panoya kopyalandı;", "copied to the clipboard;")} ${t(`${res.clear_after_s} sn sonra silinir.`, `cleared in ${res.clear_after_s} s.`)}`);
   };
   const copy = (field: "password" | "username") => void r.run(() => doCopy(field), t("Kopyalanamadı", "Could not copy"));
   // İlk kullanım onayı kabuğun yerel onay penceresinde sorulur; onaylanınca hemen kopyalanır.
@@ -190,7 +190,7 @@ function ImportRow({ st, r, onDone }: { st: KasaStatus; r: ReturnType<typeof use
       setLast(p);
       setPath("");
       setDeleteHint(res.secure_delete_hint || TR.kasa.guvenliSilAciklama);
-      r.setNote(`İçe aktarıldı: ${importSummary(res)}.`);
+      r.setNote(`${t("İçe aktarıldı", "Imported")}: ${importSummary(res)}.`);
       onDone();
     }, t("İçe aktarılamadı", "Could not import"));
   };
@@ -334,7 +334,7 @@ export function KasaSection() {
       <h2 className="section-label">{t("Kasa", "Password vault")}</h2>
       <p className="meta faint">
         {t("Şifreler bu bilgisayarda ana parolayla şifreli tek dosyada durur (Argon2id + AES-256-GCM); dosya başka PC'ye taşınabilir.", "Passwords are kept on this computer in one file encrypted with your master password (Argon2id + AES-256-GCM); the file can be moved to another PC.")}
-        Ajanlar şifreyi görmez, yalnız "bu site için kayıt var mı" bilgisini alır.
+        {" "}{t("Ajanlar şifreyi görmez, yalnız \"bu site için kayıt var mı\" bilgisini alır.", "Agents never see the password; they only learn whether there is an entry for the site.")}
       </p>
       {!st ? (
         <EmptyState title={t("Kasa durumu okunamadı", "Could not read the vault status")} hint={t("Daemon bağlantısını bekleyin.", "Wait for the daemon connection.")} />

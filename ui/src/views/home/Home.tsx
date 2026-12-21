@@ -311,7 +311,7 @@ export function Home() {
                             className="btn"
                             data-variant="primary"
                             onClick={() => go("project", { projectId: p.id })}
-                            aria-label={`${p.name} projesini aç`}
+                            aria-label={t(`${p.name} projesini aç`, `Open project ${p.name}`)}
                           >
                             {t("Proje sayfasına git", "Go to the project page")}
                           </button>

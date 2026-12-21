@@ -240,7 +240,7 @@ function BrowserHistoryBody({ onClose }: { onClose(): void }) {
                   </button>
                   <Button
                     variant="ghost"
-                    aria-label={`${visit.title || visit.host} kaydını sil`}
+                    aria-label={t(`${visit.title || visit.host} kaydını sil`, `Delete ${visit.title || visit.host} from history`)}
                     title={t("Kaydı sil", "Delete entry")}
                     onClick={() => void onDeleteOne(visit.id)}
                   >
@@ -292,7 +292,7 @@ function BrowserHistoryBody({ onClose }: { onClose(): void }) {
                       type="button"
                       className="browser-ex-remove"
                       disabled={exBusy}
-                      aria-label={`${pat} kalıbını kaldır`}
+                      aria-label={t(`${pat} kalıbını kaldır`, `Remove pattern ${pat}`)}
                       onClick={() => void onRemoveExclusion(pat)}
                     >
                       <Icon as={X} size={12} />

@@ -63,7 +63,7 @@ export function SwitchSection() {
         {accounts.map((a) => (
           <li key={a.id} className="row">
             <span className="cap-name">{a.label}{a.email ? <span className="meta faint"> · {a.email}</span> : null}</span>
-            <Input aria-label={`${a.label} tavanı yüzde`} inputMode="numeric" className="input input-narrow" placeholder={t("eşik", "threshold")}
+            <Input aria-label={t(`${a.label} tavanı yüzde`, `${a.label} threshold percent`)} inputMode="numeric" className="input input-narrow" placeholder={t("eşik", "threshold")}
               value={caps[a.id] ?? ""} aria-invalid={caps[a.id] ? !legal(caps[a.id]) : undefined}
               onChange={(e) => setCaps({ ...caps, [a.id]: e.target.value.trim() })} />
           </li>

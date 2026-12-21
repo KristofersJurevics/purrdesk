@@ -49,7 +49,7 @@ function AccountRow({ acc, multi }: { acc: AccountSummary; multi: boolean }) {
   return (
     <li className="account-row" data-testid={`hesap-${acc.id}`}>
       {mode === "rename" ? (
-        <form className="row" aria-label={`${acc.label} yeniden adlandır`}
+        <form className="row" aria-label={t(`${acc.label} yeniden adlandır`, `Rename ${acc.label}`)}
           onSubmit={(e) => {
             e.preventDefault();
             void run(() => renameAccount(acc.id, draft), t("Ad değiştirilemedi", "Could not rename"));
@@ -90,7 +90,7 @@ function AccountRow({ acc, multi }: { acc: AccountSummary; multi: boolean }) {
         </div>
       )}
       {mode === "confirm" ? (
-        <div className="row" role="group" aria-label={`${acc.label} silme onayı`}>
+        <div className="row" role="group" aria-label={t(`${acc.label} silme onayı`, `Confirm deleting ${acc.label}`)}>
           <span className="meta">{t("Yalnız Purrdesk kaydı silinir; dizin ve açık terminaller yerinde kalır.", "Only the Purrdesk entry is removed; the folder and open terminals stay.")}</span>
           <button type="button" className="btn" data-variant="ghost" disabled={busy} onClick={() => setMode("idle")}>
             {t("Vazgeç", "Cancel")}
