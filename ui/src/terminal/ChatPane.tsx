@@ -2,70 +2,20 @@
 // ajanın oturum dökümünü baloncuk olarak gösterir ve yazılan istemi terminale gönderir. İzin istekleri terminalde
 // yanıtlanır (onay arayüzü TUI'nin kendisinde).
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, Check, ChevronRight, Copy, SquareTerminal, Wrench } from "lucide-react";
+import { ArrowUp, ChevronRight, SquareTerminal, Wrench } from "lucide-react";
 import { client } from "../app/connection";
 import { Icon } from "../components/ui";
-import { splitCodeBlocks } from "../lib/sohbet";
+import { RichText } from "../components/RichText";
 import { useStore } from "../lib/store";
 import { t } from "../lib/dil";
 import type { SohbetMessage } from "../lib/protocol.gen";
 import { agentForTerminal, archiveIdFor, composerState, mergeByIdx, toChatItems } from "./chatView";
 import type { ChatItem } from "./chatView";
 import { sendPromptToTerminal } from "./termPool";
-import { parseBlocks, parseInline } from "./chatMarkdown";
 
 const PAGE = 200;
 const POLL_MS = 3500;
 const INGEST_MS = 3000;
-
-function Rich({ text }: { text: string }) {
-  return (
-    <>
-      {parseInline(text).map((p, i) => p.kind === "code"
-        ? <code key={i} className="chat-inline-code">{p.value}</code>
-        : p.kind === "bold" ? <strong key={i}>{p.value}</strong> : <span key={i}>{p.value}</span>)}
-    </>
-  );
-}
-
-function CodeBlock({ lang, value }: { lang: string; value: string }) {
-  const [copied, setCopied] = useState(false);
-  const copy = () => {
-    void navigator.clipboard?.writeText(value).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1400);
-    }).catch(() => undefined);
-  };
-  return (
-    <div className="chat-code">
-      <div className="chat-code-head">
-        <span className="mono">{lang || t("kod", "code")}</span>
-        <button type="button" className="chat-code-copy" onClick={copy} aria-label={t("Kodu kopyala", "Copy code")}>
-          <Icon as={copied ? Check : Copy} size={13} />{copied ? t("Kopyalandı", "Copied") : t("Kopyala", "Copy")}
-        </button>
-      </div>
-      <pre><code>{value}</code></pre>
-    </div>
-  );
-}
-
-function Text({ text }: { text: string }) {
-  const blocks = useMemo(() => splitCodeBlocks(text), [text]);
-  return (
-    <>
-      {blocks.map((b, i) => b.kind === "code"
-        ? <CodeBlock key={i} lang={b.lang} value={b.value} />
-        : parseBlocks(b.value).map((blk, j) => {
-          const k = `${i}-${j}`;
-          if (blk.kind === "h") return <p key={k} className="chat-h" data-level={blk.level}><Rich text={blk.text} /></p>;
-          if (blk.kind === "ul") return <ul key={k} className="chat-list-ul">{blk.items.map((it, n) => <li key={n}><Rich text={it} /></li>)}</ul>;
-          if (blk.kind === "ol") return <ol key={k} className="chat-list-ol" start={blk.start}>{blk.items.map((it, n) => <li key={n}><Rich text={it} /></li>)}</ol>;
-          if (blk.kind === "quote") return <blockquote key={k} className="chat-quote"><Rich text={blk.text} /></blockquote>;
-          return <p key={k} className="chat-text"><Rich text={blk.text} /></p>;
-        }))}
-    </>
-  );
-}
 
 function Tools({ item }: { item: Extract<ChatItem, { kind: "tools" }> }) {
   const [open, setOpen] = useState(false);
@@ -185,7 +135,7 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
             <div key={it.idx} className="chat-msg" data-role={it.kind}>
               <div className="chat-bubble">
                 {it.kind === "assistant" && agent && <span className="chat-who">{agent.provider === "codex" ? "Codex" : "Claude"}</span>}
-                <Text text={it.text} />
+                <RichText text={it.text} />
               </div>
             </div>
           ))}

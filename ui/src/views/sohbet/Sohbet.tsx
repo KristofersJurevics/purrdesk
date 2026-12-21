@@ -6,9 +6,10 @@ import { Download, RefreshCw, Search, Settings2, Trash2 } from "lucide-react";
 import { client } from "../../app/connection";
 import { setSetting } from "../../app/actions";
 import { Button, Dialog, EmptyState, Icon, Input } from "../../components/ui";
+import { RichText } from "../../components/RichText";
 import {
   MESSAGE_PAGE, chatTitle, combineTruncated, formatBytes, formatClock, formatCost, formatTokens, formatWhen, mergeMessages,
-  messagePageStart, messagePreview, prevPageAdvance, prevPageRequest, sinceDays, sohbetCopy, splitCodeBlocks,
+  messagePageStart, messagePreview, prevPageAdvance, prevPageRequest, sinceDays, sohbetCopy,
 } from "../../lib/sohbet";
 import type { PrevGap, SohbetCopy } from "../../lib/sohbet";
 import type {
@@ -81,7 +82,6 @@ export function HitRow({ hit, copy, active, onSelect }: {
 }
 
 export const MessageCard = memo(function MessageCard({ m, copy, highlight }: { m: SohbetMessage; copy: SohbetCopy; highlight?: boolean }) {
-  const blocks = useMemo(() => (m.kind === "text" ? splitCodeBlocks(m.text ?? "") : []), [m.kind, m.text]);
   const inputPretty = useMemo(() => (m.kind === "tool_call" ? prettyJson(m.tool_input_json) : ""), [m.kind, m.tool_input_json]);
   const roleLabel = m.role === "user" ? copy.rolKullanici
     : m.role === "assistant" ? copy.rolAjan
@@ -130,9 +130,7 @@ export const MessageCard = memo(function MessageCard({ m, copy, highlight }: { m
   } else {
     body = (
       <div className="sohbet-text">
-        {blocks.map((b, i) => b.kind === "code"
-          ? <pre key={i} className="sohbet-code" aria-label={b.lang ? `${copy.kod}: ${b.lang}` : copy.kod}><code>{b.value}</code></pre>
-          : <p key={i}>{b.value}</p>)}
+        <RichText text={m.text ?? ""} codeLabel={copy.kod} />
       </div>
     );
   }
