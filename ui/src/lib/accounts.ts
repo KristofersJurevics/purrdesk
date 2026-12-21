@@ -1,5 +1,6 @@
 // Çoklu AI hesabı ve hız limiti geçiş yardımcıları (P17).
 import type { AccountSummary, AccountSwitch, AccountUsage, Agent, ProfileSummary, Terminal } from "./protocol.gen";
+import { t, uiLocale } from "./dil";
 
 export type AccountTool = AccountSummary["tool"];
 /** Terminal başlatabilen araçlar (API anahtarı hesapları terminal açmaz; ayrı akış: lib/apiAccounts). */
@@ -10,7 +11,7 @@ export const TOOL_LABEL: Record<AccountTool, string> = {
   agy: "Antigravity",
   codex: "Codex",
   opencode: "OpenCode",
-  api: "API anahtarı",
+  api: t("API anahtarı", "API key"),
 };
 
 export function profileTool(profile: string): AccountTool | null {
@@ -61,9 +62,9 @@ export function loginProfileFor(tool: AccountTool, profiles: readonly ProfileSum
  */
 export function profileUnavailable(profiles: readonly ProfileSummary[], profile: string): string | null {
   const p = profiles.find((x) => x.name === profile);
-  if (p?.available === false) return `${p.label || profile} komutu bulunamadı (PATH). Kurup Purrdesk'i yeniden başlat.`;
-  if (!p && profile === "codex") return "Codex profili tanımlı değil; Purrdesk'i güncelleyip yeniden başlat.";
-  if (!p && profile === "opencode") return "OpenCode profili tanımlı değil; Purrdesk'i güncelleyip yeniden başlat.";
+  if (p?.available === false) return t(`${p.label || profile} komutu bulunamadı (PATH). Kurup Purrdesk'i yeniden başlat.`, `${p.label || profile} command not found (PATH). Install it and restart Purrdesk.`);
+  if (!p && profile === "codex") return t("Codex profili tanımlı değil; Purrdesk'i güncelleyip yeniden başlat.", "No Codex profile defined; update Purrdesk and restart it.");
+  if (!p && profile === "opencode") return t("OpenCode profili tanımlı değil; Purrdesk'i güncelleyip yeniden başlat.", "No OpenCode profile defined; update Purrdesk and restart it.");
   return null;
 }
 
@@ -79,20 +80,20 @@ export function loginStatus(acc: Pick<AccountSummary, "logged_in" | "tool">): {
   action: string;
 } {
   if (acc.logged_in === true) {
-    return { text: "Girişli", hint: "Kimlik dosyası bulundu.", state: "ok", canLogin: false, action: "" };
+    return { text: t("Girişli", "Signed in"), hint: t("Kimlik dosyası bulundu.", "Credentials file found."), state: "ok", canLogin: false, action: "" };
   }
   if (acc.logged_in === false) {
-    return { text: "Giriş yok", hint: "Kimlik dosyası yok; giriş yapman gerekiyor.", state: "needed", canLogin: true, action: "Giriş yap" };
+    return { text: t("Giriş yok", "Not signed in"), hint: t("Kimlik dosyası yok; giriş yapman gerekiyor.", "No credentials file; you need to sign in."), state: "needed", canLogin: true, action: t("Giriş yap", "Sign in") };
   }
   if (acc.tool === "agy") {
-    return { text: "Belirsiz", hint: "Antigravity giriş durumu okunamıyor; emin değilsen girişi dene.", state: "unknown", canLogin: true, action: "Girişi dene" };
+    return { text: t("Belirsiz", "Unknown"), hint: t("Antigravity giriş durumu okunamıyor; emin değilsen girişi dene.", "Can't read Antigravity sign-in state; try signing in if unsure."), state: "unknown", canLogin: true, action: t("Girişi dene", "Try signing in") };
   }
   if (acc.tool === "opencode") {
-    return { text: "Belirsiz", hint: "OpenCode giriş durumu okunamıyor (kimlik veri dizinindeki veritabanında); emin değilsen girişi dene.", state: "unknown", canLogin: true, action: "Girişi dene" };
+    return { text: t("Belirsiz", "Unknown"), hint: t("OpenCode giriş durumu okunamıyor (kimlik veri dizinindeki veritabanında); emin değilsen girişi dene.", "Can't read OpenCode sign-in state (it's in a database in its data folder); try signing in if unsure."), state: "unknown", canLogin: true, action: t("Girişi dene", "Try signing in") };
   }
   return {
-    text: "Belirsiz", hint: "Kimlik Windows kasasında olabilir; emin değilsen girişi dene.", state: "unknown",
-    canLogin: true, action: "Girişi dene",
+    text: t("Belirsiz", "Unknown"), hint: t("Kimlik Windows kasasında olabilir; emin değilsen girişi dene.", "Credentials may be in the Windows credential store; try signing in if unsure."), state: "unknown",
+    canLogin: true, action: t("Girişi dene", "Try signing in"),
   };
 }
 
@@ -189,17 +190,17 @@ export function clockText(ms: number | null | undefined, now: number): string {
   const d = new Date(ms);
   const hm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   const same = new Date(now).toDateString() === d.toDateString();
-  return same ? hm : `${d.getDate()} ${["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"][d.getMonth()]} ${hm}`;
+  return same ? hm : `${d.getDate()} ${d.toLocaleString(uiLocale(), { month: "short" })} ${hm}`;
 }
 
 /** Kullanım verisinin yaşı: "2 dk önce", "veri yok". */
 export function usageAge(usage: AccountUsage | null | undefined, now: number): string {
-  if (!usage || usage.measured_at == null) return "veri yok";
+  if (!usage || usage.measured_at == null) return t("veri yok", "no data");
   const min = Math.max(0, Math.round((now - usage.measured_at) / 60000));
-  if (min < 1) return "az önce";
-  if (min < 60) return `${min} dk önce`;
+  if (min < 1) return t("az önce", "just now");
+  if (min < 60) return t(`${min} dk önce`, `${min} min ago`);
   const h = Math.round(min / 60);
-  return h < 48 ? `${h} sa önce` : `${Math.round(h / 24)} gün önce`;
+  return h < 48 ? t(`${h} sa önce`, `${h} h ago`) : t(`${Math.round(h / 24)} gün önce`, `${Math.round(h / 24)} d ago`);
 }
 
 export function resumeProfileForTerminal(

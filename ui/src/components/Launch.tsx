@@ -99,7 +99,7 @@ function AccountItem({ acc, chosen, onPick, itemRole = "menuitem" }: {
   const state = acc.logged_in === false ? t("giriş gerekli", "sign-in required") : full ? t("limit dolu", "limit reached") : chosen ? t("varsayılan", "default") : "";
   return (
     <button type="button" role={itemRole} className="launch-menu-item" onClick={onPick}
-      title={acc.logged_in === false ? `${acc.label}: giriş yapılmamış, tıkla giriş terminali açılsın` : acc.email ?? acc.label}>
+      title={acc.logged_in === false ? t(`${acc.label}: giriş yapılmamış, tıkla giriş terminali açılsın`, `${acc.label}: not signed in, click to open a sign-in terminal`) : acc.email ?? acc.label}>
       <span className="launch-menu-main">
         <span>{acc.label}</span>
         {acc.email && <span className="meta faint launch-menu-email">{acc.email}</span>}
@@ -163,7 +163,7 @@ export function LaunchButton({
   const where = caption ?? "";
   const accountText = chosen ? chosen.label : "";
   const title = unavailable
-    ?? (needsLogin ? `${chosenAcc?.label ?? "Hesap"}: giriş yapılmamış · tıkla, giriş terminali açılsın`
+    ?? (needsLogin ? t(`${chosenAcc?.label ?? "Hesap"}: giriş yapılmamış · tıkla, giriş terminali açılsın`, `${chosenAcc?.label ?? "Account"}: not signed in · click to open a sign-in terminal`)
       : [agent.label, accountText, chosen?.email ?? "", where].filter(Boolean).join(" · "));
   const metaText = busy ? t("Açılıyor", "Opening") : unavailable ? unavailableShort(agent.profile, profiles)
     : needsLogin ? t("Giriş gerekli", "Sign-in required") : [accountText, where].filter(Boolean).join(" · ");
@@ -193,12 +193,12 @@ export function LaunchButton({
       {main}
       {multi && (
         <button type="button" className="launch-more" disabled={disabled} aria-haspopup="menu" aria-expanded={open}
-          aria-label={`${agent.label} hesabı seç`} title={`${agent.label} hesabı seç`} onClick={() => setOpen(!open)}>
+          aria-label={t(`${agent.label} hesabı seç`, `Choose ${agent.label} account`)} title={t(`${agent.label} hesabı seç`, `Choose ${agent.label} account`)} onClick={() => setOpen(!open)}>
           <Icon as={ChevronDown} size={14} />
         </button>
       )}
       {open && multi && (
-        <div className="launch-menu" role="menu" aria-label={`${agent.label} hesabı`}>
+        <div className="launch-menu" role="menu" aria-label={t(`${agent.label} hesabı`, `${agent.label} account`)}>
           {list.map((acc) => (
             <AccountItem key={acc.id} acc={acc} chosen={acc.id === chosenId} onPick={() => void start(acc.id)} />
           ))}
@@ -423,13 +423,13 @@ export function NewMenu() {
                     </button>
                     {list.length > 1 && !unavailable && (
                       <button type="button" className="btn" data-variant="ghost" aria-expanded={isOpen}
-                        aria-label={`${a.label} hesabı seç`} onClick={() => setExpanded(isOpen ? null : a.profile)}>
+                        aria-label={t(`${a.label} hesabı seç`, `Choose ${a.label} account`)} onClick={() => setExpanded(isOpen ? null : a.profile)}>
                         <Icon as={isOpen ? ChevronDown : ChevronRight} size={14} />
                       </button>
                     )}
                   </div>
                   {isOpen && (
-                    <div className="new-accounts" role="group" aria-label={`${a.label} hesapları`}>
+                    <div className="new-accounts" role="group" aria-label={t(`${a.label} hesapları`, `${a.label} accounts`)}>
                       {list.map((acc) => (
                         <AccountItem key={acc.id} acc={acc} chosen={acc.id === chosenId} itemRole="button" onPick={() => void start(a, acc)} />
                       ))}

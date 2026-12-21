@@ -112,15 +112,15 @@ export function TaskSummaryContent({
   );
   const openCount = fresh.length;
   const oldCount = old.length;
-  const taskTitle = `${openCount} açık görev${oldCount > 0 ? ` · ${oldCount} eski` : ""} · Şefler sayfasını aç`;
+  const taskTitle = t(`${openCount} açık görev${oldCount > 0 ? ` · ${oldCount} eski` : ""} · Şefler sayfasını aç`, `${openCount} open task${openCount === 1 ? "" : "s"}${oldCount > 0 ? ` · ${oldCount} old` : ""} · open the Chiefs page`);
   return (
     <>
       <SideRow title={taskTitle} onClick={onOpenTasks}>
-        <span className="side-count" data-zero={openCount === 0}>{openCount}</span> açık görev
-        {oldCount > 0 && <span className="side-stale meta faint"> · {oldCount} eski</span>}
+        <span className="side-count" data-zero={openCount === 0}>{openCount}</span> {t("açık görev", "open tasks")}
+        {oldCount > 0 && <span className="side-stale meta faint"> · {oldCount} {t("eski", "old")}</span>}
       </SideRow>
-      <SideRow title={`${attentionCount} oturum dikkat bekliyor · Ajanlar sayfasını aç`} onClick={onOpenAttention}>
-        <span className="side-count" data-zero={attentionCount === 0} data-warn={attentionCount > 0}>{attentionCount}</span> dikkat bekliyor
+      <SideRow title={t(`${attentionCount} oturum dikkat bekliyor · Ajanlar sayfasını aç`, `${attentionCount} session${attentionCount === 1 ? "" : "s"} need attention · open the Agents page`)} onClick={onOpenAttention}>
+        <span className="side-count" data-zero={attentionCount === 0} data-warn={attentionCount > 0}>{attentionCount}</span> {t("dikkat bekliyor", "need attention")}
       </SideRow>
     </>
   );
@@ -177,9 +177,9 @@ function LimitMini() {
   if (sum.source === "none") {
     return <SideRow title={t("Limit ölçümü yok · Limit sayfasını aç", "No limit measurement · open the Limits page")} onClick={() => go("panel", { panelId: "limit" })}>{t("Limit: ölçüm yok", "Limit: no measurement")}</SideRow>;
   }
-  const text = `5 saat ${formatPct(sum.fivePct)}, hafta ${formatPct(sum.weekPct)}${sum.stale ? t(" (eski ölçüm)", " (old measurement)") : ""}`;
+  const text = `${t("5 saat", "5 hours")} ${formatPct(sum.fivePct)}, ${t("hafta", "week")} ${formatPct(sum.weekPct)}${sum.stale ? t(" (eski ölçüm)", " (old measurement)") : ""}`;
   return (
-    <button type="button" className="side-limit" title={`${text} · Limit sayfasını aç`} aria-label={`Limit: ${text}`}
+    <button type="button" className="side-limit" title={`${text} · ${t("Limit sayfasını aç", "open the Limits page")}`} aria-label={`Limit: ${text}`}
       data-stale={sum.stale || undefined} onClick={() => go("panel", { panelId: "limit" })}>
       <span className="side-limit-line"><span>5s</span>{bar(sum.fivePct)}<span className="mono">{formatPct(sum.fivePct)}</span></span>
       <span className="side-limit-line"><span>{t("Hft", "Wk")}</span>{bar(sum.weekPct)}<span className="mono">{formatPct(sum.weekPct)}</span></span>
