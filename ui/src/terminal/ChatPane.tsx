@@ -2,16 +2,17 @@
 // ajanın oturum dökümünü baloncuk olarak gösterir ve yazılan istemi terminale gönderir. İzin istekleri terminalde
 // yanıtlanır (onay arayüzü TUI'nin kendisinde).
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, ChevronRight, SquareTerminal, Wrench } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronRight, Copy, MessageSquareText, Square, SquareTerminal, Wrench } from "lucide-react";
 import { client } from "../app/connection";
 import { Icon } from "../components/ui";
 import { RichText } from "../components/RichText";
 import { useStore } from "../lib/store";
 import { t } from "../lib/dil";
 import type { SohbetMessage } from "../lib/protocol.gen";
-import { agentForTerminal, archiveIdFor, composerState, mergeByIdx, toChatItems } from "./chatView";
+import { agentForTerminal, archiveIdFor, composerState, mergeByIdx, readDraft, saveDraft, slashSuggestions, toChatItems } from "./chatView";
 import type { ChatItem } from "./chatView";
-import { sendPromptToTerminal } from "./termPool";
+import { interruptTerminal, sendPromptToTerminal } from "./termPool";
+import { copyText } from "../lib/buildInfo";
 import { formatToolName } from "../lib/agents";
 
 const PAGE = 200;
@@ -41,6 +42,17 @@ function Tools({ item }: { item: Extract<ChatItem, { kind: "tools" }> }) {
   );
 }
 
+function CopyMessage({ text }: { text: string }) {
+  const [state, setState] = useState<"" | "ok" | "fail">("");
+  return (
+    <button type="button" className="chat-msg-copy" aria-label={t("Mesajı kopyala", "Copy message")}
+      title={state === "ok" ? t("Kopyalandı", "Copied") : state === "fail" ? t("Kopyalanamadı", "Copy failed") : t("Mesajı kopyala", "Copy message")}
+      onClick={() => void copyText(text).then((ok) => { setState(ok ? "ok" : "fail"); setTimeout(() => setState(""), 1400); })}>
+      <Icon as={state === "ok" ? Check : Copy} size={13} />
+    </button>
+  );
+}
+
 export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; onShowTerminal: () => void }) {
   const agents = useStore((s) => s.agents);
   const isPrivate = useStore((s) => s.terminals.find((x) => x.id === terminalId)?.hidden === true);
@@ -53,7 +65,10 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
   const sid = agent && !isPrivate && !archiveOff ? archiveIdFor(agent) : null;
   const [messages, setMessages] = useState<SohbetMessage[]>([]);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
-  const [draft, setDraft] = useState("");
+  // Taslak terminal başına saklanır: terminale geçip dönünce yarım istem kaybolmaz.
+  const [draft, setDraftState] = useState(() => readDraft(terminalId));
+  const setDraft = (v: string) => { setDraftState(v); saveDraft(terminalId, v); };
+  const [slashPick, setSlashPick] = useState(0);
   const [note, setNote] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
@@ -113,6 +128,10 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
   }, [items]);
 
   const state = composerState(agent);
+  const [slashOff, setSlashOff] = useState(false);
+  const slash = slashOff ? [] : slashSuggestions(agent?.provider, draft);
+  const pick = Math.min(slashPick, Math.max(0, slash.length - 1));
+  const acceptSlash = (cmd: string) => { setDraft(cmd); setSlashPick(0); };
   const send = () => {
     // Boş taslakta Enter sessizce yok sayılır ("terminal bağlı değil" uyarısı yanlış olurdu).
     if (!draft.trim() || state === "permission" || state === "none" || state === "ended") return;
@@ -127,6 +146,12 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
         <span className="chat-badge">{t("Deneysel", "Experimental")}</span>
         <span className="meta faint">{agent ? `${formatToolName(agent.provider ?? "claude")} · ${agent.session_id.slice(0, 8)}` : t("Ajan yok", "No agent")}</span>
         <span className="chat-pane-spacer" />
+        {state === "busy" && (
+          <button type="button" className="btn" data-variant="ghost" title={t("Ajanın çalışan turunu keser (Esc); oturum açık kalır", "Interrupts the agent's current turn (Esc); the session stays open")}
+            onClick={() => { if (!interruptTerminal(terminalId)) setNote(t("Terminal bağlı değil; durdurulamadı.", "The terminal is not connected; could not interrupt.")); }}>
+            <Icon as={Square} size={13} />{t("Durdur", "Stop")}
+          </button>
+        )}
         <button type="button" className="btn" data-variant="ghost" onClick={onShowTerminal}>
           <Icon as={SquareTerminal} size={14} />{t("Terminale dön", "Back to terminal")}
         </button>
@@ -149,6 +174,7 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
               <div className="chat-bubble">
                 {it.kind === "assistant" && agent && <span className="chat-who">{formatToolName(agent.provider ?? "claude")}</span>}
                 <RichText text={it.text} />
+                {it.kind === "assistant" && <CopyMessage text={it.text} />}
               </div>
             </div>
           ))}
@@ -173,15 +199,54 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
       {state === "ended" && <p className="meta faint chat-note" role="status">{t("Oturum bitti; terminal kabuğa dönmüş olabilir, bu yüzden buradan istem gönderilmez.", "The session has ended; the terminal may be back at the shell, so prompts are not sent from here.")}</p>}
       {note && items.length > 0 && <p className="meta faint chat-note">{note}</p>}
       <form className="chat-composer" onSubmit={(e) => { e.preventDefault(); send(); }}>
+        {slash.length > 0 && (
+          <ul className="chat-slash" role="listbox" id={`chat-slash-${terminalId}`} aria-label={t("Komut önerileri", "Command suggestions")}>
+            {slash.map((c, i) => (
+              <li key={c.cmd} role="option" aria-selected={i === pick} id={`chat-slash-${terminalId}-${i}`}
+                onMouseDown={(e) => { e.preventDefault(); acceptSlash(c.cmd); }}>
+                <span className="mono">{c.cmd}</span><span className="meta faint">{t(c.tr, c.en)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         <textarea className="chat-input" rows={1} value={draft} disabled={!agent || state === "ended"} autoFocus
           placeholder={agent ? t("Ajana yaz… (Enter gönderir, Shift+Enter yeni satır)", "Message the agent… (Enter sends, Shift+Enter new line)") : ""}
           aria-label={t("İstem", "Prompt")}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
+          role="combobox" aria-expanded={slash.length > 0} aria-controls={slash.length > 0 ? `chat-slash-${terminalId}` : undefined}
+          aria-activedescendant={slash.length > 0 ? `chat-slash-${terminalId}-${pick}` : undefined} aria-autocomplete="list"
+          onChange={(e) => { setDraft(e.target.value); setSlashOff(false); setSlashPick(0); }}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
+            if (slash.length > 0) {
+              // Öneri listesi açıkken oklar seçer, Tab/Enter seçileni yazar, Esc listeyi kapatır (terminale dönmez).
+              if (e.key === "ArrowDown") { e.preventDefault(); setSlashPick((pick + 1) % slash.length); return; }
+              if (e.key === "ArrowUp") { e.preventDefault(); setSlashPick((pick - 1 + slash.length) % slash.length); return; }
+              if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) { e.preventDefault(); acceptSlash(slash[pick].cmd); return; }
+              if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setSlashOff(true); return; }
+            }
+            if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+          }} />
         <button type="submit" className="chat-send" aria-label={t("Gönder", "Send")} disabled={!draft.trim() || state === "permission" || state === "ended" || !agent}>
           <Icon as={ArrowUp} size={16} />
         </button>
       </form>
     </section>
+  );
+}
+
+/** Bölmenin sağ üstündeki sohbet düğmesi. Ajan sıranın sende olduğunu bildirince (yanıtını bitirdi ya da izin bekliyor)
+ *  düğme görünür kalır ve bir nokta taşır; böylece terminale bakmıyorken de yeni yanıt fark edilir. */
+export function ChatToggle({ terminalId, onOpen }: { terminalId: string; onOpen: () => void }) {
+  const waiting = useStore((s) => {
+    const a = agentForTerminal(s.agents, terminalId);
+    return a?.state === "your_turn" || a?.state === "permission";
+  });
+  const label = waiting
+    ? t("Sohbet görünümü (deneysel) · ajan seni bekliyor", "Chat view (experimental) · the agent is waiting for you")
+    : t("Sohbet görünümü (deneysel)", "Chat view (experimental)");
+  return (
+    <button type="button" className="pane-chat-toggle" data-waiting={waiting || undefined} aria-label={label} title={label} onClick={onOpen}>
+      <Icon as={MessageSquareText} size={12} />
+    </button>
   );
 }

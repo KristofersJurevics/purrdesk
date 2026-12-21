@@ -200,6 +200,11 @@
 }
 .pane-grid[data-split="false"] .pane-chat-toggle { right: var(--sp-1); }
 .pane:hover .pane-chat-toggle, .pane[data-focus="true"] .pane-chat-toggle, .pane-chat-toggle:focus-visible { opacity: 1; }
+.pane-chat-toggle[data-waiting] { opacity: 1; }
+.pane-chat-toggle[data-waiting]::after {
+  content: ""; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--text);
+  box-shadow: 0 0 0 2px var(--bg);
+}
 .pane-chat-toggle:hover { background: var(--overlay); color: var(--text-strong); }
 .chat-pane {
   position: absolute; inset: 0; z-index: 5; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto auto;
@@ -250,6 +255,22 @@
   padding: var(--sp-2); background: var(--surface); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-card);
 }
 .chat-composer:focus-within { border-color: var(--text-2); }
+.chat-composer { position: relative; }
+.chat-slash {
+  position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 2; margin: 0; padding: 4px; list-style: none;
+  background: var(--surface); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-card); box-shadow: var(--shadow-1);
+  animation: fade-in var(--dur-panel, 180ms) var(--ease) both;
+}
+.chat-slash li { display: flex; gap: var(--sp-3); align-items: baseline; padding: 5px 8px; border-radius: var(--radius-control); cursor: pointer; }
+.chat-slash li[aria-selected="true"], .chat-slash li:hover { background: var(--raised); }
+.chat-bubble { position: relative; }
+.chat-msg-copy {
+  position: absolute; top: 0; right: calc(-1 * var(--sp-5, 28px)); display: grid; place-items: center; width: 24px; height: 24px;
+  border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-3); cursor: pointer; opacity: 0;
+  transition: opacity var(--dur-panel, 180ms) var(--ease);
+}
+.chat-msg:hover .chat-msg-copy, .chat-msg-copy:focus-visible { opacity: 1; }
+.chat-msg-copy:hover { color: var(--text); background: var(--raised); }
 .chat-input { flex: 1; resize: none; min-height: 1.6em; max-height: 12rem; field-sizing: content; background: transparent; border: 0; outline: 0; color: var(--text); font: inherit; line-height: 1.5; padding: 4px 6px; }
 .chat-send { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--accent); color: var(--on-accent); cursor: pointer; }
 .chat-send:disabled { opacity: 0.35; cursor: default; }

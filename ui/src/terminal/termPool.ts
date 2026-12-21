@@ -323,3 +323,12 @@ export function sendPromptToTerminal(id: string, text: string): boolean {
   setTimeout(() => inst.sock.write("\r"), 30);
   return true;
 }
+
+/** Sohbet görünümündeki "Durdur": ajanın kendi kesme tuşu Esc terminale yazılır (Claude Code ve Codex çalışan turu
+ *  keser; oturumu kapatmaz). Terminal havuzda değilse ya da bağlı değilse false. */
+export function interruptTerminal(id: string): boolean {
+  const inst = pool.get(id);
+  if (!inst || inst.state !== "online") return false;
+  inst.sock.write("\x1b");
+  return true;
+}

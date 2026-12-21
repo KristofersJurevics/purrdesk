@@ -1,6 +1,6 @@
 // Ajanlar ve terminaller: sekme şeridi + gerçek xterm terminali; sekme başına 1-4 bölme. Görünmeyen sekmelerin
 // soketi kapatılır, en son kullanılan 2'si açık tutulur (plan §4.5); geri dönülen terminal daemon'un tamponundan gelir.
-import { Columns2, EyeOff, Globe, History, MessageSquareText, Rows2, Undo2, X } from "lucide-react";
+import { Columns2, EyeOff, Globe, History, Rows2, Undo2, X } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { Terminal } from "../../lib/protocol.gen";
@@ -36,7 +36,7 @@ import { TerminalView } from "../../terminal/TerminalView";
 import { PaneDivider } from "../../terminal/PaneDivider";
 import { gridTemplate, normalizeSizes, readPaneSizes, writePaneSizes } from "../../terminal/paneSizes";
 import { t as L } from "../../lib/dil";
-import { ChatPane } from "../../terminal/ChatPane";
+import { ChatPane, ChatToggle } from "../../terminal/ChatPane";
 import { chatViewEnabled } from "../../terminal/chatView";
 
 /** Görünür sekme + arka planda açık tutulan son kullanılan 2 sekme. */
@@ -432,9 +432,7 @@ export function Terminals() {
                       <TerminalView id={id} visible={active} focused={activePane === id && !(chatOn && chatPanes.has(id))} panes={t.panes.length} ended={ended} />
                       {chatOn && chatPanes.has(id) && <ChatPane terminalId={id} onShowTerminal={() => toggleChat(id, false)} />}
                       {chatOn && !chatPanes.has(id) && (
-                        <button type="button" className="pane-chat-toggle" aria-label={L("Sohbet görünümü (deneysel)", "Chat view (experimental)")}
-                          title={L("Sohbet görünümü (deneysel)", "Chat view (experimental)")} onClick={() => toggleChat(id, true)}>
-                          <Icon as={MessageSquareText} size={12} /></button>
+                        <ChatToggle terminalId={id} onOpen={() => toggleChat(id, true)} />
                       )}
                       {t.panes.length > 1 && (
                         <button type="button" className="pane-close" aria-label={L("Bölmeyi kapat", "Close pane")} title={L("Bölmeyi kapat", "Close pane")}

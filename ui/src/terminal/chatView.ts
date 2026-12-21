@@ -82,3 +82,47 @@ export function composerState(agent: Pick<Agent, "state"> | null): "ready" | "bu
   if (agent.state === "running" || agent.state === "tool" || agent.state === "starting") return "busy";
   return "ready";
 }
+
+/** Sohbet görünümünde terminale geçip dönünce yarım istem kaybolmasın: terminal başına taslak (oturum belleğinde). */
+const drafts = new Map<string, string>();
+export function readDraft(terminalId: string): string {
+  return drafts.get(terminalId) ?? "";
+}
+export function saveDraft(terminalId: string, text: string): void {
+  if (text) drafts.set(terminalId, text);
+  else drafts.delete(terminalId);
+}
+
+export interface SlashCommand { cmd: string; tr: string; en: string }
+
+// Yalnız oturumu bitirmeyen, ajanın kendi TUI'sinde açılan yaygın komutlar (/exit, /quit bilerek yok).
+const CLAUDE_SLASH: readonly SlashCommand[] = [
+  { cmd: "/compact", tr: "Bağlamı sıkıştır", en: "Compact the context" },
+  { cmd: "/clear", tr: "Konuşmayı temizle", en: "Clear the conversation" },
+  { cmd: "/context", tr: "Bağlam kullanımını göster", en: "Show context usage" },
+  { cmd: "/cost", tr: "Oturum maliyeti", en: "Session cost" },
+  { cmd: "/model", tr: "Modeli değiştir", en: "Change the model" },
+  { cmd: "/review", tr: "Kod incelemesi iste", en: "Ask for a code review" },
+  { cmd: "/memory", tr: "Hafıza dosyalarını düzenle", en: "Edit memory files" },
+  { cmd: "/init", tr: "CLAUDE.md oluştur", en: "Create CLAUDE.md" },
+  { cmd: "/status", tr: "Durum ve hesap", en: "Status and account" },
+  { cmd: "/help", tr: "Yardım", en: "Help" },
+];
+const CODEX_SLASH: readonly SlashCommand[] = [
+  { cmd: "/compact", tr: "Bağlamı sıkıştır", en: "Compact the context" },
+  { cmd: "/new", tr: "Yeni konuşma", en: "New conversation" },
+  { cmd: "/model", tr: "Modeli değiştir", en: "Change the model" },
+  { cmd: "/approvals", tr: "Onay kipi", en: "Approval mode" },
+  { cmd: "/review", tr: "Kod incelemesi iste", en: "Ask for a code review" },
+  { cmd: "/diff", tr: "Değişiklikleri göster", en: "Show the diff" },
+  { cmd: "/status", tr: "Durum ve hesap", en: "Status and account" },
+  { cmd: "/init", tr: "AGENTS.md oluştur", en: "Create AGENTS.md" },
+];
+
+/** "/" ile başlayan, boşluksuz taslakta ajana uygun komut önerileri (en çok 6). Başka durumda boş liste. */
+export function slashSuggestions(provider: string | null | undefined, draft: string): SlashCommand[] {
+  if (!/^\/[a-z]*$/i.test(draft)) return [];
+  const list = (provider ?? "claude").toLowerCase().startsWith("codex") ? CODEX_SLASH : CLAUDE_SLASH;
+  const q = draft.toLowerCase();
+  return list.filter((c) => c.cmd.startsWith(q) && c.cmd !== q).slice(0, 6);
+}
