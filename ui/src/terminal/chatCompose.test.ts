@@ -79,6 +79,7 @@ describe("araç özeti", () => {
 });
 
 import { latestTodos } from "./chatView";
+import { chatItemMatches } from "./chatView";
 
 describe("ajan planı", () => {
   it("son TodoWrite ya da update_plan listesini okur", () => {
@@ -89,5 +90,19 @@ describe("ajan planı", () => {
     ] as never;
     expect(latestTodos(msgs)).toEqual([{ text: "a", status: "completed" }, { text: "b", status: "in_progress" }]);
     expect(latestTodos([] as never)).toBeNull();
+  });
+});
+
+describe("chatItemMatches", () => {
+  it("metinde ı/i ve büyük harf farkı gözetmeden bulur", () => {
+    expect(chatItemMatches({ kind: "assistant", idx: 1, text: "Testleri ÇALIŞTIRDIM" }, "çalıştır")).toBe(true);
+    expect(chatItemMatches({ kind: "user", idx: 2, text: "merhaba" }, "dünya")).toBe(false);
+  });
+  it("araç adı, özeti ve çıktısında arar; boş sorgu her şeyi gösterir", () => {
+    const it = { kind: "tools" as const, idx: 3, calls: [{ name: "Bash", summary: "npm test", output: "2 failed" }] };
+    expect(chatItemMatches(it, "failed")).toBe(true);
+    expect(chatItemMatches(it, "bash")).toBe(true);
+    expect(chatItemMatches(it, "  ")).toBe(true);
+    expect(chatItemMatches({ kind: "note", idx: 4, note: "interrupted" }, "x")).toBe(false);
   });
 });

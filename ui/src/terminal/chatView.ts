@@ -1,6 +1,7 @@
 // Deneysel sohbet görünümü (orca'nın terminal sohbet izdüşümünden esinli): terminalde çalışan ajanın oturum dökümü,
 // Claude Desktop benzeri baloncuklar olarak gösterilir. Kaynak terminal metni değil, sohbet geçmişi arşivi
 // (sohbet.get); eski terminal görünümü olduğu gibi kalır, bu yalnız üstüne açılan bir katmandır.
+import { foldSearch } from "../lib/format";
 import type { Agent, SohbetMessage } from "../lib/protocol.gen";
 
 export const CHAT_VIEW_KEY = "experimental_chat_view";
@@ -206,4 +207,13 @@ export function latestTodos(messages: readonly SohbetMessage[]): AgentTodo[] | n
     }
   }
   return null;
+}
+
+/** Sohbet içi arama: metin, araç adı, özeti ve çıktısında büyük/küçük harf ve ı/i farkı gözetmeden eşleşir. */
+export function chatItemMatches(item: ChatItem, query: string): boolean {
+  const q = foldSearch(query.trim());
+  if (!q) return true;
+  if (item.kind === "note") return false;
+  if (item.kind === "tools") return item.calls.some((c) => foldSearch(`${c.name} ${c.summary} ${c.output ?? ""}`).includes(q));
+  return foldSearch(item.text).includes(q);
 }

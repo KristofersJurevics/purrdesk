@@ -315,3 +315,5 @@
 
 /* Sohbet görünümü: uzun oturumda eski mesajları yükleme */
 .chat-older { align-self: center; margin-block: var(--sp-1) var(--sp-2); }
+.chat-find { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-3); border-bottom: var(--hairline) solid var(--line); }
+.chat-find .input { flex: 1; min-width: 0; }

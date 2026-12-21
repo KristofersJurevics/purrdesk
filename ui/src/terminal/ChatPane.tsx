@@ -2,7 +2,7 @@
 // ajanın oturum dökümünü baloncuk olarak gösterir ve yazılan istemi terminale gönderir. İzin istekleri terminalde
 // yanıtlanır (onay arayüzü TUI'nin kendisinde).
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Check, ChevronRight, Copy, MessageSquareText, Square, SquareTerminal, Wrench } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronRight, Copy, MessageSquareText, Search, Square, SquareTerminal, Wrench, X } from "lucide-react";
 import { client } from "../app/connection";
 import { Icon } from "../components/ui";
 import { RichText } from "../components/RichText";
@@ -10,7 +10,7 @@ import { useStore } from "../lib/store";
 import { t, uiLocale } from "../lib/dil";
 import { formatClock } from "../lib/sohbet";
 import type { SohbetMessage } from "../lib/protocol.gen";
-import { agentForTerminal, archiveIdFor, composerState, latestTodos, mergeByIdx, readDraft, rememberPrompt, saveDraft, slashSuggestions, stepPromptHistory, toChatItems } from "./chatView";
+import { agentForTerminal, archiveIdFor, chatItemMatches, composerState, latestTodos, mergeByIdx, readDraft, rememberPrompt, saveDraft, slashSuggestions, stepPromptHistory, toChatItems } from "./chatView";
 import type { ChatItem } from "./chatView";
 import { interruptTerminal, sendPromptToTerminal } from "./termPool";
 import { copyText } from "../lib/buildInfo";
@@ -86,6 +86,8 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
   const [firstOffset, setFirstOffset] = useState(0);
   const [olderBusy, setOlderBusy] = useState(false);
   const keepScroll = useRef<number | null>(null);
+  const [find, setFind] = useState<string | null>(null);
+  const findRef = useRef<HTMLInputElement>(null);
   const sidRef = useRef<string | null>(null);
   const stamp = agent?.updated_at ?? 0;
 
@@ -158,6 +160,7 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
     }
   };
 
+  const shown = useMemo(() => (find?.trim() ? items.filter((it) => chatItemMatches(it, find)) : items), [items, find]);
   const state = composerState(agent);
   // İzin beklerken dökümdeki son araç çağrısı (çıktısı yoksa) büyük olasılıkla onay bekleyen adımdır (çıkarım; TUI kesin olanı gösterir).
   const lastItem = items[items.length - 1];
@@ -176,7 +179,15 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
 
   return (
     <section className="chat-pane" aria-label={t("Sohbet görünümü (deneysel)", "Chat view (experimental)")}
-      onKeyDown={(e) => { if (e.key === "Escape" && !e.nativeEvent.isComposing) { e.preventDefault(); onShowTerminal(); } }}>
+      onKeyDown={(e) => {
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "f") {
+          e.preventDefault();
+          setFind((v) => v ?? "");
+          requestAnimationFrame(() => { findRef.current?.focus(); findRef.current?.select(); });
+          return;
+        }
+        if (e.key === "Escape" && !e.nativeEvent.isComposing) { e.preventDefault(); onShowTerminal(); }
+      }}>
       <header className="chat-pane-head">
         <span className="chat-badge">{t("Deneysel", "Experimental")}</span>
         <span className="meta faint">{agent ? `${formatToolName(agent.provider ?? "claude")} · ${agent.session_id.slice(0, 8)}` : t("Ajan yok", "No agent")}</span>
@@ -199,6 +210,18 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
           <Icon as={SquareTerminal} size={14} />{t("Terminale dön", "Back to terminal")}
         </button>
       </header>
+      {find !== null && (
+        <div className="chat-find" role="search">
+          <Icon as={Search} size={13} />
+          <input ref={findRef} type="search" className="input" value={find} aria-label={t("Sohbette ara", "Search the chat")}
+            placeholder={t("Sohbette ara…", "Search the chat…")} onChange={(e) => setFind(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setFind(null); } }} />
+          <span className="meta faint" aria-live="polite">{find.trim() ? t(`${shown.length} eşleşme`, `${shown.length} matches`) : ""}</span>
+          <button type="button" className="btn" data-variant="ghost" aria-label={t("Aramayı kapat", "Close search")} onClick={() => setFind(null)}>
+            <Icon as={X} size={13} />
+          </button>
+        </div>
+      )}
       <div className="chat-list" ref={listRef} role="log" aria-live="polite"
         onScroll={(e) => {
           const el = e.currentTarget;
@@ -227,7 +250,8 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
         {!isPrivate && !archiveOff && !agent && otherProvider && <p className="chat-empty meta">{t(`Sohbet görünümü şimdilik yalnız Claude ve Codex oturumlarında çalışır; bu terminalde ${formatToolName(otherProvider)} var. Terminalde devam et.`, `The chat view only works with Claude and Codex sessions for now; this terminal runs ${formatToolName(otherProvider)}. Keep working in the terminal.`)}</p>}
         {!isPrivate && !archiveOff && !agent && !otherProvider && <p className="chat-empty meta">{t("Sohbet görünümü bu terminalde çalışan bir Claude ya da Codex oturumu bulunca açılır.", "The chat view opens once a Claude or Codex session runs in this terminal.")}</p>}
         {!isPrivate && !archiveOff && agent && items.length === 0 && <p className="chat-empty meta">{note || t("Döküm yükleniyor…", "Loading transcript…")}</p>}
-        {items.map((it) => it.kind === "tools"
+        {find?.trim() && shown.length === 0 && items.length > 0 && <p className="chat-empty meta">{t("Yüklü mesajlarda eşleşme yok.", "No matches in the loaded messages.")}</p>}
+        {shown.map((it) => it.kind === "tools"
           ? <Tools key={`t${it.idx}`} item={it} />
           : it.kind === "note"
           ? <p key={`n${it.idx}`} className="chat-turn-note meta faint">{t("Tur durduruldu", "Turn interrupted")}</p>
