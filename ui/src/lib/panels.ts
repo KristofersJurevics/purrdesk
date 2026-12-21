@@ -16,10 +16,10 @@ export interface PanelDef {
 }
 
 export const PANELS: PanelDef[] = [
-  { id: "agents", title: "Ajanlar ve terminaller", live: true, caption: t("Çalışan ajanlar, açık terminaller", "Running agents, open terminals"), route: { view: "terminals" } },
-  { id: "projects", title: "Projeler", live: true, caption: "Aktif ve pasif projeler", route: { view: "projects" } },
+  { id: "agents", title: t("Ajanlar ve terminaller", "Agents and terminals"), live: true, caption: t("Çalışan ajanlar, açık terminaller", "Running agents, open terminals"), route: { view: "terminals" } },
+  { id: "projects", title: t("Projeler", "Projects"), live: true, caption: t("Aktif ve pasif projeler", "Active and inactive projects"), route: { view: "projects" } },
   { id: "tasks", title: t("Görev panosu", "Task board"), live: true, caption: t("Ajanlara verilmiş açık işler", "Open work given to agents"), route: { view: "panel", panelId: "tasks" } },
-  { id: "limit", title: "Limit durumu", live: true, caption: t("Beş saatlik ve haftalık kullanım", "Five-hour and weekly usage"), route: { view: "panel", panelId: "limit" } },
+  { id: "limit", title: t("Limit durumu", "Limit status"), live: true, caption: t("Beş saatlik ve haftalık kullanım", "Five-hour and weekly usage"), route: { view: "panel", panelId: "limit" } },
   { id: "automation", title: t("Otomasyon sağlığı", "Automation health"), live: true, caption: t("Zamanlanmış rutinlerin son durumu", "Latest state of scheduled routines"), route: { view: "routines" } },
 ];
 
