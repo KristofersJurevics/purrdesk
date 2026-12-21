@@ -181,6 +181,8 @@ export function ChatPane({ terminalId, onShowTerminal }: { terminalId: string; o
         {!isPrivate && !archiveOff && agent && items.length === 0 && <p className="chat-empty meta">{note || t("Döküm yükleniyor…", "Loading transcript…")}</p>}
         {items.map((it) => it.kind === "tools"
           ? <Tools key={`t${it.idx}`} item={it} />
+          : it.kind === "note"
+          ? <p key={`n${it.idx}`} className="chat-turn-note meta faint">{t("Tur durduruldu", "Turn interrupted")}</p>
           : (
             <div key={it.idx} className="chat-msg" data-role={it.kind}>
               <div className="chat-bubble">

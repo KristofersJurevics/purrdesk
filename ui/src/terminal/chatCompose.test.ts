@@ -53,3 +53,15 @@ describe("kullanıcı mesajı temizliği", () => {
     expect(cleanUserText("düz metin")).toBe("düz metin");
   });
 });
+
+import { toChatItems } from "./chatView";
+
+describe("kesilen tur", () => {
+  it("[Request interrupted by user] baloncuk değil not olur", () => {
+    const items = toChatItems([
+      { idx: 1, role: "user", kind: "text", text: "yap" },
+      { idx: 2, role: "user", kind: "text", text: "[Request interrupted by user for tool use]" },
+    ] as never);
+    expect(items.map((i) => i.kind)).toEqual(["user", "note"]);
+  });
+});

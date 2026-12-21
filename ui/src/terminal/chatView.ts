@@ -29,7 +29,8 @@ export function archiveIdFor(agent: Pick<Agent, "provider" | "session_id">): str
 export type ChatItem =
   | { kind: "user"; idx: number; text: string; ts?: number | null }
   | { kind: "assistant"; idx: number; text: string; ts?: number | null }
-  | { kind: "tools"; idx: number; calls: { name: string; summary: string; output?: string }[] };
+  | { kind: "tools"; idx: number; calls: { name: string; summary: string; output?: string }[] }
+  | { kind: "note"; idx: number; note: "interrupted" };
 
 function toolSummary(m: SohbetMessage): string {
   if (!m.tool_input_json) return "";
@@ -76,6 +77,11 @@ export function toChatItems(messages: readonly SohbetMessage[]): ChatItem[] {
       continue;
     }
     const raw = (m.text || "").trim();
+    // Claude Code kesilen turu kullanıcı mesajı gibi yazar; baloncuk değil, küçük bir not olarak gösterilir.
+    if (m.role === "user" && /^\[Request interrupted by user[^\]]*\]$/.test(raw)) {
+      out.push({ kind: "note", idx: m.idx, note: "interrupted" });
+      continue;
+    }
     const text = m.role === "user" ? cleanUserText(raw) : raw;
     if (!text) continue;
     out.push({ kind: m.role === "user" ? "user" : "assistant", idx: m.idx, text, ts: m.ts });
