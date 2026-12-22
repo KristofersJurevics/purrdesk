@@ -142,6 +142,11 @@ export async function fetchNew(get: (offset: number, limit: number) => Promise<C
   return { messages: all.messages, first, next: all.next };
 }
 
+/** Sohbet listesinde yumuşak kaydırma hareketi azalt ayarına uyar; azaltılmışsa anında kaydırır. */
+export function reducedScrollBehavior(reduced: boolean): ScrollBehavior {
+  return reduced ? "auto" : "smooth";
+}
+
 /** Ajan durumuna göre gönderme izni: izin isteğinde ve çalışırken metin terminale yazılmaz. */
 export function composerState(agent: Pick<Agent, "state"> | null): "ready" | "busy" | "permission" | "ended" | "none" {
   if (!agent) return "none";

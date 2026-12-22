@@ -1,6 +1,6 @@
 // v4: ajan mesajları için ortak biçimli metin (sohbet görünümü ve Sohbet Geçmişi). Kod çitleri dil başlığı ve
 // Kopyala düğmesiyle; geri kalanı küçük güvenli Markdown okuyucusundan (terminal/chatMarkdown) geçer. HTML yorumlanmaz.
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { Icon } from "./ui";
 import { splitCodeBlocks } from "../lib/sohbet";
@@ -41,13 +41,15 @@ export function CodeBlock({ lang, value, label }: { lang: string; value: string;
   );
 }
 
-export function RichText({ text, codeLabel }: { text: string; codeLabel?: string }) {
-  const blocks = useMemo(() => splitCodeBlocks(text), [text]);
+export const RichText = memo(function RichText({ text, codeLabel }: { text: string; codeLabel?: string }) {
+  const blocks = useMemo(() => splitCodeBlocks(text).map((b) => (
+    b.kind === "code" ? b : { ...b, parsed: parseBlocks(b.value) }
+  )), [text]);
   return (
     <>
       {blocks.map((b, i) => b.kind === "code"
         ? <CodeBlock key={i} lang={b.lang} value={b.value} label={codeLabel} />
-        : parseBlocks(b.value).map((blk, j) => {
+        : b.parsed.map((blk, j) => {
           const k = `${i}-${j}`;
           if (blk.kind === "h") return <p key={k} className="chat-h" data-level={blk.level}><Rich text={blk.text} /></p>;
           if (blk.kind === "ul") return <ul key={k} className="chat-list-ul">{blk.items.map((it, n) => <li key={n}><Rich text={it} /></li>)}</ul>;
@@ -57,4 +59,4 @@ export function RichText({ text, codeLabel }: { text: string; codeLabel?: string
         }))}
     </>
   );
-}
+});

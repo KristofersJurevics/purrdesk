@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { forgetTerminal, openChatPanes, readDraft, saveDraft, slashSuggestions } from "./chatView";
+import { forgetTerminal, openChatPanes, readDraft, reducedScrollBehavior, saveDraft, slashSuggestions } from "./chatView";
 
 describe("sohbet görünümü yazma yardımcıları", () => {
   it("taslak terminal başına saklanır, boş taslak silinir", () => {
@@ -48,6 +48,11 @@ describe("istem geçmişi", () => {
     expect(readDraft("kapanacak")).toBe("");
     expect(stepPromptHistory("kapanacak", -1, -1)).toBeNull();
     expect(openChatPanes.has("kapanacak")).toBe(false);
+  });
+
+  it("hareketi azalt açıkken sohbet kaydırması yumuşak değil anidir", () => {
+    expect(reducedScrollBehavior(true)).toBe("auto");
+    expect(reducedScrollBehavior(false)).toBe("smooth");
   });
 });
 
