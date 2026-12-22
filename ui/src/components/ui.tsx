@@ -300,6 +300,24 @@ export function handleWindowDialogEscape(
   return true;
 }
 
+/** Açık bir modal diyalog var mı? (bağlam menüsü gibi ikincil katmanlar Esc'i diyaloga bırakır.) */
+export function isAnyDialogOpen(): boolean {
+  return openDialogStack.length > 0;
+}
+
+/** Pencere düzeyinde Tab tuzağı: odak body'ye/arka plana kaçtığında da yalnız en üst diyalog içinde tutar. */
+export function handleWindowDialogTab(
+  e: Pick<KeyboardEvent, "key" | "shiftKey" | "defaultPrevented" | "preventDefault" | "stopPropagation">,
+  token: symbol,
+  container: HTMLElement | null,
+): boolean {
+  if (e.key !== "Tab" || e.defaultPrevented || !container) return false;
+  if (isDialogHostInert(container)) return false;
+  if (openDialogStack[openDialogStack.length - 1]?.token !== token) return false;
+  handleDialogKeyDown(e, container, () => undefined);
+  return true;
+}
+
 export function registerDialogToken(token: symbol, getEl?: () => HTMLElement | null): () => void {
   const existing = openDialogStack.findIndex((entry) => entry.token === token);
   if (existing >= 0) openDialogStack.splice(existing, 1);
@@ -339,11 +357,22 @@ export function Dialog({ open, onClose, title, hideTitle = false, className = ""
       (first ?? ref.current)?.focus();
     }
     const onWinKey = (e: KeyboardEvent) => {
-      handleWindowDialogEscape(e, token, ref.current, () => onCloseRef.current());
+      if (handleWindowDialogEscape(e, token, ref.current, () => onCloseRef.current())) return;
+      handleWindowDialogTab(e, token, ref.current);
+    };
+    const onFocusIn = () => {
+      if (openDialogStack[openDialogStack.length - 1]?.token !== token) return;
+      const el = ref.current;
+      if (!el || isDialogHostInert(el)) return;
+      const active = document.activeElement;
+      if (active && el.contains(active)) return;
+      restoreDialogFocus(el, true);
     };
     window.addEventListener("keydown", onWinKey);
+    if (typeof document.addEventListener === "function") document.addEventListener("focusin", onFocusIn);
     return () => {
       window.removeEventListener("keydown", onWinKey);
+      if (typeof document.removeEventListener === "function") document.removeEventListener("focusin", onFocusIn);
       if (!isDialogHostInert(prev)) prev?.focus();
     };
   }, [open, token]);

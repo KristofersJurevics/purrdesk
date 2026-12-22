@@ -8,7 +8,8 @@ import type { Store } from "../lib/store";
 import { activeClockCount, subscribeClock, useNow } from "../lib/useNow";
 import {
   Dialog, DIALOG_BASE_Z, dialogLayerZ, FOCUSABLE, focusTopDialog, getDialogDepth, getDialogPortalTarget,
-  handleDialogKeyDown, handleWindowDialogEscape, isDialogHostInert, registerDialogToken, restoreDialogFocus, subscribeDialogStack,
+  handleDialogKeyDown, handleWindowDialogEscape, handleWindowDialogTab, isAnyDialogOpen, isDialogHostInert,
+  registerDialogToken, restoreDialogFocus, subscribeDialogStack,
 } from "../components/ui";
 import { Chiefs } from "../views/chiefs/Chiefs";
 
@@ -294,6 +295,42 @@ describe("Paket 2: Dialog odak tuzağı, Escape ve tabIndex davranışı", () =>
     // #root yoksa document.body geri dönüşü çalışır
     (document as unknown as { getElementById: (id: string) => HTMLElement | null }).getElementById = () => null;
     expect(getDialogPortalTarget()).toBe(body);
+  });
+
+  it("pencere düzeyi Tab tuzağı odak body'deyken de en üst diyaloğun içine çeker; alttaki diyaloğa karışmaz", () => {
+    const body = { nodeName: "BODY" } as unknown as HTMLElement;
+    (document as unknown as { body: HTMLElement; activeElement: unknown }).body = body;
+    (document as unknown as { activeElement: unknown }).activeElement = body;
+    const first = mkEl("first");
+    const container = {
+      contains: (n: Node | null) => n === first.el,
+      querySelector: () => first.el,
+      querySelectorAll: () => [first.el] as unknown as NodeListOf<HTMLElement>,
+      focus: vi.fn(),
+    } as unknown as HTMLElement;
+    const t1 = Symbol("tab-alt");
+    const t2 = Symbol("tab-ust");
+    const u1 = registerDialogToken(t1, () => container);
+    const u2 = registerDialogToken(t2, () => container);
+    expect(isAnyDialogOpen()).toBe(true);
+
+    const tab = { key: "Tab", shiftKey: false, defaultPrevented: false, preventDefault: vi.fn(), stopPropagation: vi.fn() };
+    // Alttaki diyalog tab tuzağını çalıştırmaz; üstteki çalıştırır ve odağı içeri alır.
+    expect(handleWindowDialogTab(tab, t1, container)).toBe(false);
+    expect(first.focus).not.toHaveBeenCalled();
+    expect(handleWindowDialogTab(tab, t2, container)).toBe(true);
+    expect(tab.preventDefault).toHaveBeenCalledTimes(1);
+    expect(first.focus).toHaveBeenCalledTimes(1);
+
+    // İçerideki işleyici zaten engellediyse pencere dinleyicisi karışmaz.
+    const handled = { ...tab, defaultPrevented: true, preventDefault: vi.fn() };
+    expect(handleWindowDialogTab(handled, t2, container)).toBe(false);
+    expect(handled.preventDefault).not.toHaveBeenCalled();
+
+    u2();
+    expect(isAnyDialogOpen()).toBe(true);
+    u1();
+    expect(isAnyDialogOpen()).toBe(false);
   });
 
   it("iç içe Dialog katmanında ikinci .overlay birinci .dialog'un üstünde kalır ve Tour/Intro altında sınırlanır", () => {
