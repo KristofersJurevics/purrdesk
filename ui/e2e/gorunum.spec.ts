@@ -91,9 +91,32 @@ for (const scale of [1, 1.25, 1.5]) {
   });
 }
 
-test("terminal kaydırma tutamağı da ince çizilir", async ({ page }) => {
+test("terminal kaydırma çubuğu ince; son sütunu örtmez, tekerlek ve sürükleme çalışır", async ({ page }) => {
   await open(page, "#/terminaller");
-  const slider = page.locator(".xterm-box:not([hidden]) .xterm-scrollable-element > .scrollbar.vertical > .slider");
-  await expect(slider).toBeAttached();
-  expect(await slider.evaluate((el) => getComputedStyle(el).clipPath)).toContain("inset(3px 5px");
+  const box = page.locator(".xterm-box:not([hidden])");
+  await box.locator(".xterm").click();
+  for (let i = 0; i < 120; i++) await page.keyboard.press("Control+j"); // sahte daemon satır başını yankılar: kaydırma geçmişi oluşur
+  const slider = box.locator(".xterm-scrollable-element > .scrollbar.vertical > .slider");
+  await box.locator(".xterm").hover();
+  await expect.poll(async () => (await slider.boundingBox())?.y ?? 0).toBeGreaterThan(200); // dipte
+  const g = await box.evaluate((el) => {
+    const bar = el.querySelector(".scrollbar.vertical")!.getBoundingClientRect();
+    const s = el.querySelector(".xterm-scrollable-element > .scrollbar.vertical > .slider")!;
+    return { bar: bar.width, gap: bar.left - el.querySelector(".xterm-screen")!.getBoundingClientRect().right, clip: getComputedStyle(s).clipPath,
+      ruler: [...el.querySelectorAll(".xterm-decoration-overview-ruler")].filter((r) => getComputedStyle(r).visibility !== "hidden").length };
+  });
+  expect(g.bar).toBe(10);
+  expect(g.gap).toBeGreaterThanOrEqual(0);
+  expect(g.clip).toContain("inset(");
+  expect(g.ruler).toBe(0); // genişlik ayarının getirdiği cetvel çizgisi görünmez
+  const y = async () => (await slider.boundingBox())!.y;
+  const bottom = await y();
+  await page.mouse.wheel(0, -600);
+  await expect.poll(y).toBeLessThan(bottom - 5);
+  const b = (await slider.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, 0, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await y()) - (await box.boundingBox())!.y).toBeLessThan(2);
 });

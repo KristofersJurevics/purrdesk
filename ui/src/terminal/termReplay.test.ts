@@ -28,7 +28,8 @@ beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({
     matches: false, media: query, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {},
   })) as unknown as typeof window.matchMedia;
-  HTMLCanvasElement.prototype.getContext = (() => null) as never;
+  // jsdom'da 2B tuval yok; xterm'in kaydırma cetveli (overviewRuler.width) yalnız dikdörtgen çizer.
+  HTMLCanvasElement.prototype.getContext = (() => ({ clearRect() {}, fillRect() {} })) as never;
 });
 
 const { acquireTermInstance, disposeTermInstance } = await import("./termPool");

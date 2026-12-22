@@ -111,6 +111,32 @@ test.describe("sahte daemon: kayıtlı düzen", () => {
     expect(ctl.closed).toEqual(["t2", "t1"]);
   });
 
+  test("bölmenin × düğmesi yalnız fare bölmedeyken ya da klavye odağıyla görünür, zemini yarı saydam", async ({ page }) => {
+    await routeControl(page, { [KEY]: SPLIT });
+    await open(page);
+    await expect(panes(page)).toHaveCount(2);
+    const focused = page.locator('.pane[data-focus="true"]');
+    const close = focused.locator(".pane-close");
+    const opacity = () => close.evaluate((el) => Number(getComputedStyle(el).opacity));
+    await page.locator(".side-scroll").hover();
+    await expect.poll(opacity).toBe(0);
+    await focused.hover();
+    await expect.poll(opacity).toBe(1);
+    const alpha = await close.evaluate((el) => {
+      const c = new OffscreenCanvas(1, 1).getContext("2d")!;
+      c.fillStyle = getComputedStyle(el).backgroundColor;
+      c.fillRect(0, 0, 1, 1);
+      return c.getImageData(0, 0, 1, 1).data[3];
+    });
+    expect(alpha).toBeGreaterThan(80);
+    expect(alpha).toBeLessThan(220);
+    await page.locator(".side-scroll").hover();
+    await expect.poll(opacity).toBe(0);
+    await page.keyboard.press("Tab"); // :focus-visible klavye kipinde
+    await close.focus();
+    await expect.poll(opacity).toBe(1);
+  });
+
   test("900 px: iki bölme okunaklı, alt alta düzen de çalışır", async ({ page }) => {
     await routeControl(page, { [KEY]: SPLIT });
     await page.setViewportSize({ width: 900, height: 800 });
