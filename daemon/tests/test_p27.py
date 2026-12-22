@@ -156,6 +156,27 @@ def test_kayit_kontrolleri_proje_klasor_hesap_oturum(tmp_path: Path):
     assert "profil" in by["h"].problem
 
 
+def test_codex_oturumu_geri_yuklemede_surer(tmp_path: Path):
+    db = _db(tmp_path)
+    cwd, kimlik = str(tmp_path), "0199a111-2222-7333-8444-555555555555"
+    ev = tmp_path / "cx2"
+    gun = ev / "sessions" / "2026" / "12" / "22"
+    gun.mkdir(parents=True)
+    (gun / f"rollout-2026-12-22T10-00-00-{kimlik}.jsonl").write_text("{}\n", encoding="utf-8")
+    (ev / "auth.json").write_text("{}", encoding="utf-8")
+    acc = SimpleNamespace(id="cx2", label="C", tool="codex", env={"CODEX_HOME": str(ev)})
+    items = [_item("a", "codex", cwd=cwd, account_id="cx2", session_id=kimlik), _item("b", "codex", cwd=cwd, account_id="cx2", session_id=kimlik),
+             _item("c", "codex", cwd=cwd, session_id=kimlik[:-1] + "6"), _item("d", "codex", cwd=cwd, session_id="../kotu"), _item("e", "codex", cwd=cwd)]
+    k = _keeper(tmp_path, db, accounts=(acc,), profiles={"codex": {}, "codex-surdur": {}})
+    _pending(db, items)
+    by = {i.key: i for i in k.offer().items}
+    assert by["a"].resume and not by["b"].resume and "aynı oturum" in by["b"].note
+    assert not by["c"].resume and "Codex yeni oturumla" in by["c"].note  # bu hesapta dosyası yok
+    assert not by["d"].resume and not by["e"].resume and by["e"].note is None
+    eski = _keeper(tmp_path, db, accounts=(acc,), profiles={"codex": {}})  # sürdürme profili olmayan eski masa.toml
+    assert not any(i.resume for i in eski.offer().items)
+
+
 def test_acik_terminalde_suren_oturum_yeniden_surdurulmez(tmp_path: Path):
     db = _db(tmp_path)
     cwd = str(tmp_path)

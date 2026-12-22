@@ -194,7 +194,7 @@ class LayoutKeeper:
             acc_id = None
         elif problem is None and acc is not None and login_state(acc, home=self.home) is False:
             notes.append("hesapta giriş yok; terminalde giriş yapın")
-        tool = acc.tool if acc else ("claude" if profile.startswith("claude") else None)
+        tool = acc.tool if acc else ("claude" if profile.startswith("claude") else "codex" if profile == "codex" else None)
         resume_sid = None
         if problem is None and tool == "claude":
             cfg_dir = account_info.claude_config_dir(acc, self.home)
@@ -210,6 +210,14 @@ class LayoutKeeper:
                     seen.add(sid)
             else:
                 notes.append("önceki konuşma kaydı bulunamadı; Claude yeni oturumla açılacak")
+        elif problem is None and tool == "codex" and profile == "codex" and sid and "codex-surdur" in self.cfg.profiles:
+            if sid in seen:
+                notes.append("aynı oturum başka sekmede sürdürülüyor; yeni oturum açılacak")
+            elif account_info.find_codex_session(account_info.codex_home(acc, self.home), sid) is None:
+                notes.append("önceki oturum dosyası bulunamadı; Codex yeni oturumla açılacak")
+            else:
+                resume_sid = sid
+                seen.add(sid)
         item = p.RestoreItem(key=raw["key"][:128] or "?", profile=profile, project_id=pid, worktree_id=s("worktree_id"),
                              account_id=acc_id, account_label=s("account_label"), title=(s("title") or profile)[:80],
                              user_title=None if raw.get("hidden") is True else s("user_title"),

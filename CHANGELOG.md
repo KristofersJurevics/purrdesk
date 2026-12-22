@@ -10,7 +10,7 @@
 - Terminals: when a process ends, the pane offers "Open again" with the same tool, folder and account, and "Resume session" for a Claude or Codex session; a half-written prompt moves to the new terminal. In the chat view, a session that ended can be resumed in the same terminal.
 - Chat view: typing "/" also suggests your own commands and skills from the project and account folders (Claude), and your saved prompts (Codex).
 - Chat history: sessions that ran in a worktree now belong to their project, and continuing one opens it in that worktree. Before, they had no project and continued in the wrong folder. Worktree sessions of a hidden project are hidden too.
-- Codex: sessions can be continued in a terminal from the chat history and are restored after a restart, like Claude sessions.
+- Codex: sessions can be continued in a terminal from the chat history, and open Codex sessions continue after Purrdesk restarts, like Claude sessions. Sessions of every Codex account show their state (before, only the default account), and a session that was quiet for 30 minutes is linked to its terminal again when you continue it.
 
 ## 0.7.1 — 2026-12-22 (preview)
 

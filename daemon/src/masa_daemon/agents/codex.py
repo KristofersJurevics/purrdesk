@@ -9,6 +9,7 @@ import json
 import logging
 import os
 import re
+from collections.abc import Iterable
 from pathlib import Path
 
 from .. import protocol as p
@@ -103,6 +104,12 @@ def read_session(path: Path) -> tuple[str, p.AgentState, str | None] | None:
     if state is None:
         return None
     return sid, state, cwd if isinstance(cwd, str) else None
+
+
+def scan_homes(now: float, homes: Iterable[Path]) -> list[tuple[str, str, p.AgentState, str | None, int]]:
+    """Bütün Codex hesaplarının oturumları (her hesabın kendi CODEX_HOME'u var); aynı klasör bir kez okunur."""
+    roots = {os.path.normcase(os.path.abspath(r)): r for r in (default_root(), *(h / "sessions" for h in homes))}
+    return [x for r in roots.values() for x in scan_with_time(now, r)]
 
 
 def scan(now: float, root: Path | None = None) -> list[tuple[str, str, p.AgentState, str | None]]:

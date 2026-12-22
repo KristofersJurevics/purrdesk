@@ -438,3 +438,44 @@ def test_codex_uzun_arac_ciktisi_oturumu_bitmis_gostermez(tmp_path: Path):
     with f.open("a", encoding="utf-8") as fh:
         fh.write("\n" + json.dumps({"type": "response_item", "payload": {"output": "x" * (codex.TAIL_BYTES * 2)}}) + "\n")
     assert codex.read_session(f) == ("uzun", "running", "C:\\kod")
+
+
+def test_surdurulen_codex_oturumu_kendi_terminaline_donger(tmp_path: Path):
+    """`codex resume` ile açılan terminal (codex-surdur) ve 30 dk sessizlikten sonra devam eden oturum yeniden bağlanır."""
+    now = [10.0]
+    reg = _reg([10_000])
+    proj = tmp_path / "proje"
+    proj.mkdir()
+    terms = {"t1": _Term("t1", "codex", str(proj), 5_000)}
+    reg.terminals_list = lambda: list(terms.values())
+    reg.get_terminal = terms.get
+    bulunan: list = [[("codex", "c1", "your_turn", str(proj), 9_000)]]
+    w = agy.AntigravityWatcher(reg, tmp_path / "yok", now_fn=lambda: now[0], proc_fn=lambda: True, extra=[lambda _t: bulunan[0]])
+
+    def tur() -> dict:
+        now[0] += 1.0
+        asyncio.run(w.poll_once())
+        return {a.session_id: (a.terminal_id, a.state) for a in reg.list()}
+
+    assert tur() == {"c1": ("t1", "your_turn")}
+    terms["t1"].last_session_id = "c1"
+    bulunan[0] = []  # 30 dk yazılmadı: pencere dışı
+    assert tur() == {}
+    bulunan[0] = [("codex", "c1", "running", str(proj), 12_000)]
+    assert tur() == {"c1": ("t1", "running")}
+    # terminal kapandı, oturum yeni bir terminalde sürdürüldü; aynı klasörde boş bir Codex terminali daha var
+    terms["t1"].session.exited = True
+    reg.terminal_exited("t1")
+    terms["t2"], terms["t3"] = _Term("t2", "codex-surdur", str(proj), 20_000), _Term("t3", "codex", str(proj), 20_000)
+    terms["t2"].last_session_id = "c1"
+    bulunan[0] = [("codex", "c1", "your_turn", str(proj), 12_000)]  # henüz yeni yazma yok
+    assert tur() == {"c1": ("t2", "your_turn")}
+    assert reg.claim_terminal("codex", "c1", str(proj), 12_000) is None  # zaten bağlı
+
+
+def test_codex_butun_hesaplarin_klasorleri(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path / "ana"))
+    _codex(tmp_path / "ana" / "sessions", ["task_complete"], "bir")
+    _codex(tmp_path / "ikinci" / "sessions", ["task_started"], "iki")
+    got = codex.scan_homes(time.time(), [tmp_path / "ana", tmp_path / "ikinci", tmp_path / "yok"])
+    assert sorted((x[1], x[2]) for x in got) == [("bir", "your_turn"), ("iki", "running")]

@@ -274,6 +274,7 @@ const EN: Record<string, string> = {
   "hesapta giriş yok; terminalde giriş yapın": "the account is signed out; sign in from the terminal",
   "aynı oturum başka sekmede sürdürülüyor; yeni oturum açılacak": "the same session is resumed in another tab; a new session will open",
   "önceki oturum dosyası bulunamadı; Claude yeni oturumla açılacak": "the previous session file was not found; Claude will open with a new session",
+  "önceki oturum dosyası bulunamadı; Codex yeni oturumla açılacak": "the previous session file was not found; Codex will open with a new session",
   "önceki konuşma kaydı bulunamadı; Claude yeni oturumla açılacak": "the previous conversation was not found; Claude will open with a new session",
   // terminaller
   "terminal yok": "terminal not found",

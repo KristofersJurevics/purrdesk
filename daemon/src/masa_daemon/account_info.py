@@ -23,6 +23,7 @@ MAX_JSON_BYTES = 2 * 1024 * 1024  # .claude.json bugün ~160 KB; sınırın üst
 USAGE_STALE_MS = 30 * 60 * 1000
 _EMAIL_RE = re.compile(r"^[^\s@\x00-\x1f\"<>]{1,128}@[^\s@\x00-\x1f\"<>]{1,128}$")
 _SESSION_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
+_UUID_RE = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.IGNORECASE)
 
 
 def _home(home: Path | None) -> Path:
@@ -248,6 +249,16 @@ def find_session(config_dir: Path, cwd: str | os.PathLike[str], session_id: str)
         if direct.is_file():
             return direct
         return next((c for c in (config_dir / "projects").glob(f"*/{session_id}.jsonl") if c.is_file()), None)
+    except OSError:
+        return None
+
+
+def find_codex_session(codex_dir: Path, session_id: str) -> Path | None:
+    """Hesabın `sessions/YYYY/AA/GG/rollout-…-<kimlik>.jsonl` dosyası; arşivlenmiş ya da başka hesaptaki oturumda None."""
+    if not isinstance(session_id, str) or not _UUID_RE.fullmatch(session_id):
+        return None
+    try:
+        return next((c for c in (codex_dir / "sessions").rglob(f"*{session_id}.jsonl") if c.is_file()), None)
     except OSError:
         return None
 

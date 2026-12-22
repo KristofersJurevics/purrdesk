@@ -26,6 +26,8 @@ POLL_INTERVAL_S = 5.0
 MAX_AGENTS = 256
 MAX_SUBAGENT_IDS = 256
 FINAL_TTL_MS = 60 * 60 * 1000
+# Hook'u olmayan sağlayıcının oturumu yalnız bu profillerle açılmış terminale bağlanır.
+_PROFILES = {"antigravity": frozenset({"agy"}), "codex": frozenset({"codex", "codex-surdur"}), "opencode": frozenset({"opencode"})}
 # P26: your_turn/error'dan bu kadar SONRA gelen ana PreToolUse sıra dışı gecikme değil, ajanın sürmesidir
 # (ör. Stop hook'u devam ettirdi); durum "tool" olur. Daha yakın gelen geç olay (hook yarışı) yok sayılır.
 CONTINUE_AFTER_MS = 2000
@@ -454,6 +456,17 @@ class AgentRegistry:
         varsa eşlenir. Aday yoksa ama tek terminalde aynı sağlayıcının boşta bekleyen eski oturumu varsa (Codex'te
         /new ya da yeniden başlatma; kapanış olayı gelmez) eskisi kapatılır, terminal yeni oturuma geçer."""
         e = self._agents.get(sid)
+        # Bu oturumla sürdürülen terminal kesin eştir. Oturum önceki terminaliyle kapanmış sayılıyorsa yeniden açılır
+        # (Codex açılışta haber vermez; yoksa sürdürülen oturum listede "kesildi" kalırdı).
+        own = next((t for t in self.terminals_list() if getattr(t, "profile", None) in _PROFILES.get(provider, ())
+                    and getattr(t, "last_session_id", None) == sid and not getattr(t.session, "exited", False)), None)
+        if own is not None:
+            if e is not None and e.state not in state.FINAL:
+                return None if e.terminal_id else own.id
+            self._agents.pop(sid, None)
+            with contextlib.suppress(ValueError):
+                self._closed.remove(sid)
+            return own.id
         if cwd is None or sid in self._closed or (e is not None and (e.terminal_id or e.state in state.FINAL)):
             return None
         opened = self._open_terminals(provider, cwd, last_write, slack=0)
@@ -472,10 +485,10 @@ class AgentRegistry:
         from .antigravity import TERMINAL_SLACK_MS
 
         slack = TERMINAL_SLACK_MS if slack is None else slack
-        profile = {"antigravity": "agy", "codex": "codex", "opencode": "opencode"}.get(provider)
+        profiles = _PROFILES.get(provider, frozenset())
         cands = []
         for t in self.terminals_list():
-            if getattr(t, "profile", None) != profile or getattr(t.session, "exited", False):
+            if getattr(t, "profile", None) not in profiles or getattr(t.session, "exited", False):
                 continue
             if t.started_at - slack > ts:
                 continue

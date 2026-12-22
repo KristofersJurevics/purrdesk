@@ -11,11 +11,12 @@ import json
 import logging
 from collections import deque
 from collections.abc import Mapping
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from . import auth
+from . import account_info, auth
 from .agents import AgentRegistry, antigravity, claude, codex
 from .ws_control import ControlHub
 
@@ -89,7 +90,11 @@ def setup(app: FastAPI, hub: ControlHub, token: str) -> AgentRegistry:
         if q is not None:
             q.record_error("antigravity", ts_ms)
 
-    agy_watch = antigravity.AntigravityWatcher(agents, extra=[codex.scan_with_time], on_quota_error=_quota_error)
+    def _codex_sessions(now: float) -> list[Any]:
+        accounts = [a for a in getattr(getattr(app.state, "config", None), "accounts", ()) if a.tool == "codex"]
+        return codex.scan_homes(now, [account_info.codex_home(a) for a in accounts])
+
+    agy_watch = antigravity.AntigravityWatcher(agents, extra=[_codex_sessions], on_quota_error=_quota_error)
     app.state.agy_watcher = agy_watch
 
     async def _start() -> None:
