@@ -123,3 +123,26 @@ test("eksik kayıtlar onayla temizlenir, korunanın nedeni görünür", async ({
   await expect(dialog.getByRole("status")).toHaveText("1 kayıt temizlendi.");
   await expect(dialog.getByRole("listitem")).toContainText("hiçbir dalda olmayan commit");
 });
+
+test("terminalden değişiklikler: commit formu ve inceleme notu küçük pencerede diff'i ezmez", async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 640 });
+  await mock(page, [term("t2", { worktree_id: "oturum-yenileme" })]);
+  await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/terminaller`);
+  await page.getByRole("button", { name: "Değişiklikler", exact: true }).click();
+  const dlg = page.getByRole("dialog");
+  await expect(dlg.getByText("    return yeni")).toBeVisible();
+  await expect(dlg.getByRole("button", { name: "62 dosyayı commit'le" })).toBeDisabled();
+  await dlg.getByLabel("Commit mesajı").fill("Oturum yenileme");
+  await expect(dlg.getByRole("button", { name: "62 dosyayı commit'le" })).toBeEnabled();
+  await dlg.locator('.wtd-line[data-kind="add"] .wtd-no').nth(1).click();
+  await expect(dlg.getByLabel("Ajana not")).toBeFocused();
+  await page.keyboard.type("bu satır neden var?");
+  await page.keyboard.press("Enter");
+  await expect(dlg.getByRole("listitem")).toContainText("bu satır neden var?");
+  await expect(dlg.getByRole("button", { name: "Notları kopyala" })).toBeVisible();
+  await shot(page, "agac-not");
+  const box = (await dlg.boundingBox())!;
+  const pane = (await dlg.getByRole("region").boundingBox())!;
+  expect(pane.height).toBeGreaterThan(100);
+  expect(pane.y + pane.height).toBeLessThanOrEqual(box.y + box.height + 1);
+});
