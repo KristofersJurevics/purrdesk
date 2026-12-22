@@ -14,11 +14,11 @@ function Kart({ oge, sira, dur, onKapat }: { oge: BildirimOgesi; sira: number; d
   const kalan = useRef(BILDIRIM_SURE_MS);
   const [gidiyor, setGidiyor] = useState(false);
   useEffect(() => {
-    if (dur || gidiyor) return;
+    if (!oge.bilgi || dur || gidiyor) return;
     const bas = Date.now();
     const z = setTimeout(() => setGidiyor(true), kalan.current);
     return () => { clearTimeout(z); kalan.current = Math.max(0, kalan.current - (Date.now() - bas)); };
-  }, [dur, gidiyor]);
+  }, [oge.bilgi, dur, gidiyor]);
   useEffect(() => {
     if (!gidiyor) return;
     const z = setTimeout(() => onKapat(oge), CIKIS_MS);

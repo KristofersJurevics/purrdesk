@@ -5,6 +5,7 @@ import type { AccountTool, NextAccountOpts, TerminalTool } from "../../lib/accou
 import type { AccountSwitch, Terminal } from "../../lib/protocol.gen";
 import { useStore } from "../../lib/store";
 import { notifyActionError } from "./errorNotice";
+import { bilgi } from "../../lib/bildirim";
 import { commitLayout, liveLayout, openTerminal } from "./terminalActions";
 import { t } from "../../lib/dil";
 import { setSetting } from "./sessionActions";
@@ -94,7 +95,7 @@ async function runAutoSwitch(terminalId: string): Promise<Terminal | null> {
     autoHandled.add(terminalId);
     switchChain.set(opened.id, chain);
     saveHandled();
-    useStore.getState().set({ notice: t(`Limit doldu; ${opened.account_label ?? "sıradaki hesap"} ile otomatik devam edildi.`, `Limit reached; continued automatically with ${opened.account_label ?? "the next account"}.`) });
+    useStore.getState().set({ notice: bilgi(t(`Limit doldu; ${opened.account_label ?? "sıradaki hesap"} ile otomatik devam edildi.`, `Limit reached; continued automatically with ${opened.account_label ?? "the next account"}.`)) });
     return opened;
   } catch (e) {
     notifyActionError(e, t("Otomatik hesap geçişi başarısız", "Automatic account switch failed"));

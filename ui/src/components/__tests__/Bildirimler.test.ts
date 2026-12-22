@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Bildirimler } from "../Bildirimler";
-import { BILDIRIM_SURE_MS, bildirimEkle } from "../../lib/bildirim";
+import { BILDIRIM_SURE_MS, bilgi, bildirimEkle } from "../../lib/bildirim";
 import { useStore } from "../../lib/store";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -39,8 +39,23 @@ describe("bildirim yığını", () => {
     expect(uyari[0].textContent).toBe("ikinci");
   });
 
-  it("süre dolunca kapanır ve notice temizlenir; üstüne gelince süre durur", () => {
-    goster("bekle");
+  it("hata/uyarı bildirimi süre dolunca kapanmaz; yalnız kullanıcı kapatır", () => {
+    goster("disk yazılamadı");
+    ilerle(BILDIRIM_SURE_MS * 10);
+    expect(kartlar()).toEqual(["disk yazılamadı"]);
+    expect(useStore.getState().notice).toBe("disk yazılamadı");
+    act(() => host.querySelector<HTMLButtonElement>(".bildirim button")!.click());
+    ilerle(200);
+    expect(kartlar()).toEqual([]);
+  });
+
+  it("sınır aşılınca hata değil, en eski bilgi iletisi düşer", () => {
+    goster("hata"); goster(bilgi("b1")); goster(bilgi("b2")); goster(bilgi("b3"));
+    expect(kartlar()).toEqual(["b3", "b2", "hata"]);
+  });
+
+  it("bilgi iletisi süre dolunca kapanır ve notice temizlenir; üstüne gelince süre durur", () => {
+    goster(bilgi("bekle"));
     ilerle(BILDIRIM_SURE_MS - 1000);
     act(() => { host.querySelector(".bildirimler")!.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); });
     ilerle(BILDIRIM_SURE_MS * 3);
