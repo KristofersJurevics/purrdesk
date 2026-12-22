@@ -8,7 +8,7 @@ import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { MOCK_PORT, MOCK_TOKEN } from "../playwright.config";
-import { DAEMON_RUN } from "./daemonRun";
+import { DAEMON_RUN, skipFirstSetup } from "./daemonRun";
 import { freePort } from "./freePort";
 
 const SHOTS = process.env.MASA_SHOTS ?? "e2e/__screenshots__";
@@ -273,6 +273,7 @@ test.describe("gerçek daemon: bölme ve düzen geri yükleme", () => {
 
   test("böl, her bölmede yaz, adlandır, sayfayı yenile: düzen döner; kapat", async ({ page }) => {
     test.setTimeout(150_000);
+    await skipFirstSetup(page);
     await open(page, info.port, info.token, "#/");
     await page.getByRole("region", { name: "Hızlı başlat ve kota" }).getByRole("button", { name: /PowerShell/ }).click();
     await expect(panes(page)).toHaveCount(1);

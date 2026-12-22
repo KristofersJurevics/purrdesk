@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
 import type { Page, WebSocket as PwSocket } from "@playwright/test";
 import { MOCK_PORT, MOCK_TOKEN } from "../playwright.config";
-import { DAEMON_RUN } from "./daemonRun";
+import { DAEMON_RUN, skipFirstSetup } from "./daemonRun";
 import { freePort } from "./freePort";
 
 // Ekran görüntüleri: MASA_SHOTS verilirse oraya (ör. vault .runtime), yoksa depodaki klasöre.
@@ -268,6 +268,7 @@ test.describe("gerçek daemon", () => {
 
   test("PowerShell açılır, Türkçe echo, Ctrl+C, boyut, çıkış", async ({ page }) => {
     test.setTimeout(120_000);
+    await skipFirstSetup(page);
     await open(page, info.port, info.token, "#/");
     await page.getByRole("region", { name: "Hızlı başlat ve kota" }).getByRole("button", { name: /PowerShell/ }).click();
     await expect(page.locator(".xterm-box:not([hidden]) .xterm")).toBeVisible();

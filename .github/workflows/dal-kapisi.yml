@@ -177,6 +177,11 @@ jobs:
           ../../ui/node_modules/.bin/tauri.cmd bundle --bundles nsis --ci --config "$env:RUNNER_TEMP/sablon.json"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      # Vault kartlarındaki saatler yerel saattir; sınamalar geliştirme makinesinin dilimini (UTC+3) varsayar.
+      - name: Use the development time zone
+        shell: pwsh
+        run: Set-TimeZone -Id "Turkey Standard Time"
+
       - name: Run tests
         working-directory: ${{ matrix.klasor }}
         shell: pwsh
