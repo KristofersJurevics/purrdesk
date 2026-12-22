@@ -53,6 +53,8 @@ class Empty(M):
 class ErrorInfo(M):
     code: ErrorCode
     message: str
+    message_code: str | None = None  # makine okunur ayrıntı kodu; arayüz TR/EN metni üretir
+    message_params: dict[str, str] | None = None
 
 
 # --- Varlıklar ---
@@ -1395,6 +1397,8 @@ class VaultInspectResult(M):
     mode: VaultMode
     is_onedrive: bool = False
     onedrive_warning: str | None = None
+    onedrive_code: str | None = None
+    onedrive_params: dict[str, str] | None = None
     file_count: int = 0
     can_write: bool = True
     subfolder_suggested: str | None = None
@@ -1477,14 +1481,18 @@ class SetupToolStatus(M):
     state: SetupState
     version: str | None = None
     path: str | None = None
-    note: str | None = None  # ör. Git for Windows uyarısı, "claude update" önerisi
+    note: str | None = None  # kısa Türkçe ileti (bilinmeyen kodda yedek)
+    note_code: str | None = None
+    note_params: dict[str, str] | None = None
     manual_url: str
 
 
 class SetupProgress(M):
     target: SetupTarget
     phase: SetupPhase
-    message: str | None = None  # kısa Türkçe ileti (komut çıktısı değil)
+    message: str | None = None  # kısa Türkçe ileti (komut çıktısı değil; bilinmeyen kodda yedek)
+    message_code: str | None = None
+    message_params: dict[str, str] | None = None
 
 
 class SetupConfigStatus(M):

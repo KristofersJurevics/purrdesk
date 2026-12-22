@@ -69,6 +69,7 @@ _WIN_LONG_THRESHOLD = 220
 _FILE_ATTRIBUTE_RECALL_ON_OPEN = 0x00040000
 _FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS = 0x00400000
 _ONEDRIVE_ENV_VARS = ("OneDrive", "OneDriveConsumer", "OneDriveCommercial")
+ONEDRIVE_CODE = "onedrive_warning"
 ONEDRIVE_WARNING = (
     "Seçilen klasör OneDrive eşitlemesi altında görünüyor. Bulut eşitlemesi not çakışmalarına yol açabilir; "
     "yerel bir klasör seçmen önerilir (Purrdesk veritabanı yerel klasörde kalır)."
@@ -76,7 +77,12 @@ ONEDRIVE_WARNING = (
 
 
 class VaultInitError(ValueError):
-    """Kullanıcıya gösterilebilir kısa Türkçe doğrulama/kurulum hatası."""
+    """Kullanıcıya gösterilebilir doğrulama/kurulum hatası: makine okunur kod + parametreler; `message` TR yedek."""
+
+    def __init__(self, message: str, *, code: str = "vault_error", params: dict[str, str] | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+        self.params = params or {}
 
 
 def _nfc(text: str) -> str:
@@ -115,56 +121,57 @@ def _is_junction_or_symlink(path: Path) -> bool:
 def validate_vault_path(value: object, what: str = "Vault", *, must_exist: bool = False) -> Path:
     """Vault veya kod yolu doğrulaması: UNC, sürücü kökü, kapalı klasör (ozel/.depolar) ve junction reddi."""
     if not isinstance(value, str) or not value.strip() or any(ord(c) < 32 for c in value):
-        raise VaultInitError(f"{what} yolu boş ya da geçersiz")
+        raise VaultInitError(f"{what} yolu boş ya da geçersiz", code="path_empty", params={"what": what})
     raw = _nfc(os.path.expandvars(value.strip().strip('"')))
     if raw.startswith(("\\\\", "//")):
         raise VaultInitError(
-            f"{what} için ağ yolu desteklenmiyor (sunucu/paylaşım); yerel sürücüden bir klasör seç"
+            f"{what} için ağ yolu desteklenmiyor (sunucu/paylaşım); yerel sürücüden bir klasör seç",
+            code="path_unc", params={"what": what},
         )
     path = Path(raw)
     if not path.is_absolute():
-        raise VaultInitError(f"{what} yolu tam yol olmalı (örn. D:/Notlarim/Vault)")
+        raise VaultInitError(f"{what} yolu tam yol olmalı (örn. D:/Notlarim/Vault)", code="path_not_absolute", params={"what": what})
 
     # Sürücü kökü denetimi (C:\, D:/): var olmasa bile abspath üstünden kontrol edilir.
     norm_abs = Path(os.path.abspath(str(path)))
     if norm_abs.parent == norm_abs:
-        raise VaultInitError(f"{what} yolu sürücü kökü olamaz ({norm_abs}); içinde bir klasör seç")
+        raise VaultInitError(f"{what} yolu sürücü kökü olamaz ({norm_abs}); içinde bir klasör seç", code="path_drive_root", params={"what": what, "path": str(norm_abs)})
 
     # Yol bileşenlerinde kapalı klasör denetimi (var olan ve olmayan yollar için).
     for cand in (path, norm_abs):
         if any(fold_part(part) in CLOSED_DIRS for part in cand.parts[1:]):
-            raise VaultInitError(f"{what} yolu özel/kapalı bir klasörü (ozel, .depolar) gösteremez")
+            raise VaultInitError(f"{what} yolu özel/kapalı bir klasörü (ozel, .depolar) gösteremez", code="path_closed", params={"what": what})
 
     exists = os.path.lexists(_win_long_str(norm_abs))
     if not exists:
         if must_exist:
-            raise VaultInitError(f"{what} klasörü bulunamadı: {path}")
+            raise VaultInitError(f"{what} klasörü bulunamadı: {path}", code="path_not_found", params={"what": what, "path": str(path)})
         # Üst zincirde var olan en yakın dizin junction/kapalı klasör olmasın.
         anc = norm_abs.parent
         while anc.parent != anc and not os.path.lexists(_win_long_str(anc)):
             anc = anc.parent
         if os.path.lexists(_win_long_str(anc)):
             if _is_junction_or_symlink(anc):
-                raise VaultInitError(f"{what} üst klasörü bağlantı (junction/symlink) olamaz: {anc}")
+                raise VaultInitError(f"{what} üst klasörü bağlantı (junction/symlink) olamaz: {anc}", code="path_parent_link", params={"what": what, "path": str(anc)})
             real_anc = Path(_strip_win_long(os.path.realpath(_win_long_str(anc))))
             long_anc = Path(_strip_win_long(str(long_path(real_anc))))
             for cand in (real_anc, long_anc):
                 if any(fold_part(part) in CLOSED_DIRS for part in cand.parts[1:]):
-                    raise VaultInitError(f"{what} yolu özel/kapalı bir klasörü (ozel, .depolar) gösteremez")
+                    raise VaultInitError(f"{what} yolu özel/kapalı bir klasörü (ozel, .depolar) gösteremez", code="path_closed", params={"what": what})
         return norm_abs
 
     if _is_junction_or_symlink(norm_abs):
-        raise VaultInitError(f"{what} yolu junction veya sembolik bağ olamaz; gerçek bir yerel klasör seç")
+        raise VaultInitError(f"{what} yolu junction veya sembolik bağ olamaz; gerçek bir yerel klasör seç", code="path_link", params={"what": what})
     if not os.path.isdir(_win_long_str(norm_abs)):
-        raise VaultInitError(f"{what} yolu bir klasör olmalı (dosya seçilemez): {path}")
+        raise VaultInitError(f"{what} yolu bir klasör olmalı (dosya seçilemez): {path}", code="path_not_folder", params={"what": what, "path": str(path)})
 
     real = Path(_strip_win_long(os.path.realpath(_win_long_str(norm_abs))))
     if real.parent == real:
-        raise VaultInitError(f"{what} yolu sürücü kökü olamaz ({real}); içinde bir klasör seç")
+        raise VaultInitError(f"{what} yolu sürücü kökü olamaz ({real}); içinde bir klasör seç", code="path_drive_root", params={"what": what, "path": str(real)})
     long_real = Path(_strip_win_long(str(long_path(real))))
     for cand in (path, real, long_real):
         if any(fold_part(part) in CLOSED_DIRS for part in cand.parts[1:]):
-            raise VaultInitError(f"{what} yolu özel/kapalı bir klasörü (ozel, .depolar) gösteremez")
+            raise VaultInitError(f"{what} yolu özel/kapalı bir klasörü (ozel, .depolar) gösteremez", code="path_closed", params={"what": what})
     return real
 
 
@@ -273,7 +280,7 @@ def profile_note_rel(lang: str = "tr") -> str:
     """Seçilen dile göre varsayılan profil notunun vault'a göreli POSIX yolu."""
     dil = lang.strip() or "tr"
     if dil not in ALLOWED_LANGS:
-        raise VaultInitError(f"Desteklenmeyen dil: {lang!r}")
+        raise VaultInitError(f"Desteklenmeyen dil: {lang!r}", code="unsupported_lang", params={"lang": str(lang)})
     return PROFILE_NOTE_BY_LANG[dil]
 
 
@@ -308,7 +315,7 @@ def _resolve_raw_data_dir(raw_data_dir: Path | str | None, vault_root: Path) -> 
     validated = validate_vault_path(str(raw_data_dir), "Ham veri", must_exist=False)
     v_abs = Path(os.path.abspath(str(vault_root)))
     if _is_under_prefix(validated, v_abs):
-        raise VaultInitError("Ham veri klasörü vault klasörünün içinde olamaz; vault dışında yerel bir klasör seç")
+        raise VaultInitError("Ham veri klasörü vault klasörünün içinde olamaz; vault dışında yerel bir klasör seç", code="raw_inside_vault")
     return validated.as_posix()
 
 
@@ -410,6 +417,8 @@ def inspect_vault(path: Path | str, *, template_dir: Path | None = None) -> p.Va
             mode="yeni_iskelet",
             is_onedrive=is_od,
             onedrive_warning=od_warn,
+            onedrive_code=ONEDRIVE_CODE if is_od else None,
+            onedrive_params={} if is_od else None,
             file_count=0,
             can_write=can_write,
             subfolder_suggested=None,
@@ -424,6 +433,8 @@ def inspect_vault(path: Path | str, *, template_dir: Path | None = None) -> p.Va
             mode="taninmayan_dolu",
             is_onedrive=is_od,
             onedrive_warning=od_warn,
+            onedrive_code=ONEDRIVE_CODE if is_od else None,
+            onedrive_params={} if is_od else None,
             file_count=0,
             can_write=False,
             subfolder_suggested=None,
@@ -441,6 +452,8 @@ def inspect_vault(path: Path | str, *, template_dir: Path | None = None) -> p.Va
             mode="yeni_iskelet",
             is_onedrive=is_od,
             onedrive_warning=od_warn,
+            onedrive_code=ONEDRIVE_CODE if is_od else None,
+            onedrive_params={} if is_od else None,
             file_count=visible_count,
             can_write=can_write,
             subfolder_suggested=None,
@@ -454,6 +467,8 @@ def inspect_vault(path: Path | str, *, template_dir: Path | None = None) -> p.Va
             mode="yeni_iskelet",
             is_onedrive=is_od,
             onedrive_warning=od_warn,
+            onedrive_code=ONEDRIVE_CODE if is_od else None,
+            onedrive_params={} if is_od else None,
             file_count=0,
             can_write=can_write,
             subfolder_suggested=None,
@@ -465,7 +480,7 @@ def inspect_vault(path: Path | str, *, template_dir: Path | None = None) -> p.Va
     is_agents_file = agents_entry is not None and agents_entry.is_file(follow_symlinks=False)
     is_proj_dir = proj_entry is not None and proj_entry.is_dir(follow_symlinks=False)
     if is_proj_dir and _is_junction_or_symlink(validated / proj_entry.name):
-        raise VaultInitError("Vault içindeki 'projeler' klasörü junction veya sembolik bağ olamaz")
+        raise VaultInitError("Vault içindeki 'projeler' klasörü junction veya sembolik bağ olamaz", code="projeler_junction")
 
     if is_agents_file and is_proj_dir:
         # Tanınan vault: DİSKE HİÇBİR YOKLAMA DOSYASI YAZILMAZ (SHA değişmezlik garantisi).
@@ -474,6 +489,8 @@ def inspect_vault(path: Path | str, *, template_dir: Path | None = None) -> p.Va
             mode="taninan_vault",
             is_onedrive=is_od,
             onedrive_warning=od_warn,
+            onedrive_code=ONEDRIVE_CODE if is_od else None,
+            onedrive_params={} if is_od else None,
             file_count=len(entries),
             can_write=True,
             subfolder_suggested=None,
@@ -486,6 +503,8 @@ def inspect_vault(path: Path | str, *, template_dir: Path | None = None) -> p.Va
         mode="taninmayan_dolu",
         is_onedrive=is_od,
         onedrive_warning=od_warn,
+            onedrive_code=ONEDRIVE_CODE if is_od else None,
+            onedrive_params={} if is_od else None,
         file_count=len(entries),
         can_write=False,
         subfolder_suggested=SUBFOLDER_NAME,
@@ -498,7 +517,7 @@ def resolve_subfolder(path: Path | str, subfolder: str = SUBFOLDER_NAME) -> Path
     base = validate_vault_path(str(path), "Vault", must_exist=True)
     clean_sub = _nfc(subfolder).strip()
     if not clean_sub or "/" in clean_sub or "\\" in clean_sub or clean_sub in (".", ".."):
-        raise VaultInitError("Geçersiz alt klasör adı")
+        raise VaultInitError("Geçersiz alt klasör adı", code="invalid_subfolder")
     return validate_vault_path(str(base / clean_sub), "Vault", must_exist=False)
 
 
@@ -520,7 +539,7 @@ def _atomic_write_text(dest: Path, text: str) -> None:
     parent_win = _win_long_str(dest.parent)
     os.makedirs(parent_win, exist_ok=True)
     if _is_junction_or_symlink(dest.parent):
-        raise VaultInitError(f"Hedef alt klasör junction/symlink olamaz: {dest.parent}")
+        raise VaultInitError(f"Hedef alt klasör junction/symlink olamaz: {dest.parent}", code="target_link", params={"path": str(dest.parent)})
     fd, tmp_name = tempfile.mkstemp(prefix=".masa.", suffix=TMP_SUFFIX, dir=parent_win)
     tmp_path: str | None = tmp_name
     try:
@@ -565,7 +584,7 @@ def _render_template(
 ) -> str:
     dil = lang.strip() or "tr"
     if dil not in ALLOWED_LANGS:
-        raise VaultInitError(f"Desteklenmeyen dil: {lang!r}")
+        raise VaultInitError(f"Desteklenmeyen dil: {lang!r}", code="unsupported_lang", params={"lang": str(lang)})
     ad = _clean_user_name(user_name, dil)
     ham_veri = raw_data_dir.strip() if isinstance(raw_data_dir, str) and raw_data_dir.strip() else default_raw_data_dir(None, vault_root).as_posix()
     values = {
@@ -602,29 +621,29 @@ def init_skeleton(
     """
     dil = lang.strip() or "tr"
     if dil not in ALLOWED_LANGS:
-        raise VaultInitError(f"Desteklenmeyen dil: {lang!r}")
+        raise VaultInitError(f"Desteklenmeyen dil: {lang!r}", code="unsupported_lang", params={"lang": str(lang)})
 
     info = inspect_vault(vault_root, template_dir=template_dir)
     if info.mode == "taninan_vault":
         return []
     if info.mode == "taninmayan_dolu":
-        raise VaultInitError("Tanınmayan dolu klasöre yazılamaz")
+        raise VaultInitError("Tanınmayan dolu klasöre yazılamaz", code="vault_not_recognized")
     if not info.can_write:
-        raise VaultInitError("Seçilen klasör salt okunur veya yazma izni yok")
+        raise VaultInitError("Seçilen klasör salt okunur veya yazma izni yok", code="vault_readonly")
 
     target = Path(info.path)
     resolved_raw = _resolve_raw_data_dir(raw_data_dir, target)
     src_root = Path(template_dir) if template_dir is not None else DEFAULT_TEMPLATE_DIR
     if not src_root.is_dir():
-        raise VaultInitError(f"Vault şablon klasörü bulunamadı: {src_root}")
+        raise VaultInitError(f"Vault şablon klasörü bulunamadı: {src_root}", code="template_dir_missing", params={"path": str(src_root)})
 
     try:
         os.makedirs(_win_long_str(target), exist_ok=True)
     except OSError as exc:
-        raise VaultInitError(f"Vault klasörü oluşturulamadı (salt okunur/izin hatası): {exc}") from None
+        raise VaultInitError(f"Vault klasörü oluşturulamadı (salt okunur/izin hatası): {exc}", code="vault_mkdir_failed", params={"error": str(exc)}) from None
 
     if not _probe_writable(target):
-        raise VaultInitError("Seçilen klasör salt okunur veya yazma izni yok")
+        raise VaultInitError("Seçilen klasör salt okunur veya yazma izni yok", code="vault_readonly")
 
     # Yarıda kesilme işaretini baştan koy; tüm şablonlar tamamlanınca kaldır.
     marker = target / INCOMPLETE_MARKER
@@ -644,7 +663,7 @@ def init_skeleton(
         for part in rel.parts[:-1]:
             cur = cur / part
             if os.path.lexists(_win_long_str(cur)) and _is_junction_or_symlink(cur):
-                raise VaultInitError(f"Vault alt klasörü junction/symlink olamaz: {cur}")
+                raise VaultInitError(f"Vault alt klasörü junction/symlink olamaz: {cur}", code="vault_subfolder_link", params={"path": str(cur)})
         raw = src_file.read_text(encoding="utf-8")
         rendered = _render_template(
             raw,
@@ -679,11 +698,11 @@ def init_chief_desk(
     - Klasör yoksa ya da boşsa: şablon dosyaları yazılır.
     - Klasörde yalnız şablon dosyaları varsa (yarıda kalmış kurulum): eksikler tamamlanır, var olanlara dokunulmaz.
     - Klasörde başka bir şey varsa (kullanıcının kendi klasörü/deposu): hiçbir şey yazılmaz, `[]` döner.
-    - Şablonun dil klasörü yoksa (ilk sürümde yalnız TR) EN kurulumda `[]` döner.
+    - Şablonun dil klasörü yoksa EN kurulumda `[]` döner; `_en` klasörü varsa İngilizce şablonlar yazılır.
     """
     dil = lang.strip() or "tr"
     if dil not in ALLOWED_LANGS:
-        raise VaultInitError(f"Desteklenmeyen dil: {lang!r}")
+        raise VaultInitError(f"Desteklenmeyen dil: {lang!r}", code="unsupported_lang", params={"lang": str(lang)})
     src_root = Path(template_dir) if template_dir is not None else DEFAULT_CHIEF_TEMPLATE_DIR
     if dil != "tr":
         src_root = src_root / f"_{dil}"
@@ -700,12 +719,12 @@ def init_chief_desk(
     target = validate_vault_path(str(desk_root), "Şef klasörü", must_exist=False)
     vault = Path(os.path.abspath(str(vault_root)))
     if _is_under_prefix(target, vault):
-        raise VaultInitError("Şef klasörü vault klasörünün içinde olamaz")
+        raise VaultInitError("Şef klasörü vault klasörünün içinde olamaz", code="chief_inside_vault")
     allowed = {_nfc(rel.as_posix()).casefold() for _f, rel in files}
     target_win = _win_long_str(target)
     if os.path.lexists(target_win):
         if not os.path.isdir(target_win):
-            raise VaultInitError(f"Şef klasörü yolu bir klasör değil: {target}")
+            raise VaultInitError(f"Şef klasörü yolu bir klasör değil: {target}", code="chief_not_folder", params={"path": str(target)})
         for dirpath, _dirs, names in os.walk(target_win):
             base = Path(_strip_win_long(dirpath))
             for name in names:
@@ -716,7 +735,7 @@ def init_chief_desk(
         try:
             os.makedirs(target_win, exist_ok=True)
         except OSError as exc:
-            raise VaultInitError(f"Şef klasörü oluşturulamadı: {exc}") from None
+            raise VaultInitError(f"Şef klasörü oluşturulamadı: {exc}", code="chief_mkdir_failed", params={"error": str(exc)}) from None
 
     kod = Path(os.path.abspath(str(code_root))).as_posix() if code_root else target.parent.as_posix()
     day = today or datetime.date.today().isoformat()

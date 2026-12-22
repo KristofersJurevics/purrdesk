@@ -2584,6 +2584,33 @@
           ],
           "default": null,
           "title": "Message"
+        },
+        "message_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Message Code"
+        },
+        "message_params": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Message Params"
         }
       },
       "required": [

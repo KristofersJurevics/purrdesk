@@ -60,6 +60,42 @@ def classify_failure(output: str) -> tuple[p.SetupPhase, str]:
 UNVERIFIED_MSG = ("Kurulu ama sürüm doğrulanamadı (--version yanıt vermedi; antivirüs taraması olabilir). "
                   "Araç açılmazsa yeniden kur.")
 
+# Makine okunur ilerleme kodu + parametreler; arayüz TR/EN metni üretir. `message` bilinmeyen kodda yedektir.
+_PROGRESS_CODES: dict[str, str] = {
+    "Kurulum başlıyor": "starting",
+    "Zaten kurulu": "already_installed",
+    UNVERIFIED_MSG: "unverified",
+    "Ağa ulaşılamadı. Bağlantıyı denetleyip tekrar dene.": "net_unreachable",
+    "Kurulum tamamlanamadı.": "install_failed",
+    "winget bulunamadı. İndirme sayfasından elle kur.": "no_winget",
+    "Kurulum iptal edildi": "cancelled",
+    "Sürüm denetleniyor": "verifying",
+    "Sürüm yeniden denetleniyor": "reverifying",
+    "Kuruldu": "installed",
+    "Kurulum bitti ama güncel sürüm doğrulanamadı (yarım kurulum olabilir). Tekrar dene.": "verify_mismatch",
+    "Kurulum zaman aşımına uğradı.": "install_timeout",
+    "Kurulum başlatılamadı. Elle kurulum bağlantısını kullan.": "start_failed",
+    "Beklenmeyen hata. Elle kurulum bağlantısını kullan.": "unexpected_error",
+    "Antivirüs ya da izin kurulumu engelledi. Elle kurulum bağlantısını kullan.": "blocked",
+    "Önceki kurulum yarıda kaldı (Purrdesk kapanmış). Tekrar dene.": "interrupted",
+}
+
+_NOTE_CODES: dict[str, str] = {
+    "Sürüm eski: Kur düğmesi `claude update` çalıştırır.": "outdated",
+    "Sürüm doğrulanamadı (--version yanıt vermedi); kurulum yarım olabilir. Kur düğmesi yeniden dener.": "unverified_note",
+    "Git for Windows yok: Claude Code PowerShell aracıyla çalışır; Git kurman önerilir.": "no_git",
+}
+
+
+def _message_code(message: str | None) -> tuple[str | None, dict[str, str] | None]:
+    if not message:
+        return None, None
+    if message in _PROGRESS_CODES:
+        return _PROGRESS_CODES[message], None
+    if message.startswith("Kuruluyor (") and message.endswith(")"):
+        return "installing", {"name": message[len("Kuruluyor ("):-1]}
+    return None, None
+
 
 class SetupService:
     def __init__(self, hub: Any, data_dir: Path, *, detect: Callable[[str], dict] = det.detect,
@@ -93,8 +129,9 @@ class SetupService:
         except (OSError, ValueError, AttributeError):
             return
         if target in det.TARGETS:
+            msg = "Önceki kurulum yarıda kaldı (Purrdesk kapanmış). Tekrar dene."
             self.last[target] = p.SetupProgress(
-                target=target, phase="hata", message="Önceki kurulum yarıda kaldı (Purrdesk kapanmış). Tekrar dene.")
+                target=target, phase="hata", message=msg, message_code=_PROGRESS_CODES[msg])
 
     def status(self) -> p.SetupStatus:
         tools = []
@@ -108,7 +145,9 @@ class SetupService:
                 note = "Sürüm doğrulanamadı (--version yanıt vermedi); kurulum yarım olabilir. Kur düğmesi yeniden dener."
             elif target == "claude" and info["state"] == "yok" and not det.git_for_windows():
                 note = "Git for Windows yok: Claude Code PowerShell aracıyla çalışır; Git kurman önerilir."
-            tools.append(p.SetupToolStatus(target=target, manual_url=det.MANUAL_URL[target], note=note, **info))
+            tools.append(p.SetupToolStatus(
+                target=target, manual_url=det.MANUAL_URL[target], note=note,
+                note_code=_NOTE_CODES.get(note or ""), **info))
         return p.SetupStatus(tools=tools, config=self.config_status(), busy=self.busy,  # type: ignore[arg-type]
                              last=list(self.last.values()))
 
@@ -122,7 +161,10 @@ class SetupService:
             restart_needed=self.restart_needed)
 
     def _emit(self, target: str, phase: p.SetupPhase, message: str | None = None) -> None:
-        prog = p.SetupProgress(target=target, phase=phase, message=message)  # type: ignore[arg-type]
+        code, params = _message_code(message)
+        prog = p.SetupProgress(
+            target=target, phase=phase, message=message, message_code=code, message_params=params,
+        )  # type: ignore[arg-type]
         self.last[target] = prog
         self.hub.publish("setup.progress", prog)
 
@@ -153,7 +195,7 @@ class SetupService:
             async with self._cfg_lock:
                 await asyncio.to_thread(localcfg.write_paths, self.config.root, params.vault_root, params.code_root)
         except localcfg.LocalConfigError as e:
-            raise ControlError("bad_request", str(e)) from None
+            raise ControlError("bad_request", str(e), message_code=e.code, message_params=e.params) from None
         except OSError:
             raise ControlError("internal", "masa.local.toml yazılamadı") from None
         self.restart_needed = True
@@ -163,14 +205,14 @@ class SetupService:
         try:
             return await asyncio.to_thread(vault_init.inspect_vault, params.path)
         except vault_init.VaultInitError as e:
-            raise ControlError("bad_request", str(e)) from None
+            raise ControlError("bad_request", str(e), message_code=e.code, message_params=e.params) from None
 
     async def cmd_scan_code_projects(self, params: p.SetupScanCodeParams) -> p.SetupScanCodeResult:
         try:
             items = await asyncio.to_thread(project_scan.scan_git_projects, params.code_root, params.vault_root)
             return p.SetupScanCodeResult(projects=items)
         except vault_init.VaultInitError as e:
-            raise ControlError("bad_request", str(e)) from None
+            raise ControlError("bad_request", str(e), message_code=e.code, message_params=e.params) from None
 
     async def cmd_wizard_status(self, _params: Any) -> p.WizardState:
         return await asyncio.to_thread(wizard.build_wizard_state, self.data_dir, self.config, self.detect)
@@ -187,7 +229,7 @@ class SetupService:
                     params=params,
                 )
         except (vault_init.VaultInitError, localcfg.LocalConfigError) as e:
-            raise ControlError("bad_request", str(e)) from None
+            raise ControlError("bad_request", str(e), message_code=e.code, message_params=e.params) from None
         except OSError:
             raise ControlError("internal", "Sihirbaz yapılandırması yazılamadı") from None
         # Yeni iskelet Masa'nındır: bekleyen cevaplar kendiliğinden aktarılır. Tanınan (kullanıcının) vault'a U3 gereği
