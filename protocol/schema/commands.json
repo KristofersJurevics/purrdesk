@@ -18813,6 +18813,11 @@
           ],
           "default": null,
           "title": "Base"
+        },
+        "link_deps": {
+          "default": false,
+          "title": "Link Deps",
+          "type": "boolean"
         }
       },
       "required": [
@@ -18927,6 +18932,20 @@
           ],
           "default": null,
           "title": "Detail"
+        },
+        "linked": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Linked",
+          "type": "array"
+        },
+        "link_skipped": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Link Skipped",
+          "type": "array"
         }
       },
       "required": [

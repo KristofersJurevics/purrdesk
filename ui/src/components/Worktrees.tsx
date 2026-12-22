@@ -7,7 +7,7 @@ import { profileUnavailable } from "../lib/accounts";
 import type { GitStatus, WorktreeInfo, WorktreeList, WorktreePruneResult } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
 import { useNow } from "../lib/useNow";
-import { keptText, prunable, removedText, removeHint, wtFlags, wtMeta, wtTitle } from "../lib/worktrees";
+import { keptText, prunable, removedText, removeHint, wtFlags, wtMeta, wtTitle, linkNotes } from "../lib/worktrees";
 import { worktreeEngelText } from "../metin/daemon";
 import { AGENTS, LaunchButton, useLauncher } from "./Launch";
 import { Button, Dialog } from "./ui";
@@ -239,10 +239,13 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
       {notice && <span className="meta wt-notice" role="status">{notice}</span>}
       {creating && (
         <WorktreeCreateDialog projectId={projectId} onClose={() => { setCreating(false); reload(); }}
-          onCreated={(branch, id) => {
+          onCreated={(branch, id, links) => {
             setCreating(false);
             setOpenFor(id);
-            setNotice(t(`${branch} için worktree hazır. Açmak için araç seç.`, `The worktree for ${branch} is ready. Pick a tool to open it.`));
+            setNotice([
+              t(`${branch} için worktree hazır. Açmak için araç seç.`, `The worktree for ${branch} is ready. Pick a tool to open it.`),
+              ...linkNotes(links),
+            ].join(" "));
             reload();
           }} />
       )}

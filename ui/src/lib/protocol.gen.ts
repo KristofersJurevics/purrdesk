@@ -3160,6 +3160,7 @@ export interface WorktreeCreateParams {
   project_id: string;
   branch: string;
   base?: string | null;
+  link_deps?: boolean;
 }
 
 export interface WorktreeCreateRequest {
@@ -3175,6 +3176,8 @@ export interface WorktreeCreateResult {
   path?: string | null;
   reason?: "bad_name" | "exists" | "conflict" | "base_missing" | "no_commits" | "path_exists" | "path_blocked" | "limit" | "timeout" | "timeout_partial" | "failed" | "failed_partial" | null;
   detail?: string | null;
+  linked?: string[];
+  link_skipped?: string[];
 }
 
 export interface WorktreeDiff {

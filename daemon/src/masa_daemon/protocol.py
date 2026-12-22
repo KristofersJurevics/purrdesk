@@ -1052,6 +1052,7 @@ class WorktreeCreateParams(M):
     project_id: Id
     branch: Annotated[str, Field(min_length=1, max_length=200)]
     base: Annotated[str, Field(min_length=1, max_length=1024)] | None = None  # yerel dal; None = ana klasörün dalı
+    link_deps: bool = False  # node_modules / .venv klasörlerini ana klasörden bağla (kopyalanmaz)
 
 
 WorktreeCreateReason = Literal[
@@ -1066,6 +1067,8 @@ class WorktreeCreateResult(M):
     path: str | None = None
     reason: WorktreeCreateReason | None = None
     detail: str | None = None  # git'in kendi hata satırı (gösterim için)
+    linked: list[str] = Field(default_factory=list)  # bağlanan klasörler (köke göreli)
+    link_skipped: list[str] = Field(default_factory=list)  # bulundu ama bağlanmadı
 
 
 class WorktreePruneParams(M):

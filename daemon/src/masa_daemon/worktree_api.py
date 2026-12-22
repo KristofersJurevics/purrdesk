@@ -17,6 +17,7 @@ from typing import Any
 
 from . import paths, protocol as p
 from .git import worktree_create as wc
+from .git import worktree_link as wl
 from .git import worktree_prune as wp
 from .git import worktrees as wt
 from .git.status import GitError
@@ -34,8 +35,8 @@ class WorktreeService:
         self._sem = asyncio.Semaphore(2)  # aynı anda en çok iki proje taranır
         self._inflight: dict[str, asyncio.Task] = {}
         self._remove_lock = asyncio.Lock()
-        # (proje, dal, taban) -> (iş, bitiş anı); yalnız sonucu henüz alınmamış oluşturmalar
-        self._creates: dict[tuple[str, str, str | None], tuple[asyncio.Task[p.WorktreeCreateResult], list[float]]] = {}
+        # (proje, dal, taban, bağla) -> (iş, bitiş anı); yalnız sonucu henüz alınmamış oluşturmalar
+        self._creates: dict[tuple[str, str, str | None, bool], tuple[asyncio.Task[p.WorktreeCreateResult], list[float]]] = {}
 
     def _root(self, project_id: str) -> Path:
         root = self.roots().get(project_id)
@@ -100,7 +101,7 @@ class WorktreeService:
         now = time.monotonic()
         for k in [k for k, (t, end) in self._creates.items() if t.done() and end and now - end[0] > JOB_KEEP_S]:
             del self._creates[k]
-        key = (params.project_id, params.branch, params.base)
+        key = (params.project_id, params.branch, params.base, params.link_deps)
         job = self._creates.get(key)
         wait = POLL_WAIT_S
         if job is None:
@@ -130,14 +131,21 @@ class WorktreeService:
             try:
                 wid, path = await asyncio.to_thread(wc.create_worktree, str(root), self.cfg.code_root,
                                                     params.project_id, params.branch, params.base, hold)
+                links = wl.LinkOutcome()
+                if params.link_deps:
+                    try:
+                        links = await asyncio.to_thread(wl.link_dependencies, str(root), path)
+                    except Exception as e:  # noqa: BLE001 - worktree hazır; bağlama yan iş, sonucu düşürmesin
+                        LOG.warning("bağımlılık klasörleri bağlanamadı (%s)", type(e).__name__)
             except wc.Refused as e:
                 LOG.info("worktree oluşturulmadı (%s)", e.reason)
                 return p.WorktreeCreateResult(state="refused", reason=e.reason, detail=e.detail)
             finally:
                 for lock in held:
                     locks.discard(lock)
-        LOG.info("worktree oluşturuldu")
-        return p.WorktreeCreateResult(state="done", worktree_id=wid, path=path)
+        LOG.info("worktree oluşturuldu (bağlanan klasör: %d)", len(links.linked))
+        return p.WorktreeCreateResult(state="done", worktree_id=wid, path=path, linked=links.linked,
+                                      link_skipped=links.skipped)
 
     async def remove(self, params: p.WorktreeRemoveParams) -> p.WorktreeRemoveResult:
         root = self._root(params.project_id)

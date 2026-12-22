@@ -8191,6 +8191,11 @@
           ],
           "default": null,
           "title": "Base"
+        },
+        "link_deps": {
+          "default": false,
+          "title": "Link Deps",
+          "type": "boolean"
         }
       },
       "required": [

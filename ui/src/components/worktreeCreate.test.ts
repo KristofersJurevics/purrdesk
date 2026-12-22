@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { client } from "../app/connection";
 import { CREATE_POLL_MS } from "../app/actions/terminalActions";
 import type { WorktreeCreateResult } from "../lib/protocol.gen";
-import { createRefusal } from "../lib/worktrees";
+import { createRefusal, linkNotes } from "../lib/worktrees";
 import { WorktreeCreateDialog } from "./WorktreeCreate";
 
 const onCreated = vi.fn();
@@ -42,8 +42,24 @@ describe("WorktreeCreateDialog", () => {
     fireEvent.change(screen.getByLabelText("Şu daldan başla"), { target: { value: "gelistirme" } });
     go();
     await flush();
-    expect(sent()).toEqual([{ project_id: "p", branch: "özellik/arama", base: "gelistirme" }]);
-    expect(onCreated).toHaveBeenCalledWith("özellik/arama", "w9");
+    expect(sent()).toEqual([{ project_id: "p", branch: "özellik/arama", base: "gelistirme", link_deps: false }]);
+    expect(onCreated).toHaveBeenCalledWith("özellik/arama", "w9", { linked: [], skipped: [] });
+  });
+
+  it("bağımlılık klasörleri yalnız kutu işaretlenince istenir, sonuç bildirime taşınır", async () => {
+    answers = [{ state: "done", worktree_id: "w2", linked: ["ui/node_modules"], link_skipped: [".venv"] }];
+    await open();
+    type("a");
+    fireEvent.click(screen.getByRole("checkbox"));
+    go();
+    await flush();
+    expect(sent()).toEqual([{ project_id: "p", branch: "a", base: null, link_deps: true }]);
+    expect(onCreated).toHaveBeenCalledWith("a", "w2", { linked: ["ui/node_modules"], skipped: [".venv"] });
+    expect(linkNotes({ linked: ["ui/node_modules"], skipped: [".venv"] })).toEqual([
+      "Bağlandı: ui/node_modules.",
+      "Bağlanmadı: .venv (ana klasörün koduna bağlı ya da bağlantı kurulamadı).",
+    ]);
+    expect(linkNotes({ linked: [], skipped: [] })).toEqual([]);
   });
 
   it("uzun süren işi aynı istekle izler, bu sırada ikinci kez gönderilemez", async () => {

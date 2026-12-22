@@ -113,3 +113,14 @@ export function fileStatusText(status: string): string {
     default: return status;
   }
 }
+
+/** Oluşturma sonrası bağlanan ve bağlanmayan bağımlılık klasörleri. */
+export function linkNotes(links: { linked: string[]; skipped: string[] }): string[] {
+  const out: string[] = [];
+  if (links.linked.length > 0) out.push(t(`Bağlandı: ${links.linked.join(", ")}.`, `Linked: ${links.linked.join(", ")}.`));
+  if (links.skipped.length > 0) {
+    out.push(t(`Bağlanmadı: ${links.skipped.join(", ")} (ana klasörün koduna bağlı ya da bağlantı kurulamadı).`,
+      `Not linked: ${links.skipped.join(", ")} (tied to the main folder's code, or the link could not be made).`));
+  }
+  return out;
+}

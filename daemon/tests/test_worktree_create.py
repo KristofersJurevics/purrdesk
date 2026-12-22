@@ -311,3 +311,95 @@ def test_gercek_sokette_olusturur_ve_okuma_tokeni_giremez(tmp_path, caplog):
             items = iste(ws, "worktree.list", {"project_id": pid})["data"]["items"]
             assert r["data"]["worktree_id"] in {i["id"] for i in items}
     assert "gizliad" not in caplog.text
+
+
+# --- bağımlılık klasörlerini bağlama ---
+
+def _baglantili(tmp: Path) -> bool:
+    return tmp.is_symlink() or os.path.isjunction(tmp)
+
+
+def _bagla(svc, branch, link=True):
+    async def go():
+        prm = p.WorktreeCreateParams(project_id="Alfa Proje", branch=branch, link_deps=link)
+        while (r := await svc.create(prm)).state == "running":
+            await asyncio.sleep(0.05)
+        return r
+    return asyncio.run(go())
+
+
+@pytest.fixture
+def bagimli(repo) -> Path:
+    """Kökte .venv, ui/ altında node_modules (yok sayılan); izlenen `paket/venv` klasörü bağlanmaz."""
+    (repo / "ui").mkdir()
+    (repo / "paket" / "venv").mkdir(parents=True)
+    (repo / "ui" / "a.ts").write_text("1", "utf-8")
+    (repo / "paket" / "venv" / "izlenen.txt").write_text("1", "utf-8")
+    (repo / ".gitignore").write_text("node_modules\n.venv\n", "utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "iki")
+    (repo / "ui" / "node_modules" / "react").mkdir(parents=True)
+    (repo / "ui" / "node_modules" / "react" / "index.js").write_text("x", "utf-8")
+    (repo / ".venv" / "Lib" / "site-packages").mkdir(parents=True)
+    return repo
+
+
+def test_bagimliliklar_istenince_baglanir_ve_worktree_temiz_kalir(bagimli):
+    r = _bagla(make(bagimli), "a")
+    assert (r.state, r.linked, r.link_skipped) == ("done", [".venv", "ui/node_modules"], [])
+    wtp = Path(r.path)
+    assert _baglantili(wtp / "ui" / "node_modules") and _baglantili(wtp / ".venv")
+    assert (wtp / "ui" / "node_modules" / "react" / "index.js").read_text("utf-8") == "x"
+    assert not _baglantili(wtp / "paket" / "venv")
+    assert git(wtp, "status", "--porcelain").stdout == ""
+    # Silme bağlantıyı ayırır, ana klasörün paketleri durur
+    out = wt.remove_worktree(str(bagimli), r.path, "a")
+    assert out.removed and not wtp.exists()
+    assert (bagimli / "ui" / "node_modules" / "react" / "index.js").exists()
+    assert (bagimli / ".venv" / "Lib" / "site-packages").is_dir()
+
+
+def test_istenmezse_baglanmaz(bagimli):
+    r = _bagla(make(bagimli), "a", link=False)
+    assert (r.linked, r.link_skipped) == ([], []) and not os.path.lexists(Path(r.path) / ".venv")
+
+
+def test_ana_klasorun_koduna_donen_bagimlilik_atlanir(bagimli):
+    """Düzenlenebilir kurulum: worktree sessizce ana klasörün kodunu çalıştırmasın."""
+    (bagimli / ".venv" / "Lib" / "site-packages" / "__editable__.alfa-1.0.pth").write_text(str(bagimli), "utf-8")
+    r = _bagla(make(bagimli), "a")
+    assert (r.linked, r.link_skipped) == (["ui/node_modules"], [".venv"])
+    assert not os.path.lexists(Path(r.path) / ".venv")
+
+
+def test_calisma_alani_baglantisi_olan_node_modules_atlanir(bagimli):
+    from masa_daemon.git import worktree_link as wl
+
+    wl._make_link(str(bagimli / "ui" / "node_modules" / "react"), str(bagimli / "ui" / "node_modules" / "takma"))
+    assert not wl._points_back(str(bagimli), str(bagimli / "ui" / "node_modules"))  # kendi içine bağlantı (pnpm) sorun değil
+    (bagimli / "ui" / "node_modules" / "@alfa").mkdir()
+    wl._make_link(str(bagimli / "paket"), str(bagimli / "ui" / "node_modules" / "@alfa" / "paket"))
+    r = _bagla(make(bagimli), "a")
+    assert (r.linked, r.link_skipped) == ([".venv"], ["ui/node_modules"])
+
+
+def test_yok_sayilmayan_ya_da_dalda_olmayan_klasor_baglanmaz(bagimli):
+    (bagimli / "yeni" / "node_modules").mkdir(parents=True)  # `yeni/` commit'li değil: worktree'de üst klasör yok
+    (bagimli / "ui" / "venv").mkdir()  # yok sayılmıyor
+    r = _bagla(make(bagimli), "a")
+    assert r.linked == [".venv", "ui/node_modules"] and r.link_skipped == []
+    assert not (Path(r.path) / "yeni").exists() and not os.path.lexists(Path(r.path) / "ui" / "venv")
+
+
+def test_baglama_hatasi_worktree_yi_bozmaz(bagimli, monkeypatch):
+    from masa_daemon.git import worktree_link as wl
+
+    def patla(*_a):
+        raise OSError("izin yok")
+
+    monkeypatch.setattr(wl, "_make_link", patla)
+    r = _bagla(make(bagimli), "a")
+    assert (r.state, r.linked, r.link_skipped) == ("done", [], [".venv", "ui/node_modules"])
+    monkeypatch.setattr(wl, "candidates", patla)
+    r = _bagla(make(bagimli), "b")
+    assert (r.state, r.linked) == ("done", [])

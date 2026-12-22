@@ -44,6 +44,8 @@
 
 /* Yeni worktree formu */
 .wtc-field { display: grid; gap: var(--sp-1); color: var(--text-2); }
+.wtc-check { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-2); align-items: start; color: var(--text-2); }
+.wtc-check > span { display: grid; gap: var(--sp-1); }
 
 /* Araç seçimi: kutu taşanı kırptığı için hesap listesi üstte yüzmez, satırın içinde açılır. */
 .wt-open { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-2); min-width: 0; padding: var(--sp-1) 0; }
