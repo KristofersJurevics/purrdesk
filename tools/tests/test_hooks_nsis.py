@@ -163,7 +163,7 @@ InstallDir "$TEMP\masa-hook-guncelle"
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 Section Install
-  StrCpy $UpdateMode "1"
+  StrCpy $UpdateMode "{mod}"
   SetOutPath $INSTDIR
   !insertmacro NSIS_HOOK_PREINSTALL
   ReadEnvStr $0 MASA_SINAMA_V2_MANIFEST
@@ -175,8 +175,10 @@ SectionEnd
 """
 
 
-def test_guncelleme_kipinde_nsis_guncelle_py_cagirir(tmp_path: Path):
-    """U2: $UpdateMode == 1 iken PREINSTALL (--hazirla) ve POSTINSTALL (--yerinde) gerçek NSIS exe ile çalışır."""
+@pytest.mark.parametrize("mod", ["1", "0"], ids=["uygulama_ici_UPDATE", "elle_calistirilan_setup"])
+def test_guncelleme_kipinde_nsis_guncelle_py_cagirir(tmp_path: Path, mod: str):
+    """U2: kurulu Purrdesk üzerine PREINSTALL (--hazirla) ve POSTINSTALL (--yerinde) gerçek NSIS exe ile çalışır.
+    Setup elle açılınca /UPDATE yoktur ($UpdateMode 0); korumalı güncelleme yine çalışmalı."""
     import json
     import shutil
     import sys
@@ -191,7 +193,7 @@ def test_guncelleme_kipinde_nsis_guncelle_py_cagirir(tmp_path: Path):
 
     nsi = tmp_path / "update.nsi"
     exe = tmp_path / "update.exe"
-    nsi.write_text(GUNCELLEME_SABLON.format(hooks=HOOKS, cikti=exe, ek=""), encoding="utf-8-sig")
+    nsi.write_text(GUNCELLEME_SABLON.format(hooks=HOOKS, cikti=exe, ek="", mod=mod), encoding="utf-8-sig")
     r = subprocess.run([str(MAKENSIS), "/V2", str(nsi)], capture_output=True, text=True, errors="replace",
                        creationflags=GIZLI, timeout=120)
     assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-2000:]
@@ -283,7 +285,7 @@ def test_u2_oncesi_kurulumda_paketten_gelen_hazirla_calisir(tmp_path: Path):
         shutil.copy2(REPO / "tools" / ad, hazirla_dir / ad)
     nsi = tmp_path / "update_u2_oncesi.nsi"
     exe = tmp_path / "update_u2_oncesi.exe"
-    nsi.write_text(GUNCELLEME_SABLON.format(hooks=HOOKS, cikti=exe, ek=f'!define MASA_HAZIRLA_DIR "{hazirla_dir}"'),
+    nsi.write_text(GUNCELLEME_SABLON.format(hooks=HOOKS, cikti=exe, ek=f'!define MASA_HAZIRLA_DIR "{hazirla_dir}"', mod="1"),
                    encoding="utf-8-sig")
     r = subprocess.run([str(MAKENSIS), "/V2", str(nsi)], capture_output=True, text=True, errors="replace",
                        creationflags=GIZLI, timeout=120)
@@ -313,6 +315,72 @@ def test_u2_oncesi_kurulumda_paketten_gelen_hazirla_calisir(tmp_path: Path):
         assert len(yedekler) == 1
         assert "D:/benim" in yedekler[0].read_text(encoding="utf-8")
         assert (hedef / "data" / "kurulum" / "guncelleme.json").is_file()
+    finally:
+        if rt_bag.exists():
+            os.rmdir(rt_bag)
+
+
+def _guncelleme_exe(tmp: Path, mod: str) -> Path:
+    nsi, exe = tmp / f"kip{mod}.nsi", tmp / f"kip{mod}.exe"
+    nsi.write_text(GUNCELLEME_SABLON.format(hooks=HOOKS, cikti=exe, ek="", mod=mod), encoding="utf-8-sig")
+    r = subprocess.run([str(MAKENSIS), "/V2", str(nsi)], capture_output=True, text=True, errors="replace",
+                       creationflags=GIZLI, timeout=120)
+    assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-2000:]
+    return exe
+
+
+def test_bozuk_kurulum_elle_setup_ile_onarilir_once_yalin_yedek(kurulumcu: Path, tmp_path: Path):
+    """runtime ve .venv silinmişse elle çalıştırılan Setup kilitlenmez: veritabanı ve ayarlar düz kopyalanıp sürer."""
+    hedef = tmp_path / "Çağrı Öz" / "Purrdesk"
+    (hedef / "data").mkdir(parents=True)
+    (hedef / ".masa-kurulum").write_text("masa 0.6.11\n", encoding="utf-8")
+    (hedef / "data" / "masa.db").write_bytes(b"veri")
+    (hedef / "data" / "masa.db-wal").write_bytes(b"wal")
+    (hedef / "masa.toml").write_text("a = 1\n", encoding="utf-8")
+    (hedef / "masa.local.toml").write_text("b = 2\n", encoding="utf-8")
+    iz = tmp_path / "iz.txt"
+    assert _kos(kurulumcu, str(hedef), iz) == 0
+    assert _kos(kurulumcu, str(hedef), iz) == 0  # ikinci onarım ilk yedeği ezmez
+    for n in (1, 2):
+        yedek = hedef / "data" / "yedek" / f"onarim-{n}"
+        assert (yedek / "masa.db").read_bytes() == b"veri" and (yedek / "masa.db-wal").read_bytes() == b"wal"
+        assert (yedek / "masa.toml").is_file() and (yedek / "masa.local.toml").is_file()
+    assert (hedef / "data" / "masa.db").read_bytes() == b"veri"
+
+
+def test_uygulama_ici_guncelleme_python_yoksa_cikis_7(tmp_path: Path):
+    hedef = tmp_path / "Purrdesk"
+    (hedef / "data").mkdir(parents=True)
+    (hedef / ".masa-kurulum").write_text("masa 0.6.11\n", encoding="utf-8")
+    (hedef / "data" / "masa.db").write_bytes(b"veri")
+    assert _kos(_guncelleme_exe(tmp_path, "1"), str(hedef), tmp_path / "iz.txt") == 7
+    assert sorted(p.name for p in (hedef / "data").iterdir()) == ["masa.db"]
+
+
+def test_elle_setup_hazirlik_hatasinda_sessiz_kipte_dosya_yazmadan_durur(tmp_path: Path):
+    """Bozuk manifest: --hazirla hata verir; sessiz kipte varsayılan yanıt Hayır, yani çıkış 6 ve değişiklik yok."""
+    import shutil
+    import sys
+
+    hedef = tmp_path / "Purrdesk"
+    (hedef / "tools").mkdir(parents=True)
+    (hedef / "runtime").mkdir()
+    for ad in ("manifest.py", "guncelle_sistem.py", "guncelle_kutuk.py", "kurulum_adim.py", "guncelle.py"):
+        shutil.copy2(REPO / "tools" / ad, hedef / "tools" / ad)
+    (hedef / ".masa-kurulum").write_text("masa 0.6.11\n", encoding="utf-8")
+    (hedef / "manifest.json").write_text("{bozuk", encoding="utf-8")
+    yeni = tmp_path / "v2.json"
+    yeni.write_text("{}", encoding="utf-8")
+    exe = _guncelleme_exe(tmp_path, "0")
+    rt_bag = hedef / "runtime" / "python"
+    mk = subprocess.run(["cmd", "/c", "mklink", "/J", str(rt_bag), sys.base_prefix],
+                        capture_output=True, text=True, errors="replace", creationflags=GIZLI)
+    assert mk.returncode == 0, mk.stdout + mk.stderr
+    try:
+        r = subprocess.run(f'"{exe}" /S /D={hedef}', env=dict(os.environ, MASA_SINAMA_V2_MANIFEST=str(yeni)),
+                           creationflags=GIZLI, timeout=120)
+        assert r.returncode == 6
+        assert (hedef / "manifest.json").read_text(encoding="utf-8") == "{bozuk"
     finally:
         if rt_bag.exists():
             os.rmdir(rt_bag)
