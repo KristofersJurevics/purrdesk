@@ -294,14 +294,17 @@ class ControlHub:
         t0 = time.monotonic()
         if handler is None:
             dur = int((time.monotonic() - t0) * 1000)
-            self._diag("WARNING", req.cmd, duration_ms=dur, ok=False, error_class="not_found",
-                       message="komut yok")
+            await asyncio.to_thread(self._diag, "WARNING", req.cmd, duration_ms=dur, ok=False,
+                                    error_class="not_found", message="komut yok")
             return _err(req.id, "not_found", f"komut henüz yok: {req.cmd}")
         rid_token = loglama.request_id_var.set(f"{req.cmd}:{str(req.id)[:64]}")
         try:
-            result = handler(req.data)
-            if inspect.isawaitable(result):
-                result = await result
+            if inspect.iscoroutinefunction(handler):
+                result = await handler(req.data)
+            else:
+                result = await asyncio.to_thread(handler, req.data)
+                if inspect.isawaitable(result):
+                    result = await result
             if hasattr(result, "model_dump"):
                 result = result.model_dump(mode="json")
             dur = int((time.monotonic() - t0) * 1000)
@@ -314,10 +317,11 @@ class ControlHub:
             # (canlı UI yoklaması günde on binlerce gürültü satırı üretmesin).
             skip_self = req.cmd == "diag.clear" or (req.cmd in ("diag.query", "diag.stats") and not slow)
             if not skip_self:
-                self._diag("WARNING" if slow else "INFO", req.cmd, duration_ms=dur, ok=True,
-                           error_class="slow" if slow else None, message=(
-                               f"yavaş komut ({dur} ms)" if slow else ""),
-                           detail={"slow": True} if slow else None)
+                await asyncio.to_thread(
+                    self._diag, "WARNING" if slow else "INFO", req.cmd, duration_ms=dur, ok=True,
+                    error_class="slow" if slow else None, message=(
+                        f"yavaş komut ({dur} ms)" if slow else ""),
+                    detail={"slow": True} if slow else None)
             return {"v": 1, "id": req.id, "ok": True, "data": result if result is not None else {}}
         except ControlError as e:
             dur = int((time.monotonic() - t0) * 1000)
@@ -329,8 +333,8 @@ class ControlHub:
                         diag_recorded=True))
             safe_msg = (self.diag.clean(e.message, 300) if self.diag is not None
                         else loglama.maskele(e.message)[:300])
-            self._diag(lvl, req.cmd, duration_ms=dur, ok=False, error_class=e.code,
-                       message=safe_msg)
+            await asyncio.to_thread(self._diag, lvl, req.cmd, duration_ms=dur, ok=False,
+                                    error_class=e.code, message=safe_msg)
             return _err(req.id, e.code, e.message)
         except Exception as e:  # noqa: BLE001 - beklenmeyen hata: traceback süzgeçten geçerek diag'a gider
             dur = int((time.monotonic() - t0) * 1000)
@@ -341,8 +345,9 @@ class ControlHub:
                 error_class=type(e).__name__, detail={"traceback": tb}, diag_recorded=True))
             safe_err = (self.diag.clean(str(e), 300) if self.diag is not None
                         else loglama.maskele(str(e))[:300])
-            self._diag("ERROR", req.cmd, duration_ms=dur, ok=False, error_class=type(e).__name__,
-                       message=safe_err, detail={"traceback": tb})
+            await asyncio.to_thread(self._diag, "ERROR", req.cmd, duration_ms=dur, ok=False,
+                                    error_class=type(e).__name__, message=safe_err,
+                                    detail={"traceback": tb})
             return _err(req.id, "internal", "iç hata")
         finally:
             loglama.request_id_var.reset(rid_token)

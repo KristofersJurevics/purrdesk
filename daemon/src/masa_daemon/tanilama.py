@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import platform
+import queue
 import re
 import sys
 import threading
@@ -40,6 +41,8 @@ COMMAND_WINDOW_MS = 24 * 3600 * 1000  # stats komut penceresi: son 24 saat
 COMMAND_ROW_LIMIT = 5000  # stats komut penceresi: en çok son 5000 komut
 DETAIL_LIMIT_BYTES = 8000
 TRACE_LIMIT_BYTES = 4000
+_LOG_QUEUE_MAX = 4096
+_LOG_STOP = object()
 
 
 def note_process_start(mono: float | None = None) -> None:
@@ -126,6 +129,65 @@ class Diagnostics:
         self.retention_days = int(getattr(cfg.log, "days", 14))
         self.max_rows = MAX_DIAG_ROWS
         self._written_rows = self._count_rows()
+        # Günlük köprüsü tek yazıcı iş parçacığına kuyruklar: log çağrısı asla SQLite beklemez.
+        self._log_q: queue.Queue = queue.Queue(maxsize=_LOG_QUEUE_MAX)
+        self._log_cond = threading.Condition()
+        self._log_pending = 0
+        self._log_thread: threading.Thread | None = threading.Thread(
+            target=self._log_loop, name="diag-log", daemon=True)
+        self._log_thread.start()
+
+    def enqueue_log(self, level: str, category: str, name: str, *, message: str = "",
+                    duration_ms: int | None = None, ok: bool = True, error_class: str | None = None,
+                    detail: dict[str, Any] | None = None, rate_limit: int = 10) -> bool:
+        payload = {
+            "level": level, "category": category, "name": name, "message": message,
+            "duration_ms": duration_ms, "ok": ok, "error_class": error_class,
+            "detail": detail, "rate_limit": rate_limit,
+        }
+        with self._log_cond:
+            try:
+                self._log_q.put_nowait(payload)
+            except queue.Full:
+                return False
+            self._log_pending += 1
+        return True
+
+    def _log_loop(self) -> None:
+        while True:
+            item = self._log_q.get()
+            if item is _LOG_STOP:
+                return
+            try:
+                self.record(**item)
+            except Exception:  # noqa: BLE001 - günlük aktarımı asla uygulamayı düşürmez
+                pass
+            finally:
+                with self._log_cond:
+                    self._log_pending = max(0, self._log_pending - 1)
+                    self._log_cond.notify_all()
+
+    def flush(self, timeout: float = 2.0) -> None:
+        """Kuyruğa alınmış günlük kayıtlarının yazılmasını bekler (sorgu/tanılama tutarlılığı)."""
+        deadline = time.monotonic() + max(0.0, timeout)
+        with self._log_cond:
+            while self._log_pending > 0:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return
+                self._log_cond.wait(remaining)
+
+    def close(self, timeout: float = 2.0) -> None:
+        t = self._log_thread
+        if t is None or not t.is_alive():
+            return
+        try:
+            self._log_q.put_nowait(_LOG_STOP)
+        except queue.Full:
+            return
+        t.join(timeout)
+        if not t.is_alive():
+            self._log_thread = None
 
     # --- ortak ---
 
@@ -293,6 +355,7 @@ class Diagnostics:
     # --- sorgu ---
 
     def query(self, params: p.DiagQueryParams) -> p.DiagQueryResult:
+        self.flush()
         if params.source == "shell":
             return self._query_shell(params)
         where: list[str] = []
@@ -403,6 +466,7 @@ class Diagnostics:
     # --- istatistik ---
 
     def stats(self) -> p.DiagStats:
+        self.flush()
         cols = "id, ts, level, category, name, duration_ms, ok, error_class, message, detail_json"
         cmd_rows: list[tuple] = []
         slow_rows: list[tuple] = []
@@ -634,6 +698,7 @@ class Diagnostics:
                                   event_count=len(events))
 
     def clear(self) -> p.DiagClearResult:
+        self.flush()
         if self.db is None:
             return p.DiagClearResult(deleted=0)
         n = int(self.db.clear_diag())
@@ -674,10 +739,11 @@ class DiagLogHandler(logging.Handler):
             name = getattr(record, "diag_name", None) or record.name
             ok = getattr(record, "ok", level != "ERROR")
             duration = getattr(record, "duration_ms", None)
-            self.diag.record(level, str(category), str(name), message=msg,
-                             duration_ms=int(duration) if isinstance(duration, (int, float)) else None,
-                             ok=bool(ok), error_class=str(error_class) if error_class else None,
-                             detail=detail, rate_limit=10)
+            self.diag.enqueue_log(
+                level, str(category), str(name), message=msg,
+                duration_ms=int(duration) if isinstance(duration, (int, float)) else None,
+                ok=bool(ok), error_class=str(error_class) if error_class else None,
+                detail=detail, rate_limit=10)
         except Exception:  # noqa: BLE001 - günlük aktarımı asla uygulamayı düşürmez
             pass
         finally:
@@ -715,6 +781,8 @@ def setup_diag(app: Any) -> Diagnostics:
 
     async def _shutdown() -> None:
         diag.record("INFO", "app", "stop", message="daemon kapanıyor")
+        diag.flush()
+        diag.close()
         LOG.info("tanılama kapanıyor")
 
     app.router.add_event_handler("startup", _startup)

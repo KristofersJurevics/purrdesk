@@ -1076,13 +1076,28 @@ class BrowserService:
             return False
         return exclusions is None or is_excluded_host(host, exclusions)
 
+    @staticmethod
+    def _settle_future(fut: asyncio.Future, *, result: Any = None, exc: BaseException | None = None) -> None:
+        """Geleceği sahibi olduğu olay döngüsünde güvenle sonlandırır (komut iş parçacığından çağrılabilir)."""
+        def _apply() -> None:
+            if fut.done():
+                return
+            if exc is not None:
+                fut.set_exception(exc)
+            else:
+                fut.set_result(result)
+        try:
+            fut.get_loop().call_soon_threadsafe(_apply)
+        except RuntimeError:  # döngü kapanmış
+            pass
+
     def _cancel_all_agent_pending(self, reason: str, code: p.ErrorCode = "bad_request") -> None:
         with self._lock:
             pending = list(self._agent_pending.items())
             self._agent_pending.clear()
         for _rid, fut in pending:
             if not fut.done():
-                fut.set_exception(BrowserError(code, reason))
+                self._settle_future(fut, exc=BrowserError(code, reason))
 
     def agent_stop(self, params: p.BrowserAgentStopParams) -> p.Empty:
         """Kullanıcı Esc ile veya ayarı kapatarak süren tüm ajan tarayıcı işlemlerini anında iptal eder."""
@@ -1095,7 +1110,7 @@ class BrowserService:
         with self._lock:
             fut = self._agent_pending.pop(params.request_id, None)
         if fut is not None and not fut.done():
-            fut.set_result(params)
+            self._settle_future(fut, result=params)
         return p.Empty()
 
     async def agent_exec(self, params: p.BrowserAgentExecParams) -> p.BrowserAgentExecResult:

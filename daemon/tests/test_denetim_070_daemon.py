@@ -112,3 +112,175 @@ def test_gizlilik_isareti_yazilamazsa_bellekte_kalir_ve_sonra_yazilir(tmp_path, 
         assert raw == 1  # arka plan yeniden denemesi kalıcı yazdı
     finally:
         db.close()
+
+
+# --- Bulgu 3: _finish içindeki pty.close olay döngüsünü bloklamaz ---
+
+def test_pty_close_olay_dongusunu_bloklamaz():
+    import asyncio
+
+    from masa_daemon.terminal.session import Session
+
+    class _SlowPty:
+        pid = 1
+        exit_code = 0
+
+        def __init__(self) -> None:
+            self.close_thread: int | None = None
+            self.closed = threading.Event()
+            self.gate = threading.Event()
+
+        def read(self):
+            self.gate.wait(2.0)
+            raise EOFError
+
+        def write(self, _t):
+            pass
+
+        def resize(self, _c, _r):
+            pass
+
+        def wait(self, _t):
+            return 0
+
+        def close(self):
+            self.close_thread = threading.get_ident()
+            time.sleep(0.3)
+            self.closed.set()
+
+    class _Job:
+        def close(self):
+            pass
+
+    loop_thread_holder: dict[str, int] = {}
+
+    async def _run():
+        loop = asyncio.get_running_loop()
+        loop_thread_holder["id"] = threading.get_ident()
+        pty = _SlowPty()
+        sess = Session(pty, _Job(), loop, lambda _s: None, 80, 24)
+        loop.call_soon(sess._finish, 0)
+        t0 = time.monotonic()
+        await asyncio.sleep(0.02)
+        elapsed = time.monotonic() - t0
+        assert elapsed < 0.15, f"olay döngüsü pty.close yüzünden {elapsed:.2f}s bloklandı"
+        assert sess.exited is True
+        pty.gate.set()
+        assert pty.closed.wait(1.0)
+        assert pty.close_thread is not None and pty.close_thread != loop_thread_holder["id"]
+
+    asyncio.run(_run())
+
+
+# --- Bulgu 4: senkron hub komutları ve tanılama günlüğü olay döngüsünü bloklamaz ---
+
+def test_senkron_hub_komutu_olay_dongusunu_bloklamaz():
+    import asyncio
+
+    from masa_daemon.ws_control import ControlHub
+
+    async def _run():
+        hub = ControlHub("t", frozenset({"127.0.0.1:8770"}), "0")
+        hub.diag = None
+
+        def yavas(_params):
+            time.sleep(0.25)
+            return {"ok": True}
+        hub.register("settings.get", yavas)
+        ticks = 0
+
+        async def ticker():
+            nonlocal ticks
+            for _ in range(20):
+                await asyncio.sleep(0.02)
+                ticks += 1
+
+        task = asyncio.create_task(ticker())
+        await asyncio.sleep(0.01)
+        resp = await hub._dispatch(SimpleNamespace(id="1", cmd="settings.get", data=p.Empty()))
+        task.cancel()
+        assert resp["ok"] is True
+        assert ticks >= 5, f"olay döngüsü komut sırasında yalnız {ticks} kez döndü"
+
+    asyncio.run(_run())
+
+
+def test_diag_log_handler_emit_bloke_etmez(tmp_path):
+    import logging
+
+    from masa_daemon import config as cfgmod
+    from masa_daemon import tanilama
+
+    cfg = SimpleNamespace(log=cfgmod.LogConfig(), data_dir=tmp_path, vault_root=tmp_path / "v")
+    diag = tanilama.Diagnostics(None, cfg, tmp_path / "logs")
+    started = threading.Event()
+    release = threading.Event()
+
+    def slow(**kw):
+        started.set()
+        release.wait(2.0)
+        return 0
+
+    diag.record = slow  # type: ignore[method-assign]
+    handler = tanilama.DiagLogHandler(diag)
+    rec = logging.LogRecord("masa.test", logging.WARNING, __file__, 1, "uyari", None, None)
+    try:
+        t0 = time.monotonic()
+        handler.emit(rec)
+        assert time.monotonic() - t0 < 0.1
+        assert started.wait(1.0)
+    finally:
+        release.set()
+        diag.close()
+
+
+# --- Bulgu 5: oturum özeti yazma kilidini hesaplama boyunca tutmaz ---
+
+def test_oturum_ozeti_yazma_kilidini_hesap_boyunca_tutmaz(tmp_path, monkeypatch):
+    import masa_daemon.history.service as hs
+
+    sid = "11111111-2222-3333-4444-555555555555"
+    db = Database(tmp_path / "masa.db", MIGRATIONS)
+    db.with_conn(lambda c: (
+        c.execute("INSERT INTO sessions(id, provider, transcript_path, cwd, title, turns, hidden) "
+                  "VALUES (?, 'claude', '', 'C:\\\\code\\\\alfa', 'Baslik', 1, 0)", (sid,)),
+        c.execute("INSERT INTO turns(session_id, seq, ts, prompt, tools_json, files_json, reply_head, norm) "
+                  "VALUES (?, 0, 0, 'istek', '[]', '[]', 'cevap', 'istek')", (sid,)),
+    ), write=True)
+    inside = threading.Event()
+    allow = threading.Event()
+    real_ozet = hs.ozet_cikar
+
+    def slow_ozet(turns, **kw):
+        inside.set()
+        allow.wait(3.0)
+        return real_ozet(turns, **kw)
+
+    monkeypatch.setattr(hs, "ozet_cikar", slow_ozet)
+    store = hs.HistoryStore(db.path, vault_name="ornek-vault")
+    out: dict = {}
+    th = threading.Thread(target=lambda: out.setdefault("res", store.summarize(sid)))
+    wrote = False
+    err = ""
+    try:
+        th.start()
+        assert inside.wait(3.0)
+        try:
+            con = sqlite3.connect(db.path, timeout=0.3)
+            try:
+                con.execute("BEGIN IMMEDIATE")
+                con.execute("INSERT OR REPLACE INTO settings(key, value_json) VALUES ('probe', '1')")
+                con.commit()
+                wrote = True
+            finally:
+                con.close()
+        except sqlite3.OperationalError as e:
+            err = str(e)
+        allow.set()
+        th.join(5.0)
+    finally:
+        allow.set()
+        store.close()
+        db.close()
+    assert wrote, f"özet hesabı sırasında yazma kilidi tutuluyor: {err}"
+    assert not th.is_alive() and out.get("res") is not None and out["res"].goal

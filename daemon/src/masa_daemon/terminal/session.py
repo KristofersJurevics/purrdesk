@@ -134,6 +134,7 @@ class Session:
         self._lock = threading.Lock()
         self._scheduled = False
         self._done = asyncio.Event()
+        self._pty_close_started = False
         self._input = ThreadPoolExecutor(1, thread_name_prefix="pty-in")  # girdi sırası korunur
         self._reader = threading.Thread(target=self._read_loop, name="pty-out", daemon=True)
         self._reader.start()
@@ -188,12 +189,28 @@ class Session:
         self._flush()
         self.exited, self.exit_code = True, code
         self.job.close()  # kabuk çıktıysa geride kalan alt süreçler de ölür
-        self.pty.close()
+        self._start_pty_close()
         self._input.shutdown(wait=False)
         for c in self.clients:
             c.push(("exit", code))
         self._done.set()
         self.on_exit(self)
+
+    def _start_pty_close(self) -> None:
+        """pywinpty close() en az 0.1 sn uyur: olay döngüsünü bloklamadan arka planda tek kez kapat."""
+        if self._pty_close_started:
+            return
+        self._pty_close_started = True
+        try:
+            self.loop.create_task(asyncio.to_thread(self.pty.close))
+        except RuntimeError:  # döngü kapanmış
+            threading.Thread(target=self.pty.close, name="pty-close", daemon=True).start()
+
+    async def _close_pty(self) -> None:
+        if self._pty_close_started:
+            return
+        self._pty_close_started = True
+        await asyncio.to_thread(self.pty.close)
 
     def attach(self) -> tuple[Client, bytes]:
         """İstemciyi ekler; yeniden oynatılacak baytı (sıfırlama + tampon) aynı anda döndürür."""
@@ -241,7 +258,7 @@ class Session:
         try:
             await asyncio.wait_for(self._done.wait(), finish_timeout)
         except TimeoutError:  # okuyucu EOF görmediyse tutamağı kapatıp uyandır
-            await asyncio.to_thread(self.pty.close)
+            await self._close_pty()
             try:
                 await asyncio.wait_for(self._done.wait(), finish_timeout)
             except TimeoutError:
