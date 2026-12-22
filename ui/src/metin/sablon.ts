@@ -100,7 +100,7 @@ export function sablonEtiket(tpl: Pick<LaunchTemplate, "label" | "label_en">, la
 
 /** Yerleşik şablonun seçili dildeki istemi; kullanıcı şablonlarında kendi metni olduğu gibi kalır. */
 export function sablonIstem(tpl: Pick<LaunchTemplate, "prompt" | "prompt_en">, lang: Lang = kasaLang()): string {
-  return lang === "en" && tpl.prompt_en ? tpl.prompt_en : tpl.prompt;
+  return lang === "en" && tpl.prompt_en ? tpl.prompt_en : (tpl.prompt ?? "");
 }
 
 /** Ekran okuyucu ve başlık için şablonun tam etiketi: "[Plan] Projeyi planla… — ipucu". */

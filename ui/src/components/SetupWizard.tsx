@@ -146,6 +146,7 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
   const [gecis, setGecis] = useState<{ idx: number; yon: "ileri" | "geri" }>({ idx, yon: "ileri" });
   if (gecis.idx !== idx) setGecis({ idx, yon: idx > gecis.idx ? "ileri" : "geri" });
   const kc = kurulumCopy(draft.lang);
+  const dl: "tr" | "en" = draft.lang === "en" ? "en" : "tr";
   const notice = vaultModeNotice(draft.inspection, draft.useSubfolder, draft.lang);
   const canNext = canAdvanceWizard(draft) && !checkingVault && !submitting;
   const blockReason = canAdvanceWizard(draft) || checkingVault || submitting ? null
@@ -162,7 +163,7 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
     }
     setCheckingVault(true);
     setVaultError(null);
-    const { result, error } = await inspectVaultPath(trimmed, draft.lang);
+    const { result, error } = await inspectVaultPath(trimmed, dl);
     if (!mounted.current) return;
     setCheckingVault(false);
     if (error || !result) {
@@ -182,7 +183,7 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
     setScanningCode(true);
     setCodeError(null);
     const vaultRef = draft.inspection?.mode === "taninan_vault" ? draft.inspection.path : null;
-    const { projects, error } = await scanCodeProjects(trimmed, vaultRef, draft.lang);
+    const { projects, error } = await scanCodeProjects(trimmed, vaultRef, dl);
     if (!mounted.current) return;
     setScanningCode(false);
     if (error) {
@@ -391,11 +392,11 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
                 </span>
               </label>
             )}
-            {draft.inspection?.is_onedrive && onedriveWarning(draft.inspection, draft.lang) && (
+            {draft.inspection?.is_onedrive && onedriveWarning(draft.inspection, dl) && (
               <div className="setting-row wizard-notice wizard-notice-warn" role="alert" data-testid="sihirbaz-onedrive-uyari">
                 <div className="setting-copy">
                   <span className="launch-name">{draft.lang === "en" ? "OneDrive warning" : "OneDrive uyarısı"}</span>
-                  <span className="meta">{onedriveWarning(draft.inspection, draft.lang)}</span>
+                  <span className="meta">{onedriveWarning(draft.inspection, dl)}</span>
                 </div>
               </div>
             )}
@@ -508,7 +509,7 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
                   <div className="stack">
                     {(() => {
                       const prog = lastFor(status, t.target as SetupTarget);
-                      return prog ? <span className={isFailure(prog) ? "meta error-text" : "meta"} role={isFailure(prog) ? "alert" : "status"}>{phaseText(prog, draft.lang)}</span> : null;
+                      return prog ? <span className={isFailure(prog) ? "meta error-text" : "meta"} role={isFailure(prog) ? "alert" : "status"}>{phaseText(prog, dl)}</span> : null;
                     })()}
                     {canInstall && (
                       <Button variant="default" onClick={() => void installSetupTargets([t.target as SetupTarget])}>{isFailure(lastFor(status, t.target as SetupTarget)) ? kc.hata.tekrar : kc.araclar.kur}</Button>
@@ -521,7 +522,7 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
               );
             })}
             {status?.busy && <div><Button variant="ghost" onClick={() => void cancelSetup()}>{kc.araclar.iptal}</Button></div>}
-            <ObsidianRow tool={tools.find((t) => t.target === "obsidian")} status={status} kc={kc} lang={draft.lang === "en" ? "en" : "tr"} />
+            <ObsidianRow tool={tools.find((t) => t.target === "obsidian")} status={status} kc={kc} lang={dl} />
             <label className="setting-row" data-testid="sihirbaz-talimat-bagla">
               <span className="setting-copy">
                 <span className="launch-name">
