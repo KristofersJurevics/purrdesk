@@ -13,7 +13,7 @@ import type { SlashItem, SohbetMessage } from "../lib/protocol.gen";
 import { agentForTerminal, archiveIdFor, chatInserters, chatItemMatches, chatToMarkdown, composerState, fetchNew, fetchOlder, latestTodos, mergeByIdx, readDraft, reducedScrollBehavior, rememberPrompt, resumeCommand, saveDraft, slashSuggestions, stateAfterInterrupt, stepPromptHistory, toChatItems } from "./chatView";
 import type { SlashCommand } from "./chatView";
 import type { ChatItem } from "./chatView";
-import { interruptTerminal, sendPromptToTerminal } from "./termPool";
+import { hasOnlyImage, interruptTerminal, pasteImageToTerminal, sendPromptToTerminal } from "./termPool";
 import { enqueuePrompt, holdQueue, noteDirectSend, QUEUE_LIMIT } from "./promptQueue";
 import { EndedActions } from "./EndedActions";
 import { PromptQueueList } from "./PromptQueueList";
@@ -443,6 +443,14 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
           aria-label={t("İstem", "Prompt")}
           role="combobox" aria-expanded={slash.length > 0} aria-controls={slash.length > 0 ? `chat-slash-${terminalId}` : undefined}
           aria-activedescendant={slash.length > 0 ? `chat-slash-${terminalId}-${pick}` : undefined} aria-autocomplete="list"
+          onPaste={(e) => {
+            if (!hasOnlyImage(e.clipboardData)) return;
+            e.preventDefault();
+            // Meşgul ya da onay bekleyen ajanın ekranına tuş gönderilmez.
+            setNote(state === "ready" && pasteImageToTerminal(terminalId)
+              ? t("Görsel ajanın kutusuna eklendi; sonraki istemle birlikte gider.", "The image was added to the agent's box; it goes with your next prompt.")
+              : t("Görsel şu an eklenemedi. Ajan beklerken yeniden dene ya da dosyayı buraya sürükle.", "The image could not be added now. Try again when the agent is waiting, or drag the file here."));
+          }}
           onChange={(e) => { setDraft(e.target.value); setSlashOff(false); setSlashPick(0); histPos.current = -1; }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;

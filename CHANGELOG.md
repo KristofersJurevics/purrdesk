@@ -8,6 +8,7 @@
 - Worktrees: uncommitted changes can be committed from the changes window with a message. Only the files you see are committed (if the list changed meanwhile, nothing happens), files that look like they hold a password or key are pointed out, and nothing is pushed.
 - Command palette: Codex can be started like the other tools, and typing finds each settings tab.
 - Terminals: when a process ends, the pane offers "Open again" with the same tool, folder and account, and "Resume session" for a Claude or Codex session; a half-written prompt moves to the new terminal. In the chat view, a session that ended can be resumed in the same terminal.
+- Images: Ctrl+V with a screenshot in the clipboard adds it to Claude Code, in the terminal and in the chat box.
 - Drag and drop: dropping files on a terminal or the chat box writes their paths there (nothing is sent until you press Enter).
 - Chat view: typing "/" also suggests your own commands and skills from the project and account folders (Claude), and your saved prompts (Codex).
 - Chat history: sessions that ran in a worktree now belong to their project, and continuing one opens it in that worktree. Before, they had no project and continued in the wrong folder. Worktree sessions of a hidden project are hidden too.

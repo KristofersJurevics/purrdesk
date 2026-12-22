@@ -66,7 +66,7 @@ vi.mock("./termSocket", () => ({
 
 const {
   acquireTermInstance, disposeTermInstance, ENTER_DELAY_MS, interruptTerminal, pinTermInstance, pruneTermPool, releaseTermInstance,
-  sendPromptToTerminal,
+  hasOnlyImage, pasteImageToTerminal, sendPromptToTerminal,
 } = await import("./termPool");
 
 const term = (id: string): Terminal => ({
@@ -211,5 +211,31 @@ describe("termPool temizliği", () => {
     pruneTermPool(new Set());
     expect(sockets[0].disposed).toBe(true);
     vi.useRealTimers();
+  });
+
+  it("panodaki görsel yalnız Claude terminaline Alt+V olarak gider; metin olağan yapışır", () => {
+    const pano = (types: string[], items: { kind: string; type: string }[]) => ({ types, items }) as unknown as DataTransfer;
+    const gorsel = pano(["Files"], [{ kind: "file", type: "image/png" }]);
+    expect(hasOnlyImage(gorsel)).toBe(true);
+    expect(hasOnlyImage(pano(["text/plain", "Files"], [{ kind: "file", type: "image/png" }]))).toBe(false);
+    expect(hasOnlyImage(pano(["Files"], [{ kind: "file", type: "application/pdf" }]))).toBe(false);
+    expect(hasOnlyImage(null)).toBe(false);
+    const paste = (host: HTMLElement, data: DataTransfer) => {
+      const e = new Event("paste", { bubbles: true, cancelable: true });
+      Object.defineProperty(e, "clipboardData", { value: data });
+      host.querySelector(".xterm-stage")!.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    useStore.setState({ terminals: [{ ...term("t6"), profile: "claude-surdur" }, term("t7")] });
+    const claude = hazirla("t6"), kabuk = hazirla("t7");
+    expect(paste(claude, gorsel)).toBe(true);
+    expect(sockets[0].writes).toEqual(["\x1bv"]);
+    expect(paste(claude, pano(["text/plain"], []))).toBe(false);
+    expect(paste(kabuk, gorsel)).toBe(false);
+    expect(pasteImageToTerminal("t6")).toBe(true);
+    expect(pasteImageToTerminal("t7")).toBe(false);
+    expect(sockets[1].writes).toEqual([]);
+    disposeTermInstance("t6");
+    disposeTermInstance("t7");
   });
 });

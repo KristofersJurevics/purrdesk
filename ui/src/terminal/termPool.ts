@@ -8,6 +8,7 @@ import { Terminal } from "@xterm/xterm";
 import type { ITheme } from "@xterm/xterm";
 import { openBrowserUrl } from "../app/actions";
 import { getDaemonInfo } from "../lib/daemon";
+import { profileTool } from "../lib/accounts";
 import { useStore } from "../lib/store";
 import { THEME_EVENT } from "../lib/theme";
 import { forgetTerminal } from "./chatView";
@@ -292,6 +293,13 @@ export function acquireTermInstance(id: string, hostEl: HTMLElement, visible: bo
     noteTerminalInput(id, d);
     sock.write(d);
   });
+  // Panoda yalnız görsel varsa yapıştırılacak metin yoktur: Claude Code görseli panodan kendi tuşuyla (Alt+V) okur.
+  stageEl.addEventListener("paste", (e) => {
+    if (!hasOnlyImage(e.clipboardData) || !readsClipboardImage(id)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    send(PASTE_IMAGE);
+  }, true);
   term.onData((d) => { if (!guard.swallows(d)) send(d); });
   term.onBinary((d) => inOrder(() => sock.writeBinary(d)));
   term.onResize(({ cols, rows }) => {
@@ -429,6 +437,24 @@ export function sendPromptToTerminal(id: string, text: string): Promise<SendResu
     for (const write of held) write();
     resolve(ok ? "sent" : "no-enter");
   }, ENTER_DELAY_MS));
+}
+
+const PASTE_IMAGE = "\x1bv"; // Alt+V
+/** Panoda görsel var, düz metin yok (ör. ekran görüntüsü). Metin de varsa olağan yapıştırma sürer. */
+export function hasOnlyImage(data: Pick<DataTransfer, "items" | "types"> | null): boolean {
+  if (!data || data.types.includes("text/plain")) return false;
+  return Array.from(data.items).some((x) => x.kind === "file" && x.type.startsWith("image/"));
+}
+/** Yalnız Claude Code'un panodan görsel tuşu biliniyor; öteki araçlarda tuş uydurulmaz. */
+function readsClipboardImage(id: string): boolean {
+  return profileTool(useStore.getState().terminals.find((x) => x.id === id)?.profile ?? "") === "claude";
+}
+/** Sohbet kutusuna yapıştırılan görseli ajanın kendi kutusuna ekletir; sonraki istemle birlikte gider. */
+export function pasteImageToTerminal(id: string): boolean {
+  const inst = pool.get(id);
+  if (!inst || inst.state !== "online" || inst.pending || inst.exitCode !== null || !readsClipboardImage(id)) return false;
+  noteTerminalInput(id, PASTE_IMAGE);
+  return inst.sock.write(PASTE_IMAGE);
 }
 
 /** Metni terminalin girdi satırına yapıştırır (Enter yok); pano yapıştırmasıyla aynı yoldan gider. */
