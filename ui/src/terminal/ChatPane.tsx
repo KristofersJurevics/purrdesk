@@ -10,7 +10,7 @@ import { useStore } from "../lib/store";
 import { t, uiLocale } from "../lib/dil";
 import { formatClock } from "../lib/sohbet";
 import type { SlashItem, SohbetMessage } from "../lib/protocol.gen";
-import { agentForTerminal, archiveIdFor, chatItemMatches, chatToMarkdown, composerState, fetchNew, fetchOlder, latestTodos, mergeByIdx, readDraft, reducedScrollBehavior, rememberPrompt, resumeCommand, saveDraft, slashSuggestions, stateAfterInterrupt, stepPromptHistory, toChatItems } from "./chatView";
+import { agentForTerminal, archiveIdFor, chatInserters, chatItemMatches, chatToMarkdown, composerState, fetchNew, fetchOlder, latestTodos, mergeByIdx, readDraft, reducedScrollBehavior, rememberPrompt, resumeCommand, saveDraft, slashSuggestions, stateAfterInterrupt, stepPromptHistory, toChatItems } from "./chatView";
 import type { SlashCommand } from "./chatView";
 import type { ChatItem } from "./chatView";
 import { interruptTerminal, sendPromptToTerminal } from "./termPool";
@@ -251,6 +251,15 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
     histPos.current = -1;
     requestAnimationFrame(() => inputRef.current?.focus());
   }, [terminalId, setDraft]);
+  useEffect(() => {
+    // Bırakılan dosyanın yolu taslağın sonuna eklenir.
+    chatInserters.set(terminalId, (text) => {
+      const cur = draftRef.current;
+      setDraft(cur && !/\s$/.test(cur) ? `${cur} ${text}` : cur + text);
+      inputRef.current?.focus();
+    });
+    return () => { chatInserters.delete(terminalId); };
+  }, [terminalId, setDraft]);
   const send = () => {
     // Boş taslakta Enter sessizce yok sayılır ("terminal bağlı değil" uyarısı yanlış olurdu).
     if (!draft.trim() || state === "none" || state === "ended") return;
@@ -277,7 +286,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
   };
 
   return (
-    <section ref={paneRef} className="chat-pane" aria-label={t("Sohbet görünümü (deneysel)", "Chat view (experimental)")}
+    <section ref={paneRef} className="chat-pane" data-chat-term={terminalId} aria-label={t("Sohbet görünümü (deneysel)", "Chat view (experimental)")}
       onKeyDown={(e) => {
         if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "f") {
           e.preventDefault();

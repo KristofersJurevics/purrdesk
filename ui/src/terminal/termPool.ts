@@ -431,6 +431,15 @@ export function sendPromptToTerminal(id: string, text: string): Promise<SendResu
   }, ENTER_DELAY_MS));
 }
 
+/** Metni terminalin girdi satırına yapıştırır (Enter yok); pano yapıştırmasıyla aynı yoldan gider. */
+export function pasteToTerminal(id: string, text: string): boolean {
+  const inst = pool.get(id);
+  if (!inst || inst.state !== "online" || inst.exitCode !== null) return false;
+  inst.term.paste(text);
+  inst.term.focus();
+  return true;
+}
+
 /** Sohbet görünümündeki "Durdur": ajanın kendi kesme tuşu Esc terminale yazılır (Claude Code ve Codex çalışan turu
  *  keser; oturumu kapatmaz). Terminal havuzda değilse ya da bağlı değilse false. */
 export function interruptTerminal(id: string): boolean {

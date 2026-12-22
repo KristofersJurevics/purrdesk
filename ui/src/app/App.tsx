@@ -26,6 +26,7 @@ import { RESTORE_AUTO_KEY, restoreCount } from "../lib/p27";
 import { client } from "./connection";
 import { shouldAutoOpen } from "../lib/setup";
 import { NotificationWatcher } from "./useNotifications";
+import { useFileDrop } from "./useFileDrop";
 import { useQuitListener } from "./useQuitListener";
 import { useShortcuts } from "./useShortcuts";
 import { AutoSwitchWatcher } from "./useAutoSwitch";
@@ -201,6 +202,7 @@ export function App() {
   const starting = isStarting(conn, everOnline, now - APP_START, insideTauri(), startFailed);
   useShortcuts();
   useQuitListener();
+  useFileDrop();
   useBrowserBridge();
   useEffect(() => {
     client.start();

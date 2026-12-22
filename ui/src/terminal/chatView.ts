@@ -247,6 +247,9 @@ export function stepPromptHistory(terminalId: string, pos: number, dir: -1 | 1):
  *  (ör. "Senden bekleyenler") bir bölmeyi sohbette açmak için de kullanılır. */
 export const openChatPanes = new Set<string>();
 
+/** Açık sohbet kutularına metin ekleyen işlevler (terminal kimliği → ekle). */
+export const chatInserters = new Map<string, (text: string) => void>();
+
 const chatListeners = new Set<() => void>();
 /** Açık sohbet bölmeleri sayfa dışından değişince haber verir (`carryChat`). */
 export function onChatPanesChange(cb: () => void): () => void {
