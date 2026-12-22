@@ -153,6 +153,12 @@ describe("WorktreeDiffDialog", () => {
     show();
     await screen.findByText(/1 dosya çakışır/);
     expect(screen.queryByText("master dalına birleştir")).toBeNull();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    fireEvent.click(screen.getByText("Çakışmayı çözme istemini kopyala"));
+    expect(await screen.findByText(/Kopyalandı/)).toBeTruthy();
+    expect(writeText.mock.calls[0][0]).toMatch(/git merge master.*a\.txt/);
+    vi.unstubAllGlobals();
   });
 
   it("değişiklik yoksa boş durum, diff istenmez", async () => {

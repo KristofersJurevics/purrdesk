@@ -165,3 +165,10 @@ export function mergeRefusal(r: WorktreeMergeResult, base: string): string {
   })();
   return r.detail ? `${text} (git: ${r.detail})` : text;
 }
+
+/** Çakışmayı worktree'deki ajana verdirecek istem (panoya kopyalanır; kendiliğinden gönderilmez). */
+export function conflictPrompt(base: string, files: readonly string[]): string {
+  const list = files.join(", ");
+  return t(`${base} dalını bu dala birleştir (git merge ${base}). Şu dosyalardaki çakışmaları iki tarafın amacını koruyarak çöz: ${list}. Testleri çalıştır, sonra birleştirmeyi commit'le.`,
+    `Merge ${base} into this branch (git merge ${base}). Resolve the conflicts in these files, keeping the intent of both sides: ${list}. Run the tests, then commit the merge.`);
+}

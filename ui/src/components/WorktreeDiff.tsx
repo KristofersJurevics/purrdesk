@@ -7,7 +7,8 @@ import { parseDiff } from "../lib/diff";
 import type { DiffRow } from "../lib/diff";
 import { t } from "../lib/dil";
 import type { WorktreeDiff as DiffData, WorktreeFile, WorktreeFiles, WorktreeInfo } from "../lib/protocol.gen";
-import { fileStatusText, mergeBlock, mergePreview, mergeRefusal, wtTitle } from "../lib/worktrees";
+import { copyText } from "../lib/buildInfo";
+import { conflictPrompt, fileStatusText, mergeBlock, mergePreview, mergeRefusal, wtTitle } from "../lib/worktrees";
 import type { MergePreview } from "../lib/worktrees";
 import { Button, Dialog, Segmented } from "./ui";
 import "../design/worktree.css";
@@ -138,6 +139,8 @@ export function WorktreeDiffDialog({ projectId, w, onClose, onMerged }: { projec
   const [merge, setMerge] = useState<MergePreview | null>(null);
   const [act, setAct] = useState<{ base: string; ahead: number; why: string } | null>(null);
   const [merged, setMerged] = useState("");
+  const [baseBranch, setBaseBranch] = useState("");
+  const [copied, setCopied] = useState("");
   const pane = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(() => { setLoading(true); setRound((r) => r + 1); }, []);
@@ -170,6 +173,7 @@ export function WorktreeDiffDialog({ projectId, w, onClose, onMerged }: { projec
         setBase(me.ahead == null || me.behind == null ? from
           : t(`${from} dalına göre ${me.ahead} önde, ${me.behind} geride`, `${me.ahead} ahead, ${me.behind} behind ${from}`));
         setMerge(mergePreview(me, from));
+        setBaseBranch(o.base_branch ?? "");
         const block = mergeBlock(me);
         setAct(o.base_branch && block.show ? { base: o.base_branch, ahead: me.ahead ?? 0, why: block.why } : null);
       })
@@ -211,6 +215,16 @@ export function WorktreeDiffDialog({ projectId, w, onClose, onMerged }: { projec
           {merge.text}
           {merge.files.length > 0 && <span className="mono">{" "}{merge.files.slice(0, MERGE_SHOWN).join(", ")}{merge.files.length > MERGE_SHOWN ? " …" : ""}</span>}
         </p>
+      )}
+      {merge && merge.files.length > 0 && baseBranch && (
+        <div className="wtd-act">
+          <Button onClick={() => {
+            void copyText(conflictPrompt(baseBranch, merge.files)).then((ok) => setCopied(ok
+              ? t("Kopyalandı. Bu worktree'deki ajana yapıştır.", "Copied. Paste it to the agent in this worktree.")
+              : t("Panoya kopyalanamadı.", "Could not copy to the clipboard.")));
+          }}>{t("Çakışmayı çözme istemini kopyala", "Copy a prompt to resolve the conflicts")}</Button>
+          {copied && <span className="meta faint" role="status">{copied}</span>}
+        </div>
       )}
       {act && (
         <MergeAction key={act.base} projectId={projectId} w={w} base={act.base} ahead={act.ahead} why={act.why}
