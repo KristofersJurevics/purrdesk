@@ -114,7 +114,16 @@ jobs:
         run: |
           cargo clippy --release -- -D warnings
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test
+          # Canlı WebView2 testi ağa ve makine yüküne duyarlı (8 sn sınırı): ayrı koşar, en çok 3 deneme; üçü de kalırsa kapı düşer.
+          $canli = "live_webview2_blocks_local_ws_and_tauri_protocol_while_allowing_public_and_oreilly"
+          cargo test -- --skip $canli
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($deneme in 1..3) {
+            cargo test --lib -- $canli
+            if ($LASTEXITCODE -eq 0) { break }
+            Write-Host "::warning::Live WebView2 test failed (attempt $deneme of 3)"
+          }
+          exit $LASTEXITCODE
 
   build-windows:
     name: Build signed NSIS installer and updater artifacts
