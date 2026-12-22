@@ -65,7 +65,6 @@ useStore.setState({
   components: [], panels: [], restore: null, setup: null, kasa: null, notice: "Saved 1 item",
   projectId: "p1", panelId: "limit", terminalId: "t1",
   setupOpen: false, noteOpen: false, quitConfirmOpen: false, paletteOpen: false, historySession: null,
-  selectedProjectPin: "otomatik",
 });
 
 const { Home } = await import("../views/home/Home");
@@ -147,7 +146,7 @@ describe("İngilizce modda sabit Türkçe metin kalmadı", () => {
     add("topbar", createElement(TopBar));
     add("sidebar", createElement(Sidebar));
     add("homehero", createElement(HomeHero, { activity: [] }));
-    add("homestrips", createElement(HomeStrips, { activity: [] }));
+    add("homestrips", createElement(HomeStrips));
     add("limitpill", createElement(LimitPill));
     add("taskboard", createElement(TaskBoard, { tasks: useStore.getState().tasks, now, empty: "Empty" }));
     add("templates", createElement(TemplateManagerBody, {
@@ -157,7 +156,7 @@ describe("İngilizce modda sabit Türkçe metin kalmadı", () => {
       ],
       profiles: useStore.getState().profiles, onClose: () => {},
     }));
-    add("worktree-create", createElement(WorktreeCreateDialog, { projectId: "p1", onClose: () => {} }));
+    add("worktree-create", createElement(WorktreeCreateDialog, { projectId: "p1", onClose: () => {}, onCreated: () => {} }));
     add("worktree-diff", createElement(WorktreeDiffDialog, { projectId: "p1", w: useStore.getState().details.p1!.git!.worktrees[0] as never, onClose: () => {} }));
     add("prompt-queue", createElement(PromptQueueList, { terminalId: "t1", canSend: true, onFail: () => {} }));
     add("bildirimler", createElement(Bildirimler));
