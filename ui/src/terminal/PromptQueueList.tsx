@@ -15,7 +15,8 @@ const HOLD: Record<HoldReason, () => string> = {
   session: () => t("Oturum değişti", "The session changed"),
   terminal: () => t("Terminal değişti", "The terminal changed"),
   ended: () => t("Oturum bitti", "The session ended"),
-  stopped: () => t("Turu sen durdurdun", "You stopped the turn"),
+  stopped: () => t("Tur durduruldu ya da yarıda kaldı", "The turn was interrupted or did not finish"),
+  input: () => t("Terminalde gönderilmemiş girdi var", "The terminal has unsent input"),
 };
 
 function Row({ terminalId, item, editing, canSend, onFail }: {
@@ -76,11 +77,11 @@ export function PromptQueueList({ terminalId, canSend, onFail }: { terminalId: s
               {t(`Sırada ${queue.items.length}`, `${queue.items.length} queued`)}
               {" · "}
               {queue.held
-                ? t(`${HOLD[queue.held]()}; kendiliğinden gönderilmez`, `${HOLD[queue.held]()}; nothing is sent automatically`)
+                ? t(`Duraklatıldı: ${HOLD[queue.held]()}`, `Paused: ${HOLD[queue.held]()}`)
                 : t("ajan turunu bitirince sırayla gönderilir", "sent one by one as the agent finishes a turn")}
             </span>
             {queue.held && (
-              <button type="button" className="btn" data-variant="ghost" disabled={!canSend} onClick={() => resumeQueue(terminalId)}>{t("Sürdür", "Resume")}</button>
+              <button type="button" className="btn" data-variant="ghost" disabled={!canSend} onClick={() => resumeQueue(terminalId)}>{t("Devam et", "Resume")}</button>
             )}
           </div>
           <ol className="chat-queue-list">
@@ -88,6 +89,7 @@ export function PromptQueueList({ terminalId, canSend, onFail }: { terminalId: s
               <Row key={item.id} terminalId={terminalId} item={item} editing={queue.editing === item.id} canSend={canSend} onFail={onFail} />
             ))}
           </ol>
+          <p className="meta faint chat-queue-foot">{t("Kuyruk yalnız bellekte; uygulama kapanınca silinir.", "The queue is kept in memory only; it is lost when the app closes.")}</p>
         </>
       )}
     </section>

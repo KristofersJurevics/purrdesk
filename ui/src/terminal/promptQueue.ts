@@ -1,19 +1,21 @@
 // Sohbet görünümü istem kuyruğu (terminal başına, yalnız bellekte: istem metni diske ya da günlüğe yazılmaz).
 // Ajan meşgulken yazılan istem bekler; ajan bir turu GERÇEKTEN bitirince (`turns_done` artar) sıradaki tek istem
 // gönderilir. Durum titremesi sayacı artırmadığı için aynı tur bitişi iki kez gönderemez.
-// Hata, limit, oturum/terminal değişimi ya da bitişinde kuyruk tutulur: kullanıcı "Sürdür" demeden gönderilmez.
+// Hata, limit, kesme (Esc / Ctrl+C / Durdur), terminalde gönderilmemiş girdi, oturum/terminal değişimi ya da
+// bitişinde kuyruk duraklar: kullanıcı "Devam et" demeden gönderilmez.
 import { create } from "zustand";
 import type { Agent } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
 import { agentForTerminal, rememberPrompt } from "./chatView";
 import { sendPromptToTerminal } from "./termPool";
+import { clearUnsentInput, hasUnsentInput, onTerminalInput } from "./terminalInput";
 
 export const QUEUE_LIMIT = 50;
 /** Tur bitince bu süre boyunca durum değişmezse gönderilir (CLI kendi kuyruğundakini işlemeye başlarsa vazgeçilir). */
 export const SETTLE_MS = 1500;
 const RETRY_MS = 3000;
 
-export type HoldReason = "error" | "limit" | "session" | "terminal" | "ended" | "stopped";
+export type HoldReason = "error" | "limit" | "session" | "terminal" | "ended" | "stopped" | "input";
 
 export interface QueuedPrompt { id: number; text: string }
 
@@ -32,6 +34,8 @@ export const usePromptQueue = create<{ queues: Record<string, PromptQueue> }>(()
 let nextId = 1;
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 let unsubscribe: (() => void)[] | null = null;
+/** Kuyruğu olan terminallerde ajanın son görülen hâli (tur bitmeden "sıra sende"ye dönüşü yakalamak için). */
+const seen = new Map<string, { sessionId: string; state: string; turns: number }>();
 
 const read = (tid: string): PromptQueue | undefined => usePromptQueue.getState().queues[tid];
 
@@ -61,7 +65,8 @@ function judge(tid: string, q: PromptQueue): Verdict {
   if (agent.state === "error") return { hold: "error" };
   // Mühürleme kendi istemini yazar; düzenleme sürerken sıranın başı gitmez.
   if (agent.state !== "your_turn" || term.seal === "waiting" || term.seal === "sent" || q.editing !== null) return "wait";
-  return (agent.turns_done ?? 0) > q.turns ? "send" : "wait";
+  if ((agent.turns_done ?? 0) <= q.turns) return "wait";
+  return hasUnsentInput(tid) ? { hold: "input" } : "send";
 }
 
 function cancel(tid: string): void {
@@ -74,7 +79,9 @@ function arm(tid: string, ms: number): void {
   timers.set(tid, setTimeout(() => {
     timers.delete(tid);
     const q = read(tid);
-    if (!q || judge(tid, q) !== "send") return;
+    if (!q) return;
+    const v = judge(tid, q);
+    if (v !== "send") { if (v !== "wait") write(tid, { ...q, held: v.hold }); return; }
     const [head, ...rest] = q.items;
     // Önce kuyruk güncellenir: gönderim sırasında gelen olaylar aynı istemi ikinci kez uygun görmesin.
     write(tid, { ...q, items: rest, turns: agentOf(tid)?.turns_done ?? 0 });
@@ -88,9 +95,22 @@ function arm(tid: string, ms: number): void {
   }, ms));
 }
 
+/** Meşgul ajan tur bitirmeden (sayaç artmadan) "sıra sende"ye döndü: Esc ile kesme algısı ya da yanıt bekleyen
+ *  diyalog. Ayırt edilemediği için kesme sayılır. */
+function interrupted(tid: string): boolean {
+  const agent = agentOf(tid);
+  if (!agent || !useStore.getState().loaded) return false;
+  const prev = seen.get(tid);
+  const turns = agent.turns_done ?? 0;
+  seen.set(tid, { sessionId: agent.session_id, state: agent.state, turns });
+  return prev !== undefined && prev.sessionId === agent.session_id && agent.state === "your_turn" && prev.turns === turns
+    && (prev.state === "running" || prev.state === "tool" || prev.state === "permission");
+}
+
 /** Tüm kuyrukları güncel duruma göre değerlendirir: tutar, gönderimi kurar ya da kurulu gönderimden vazgeçer. */
 function check(): void {
   for (const [tid, q] of Object.entries(usePromptQueue.getState().queues)) {
+    if (interrupted(tid) && !q.held) { holdQueue(tid, "stopped"); continue; }
     const v = judge(tid, q);
     if (v === "send") { if (!timers.has(tid)) arm(tid, SETTLE_MS); continue; }
     cancel(tid);
@@ -99,7 +119,11 @@ function check(): void {
 }
 
 function watch(): void {
-  unsubscribe ??= [useStore.subscribe(check), usePromptQueue.subscribe(check)];
+  unsubscribe ??= [useStore.subscribe(check), usePromptQueue.subscribe(check), onTerminalInput((tid, interrupt) => {
+    const q = read(tid);
+    if (!q || q.held) return;
+    if (interrupt) holdQueue(tid, "stopped");
+  })];
 }
 
 /** Kuyruğa ekler; boş metin ya da dolu kuyruk (QUEUE_LIMIT) false döner ki taslak silinmesin. */
@@ -118,6 +142,7 @@ export function enqueuePrompt(tid: string, text: string): boolean {
 
 /** Kutudan doğrudan gönderim yapıldı: kuyruk bu yeni turun bitmesini bekler. */
 export function noteDirectSend(tid: string): void {
+  clearUnsentInput(tid);
   const q = read(tid);
   if (q) write(tid, { ...q, turns: agentOf(tid)?.turns_done ?? 0 });
 }
@@ -155,7 +180,7 @@ export function sendQueuedNow(tid: string, id: number): boolean {
   if (agent.state === "permission" || agent.state === "ended" || agent.state === "interrupted") return false;
   cancel(tid);
   write(tid, { ...q, items: q.items.filter((x) => x.id !== id), turns: agent.turns_done ?? 0, editing: null });
-  if (sendPromptToTerminal(tid, item.text)) { rememberPrompt(tid, item.text); return true; }
+  if (sendPromptToTerminal(tid, item.text)) { clearUnsentInput(tid); rememberPrompt(tid, item.text); return true; }
   write(tid, q);
   return false;
 }
@@ -166,10 +191,11 @@ export function resumeQueue(tid: string): void {
   const agent = agentOf(tid);
   if (!q || !agent) return;
   const done = agent.turns_done ?? 0;
+  clearUnsentInput(tid);
   write(tid, { ...q, held: null, sessionId: agent.session_id, turns: agent.state === "your_turn" ? done - 1 : done });
 }
 
-/** Kapanan terminalin istemlerini açık bir terminale taşır; taşınan kuyruk "Sürdür" denene kadar tutulur. */
+/** Kapanan terminalin istemlerini açık bir terminale taşır; taşınan kuyruk "Devam et" denene kadar tutulur. */
 export function adoptQueue(from: string, to: string): void {
   const src = read(from);
   if (!src) return;
@@ -188,5 +214,6 @@ export function resetPromptQueue(): void {
   for (const tid of [...timers.keys()]) cancel(tid);
   unsubscribe?.forEach((u) => u());
   unsubscribe = null;
+  seen.clear();
   usePromptQueue.setState({ queues: {} });
 }

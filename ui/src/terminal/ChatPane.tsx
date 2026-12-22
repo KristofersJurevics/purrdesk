@@ -171,6 +171,14 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
 
   const shown = useMemo(() => (find?.trim() ? items.filter((it) => chatItemMatches(it, find)) : items), [items, find]);
   const state = stateAfterInterrupt(composerState(agent), items);
+  // Dökümde yeni bir kesme kaydı belirdiyse (terminalde Esc) kuyruk duraklar; açılışta zaten orada olan sayılmaz.
+  const noteSeen = useRef<number | null>(null);
+  useEffect(() => {
+    const last = items[items.length - 1];
+    if (!last) return;
+    if (noteSeen.current !== null && last.kind === "note" && last.idx > noteSeen.current) holdQueue(terminalId, "stopped");
+    noteSeen.current = last.idx;
+  }, [items, terminalId]);
   // İzin beklerken dökümdeki son araç çağrısı (çıktısı yoksa) büyük olasılıkla onay bekleyen adımdır (çıkarım; TUI kesin olanı gösterir).
   const lastItem = items[items.length - 1];
   const pendingCall = state === "permission" && lastItem?.kind === "tools" ? lastItem.calls.find((c) => c.output === undefined) : undefined;

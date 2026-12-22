@@ -8,6 +8,7 @@ vi.mock("./termPool", () => ({
 
 import type { Agent, Terminal } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
+import { noteTerminalInput, resetTerminalInput } from "./terminalInput";
 import {
   adoptQueue, enqueuePrompt, holdQueue, noteDirectSend, QUEUE_LIMIT, removeQueued, resetPromptQueue, resumeQueue,
   saveQueued, sendQueuedNow, setEditing, SETTLE_MS, usePromptQueue,
@@ -29,6 +30,7 @@ describe("istem kuyruğu", () => {
     sent.length = 0;
     online = true;
     resetPromptQueue();
+    resetTerminalInput();
     useStore.setState({ loaded: true, terminals: [term()], agents: [agent("running", 0)] });
   });
   afterEach(() => { resetPromptQueue(); vi.useRealTimers(); });
@@ -56,7 +58,7 @@ describe("istem kuyruğu", () => {
     now("your_turn", 1);
     wait();
     for (let i = 0; i < 20; i++) {
-      now(i % 2 ? "your_turn" : "running", 1, { updated_at: 10 + i });
+      now(i % 2 ? "your_turn" : "starting", 1, { updated_at: 10 + i });
       wait(i % 3 ? 10 : SETTLE_MS * 2);
     }
     now("your_turn", 1);
@@ -81,6 +83,7 @@ describe("istem kuyruğu", () => {
     now("your_turn", 0);
     wait(60_000);
     expect(sent).toEqual([]);
+    expect(queue().held).toBe("stopped");
   });
 
   it("izin beklerken gönderilmez; izinden sonra tur bitince gider", () => {
@@ -113,7 +116,7 @@ describe("istem kuyruğu", () => {
     expect(queue().items.map((x) => x.text)).toEqual(["bir"]);
   });
 
-  it("Durdur tutar; Sürdür ile sıra sendeyken gider", () => {
+  it("Durdur tutar; Devam et ile sıra sendeyken gider", () => {
     enqueuePrompt("t1", "bir");
     holdQueue("t1", "stopped");
     now("your_turn", 1);
@@ -178,7 +181,7 @@ describe("istem kuyruğu", () => {
     expect(texts()).toEqual(["iki", "bir"]);
   });
 
-  it("kapanan terminalin istemleri taşınır ve Sürdür'e kadar tutulur", () => {
+  it("kapanan terminalin istemleri taşınır ve Devam et'e kadar tutulur", () => {
     enqueuePrompt("t1", "bir");
     useStore.setState({ terminals: [term({ id: "t2" })], agents: [agent("your_turn", 4, { terminal_id: "t2", session_id: "s2" })] });
     adoptQueue("t1", "t2");
@@ -188,6 +191,64 @@ describe("istem kuyruğu", () => {
     resumeQueue("t2");
     wait();
     expect(sent).toEqual([["t2", "bir"]]);
+  });
+
+  it.each(["\x1b", "\x03"])("terminalde Esc / Ctrl+C (%j) duraklatır; sonraki tur sonu da göndermez", (tus) => {
+    enqueuePrompt("t1", "bir");
+    noteTerminalInput("t1", tus);
+    expect(queue().held).toBe("stopped");
+    now("running", 0);
+    now("your_turn", 1);
+    wait(60_000);
+    expect(sent).toEqual([]);
+    resumeQueue("t1");
+    wait();
+    expect(texts()).toEqual(["bir"]);
+  });
+
+  it("terminalde gönderilmemiş girdi varken duraklar; Enter ile gönderilmişse ve otomatik yanıtta duraklamaz", () => {
+    enqueuePrompt("t1", "bir");
+    enqueuePrompt("t1", "iki");
+    noteTerminalInput("t1", "yarım");
+    now("your_turn", 1);
+    wait(60_000);
+    expect(sent).toEqual([]);
+    expect(queue().held).toBe("input");
+    resumeQueue("t1");
+    wait();
+    expect(texts()).toEqual(["bir"]);
+    now("running", 1);
+    noteTerminalInput("t1", "tamam");
+    noteTerminalInput("t1", "\r");
+    noteTerminalInput("t1", "\x1b[I\x1b[12;3R");
+    now("your_turn", 2);
+    wait();
+    expect(texts()).toEqual(["bir", "iki"]);
+  });
+
+  it("bekleme süresinde yazmaya başlanırsa gönderilmez; izin tuşu girdi sayılmaz", () => {
+    enqueuePrompt("t1", "bir");
+    now("permission", 0);
+    noteTerminalInput("t1", "1");
+    now("running", 0);
+    now("your_turn", 1);
+    wait(SETTLE_MS / 2);
+    noteTerminalInput("t1", "d");
+    wait(60_000);
+    expect(sent).toEqual([]);
+    expect(queue().held).toBe("input");
+  });
+
+  it("istem metni hiçbir tarayıcı deposuna yazılmaz", () => {
+    const setItem = vi.fn();
+    vi.stubGlobal("localStorage", { setItem, getItem: () => null, removeItem: () => undefined });
+    vi.stubGlobal("sessionStorage", { setItem, getItem: () => null, removeItem: () => undefined });
+    enqueuePrompt("t1", "gizli istem");
+    now("your_turn", 1);
+    wait();
+    expect(texts()).toEqual(["gizli istem"]);
+    expect(JSON.stringify(setItem.mock.calls)).not.toContain("gizli istem");
+    vi.unstubAllGlobals();
   });
 
   it("boş istem ve sınır üstü reddedilir", () => {

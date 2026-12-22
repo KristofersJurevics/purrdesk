@@ -10,3 +10,4 @@
 .chat-queue-item { display: flex; align-items: center; gap: var(--sp-1); border-top: var(--hairline) solid var(--edge); }
 .chat-queue-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .chat-queue-edit { flex: 1; min-width: 0; resize: vertical; }
+.chat-queue-foot { margin: var(--sp-1) 0 0; }
