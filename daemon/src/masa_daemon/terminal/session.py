@@ -23,6 +23,8 @@ CLIENT_BYTES = 4 * 1024 * 1024
 CLIENT_MAX_ITEMS = 4096
 RESET = b"\x1bc"  # yeniden oynatmanın başı: tam sıfırlama (tampon kaçış dizisinin ortasından başlayabilir)
 RESYNC = object()
+INPUT_TIMEOUT_S = 2.0
+MAX_INPUT_QUEUE = 64
 
 
 def now_ms() -> int:
@@ -135,6 +137,9 @@ class Session:
         self._scheduled = False
         self._done = asyncio.Event()
         self._pty_close_started = False
+        self.write_timeout_s = INPUT_TIMEOUT_S
+        self.max_write_queue = MAX_INPUT_QUEUE
+        self._queued_writes = 0
         self._input = ThreadPoolExecutor(1, thread_name_prefix="pty-in")  # girdi sırası korunur
         self._reader = threading.Thread(target=self._read_loop, name="pty-out", daemon=True)
         self._reader.start()
@@ -190,7 +195,7 @@ class Session:
         self.exited, self.exit_code = True, code
         self.job.close()  # kabuk çıktıysa geride kalan alt süreçler de ölür
         self._start_pty_close()
-        self._input.shutdown(wait=False)
+        self._input.shutdown(wait=False, cancel_futures=True)
         for c in self.clients:
             c.push(("exit", code))
         self._done.set()
@@ -227,11 +232,24 @@ class Session:
         self.clients.discard(client)
 
     async def write(self, text: str) -> None:
-        if not self.exited:
+        if self.exited:
+            return
+        if self._queued_writes >= self.max_write_queue:
+            raise TimeoutError("terminal girdi kuyruğu dolu")
+        self._queued_writes += 1
+        try:
+            fut = self.loop.run_in_executor(self._input, self.pty.write, text)
+            done, _ = await asyncio.wait({fut}, timeout=self.write_timeout_s)
+            if fut not in done:
+                # İş parçacığı bloklu kalmış olabilir: gelecekteki sonucu/istisnasını yut, çağıranı bekletme.
+                fut.add_done_callback(lambda f: None if f.cancelled() else f.exception())
+                raise TimeoutError("terminal girdisi zaman aşımı")
             try:
-                await self.loop.run_in_executor(self._input, self.pty.write, text)
+                fut.result()
             except (EOFError, OSError, RuntimeError):  # süreç az önce öldü
                 pass
+        finally:
+            self._queued_writes -= 1
 
     def resize(self, cols: int, rows: int) -> None:
         if not self.exited:

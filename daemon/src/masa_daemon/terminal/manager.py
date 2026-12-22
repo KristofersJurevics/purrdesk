@@ -30,6 +30,7 @@ MAX_EXITED = 8  # listede tutulan çıkmış terminal sayısı; en eskisi düşe
 LIMIT_REARM_S = 30.0  # limit bayrağı kalktıktan bu kadar sonra gelen kullanıcı girdisi bayrağı indirir
 MONITOR_INTERVAL_S = 3.0  # canlı başlık (/rename) + kabuk alt süreç denetimi aralığı
 TITLE_PROMPT_RETRY_S = 0.8  # UserPromptSubmit sonrası jsonl yazımı için tek gecikmeli deneme
+SEAL_WRITE_TIMEOUT_S = 5.0  # mühürleme yazımı bloklu terminalde UI komutunu askıda bırakmasın
 RESUME_PROFILES = ("claude-surdur", "claude-devam", "claude")
 _TOOL_DISPLAY = {
     "claude": "Claude",
@@ -526,9 +527,15 @@ class TerminalManager:
     async def _seal_write(self, term: Terminal) -> None:
         term.seal_sent_at, term.seal_saw_prompt = time.monotonic(), False
         self._seal_set(term, "sent")
-        await term.session.write(getattr(self.cfg, "seal_prompt", "") or "Devir notunu güncelle.")
-        await asyncio.sleep(0.15)  # TUI metni yapıştırma olarak alır; Enter ayrı gönderilir
-        await term.session.write("\r")
+        try:
+            await asyncio.wait_for(
+                term.session.write(getattr(self.cfg, "seal_prompt", "") or "Devir notunu güncelle."),
+                timeout=SEAL_WRITE_TIMEOUT_S)
+            await asyncio.sleep(0.15)  # TUI metni yapıştırma olarak alır; Enter ayrı gönderilir
+            await asyncio.wait_for(term.session.write("\r"), timeout=SEAL_WRITE_TIMEOUT_S)
+        except TimeoutError:
+            LOG.warning("mühürleme yazımı zaman aşımı %s", term.id)
+            self._seal_set(term, "timeout")
 
     async def seal(self, params: p.TerminalSealParams) -> p.Terminal:
         term = self._require(params.id)

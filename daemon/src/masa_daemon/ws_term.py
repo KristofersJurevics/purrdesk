@@ -96,7 +96,13 @@ async def serve(ws: WebSocket, term_id: str, manager: TerminalManager) -> None:
             if msg.get("bytes") is not None:
                 text = decoder.decode(msg["bytes"])
                 if text:
-                    await session.write(text)
+                    try:
+                        await session.write(text)
+                    except TimeoutError:
+                        LOG.warning("terminal girdisi zaman aşımı %s", term_id)
+                        client.push(("text", p.ErrorFrame(
+                            type="error", code="busy", message="terminal girdisi zaman aşımı").model_dump_json()))
+                        continue
                     if not _AUTO_REPLY.fullmatch(text):
                         manager.notify_input(term_id)
             elif msg.get("text") is not None:

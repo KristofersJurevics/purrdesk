@@ -541,6 +541,86 @@ def test_alt_ajan_tool_end_ana_ajanin_izin_beklemesini_silmez():
     assert agent.attention is True and len(reg.attention()) == 1
 
 
+# --- Bulgu 9: terminal girdisi zaman aşımı ve kuyruk sınırı; mühürleme yazımı takılmaz ---
+
+def test_girdi_yazimi_zaman_asimi_ve_kuyruk_siniri():
+    import asyncio
+
+    from masa_daemon.terminal.session import Session
+
+    class _BlockingPty:
+        pid = 1
+        exit_code = 0
+
+        def __init__(self) -> None:
+            self.write_gate = threading.Event()
+            self.read_gate = threading.Event()
+
+        def read(self):
+            self.read_gate.wait(3.0)
+            raise EOFError
+
+        def write(self, _t):
+            self.write_gate.wait(3.0)
+
+        def resize(self, _c, _r):
+            pass
+
+        def wait(self, _t):
+            return 0
+
+        def close(self):
+            pass
+
+    class _Job:
+        def close(self):
+            pass
+
+    async def _run():
+        loop = asyncio.get_running_loop()
+        pty = _BlockingPty()
+        sess = Session(pty, _Job(), loop, lambda _s: None, 80, 24)
+        sess.write_timeout_s = 0.1
+        sess.max_write_queue = 1
+        try:
+            t0 = time.monotonic()
+            results = await asyncio.gather(*(sess.write("x") for _ in range(3)), return_exceptions=True)
+            elapsed = time.monotonic() - t0
+            assert elapsed < 0.8, elapsed
+            assert sum(isinstance(r, TimeoutError) for r in results) >= 2, results
+        finally:
+            pty.write_gate.set()
+            pty.read_gate.set()
+            await asyncio.wait_for(sess._done.wait(), 2.0)
+
+    asyncio.run(_run())
+
+
+def test_muhurleme_yazimi_zaman_asiminda_takilmaz():
+    import asyncio
+
+    from masa_daemon.terminal.manager import TerminalManager
+
+    cfg = SimpleNamespace(profiles={"claude": {"command": "pwsh"}}, accounts=(), seal_prompt="Devir.",
+                          seal_timeout_s=300.0, host="127.0.0.1", port=1, max_exited=8)
+    mgr = TerminalManager(cfg, SimpleNamespace(publish=lambda *a, **k: None))
+
+    class _TimeoutSession:
+        exited, exit_code, last_activity_at = False, None, 0
+
+        async def write(self, _text):
+            raise TimeoutError("yazılamadı")
+
+    term = Terminal("t1", "l1", None, "claude", Path("."), _TimeoutSession())
+    mgr.terminals["t1"] = term
+
+    async def _run():
+        return await mgr.seal(p.TerminalSealParams(id="t1"))
+
+    out = asyncio.run(_run())
+    assert out.seal == "timeout" and term.seal == "timeout"
+
+
 # --- Bulgu 6: snapshot yanıtı, hazırlanırken yayınlanan olaylardan önce teslim edilir ---
 
 def test_snapshot_yaniti_hesap_sirasinda_yayinlanan_olaydan_once_gider():
