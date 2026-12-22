@@ -268,7 +268,7 @@ def _yetimleri_temizle(
             if hedef_dosya.is_dir() and not os.path.islink(hedef_dosya):
                 continue  # eski dosya yolu yeni sürümde klasör oldu (içi yeni dosyalar): yetim değil
             eski_bilgi = eski_harita.get(mf.yol_anahtari(rel))
-            if hedef_dosya.is_file() and eski_bilgi is not None:
+            if hedef_dosya.is_file() and eski_bilgi is not None and not gs.turev_mi(rel):
                 if mf.sha256_dosya(hedef_dosya).casefold() != eski_bilgi[1]["sha256"].casefold():
                     yedek = gs.kullanici_yedek_al(hedef_dosya, etiket=etiket)
                     sonuc.kullanici_yedekleri.append({"yol": rel, "yedek": yedek.relative_to(hedef).as_posix()})
@@ -579,6 +579,8 @@ def _kullanici_degisikliklerini_yedekle(hedef: Path, eski_m: dict | None, etiket
     adaylar: list[tuple[str, Path]] = []
     if eski_m is not None:
         for rel, meta in eski_m["files"].items():
+            if gs.turev_mi(rel):
+                continue
             try:
                 p = mf.hedef_yol_coz(hedef, rel)
             except mf.ManifestHatasi:
@@ -610,6 +612,8 @@ def _yarim_kullanici_yedekle(hedef: Path, eski_m: dict | None, kutuk: dict, etik
     onceki = {k["yol"]: k["yedek"] for k in kutuk.get("kullanici_yedekleri") or []}
     yedekler: list[dict[str, str]] = []
     for rel, meta in eski_m["files"].items():
+        if gs.turev_mi(rel):
+            continue
         try:
             p = mf.hedef_yol_coz(hedef, rel)
         except mf.ManifestHatasi:

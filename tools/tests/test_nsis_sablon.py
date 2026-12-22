@@ -74,3 +74,16 @@ def test_dizin_sayfasi_ve_webview2_iletisi_ekleri():
     metin = _sablon()
     assert "!insertmacro MASA_DIZIN_SAYFASI\n; PURRDESK-SON\n!insertmacro MUI_PAGE_DIRECTORY\n" in metin
     assert metin.count('Abort "$(webview2AbortError)"') == metin.count("!insertmacro MASA_WEBVIEW2_ILETI") == 2
+
+
+def test_setup_gorselleri_siyah_beyaz_ve_nsis_olculerinde():
+    nsis = json.loads((TAURI / "tauri.conf.json").read_text(encoding="utf-8"))["bundle"]["windows"]["nsis"]
+    for anahtar, en, boy in (("sidebarImage", 164, 314), ("headerImage", 150, 57)):
+        ham = (TAURI / nsis[anahtar]).read_bytes()
+        i32 = lambda o: int.from_bytes(ham[o:o + 4], "little", signed=True)  # noqa: E731
+        assert ham[:2] == b"BM" and (i32(18), i32(22)) == (en, boy)
+        assert int.from_bytes(ham[28:30], "little") == 24 and i32(30) == 0  # 24 bit, sıkıştırmasız
+        satir, bas = (en * 3 + 3) // 4 * 4, i32(10)
+        pikseller = {ham[o:o + 3] for y in range(boy) for o in range(bas + y * satir, bas + y * satir + en * 3, 3)}
+        assert all(len(set(p)) == 1 for p in pikseller), "renkli piksel var"
+        assert min(pikseller)[0] < 16 and max(pikseller)[0] > 240  # boş görsel değil

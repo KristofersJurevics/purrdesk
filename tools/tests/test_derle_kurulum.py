@@ -58,7 +58,15 @@ def test_kurulum_kaynagi_yasakli_icerikte_reddeder(tmp_path: Path, monkeypatch):
     (kok / "daemon" / "src" / "m.py").write_text("YOL = 'vault'\n", encoding="utf-8")
     (kok / "daemon" / "src" / "__pycache__").mkdir()
     (kok / "daemon" / "src" / "__pycache__" / "m.pyc").write_bytes(b"sahtekisi42")
+    calisma = tmp_path / "kaynak" / "runtime" / "python"
+    (calisma / "Lib" / "json" / "__pycache__").mkdir(parents=True)
+    (calisma / "Lib" / "os.py").write_text("x = 1\n", encoding="utf-8")
+    (calisma / "Lib" / "json" / "__pycache__" / "decoder.cpython-314.pyc").write_bytes(b"c")
     uyg = derle.kurulum_kaynagi_hazirla(kok, tmp_path / "kaynak", kimlik=SAHTE)
+    # Hazır .pyc ne pakete (kaynak_haritasi klasörü olduğu gibi alır) ne manifest'e girer
+    assert not list(calisma.rglob("*.pyc")) and (calisma / "Lib" / "os.py").is_file()
+    dosyalar = json.loads((uyg / "manifest.json").read_text(encoding="utf-8"))["files"]
+    assert "runtime/python/Lib/os.py" in dosyalar and not [d for d in dosyalar if ".pyc" in d]
     assert (uyg / "masa.toml").is_file()
     assert (uyg / "tools" / "kurulum_adim.py").is_file()
     assert not (uyg / "tools" / "kaldir.py").exists()  # K3 yoksa atlanır

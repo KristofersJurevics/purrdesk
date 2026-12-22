@@ -732,8 +732,12 @@ def _venv_sil(c: Baglam) -> None:
         agac_sil(c, str(venv))
 
 
+# guncelle_sistem.TUREV_YEDEK_RE ile aynı: eski güncelleyicinin yeniden üretilmiş .pyc'lerden bıraktığı yedekler
+TUREV_YEDEK_RE = re.compile(r"\.py[co]\.kullanici_\d{8}T\d{6}Z_[0-9a-f]{8}(?:_\d+)?\.yedek$", re.IGNORECASE)
+
+
 def _turev_sil(c: Baglam, kok: Path) -> None:
-    """Uygulamanın ürettiği türev dosyaları (*.pyc, *.pyo) siler; boşalan __pycache__ klasörünü boş-dizin adımı kaldırır.
+    """Uygulamanın ürettiği türev dosyaları (*.pyc, *.pyo ve güncelleyicinin bunlardan aldığı yedekler) siler; boşalan __pycache__ klasörünü boş-dizin adımı kaldırır.
 
     Manifest dışı başka her dosya (kullanıcının koyduğu) yerinde kalır; bağlar izlenmez.
     """
@@ -742,7 +746,7 @@ def _turev_sil(c: Baglam, kok: Path) -> None:
         altlar[:] = [a for a in altlar if not _bag_mi(os.path.join(cur, a))
                      and not any(_icinde(os.path.join(cur, a), k) for k in c.korunan)]
         for ad in adlar:
-            if ad.casefold().endswith(turev):
+            if ad.casefold().endswith(turev) or TUREV_YEDEK_RE.search(ad):
                 yol = os.path.join(cur, ad)
                 if _bag_mi(yol):
                     continue

@@ -401,7 +401,8 @@ FunctionEnd
 
 ; Kaldırma (K3: tools\kaldir.py): süreçler, hook'lar, statusline, görev, kısayollar, .venv, runtime, (isteğe bağlı) data.
 ; Güncelleme kipinde (eski sürüm yeni kurulumdan önce kaldırılırken) atlanır: hook ve ayarlar korunur.
-; psutil .venv içinde olduğundan gömülü python .venv site-packages'ı sys.path'e ekleyerek çağrılır (.venv python'u kendi dosyalarını kilitlerdi).
+; psutil .venv içinde olduğundan $PLUGINSDIR'e kopyalanıp oradan yüklenir: .venv'den yüklense betik sildiği klasördeki
+; _psutil_windows.pyd'yi kendisi kilitler, dosya ve üst klasörleri kaldırmadan sonra diskte kalırdı.
 !macro NSIS_HOOK_PREUNINSTALL
   ${If} $UpdateMode <> 1
   ${AndIf} ${FileExists} "$INSTDIR\tools\kaldir.py"
@@ -418,9 +419,12 @@ FunctionEnd
     ; Job'unda olduğundan terminalleri ve ajanları da onunla kapanır.
     !insertmacro MASA_SURECLERI_DURDUR
     ; -I: kullanıcının hiçbir PYTHON* değişkeni (PYTHONPATH/HOME/STARTUP/WARNINGS...), kullanıcı site'ı ve çalışma klasörü
-    ; (gölge modül) etkilemez; .venv site-packages yalnız argümanla sys.path'e eklenir (dış PYTHONPATH birleştirilmez).
+    ; (gölge modül) etkilemez; psutil kopyasının klasörü yalnız argümanla sys.path'e eklenir (dış PYTHONPATH birleştirilmez).
+    InitPluginsDir
+    CreateDirectory "$PLUGINSDIR\masa-kaldir"
+    CopyFiles /SILENT "$INSTDIR\.venv\Lib\site-packages\psutil" "$PLUGINSDIR\masa-kaldir"
     DetailPrint "Purrdesk: hook, kısayol ve çalışma ortamı temizleniyor..."
-    nsExec::ExecToLog `"$2" -I -X utf8 -c "import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); runpy.run_path(sys.argv.pop(1), run_name='__main__')" "$INSTDIR\.venv\Lib\site-packages" "$INSTDIR\tools\kaldir.py" --hedef "$INSTDIR" --sessiz $1`
+    nsExec::ExecToLog `"$2" -I -X utf8 -c "import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); runpy.run_path(sys.argv.pop(1), run_name='__main__')" "$PLUGINSDIR\masa-kaldir" "$INSTDIR\tools\kaldir.py" --hedef "$INSTDIR" --sessiz $1`
     Pop $0
     ; 0 tamam, 3 uyarılı tamam (kilitli dosya yeniden başlatmada silinir), 2 güvenlik kilidi reddi, 1 hata
     ${If} $0 == 2

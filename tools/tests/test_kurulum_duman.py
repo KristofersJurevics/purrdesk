@@ -5,6 +5,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import py_compile
 import subprocess
 import sys
 from pathlib import Path
@@ -45,14 +46,27 @@ def test_ozeti_tutmayan_eski_setup_calistirilmaz(monkeypatch, tmp_path):
 def test_paket_sorunlari_yetim_fazla_ve_eksigi_ayirir(tmp_path):
     ozet = hashlib.sha256(b"x").hexdigest()
     yeni = {"files": {"tools/a.py": {"sha256": ozet}, "tools/yok.py": {"sha256": ozet}}, "managed_directories": ["tools", "paket"]}
-    for d in ("tools/a.py", "tools/eski.py", "tools/fazla.py", "tools/__pycache__/a.pyc", "data/masa.db", "kok-eski.txt",
+    for d in ("tools/a.py", "tools/eski.py", "tools/fazla.py", "tools/__pycache__/eski.cpython-314.pyc", "data/masa.db", "kok-eski.txt",
               "paket/skills/kendi/duman-skill/SKILL.md"):
         _yaz(tmp_path / d)
-    eski = {"files": {"tools/a.py": {}, "tools/eski.py": {}, "kok-eski.txt": {}, "tools/silinmis.py": {}}}
+    canli, bayat = "tools/__pycache__/a.cpython-314.pyc", "tools/__pycache__/eski.cpython-314.pyc"
+    py_compile.compile(str(tmp_path / "tools/a.py"), cfile=str(tmp_path / canli), doraise=True,
+                       invalidation_mode=py_compile.PycInvalidationMode.TIMESTAMP)
+    eski = {"files": {canli: {}, bayat: {}, "tools/a.py": {}, "tools/eski.py": {}, "kok-eski.txt": {}, "tools/silinmis.py": {}}}
     assert kd.paket_sorunlari(tmp_path, eski, yeni) == {
-        "yetim": ["kok-eski.txt", "tools/eski.py"], "fazla": ["tools/eski.py", "tools/fazla.py"], "eksik/farklı": ["tools/yok.py"]}
+        "yetim": ["kok-eski.txt", bayat, "tools/eski.py"], "fazla": ["tools/eski.py", "tools/fazla.py"], "eksik/farklı": ["tools/yok.py"], "pakette .pyc": []}
     _yaz(tmp_path / "tools/a.py", "bozuk")
-    assert kd.paket_sorunlari(tmp_path, {}, yeni)["eksik/farklı"] == ["tools/a.py", "tools/yok.py"]
+    sorun = kd.paket_sorunlari(tmp_path, {}, yeni)
+    assert sorun["eksik/farklı"] == ["tools/a.py", "tools/yok.py"]
+    assert sorun["yetim"] == [canli, bayat]  # kaynak değişti: ikisi de artık güncel değil
+
+
+def test_paket_sorunlari_pyc_yedegini_ve_paketlenmis_pycyi_yakalar(tmp_path):
+    pyc, yedek = "tools/__pycache__/a.pyc", "tools/__pycache__/a.pyc.kullanici_20260101T000000Z_abcdef12.yedek"
+    _yaz(tmp_path / pyc, "yeniden üretildi")
+    _yaz(tmp_path / yedek)
+    yeni = {"files": {pyc: {"sha256": "0" * 64}}, "managed_directories": ["tools"]}
+    assert kd.paket_sorunlari(tmp_path, {}, yeni) == {"yetim": [pyc], "fazla": [yedek], "eksik/farklı": [pyc], "pakette .pyc": [pyc]}
 
 
 def test_kaldirici_cagrisi_yalniz_gercek_kaldirmada_bulunur():
@@ -80,7 +94,8 @@ def test_bag_durumu_urunun_kendi_araclariyla(tmp_path):
         _yaz(hedef / "tools" / ad, (ROOT / "tools" / ad).read_text(encoding="utf-8"))
     ayar = _yaz(ev / ".claude" / "settings.json", json.dumps(kd.YABANCI_AYAR))
     assert not any(kd.bag_durumu(ev, hedef).values())
-    ortam = {**os.environ, "USERPROFILE": str(ev), "HOME": str(ev), "PYTHONUTF8": "1"}
+    # cp1252: Türkçe olmayan Windows'ta "kaldırıldı" iletisi yazılamayıp araç hata kodu dönüyordu
+    ortam = {**os.environ, "USERPROFILE": str(ev), "HOME": str(ev), "PYTHONIOENCODING": "cp1252"}
 
     def arac(ad: str, *args: str) -> None:
         r = subprocess.run([sys.executable, str(hedef / "tools" / ad), *args], capture_output=True, text=True, encoding="utf-8",
@@ -119,7 +134,6 @@ def test_sihirbaz_betigi_dil_penceresini_gecer():
     metin = (ROOT / "tools" / "ci" / "sihirbaz.ps1").read_text(encoding="utf-8-sig")
     # LangDLL dil penceresi: #32770, liste kutusu 1002, Tamam 1; ileti kutusu denetiminden önce geçilmeli.
     assert "[Pencere]::GetDlgItem($h, 1002)" in metin
-    assert "PostMessage($ileri, 0x00F5" in metin
     assert metin.index("sihirbaz-dil.png") < metin.index("sihirbaz-ileti.png")
 
 

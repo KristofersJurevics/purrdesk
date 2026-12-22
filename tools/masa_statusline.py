@@ -304,6 +304,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--force", action="store_true", help="iç komutta bash sözdizimi olsa da sar")
     ap.add_argument("--settings", type=Path, default=Path.home() / ".claude" / "settings.json")
     parsed = ap.parse_args(args)
+    for akis in (sys.stdout, sys.stderr):  # Türkçe olmayan Windows'ta (cp1252) ileti yazılamayıp iş "başarısız" sayılıyordu
+        if hasattr(akis, "reconfigure"):
+            akis.reconfigure(encoding="utf-8", errors="replace")
     try:
         if parsed.install:
             res = install(parsed.settings, force=parsed.force)

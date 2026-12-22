@@ -388,7 +388,7 @@ def test_elle_setup_hazirlik_hatasinda_sessiz_kipte_dosya_yazmadan_durur(tmp_pat
 
 def test_preuninstall_python_izole_ve_argv_dogru(tmp_path: Path):
     """Bulgu 8: PREUNINSTALL kaldir.py'yi -I ile çağırır (dış PYTHON*, kullanıcı site, cwd gölge modülü yok);
-    .venv site-packages yalnız argümanla eklenir ve betiğin argv'si bozulmaz. Makro metnindeki -c kodu gerçekten koşturulur."""
+    psutil kopyasının klasörü yalnız argümanla eklenir ve betiğin argv'si bozulmaz. Makro metnindeki -c kodu gerçekten koşturulur."""
     import json
     import re
     import sys
@@ -400,6 +400,9 @@ def test_preuninstall_python_izole_ve_argv_dogru(tmp_path: Path):
     satir = next(s for s in makro.splitlines() if "nsExec::ExecToLog" in s and "kaldir.py" in s)
     assert '"$2" -I -X utf8 -c "' in satir
     kod = re.search(r'-c "([^"]+)"', satir).group(1)
+    # psutil silinecek .venv'den değil kopyasından yüklenir: yoksa _psutil_windows.pyd kilitli kalıp silinemez
+    assert r'"$PLUGINSDIR\masa-kaldir" "$INSTDIR\tools\kaldir.py"' in satir and ".venv" not in satir
+    assert makro.index(r'CopyFiles /SILENT "$INSTDIR\.venv\Lib\site-packages\psutil" "$PLUGINSDIR\masa-kaldir"') < makro.index(satir)
 
     site = tmp_path / "site-packages"
     golge = tmp_path / "calisma"
