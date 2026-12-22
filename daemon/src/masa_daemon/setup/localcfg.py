@@ -20,7 +20,12 @@ Scalar = str | int | float | bool
 
 
 class LocalConfigError(ValueError):
-    """Kullanıcıya gösterilebilir kısa Türkçe ileti taşır."""
+    """Kullanıcıya gösterilebilir ileti: makine okunur kod + parametreler; `message` TR yedek."""
+
+    def __init__(self, message: str, *, code: str = "config_error", params: dict[str, str] | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+        self.params = params or {}
 
 
 def _quote(value: str) -> str:
@@ -29,21 +34,21 @@ def _quote(value: str) -> str:
 
 def _dir_arg(value: object, what: str) -> Path:
     if not isinstance(value, str) or not value.strip() or any(ord(c) < 32 for c in value):
-        raise LocalConfigError(f"{what} yolu boş ya da geçersiz")
+        raise LocalConfigError(f"{what} yolu boş ya da geçersiz", code="path_empty", params={"what": what})
     raw = os.path.expandvars(value.strip().strip('"'))
     if raw.startswith(("\\\\", "//")):
-        raise LocalConfigError(f"{what} için ağ yolu desteklenmiyor (sunucu/paylaşım); yerel sürücüden bir klasör seç")
+        raise LocalConfigError(f"{what} için ağ yolu desteklenmiyor (sunucu/paylaşım); yerel sürücüden bir klasör seç", code="path_unc", params={"what": what})
     path = Path(raw)
     if not path.is_absolute():
-        raise LocalConfigError(f"{what} yolu tam yol olmalı (örn. D:/Notlarim/Vault)")
+        raise LocalConfigError(f"{what} yolu tam yol olmalı (örn. D:/Notlarim/Vault)", code="path_not_absolute", params={"what": what})
     if not path.is_dir():
-        raise LocalConfigError(f"{what} klasörü bulunamadı: {path}")
+        raise LocalConfigError(f"{what} klasörü bulunamadı: {path}", code="path_not_found", params={"what": what, "path": str(path)})
     real = path.resolve()
     if real.parent == real:  # sürücü kökü (C:\): tüm diski vault/kod saymak yanlış ve tarama çok ağır olur
-        raise LocalConfigError(f"{what} yolu sürücü kökü olamaz ({real}); içinde bir klasör seç")
+        raise LocalConfigError(f"{what} yolu sürücü kökü olamaz ({real}); içinde bir klasör seç", code="path_drive_root", params={"what": what, "path": str(real)})
     for cand in (path, real, long_path(real)):  # yazılan yol, bağlantı çözülmüş gerçek yol, 8.3 uzun ad
         if any(fold_part(part) in CLOSED_DIRS for part in cand.parts[1:]):
-            raise LocalConfigError(f"{what} yolu özel/kapalı bir klasörü (ozel, .depolar) gösteremez")
+            raise LocalConfigError(f"{what} yolu özel/kapalı bir klasörü (ozel, .depolar) gösteremez", code="path_closed", params={"what": what})
     return real
 
 
@@ -52,11 +57,11 @@ def _read_old(target: Path) -> str:
         return ""
     data = target.read_bytes()
     if data[:3] == bytes([0xEF, 0xBB, 0xBF]):
-        raise LocalConfigError("masa.local.toml BOM'lu (UTF-8 BOM) kaydedilmiş; Not Defteri'nde BOM'suz UTF-8 olarak kaydet")
+        raise LocalConfigError("masa.local.toml BOM'lu (UTF-8 BOM) kaydedilmiş; Not Defteri'nde BOM'suz UTF-8 olarak kaydet", code="config_bom")
     try:
         return data.decode("utf-8")
     except UnicodeDecodeError:
-        raise LocalConfigError("masa.local.toml UTF-8 değil; BOM'suz UTF-8 olarak kaydet") from None
+        raise LocalConfigError("masa.local.toml UTF-8 değil; BOM'suz UTF-8 olarak kaydet", code="config_not_utf8") from None
 
 
 def write_paths(root: Path, vault_root: object, code_root: object = None) -> Path:
@@ -74,10 +79,10 @@ def _toml_value(v: Scalar) -> str:
         return "true" if v else "false"
     if isinstance(v, (int, float)):
         if not math.isfinite(v):
-            raise LocalConfigError("sayı sonlu olmalı")
+            raise LocalConfigError("sayı sonlu olmalı", code="config_number_finite")
         return repr(v)
     if any(ord(c) < 32 or ord(c) == 127 for c in v):
-        raise LocalConfigError("değer denetim karakteri içeremez")
+        raise LocalConfigError("değer denetim karakteri içeremez", code="config_control_char")
     return _quote(v)
 
 
@@ -93,7 +98,7 @@ def _deep_set(data: dict, path: list[str], values: dict[str, Scalar]) -> dict:
     for part in path:
         child = node.get(part, {})
         if not isinstance(child, dict):
-            raise LocalConfigError("masa.local.toml biçimi beklenenden farklı; elle düzenle")
+            raise LocalConfigError("masa.local.toml biçimi beklenenden farklı; elle düzenle", code="config_format")
         node[part] = dict(child)
         node = node[part]
     node.update(values)
@@ -110,7 +115,7 @@ def write_table(root: Path, table: str, values: dict[str, Scalar], *, prepend: b
     except LocalConfigError:
         raise
     except PermissionError:
-        raise LocalConfigError("masa.local.toml salt okunur ya da başka bir program tarafından kullanılıyor; özelliğini kontrol et") from None
+        raise LocalConfigError("masa.local.toml salt okunur ya da başka bir program tarafından kullanılıyor; özelliğini kontrol et", code="config_readonly") from None
     except OSError as e:
         if "başka bir süreç" in str(e):
             raise LocalConfigError(str(e)) from None
@@ -123,7 +128,7 @@ def _write_locked(root: Path, table: str, values: dict[str, Scalar], prepend: bo
     try:
         before = tomllib.loads(old)
     except tomllib.TOMLDecodeError as e:
-        raise LocalConfigError(f"masa.local.toml bozuk, elle düzelt ({e})") from None
+        raise LocalConfigError(f"masa.local.toml bozuk, elle düzelt ({e})", code="config_corrupt") from None
     new_keys = [f"{k} = {_toml_value(v)}" for k, v in values.items()]
     key_re = re.compile(r"^\s*(" + "|".join(re.escape(k) for k in values) + r")\s*=")
     kept: list[str] = []
@@ -152,9 +157,9 @@ def _write_locked(root: Path, table: str, values: dict[str, Scalar], prepend: bo
     expect = _deep_set(before, table.split("."), values)
     try:
         if tomllib.loads(text) != expect:
-            raise LocalConfigError("masa.local.toml biçimi beklenenden farklı; elle düzenle")
+            raise LocalConfigError("masa.local.toml biçimi beklenenden farklı; elle düzenle", code="config_format")
     except tomllib.TOMLDecodeError:
-        raise LocalConfigError("masa.local.toml biçimi beklenenden farklı; elle düzenle") from None
+        raise LocalConfigError("masa.local.toml biçimi beklenenden farklı; elle düzenle", code="config_format") from None
     fd, tmp_name = tempfile.mkstemp(prefix="masa.local.", suffix=".tmp", dir=root)
     try:
         crlf = "\r\n" in old  # Not Defteri'yle CRLF kaydedilmiş dosya CRLF kalır (satır sonu karışmaz)

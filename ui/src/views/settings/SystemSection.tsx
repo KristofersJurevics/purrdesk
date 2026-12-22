@@ -7,7 +7,7 @@ const KNOWN_PROFILES = [
   { id: "agy", label: "Antigravity", note: t("Ajan oturumu", "Agent session") },
   { id: "codex", label: "Codex", note: t("Ajan oturumu", "Agent session") },
   { id: "opencode", label: "OpenCode", note: t("Ajan oturumu (terminalde)", "Agent session (in terminal)") },
-  { id: "pwsh", label: "PowerShell", note: "Kabuk" },
+  { id: "pwsh", label: "PowerShell", note: t("Kabuk", "Shell") },
 ] as const;
 
 export function SystemSection() {
@@ -43,7 +43,7 @@ export function SystemSection() {
             <dd className="mono">{codeRoot || t("Tanımlı değil", "Not set")}</dd>
           </div>
           {(profiles.length > 0
-            ? profiles.map((p) => ({ name: p.name, label: p.label, note: "Profil" }))
+            ? profiles.map((p) => ({ name: p.name, label: p.label, note: t("Profil", "Profile") }))
             : KNOWN_PROFILES.map((p) => ({ name: p.id, label: p.label, note: p.note }))
           ).map((p) => (
             <div key={p.name} className="kv-pair">

@@ -121,7 +121,7 @@ export function TaskSummaryContent({
         {t("Açık görev", "Open tasks")}
         {oldCount > 0 && <span className="side-stale meta faint"> · {oldCount} {t("eski", "old")}</span>}
       </SideRow>
-      <SideRow title={t(`${attentionCount} oturum dikkat bekliyor · Ajanlar sayfasını aç`, `${attentionCount} session${attentionCount === 1 ? "" : "s"} need attention · open the Agents page`)} onClick={onOpenAttention}
+      <SideRow title={t(`${attentionCount} oturum dikkat bekliyor · Ajanlar sayfasını aç`, `${attentionCount} session${attentionCount === 1 ? " needs" : "s need"} attention · open the Agents page`)} onClick={onOpenAttention}
         lead={<Icon as={BellRing} size={15} />}
         end={<span className="side-count" data-zero={attentionCount === 0} data-warn={attentionCount > 0}>{attentionCount}</span>}>
         {t("Dikkat bekliyor", "Need attention")}

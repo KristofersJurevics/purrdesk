@@ -1,10 +1,17 @@
 // Ayarlar > Sürüm: uygulama sürümü, commit ve derleme tarihi derleme anında (vite.config.ts `define`) gömülür.
 // Tanımsızsa (ör. define'sız araç) "bilinmiyor"; arayüz hiçbir durumda çökmez.
+import { t, uiLocale } from "./dil";
+
 declare const __APP_VERSION__: string | undefined;
 declare const __GIT_COMMIT__: string | undefined;
 declare const __BUILD_DATE__: string | undefined;
 
 export const UNKNOWN = "bilinmiyor";
+
+/** İçerideki bilinmiyor işaretini seçili dilde gösterir. */
+export function unknownText(v: string): string {
+  return v === UNKNOWN ? t("bilinmiyor", "unknown") : v;
+}
 
 const read = (f: () => string | undefined): string => {
   try {
@@ -21,12 +28,14 @@ export const BUILD = {
   date: read(() => __BUILD_DATE__),
 };
 
-/** ISO derleme tarihi → "24.11.2026 09:42"; tanınmayan değer olduğu gibi. */
+/** ISO derleme tarihi → TR "24.11.2026 09:42", EN "24/11/2026, 09:42"; tanınmayan değer olduğu gibi. */
 export function formatBuildDate(iso: string): string {
   const d = new Date(iso);
-  if (iso === UNKNOWN || Number.isNaN(d.getTime())) return iso;
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  if (iso === UNKNOWN) return unknownText(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat(uiLocale(), {
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
+  }).format(d);
 }
 
 /** Panoya kopyalanan tek satır (hata bildirimine yapıştırmak için). */
@@ -34,8 +43,8 @@ export function versionText(
   build: { version: string; commit: string; date: string },
   daemon: { daemon: string; protocol: number } | null,
 ): string {
-  const d = daemon ? `daemon ${daemon.daemon} · protokol ${daemon.protocol}` : "daemon bağlantı yok";
-  return `Purrdesk ${build.version} (${build.commit}) · derleme ${formatBuildDate(build.date)} · ${d}`;
+  const d = daemon ? `daemon ${daemon.daemon} · ${t("protokol", "protocol")} ${daemon.protocol}` : t("daemon bağlantı yok", "daemon not connected");
+  return `Purrdesk ${unknownText(build.version)} (${unknownText(build.commit)}) · ${t("derleme", "build")} ${formatBuildDate(build.date)} · ${d}`;
 }
 
 /** Panoya yazar: Clipboard API yoksa ya da reddederse gizli textarea + execCommand; ikisi de olmazsa false. */

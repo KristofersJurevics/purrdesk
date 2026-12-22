@@ -1,6 +1,7 @@
 // P34: worktree satırı metinleri ve şablon süzgeci. Saf işlevler; HTML üretmez (metinler düz metin düğümü olarak basılır).
 import { ago } from "./format";
 import { t } from "./dil";
+import { worktreeEngelText } from "../metin/daemon";
 import type { LaunchTemplate, WorktreeCreateResult, WorktreeInfo, WorktreePruneResult } from "./protocol.gen";
 import type { LaunchTarget } from "./store";
 
@@ -17,7 +18,8 @@ export function wtMeta(w: WorktreeInfo, now: number): string[] {
   parts.push(w.changed == null ? t("durum okunamadı", "status unreadable") : w.changed === 0 ? t("temiz", "clean") : t(`${w.changed} değişen`, `${w.changed} changed`));
   if (w.commit) {
     const subject = w.commit.subject.length > 48 ? `${w.commit.subject.slice(0, 47)}…` : w.commit.subject;
-    parts.push(`${w.commit.hash} ${subject}`, t(`${ago(w.commit.ts, now)} önce`, `${ago(w.commit.ts, now)} ago`));
+    const rel = ago(w.commit.ts, now);
+    parts.push(`${w.commit.hash} ${subject}`, rel === t("şimdi", "now") ? t("az önce", "just now") : t(`${rel} önce`, `${rel} ago`));
   }
   return parts;
 }
@@ -38,7 +40,7 @@ export function wtFlags(w: WorktreeInfo): WtFlag[] {
 
 /** Sil düğmesinin ipucu. */
 export function removeHint(w: WorktreeInfo): string {
-  return w.removable ? t("Birleşmiş, temiz, kilitsiz: silinebilir", "Merged, clean, unlocked: can be deleted") : (w.blocked_reason ?? t("Silinemez", "Can't be deleted"));
+  return w.removable ? t("Birleşmiş, temiz, kilitsiz: silinebilir", "Merged, clean, unlocked: can be deleted") : (w.blocked_reason ? worktreeEngelText(w.blocked_reason) : t("Silinemez", "Can't be deleted"));
 }
 
 /** Anahtar: bu değişince liste yeniden okunur (git durumu, terminal listesi). */

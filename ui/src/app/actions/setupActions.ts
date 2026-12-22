@@ -8,7 +8,9 @@ import type { InstallTarget } from "../../lib/setup";
 import { useStore } from "../../lib/store";
 import { notifyActionError } from "./errorNotice";
 import { setSetting } from "./sessionActions";
-import { t } from "../../lib/dil";
+import { t, uiLang, type Lang } from "../../lib/dil";
+import { setupErrorText } from "../../metin/setup";
+import type { ControlError } from "../../lib/socket";
 
 export async function refreshSetup(): Promise<SetupStatus | null> {
   try {
@@ -109,14 +111,22 @@ export async function installSetupTargets(targets: InstallTarget[]): Promise<voi
   }
 }
 
+function daemonErrorText(e: unknown, fallback: string, lang: Lang): string {
+  const ce = e as Partial<ControlError> & { message?: string };
+  if (ce && typeof ce.messageCode === "string") {
+    return setupErrorText(ce.messageCode, ce.messageParams ?? null, typeof ce.message === "string" ? ce.message : "", lang);
+  }
+  return (e instanceof Error ? e.message : "") || fallback;
+}
+
 /** Vault (ve isteğe bağlı kod) klasörünü masa.local.toml'a yazdırır; hata iletisini döner, başarıda null. */
-export async function configureVault(vaultRoot: string, codeRoot?: string): Promise<string | null> {
+export async function configureVault(vaultRoot: string, codeRoot?: string, lang: Lang = uiLang()): Promise<string | null> {
   try {
     const reply = await client.request("setup.configure", { vault_root: vaultRoot, code_root: codeRoot?.trim() ? codeRoot : null });
     useStore.setState((s) => ({ setup: s.setup ? { ...mergeRpcStatus(s.setup, reply), config: reply.config } : reply }));
     return null;
   } catch (e) {
-    return (e as Error).message || t("Ayar kaydedilemedi", "Couldn't save the setting");
+    return daemonErrorText(e, t("Ayar kaydedilemedi", "Couldn't save the setting"), lang);
   }
 }
 
@@ -150,12 +160,15 @@ export async function dismissSetup(opts?: { completed?: boolean }): Promise<void
 }
 
 /** U3: seçilen vault klasörünü inceler (boş / tanınan / tanınmayan dolu + OneDrive). */
-export async function inspectVaultPath(path: string): Promise<{ result: VaultInspectResult | null; error: string | null }> {
+export async function inspectVaultPath(
+  path: string,
+  lang: Lang = uiLang(),
+): Promise<{ result: VaultInspectResult | null; error: string | null }> {
   try {
     const result = await client.request("setup.inspect_vault", { path });
     return { result, error: null };
   } catch (e) {
-    return { result: null, error: (e as Error).message || t("Vault klasörü incelenemedi", "Couldn't check the vault folder") };
+    return { result: null, error: daemonErrorText(e, t("Vault klasörü incelenemedi", "Couldn't check the vault folder"), lang) };
   }
 }
 
@@ -163,6 +176,7 @@ export async function inspectVaultPath(path: string): Promise<{ result: VaultIns
 export async function scanCodeProjects(
   codeRoot: string,
   vaultRoot?: string | null,
+  lang: Lang = uiLang(),
 ): Promise<{ projects: ProjectSuggestion[]; error: string | null }> {
   try {
     const res = await client.request("setup.scan_code_projects", {
@@ -171,7 +185,7 @@ export async function scanCodeProjects(
     });
     return { projects: res.projects ?? [], error: null };
   } catch (e) {
-    return { projects: [], error: (e as Error).message || t("Kod klasörü taranamadı", "Couldn't scan the code folder") };
+    return { projects: [], error: daemonErrorText(e, t("Kod klasörü taranamadı", "Couldn't scan the code folder"), lang) };
   }
 }
 
@@ -191,11 +205,12 @@ export function openSetupAtVault(lang?: "tr" | "en"): void {
 
 /** U3: sihirbaz seçimlerini uygular (iskelet, proje kartları, masa.local.toml, durum.json); hata iletisi ya da null döner. */
 export async function submitWizard(params: SetupWizardSubmitParams): Promise<string | null> {
+  const lang: Lang = params.lang === "en" ? "en" : "tr";
   try {
     const reply = await client.request("setup.wizard_submit", params);
     useStore.setState((s) => ({ setup: s.setup ? { ...mergeRpcStatus(s.setup, reply), config: reply.config } : reply }));
     return null;
   } catch (e) {
-    return (e as Error).message || t("Kurulum tamamlanamadı", "Couldn't finish setup");
+    return daemonErrorText(e, t("Kurulum tamamlanamadı", "Couldn't finish setup"), lang);
   }
 }

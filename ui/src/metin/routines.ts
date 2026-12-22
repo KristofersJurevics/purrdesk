@@ -1,4 +1,6 @@
 // 0.6.0 / #12: Rutinler (zamanlanmış otomasyonlar) TR/EN arayüz metinleri.
+import { uiLang } from "../lib/dil";
+
 export interface RoutinesCopy {
   readonly baslik: string;
   readonly altBaslik: string;
@@ -170,7 +172,7 @@ export const ROUTINES_TR: RoutinesCopy = {
     overlap: "Çakışma engellendi",
   },
   tetikleme: { schedule: "Zamanlanmış", manual: "Elle" },
-  sureMs: (ms) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} sn`),
+  sureMs: (ms) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toLocaleString("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} sn`),
   cikisKodu: (code) => `Çıkış kodu ${code}`,
   dil: "tr",
 };
@@ -248,7 +250,7 @@ export const ROUTINES_EN: RoutinesCopy = {
   saniye: (n) => `${n} sec`,
   dakika: (n) => `${n} min`,
   saat: (n) => `${n} hr`,
-  gun: (n) => `${n} day`,
+  gun: (n) => `${n} day${n === 1 ? "" : "s"}`,
   durumlar: {
     running: "Running",
     ok: "Succeeded",
@@ -258,16 +260,14 @@ export const ROUTINES_EN: RoutinesCopy = {
     overlap: "Overlap blocked",
   },
   tetikleme: { schedule: "Scheduled", manual: "Manual" },
-  sureMs: (ms) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} sec`),
+  sureMs: (ms) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toLocaleString("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} sec`),
   cikisKodu: (code) => `Exit code ${code}`,
   dil: "en",
 };
 
 export function routinesCopy(lang?: string): RoutinesCopy {
-  let l = lang;
-  if (!l && typeof document !== "undefined") l = document.documentElement.lang;
-  if (!l && typeof navigator !== "undefined") l = navigator.language;
-  return (l ?? "").toLowerCase().startsWith("en") ? ROUTINES_EN : ROUTINES_TR;
+  const l = lang ?? uiLang();
+  return l.toLowerCase().startsWith("en") ? ROUTINES_EN : ROUTINES_TR;
 }
 
 // kısa takma adlar

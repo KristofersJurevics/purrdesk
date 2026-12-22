@@ -273,7 +273,7 @@ pub(crate) fn dialog_fill_text(english: bool, page_host: &str, entry_host: &str,
     let mut msg = match (english, lbl.is_empty()) {
         (false, true) => format!("{ph} sayfasındaki giriş formuna kasadan şifre doldurulsun mu?"),
         (false, false) => format!("{ph} sayfasındaki giriş formuna \"{lbl}\" kaydının şifresi doldurulsun mu?"),
-        (true, true) => format!("Fill a password from the vault into the sign-in form on {ph}?"),
+        (true, true) => format!("Fill a password from the password safe into the sign-in form on {ph}?"),
         (true, false) => format!("Fill the password of \"{lbl}\" into the sign-in form on {ph}?"),
     };
     if !eh.is_empty() && eh != ph {
@@ -305,22 +305,22 @@ pub(crate) fn dialog_text(english: bool, action: &str, label: &str) -> Result<Op
             "\"{label}\" dosyası kasaya içe aktarılsın mı?\n\nİçe aktarılan kayıtlar kasaya eklenir; sonra tek tek silinebilir."
         ),
         ("import", true) => format!(
-            "Import the file \"{label}\" into the vault?\n\nImported entries are added to the vault; you can delete them one by one later."
+            "Import the file \"{label}\" into the password safe?\n\nImported entries are added to the password safe; you can delete them one by one later."
         ),
         ("approve", false) => format!(
             "{label} için kasadaki şifre kopyalanabilsin mi?\n\nBu onay bu site için kalıcıdır; Ayarlar > Kasa'dan geri alınabilir."
         ),
         ("approve", true) => format!(
-            "{label}: allow copying the vault password for this site?\n\nThis approval is permanent for this site; you can revoke it in Settings > Vault."
+            "{label}: allow copying the password safe entry for this site?\n\nThis approval is permanent for this site; you can revoke it in Settings > Password safe."
         ),
         ("unlock_remembered", false) => "Kasa bu PC'de hatırlanan kilitle parolasız açılsın mı?".into(),
-        ("unlock_remembered", true) => "Unlock the vault without a password, using the lock remembered on this PC?".into(),
+        ("unlock_remembered", true) => "Unlock the password safe without a password, using the lock remembered on this PC?".into(),
         ("settings", false) => format!("Kasa ayarları değişsin mi?\n\n{label}"),
-        ("settings", true) => format!("Change the vault settings?\n\n{label}"),
+        ("settings", true) => format!("Change the password safe settings?\n\n{label}"),
         ("delete", false) => format!("\"{label}\" kaydı kasadan kalıcı olarak silinsin mi?"),
-        ("delete", true) => format!("Permanently delete \"{label}\" from the vault?"),
+        ("delete", true) => format!("Permanently delete \"{label}\" from the password safe?"),
         ("setup", false) => "Bu bilgisayarda yeni bir Purrdesk kasası kurulsun mu?".into(),
-        ("setup", true) => "Set up a new Purrdesk vault on this PC?".into(),
+        ("setup", true) => "Set up a new Purrdesk password safe on this PC?".into(),
         _ => return Err("bilinmeyen kasa eylemi".into()),
     };
     Ok(Some(body + dialog_foot(english)))
@@ -346,7 +346,7 @@ fn wide(s: &str) -> Vec<u16> {
 }
 
 fn confirm(owner: *mut c_void, text: &str) -> bool {
-    let (t, c) = (wide(text), wide(dil::pick(dil::is_english(), "Purrdesk kasası", "Purrdesk vault")));
+    let (t, c) = (wide(text), wide(dil::pick(dil::is_english(), "Purrdesk kasası", "Purrdesk password safe")));
     // SAFETY: metinler NUL sonlu ve çağrı boyunca yaşıyor; owner geçerli bir pencere ya da null.
     unsafe {
         MessageBoxW(owner, t.as_ptr(), c.as_ptr(), MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2 | MB_SETFOREGROUND | MB_TOPMOST)

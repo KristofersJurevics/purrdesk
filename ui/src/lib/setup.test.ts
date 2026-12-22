@@ -70,6 +70,28 @@ describe("ilk açılış kurulumu", () => {
     expect(phaseText(undefined)).toBeNull();
   });
 
+  it("daemon ilerleme kodu seçili dilde çevrilir; bilinmeyen kodda ham ileti kalır", () => {
+    expect(phaseText({ target: "claude", phase: "hata", message: "Türkçe yedek", message_code: "blocked" }, "en"))
+      .toBe("Antivirus or permissions blocked installation. Use the manual install link.");
+    expect(phaseText({ target: "claude", phase: "kuruluyor", message_code: "installing", message_params: { name: "npm" } }, "en"))
+      .toBe("Installing (npm)");
+    expect(phaseText({ target: "claude", phase: "hata", message: "Bilinmeyen ham ileti", message_code: "yeni_kod" }, "en"))
+      .toBe("Bilinmeyen ham ileti");
+  });
+
+  it("vault hata kodu ve OneDrive uyarısı iki dilli üretilir; bilinmeyen kod ham metni gösterir", async () => {
+    const mod = await import("../metin/setup");
+    expect(mod.setupErrorText("path_not_absolute", { what: "Vault" }, "ham", "en"))
+      .toBe("Vault must be a full path (e.g. D:/Notes/Vault)");
+    expect(mod.setupErrorText("code_not_writable", { path: "D:/Kod", error: "Erişim engellendi" }, "ham", "en"))
+      .toBe("The code folder is not writable: D:/Kod (Erişim engellendi)");
+    expect(mod.setupErrorText("path_not_absolute", { what: "Vault" }, "ham", "tr"))
+      .toContain("tam yol olmalı");
+    expect(mod.setupErrorText("bilinmeyen", null, "ham ileti", "en")).toBe("ham ileti");
+    expect(mod.setupOnedriveWarning("onedrive_warning", null, "ham", "en")).toContain("OneDrive");
+    expect(mod.setupToolNote("outdated", null, "ham", "en")).toBe("Old version: Install runs `claude update`.");
+  });
+
   it("depo: setup.progress olayı setup durumuna işlenir", () => {
     const s0 = { ...emptyServerData(), setup: status("yok", "yok") };
     const s1 = applyEvent(s0, "setup.progress", { target: "agy", phase: "bitti", message: "Kuruldu" });
@@ -277,6 +299,6 @@ describe("U3: 6 adımlı sihirbaz durum makinesi ve doğrulamalar", () => {
 
     const kasaSrc = readFileSync(new URL("../views/settings/KasaSection.tsx", import.meta.url), "utf8");
     expect(kasaSrc).toContain("restoreDialogFocus(sectionRef.current)");
-    expect(kasaSrc).toContain('ref={sectionRef} className="box" aria-label={t("Kasa", "Password vault")}');
+    expect(kasaSrc).toContain('ref={sectionRef} className="box" aria-label={t("Kasa", "Password safe")}');
   });
 });

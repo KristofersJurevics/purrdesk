@@ -164,7 +164,7 @@ const EN: KurulumCopy = {
     neden: "The language of the starter notes (guide, instructions, sample project). The app language is a separate setting.",
     olacak: "Pick Turkish and the starter notes are Turkish; pick English and they are English. The template language does not change once the vault exists.",
     atlanirsa: "If you skip, Turkish is used.",
-    trAciklama: "Hazır notlar Türkçe yazılır (profil: 00-ozet/Beni tanı.md).",
+    trAciklama: "Starter notes are written in Turkish (profile: 00-ozet/Beni tanı.md).",
     enAciklama: "Starter notes are written in English (profile: 00-ozet/About me.md).",
   },
   hitap: {

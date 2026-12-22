@@ -3,6 +3,7 @@
 import { OLD_TASK_MS } from "./format";
 import type { Project, WorkerLine } from "./protocol.gen";
 import { t, uiLang } from "./dil";
+import { dayMonth } from "./format";
 
 export type Pin = "otomatik" | "aktif" | "pasif";
 export type Bucket = "aktif" | "pasif";
@@ -135,7 +136,8 @@ export function workerParts(raw: string, now: number = Date.now()): { time: stri
   const d = new Date(now);
   const sameYear = +m[1] === d.getFullYear();
   const same = sameYear && +m[2] === d.getMonth() + 1 && +m[3] === d.getDate();
-  const time = same ? `${m[4]}:${m[5]}` : `${m[3]}.${m[2]}${sameYear ? "" : "." + m[1]} ${m[4]}:${m[5]}`;
+  const day = dayMonth(new Date(+m[1], +m[2] - 1, +m[3]), { year: !sameYear, numericDay: uiLang() === "tr" });
+  const time = same ? `${m[4]}:${m[5]}` : `${day} ${m[4]}:${m[5]}`;
   const rest = text.slice(m[0].length).replace(/^[\s·\-–—:]+/, "").trim();
   return { time, rest };
 }

@@ -36,7 +36,7 @@ pub(crate) fn parse_channel(raw: Option<&str>) -> Result<Channel, String> {
     match raw.map(str::trim).filter(|s| !s.is_empty()) {
         None | Some("stable") => Ok(Channel::Stable),
         Some("preview") => Ok(Channel::Preview),
-        Some(other) => Err(format!("geçersiz güncelleme kanalı: {other}")),
+        Some(other) => Err(format!("{}: {other}", dil::pick(dil::is_english(), "geçersiz güncelleme kanalı", "invalid update channel"))),
     }
 }
 
@@ -113,24 +113,24 @@ pub(crate) fn is_valid_pubkey(pubkey: &str) -> bool {
 pub(crate) fn validate_endpoint(raw: &str) -> Result<Url, String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
-        return Err("güncelleme adresi boş".into());
+        return Err(dil::pick(dil::is_english(), "güncelleme adresi boş", "update address is empty").into());
     }
     if trimmed.contains("/OWNER/") || trimmed.contains("PLACEHOLDER") {
-        return Err("güncelleme adresi yer tutucu içeriyor".into());
+        return Err(dil::pick(dil::is_english(), "güncelleme adresi yer tutucu içeriyor", "update address contains a placeholder").into());
     }
-    let parsed = Url::parse(trimmed).map_err(|_| "geçersiz güncelleme adresi".to_string())?;
+    let parsed = Url::parse(trimmed).map_err(|_| dil::pick(dil::is_english(), "geçersiz güncelleme adresi", "invalid update address").to_string())?;
     if parsed.scheme() != "https" {
-        return Err("güncelleme adresi yalnız https:// olabilir".into());
+        return Err(dil::pick(dil::is_english(), "güncelleme adresi yalnız https:// olabilir", "update address must be https://").into());
     }
     if !parsed.username().is_empty() || parsed.password().is_some() {
-        return Err("güncelleme adresinde kimlik bilgisi olamaz".into());
+        return Err(dil::pick(dil::is_english(), "güncelleme adresinde kimlik bilgisi olamaz", "update address must not contain credentials").into());
     }
     let host = parsed.host_str().unwrap_or("").to_ascii_lowercase();
     if host.is_empty() || host == "localhost" || host.ends_with(".localhost") || host.ends_with(".local") {
-        return Err("güncelleme adresi yerel makine olamaz".into());
+        return Err(dil::pick(dil::is_english(), "güncelleme adresi yerel makine olamaz", "update address can't be the local machine").into());
     }
     if host.parse::<std::net::IpAddr>().is_ok() {
-        return Err("güncelleme adresi doğrudan IP olamaz".into());
+        return Err(dil::pick(dil::is_english(), "güncelleme adresi doğrudan IP olamaz", "update address can't be a bare IP").into());
     }
     Ok(parsed)
 }
@@ -140,16 +140,16 @@ pub(crate) fn validate_endpoint(raw: &str) -> Result<Url, String> {
 /// adresinden `releases/download/preview/latest.json` türetir.
 pub(crate) fn resolve_endpoint(endpoints: &[String], channel: Channel) -> Result<Url, String> {
     let raw = match channel {
-        Channel::Stable => endpoints.first().ok_or_else(|| "güncelleme adresi tanımlı değil".to_string())?.clone(),
+        Channel::Stable => endpoints.first().ok_or_else(|| dil::pick(dil::is_english(), "güncelleme adresi tanımlı değil", "no update address is configured").to_string())?.clone(),
         Channel::Preview => {
             if let Some(second) = endpoints.get(1) {
                 second.clone()
             } else {
-                let base = endpoints.first().ok_or_else(|| "güncelleme adresi tanımlı değil".to_string())?;
+                let base = endpoints.first().ok_or_else(|| dil::pick(dil::is_english(), "güncelleme adresi tanımlı değil", "no update address is configured").to_string())?;
                 if base.contains("/releases/latest/download/") {
                     base.replace("/releases/latest/download/", "/releases/download/preview/")
                 } else {
-                    return Err("önizleme kanalı için ayrı manifest adresi tanımlı değil".into());
+                    return Err(dil::pick(dil::is_english(), "önizleme kanalı için ayrı manifest adresi tanımlı değil", "no separate manifest address is configured for the preview channel").into());
                 }
             }
         }
@@ -290,7 +290,7 @@ fn disabled_msg() -> String {
     dil::pick(
         dil::is_english(),
         "Güncelleme denetimi bu önizlemede kapalı.",
-        "Update checks are turned off in this preview.",
+        "Update check is disabled in this preview.",
     )
     .into()
 }
@@ -324,9 +324,9 @@ pub(crate) async fn updater_check(
         .updater_builder()
         .pubkey(settings.pubkey)
         .endpoints(vec![endpoint])
-        .map_err(|e| format!("güncelleyici adresi ayarlanamadı: {e}"))?
+        .map_err(|e| format!("{}: {e}", dil::pick(dil::is_english(), "güncelleyici adresi ayarlanamadı", "could not configure updater address")))?
         .build()
-        .map_err(|e| format!("güncelleyici başlatılamadı: {e}"))?;
+        .map_err(|e| format!("{}: {e}", dil::pick(dil::is_english(), "güncelleyici başlatılamadı", "could not start the updater")))?;
 
     match updater.check().await {
         Ok(Some(update)) => Ok(UpdateCheckResult {
@@ -351,7 +351,7 @@ pub(crate) async fn updater_check(
         }),
         Err(e) => {
             log(&format!("güncelleme denetimi başarısız: {e}"));
-            Err(format!("Güncelleme denetlenemedi: {e}"))
+            Err(format!("{}: {e}", dil::pick(dil::is_english(), "Güncelleme denetlenemedi", "Could not check for updates")))
         }
     }
 }
@@ -382,7 +382,7 @@ pub(crate) async fn updater_install(
     let Some(update) = updater
         .check()
         .await
-        .map_err(|e| format!("Güncelleme denetlenemedi: {e}"))?
+        .map_err(|e| format!("{}: {e}", dil::pick(dil::is_english(), "Güncelleme denetlenemedi", "Could not check for updates")))?
     else {
         return Ok(UpdateInstallResult {
             installed: false,
@@ -396,7 +396,7 @@ pub(crate) async fn updater_install(
     let bytes = update
         .download(|_, _| {}, || {})
         .await
-        .map_err(|e| format!("Güncelleme indirilemedi veya doğrulanamadı: {e}"))?;
+        .map_err(|e| format!("{}: {e}", dil::pick(dil::is_english(), "Güncelleme indirilemedi veya doğrulanamadı", "Could not download or verify the update")))?;
 
     // 2. Doğrulanmış paket hazır: dosya kilidi kalmaması için Python daemon'ını güvenle durdur.
     let daemon_stopped = tauri::async_runtime::spawn_blocking(|| stop_verified_daemon("güncelleme öncesi"))
@@ -406,7 +406,7 @@ pub(crate) async fn updater_install(
     // 3. NSIS passive kurulumu başlat (U2 PREINSTALL yedek + POSTINSTALL yerinde güncelleme çalışır).
     update
         .install(bytes)
-        .map_err(|e| format!("Güncelleme kurulumu başlatılamadı: {e}"))?;
+        .map_err(|e| format!("{}: {e}", dil::pick(dil::is_english(), "Güncelleme kurulumu başlatılamadı", "Could not start the update installer")))?;
 
     log(&format!("güncelleme başlatıldı sürüm={version} daemon_durdu={daemon_stopped}"));
     Ok(UpdateInstallResult {

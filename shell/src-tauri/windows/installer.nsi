@@ -521,6 +521,40 @@ LangString choowHowToInstall 0 ""
   !include "{{this}}"
 {{/each}}
 
+; PURRDESK-BAS
+; Kurulum dili seçimi: MUI_LANGDLL_DISPLAY yalnız /S'de pencereyi atlar; /P (uygulama içi güncelleme) ve /UPDATE
+; kipinde de pencere açılmamalıdır. Kayıtlı dil (Purrdesk, yoksa eski Masa anahtarı) her zaman önce okunur,
+; varsa $LANGUAGE'a konur ve pencere hiç açılmaz. Pencere yalnız ilk etkileşimli kurulumda gösterilir.
+!ifndef MASA_ESKI_KAYIT
+  !define MASA_ESKI_KAYIT "Software\Masa\Masa"
+!endif
+Function MasaDilSec
+  ReadRegStr $R0 HKCU "${MANUPRODUCTKEY}" "${MUI_LANGDLL_REGISTRY_VALUENAME}"
+  ${If} $R0 == ""
+    ReadRegStr $R0 HKCU "${MASA_ESKI_KAYIT}" "${MUI_LANGDLL_REGISTRY_VALUENAME}"
+  ${EndIf}
+  ${If} $R0 != ""
+    StrCpy $LANGUAGE $R0
+  ${EndIf}
+  ${If} ${Silent}
+    Return
+  ${EndIf}
+  ${If} $PassiveMode = 1
+    Return
+  ${EndIf}
+  ${If} $UpdateMode = 1
+    Return
+  ${EndIf}
+  ${If} $R0 != ""
+    Return
+  ${EndIf}
+  LangDLL::LangDialog "Installer Language" "Please select a language." AC ${MUI_LANGDLL_LANGUAGES_CP} ""
+  Pop $LANGUAGE
+  ${If} $LANGUAGE == "cancel"
+    Abort
+  ${EndIf}
+FunctionEnd
+; PURRDESK-SON
 Function .onInit
   ${GetOptions} $CMDLINE "/P" $PassiveMode
   ${IfNot} ${Errors}
@@ -537,6 +571,12 @@ Function .onInit
     StrCpy $UpdateMode 1
   ${EndIf}
 
+; PURRDESK-BAS
+  ; Özgün MUI_LANGDLL_DISPLAY yerine MasaDilSec kullanılır: seçici yapılandırması açıkken de /S, /P ve /UPDATE
+  ; kiplerinde pencere çıkmaz. Özgün !if satırları korunur; bu blok çıkarılınca şablon Tauri özgünüyle aynıdır.
+  !define /redef DISPLAYLANGUAGESELECTOR "false"
+  Call MasaDilSec
+; PURRDESK-SON
   !if "${DISPLAYLANGUAGESELECTOR}" == "true"
     !insertmacro MUI_LANGDLL_DISPLAY
   !endif

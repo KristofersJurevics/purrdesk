@@ -8,6 +8,7 @@ desenler = [
   "masa.toml",
   "manifest.json",
   "BENIOKU.txt",
+  "README.en.txt",
   "kur.cmd",
   "daemon/pyproject.toml",
   "daemon/src/*",

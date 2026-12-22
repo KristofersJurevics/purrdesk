@@ -24,7 +24,7 @@ import { useStore } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import type { LaunchTarget } from "../lib/store";
 import { ARAMA_TABS, aramaCopy, type AramaTab } from "../metin/arama";
-import { sablonPaletHint, sablonProfilEngeli, sablonRolEtiket, sablonSefKlasoru } from "../metin/sablon";
+import { sablonEtiket, sablonPaletHint, sablonProfilEngeli, sablonRolEtiket, sablonSefKlasoru } from "../metin/sablon";
 import { ProviderBadge, Snippet } from "./History";
 import { loadTemplates, templateAccountFor, useTemplateStore } from "./Templates";
 import { Dialog, Icon, Kbd } from "./ui";
@@ -109,7 +109,7 @@ function useCommands(): Command[] {
           return p ? launchBlockReason(p) : null;
         })() : null);
       return {
-        id: `tp.${tpl.where}.${tpl.id}`, label: `${role}${tpl.label} — ${whereText}`, hint: sablonPaletHint(lang),
+        id: `tp.${tpl.where}.${tpl.id}`, label: `${role}${sablonEtiket(tpl, lang)} — ${whereText}`, hint: sablonPaletHint(lang),
         disabled: blocked ?? undefined, run: () => launchTpl(tpl, target, acc.accountId),
       };
     };
@@ -150,7 +150,7 @@ function useCommands(): Command[] {
         } },
       { id: "launch", label: t("Ajan başlat…", "Start agent…"), hint: comboOf("terminal.new"), run: () => set({ paletteOpen: false, launchOpen: true }) },
       { id: "browser.open", label: t("Tarayıcı sekmesi aç", "Open browser tab"), run: () => { openBrowserPage("", { newTab: true }); } },
-      { id: "browser.incognito", label: t("Kayıtsız tarayıcı sekmesi aç", "Open private browser tab"), run: () => { openBrowserPage("", { incognito: true, newTab: true }); } },
+      { id: "browser.incognito", label: t("Kayıtsız tarayıcı sekmesi aç", "Open incognito browser tab"), run: () => { openBrowserPage("", { incognito: true, newTab: true }); } },
       { id: "browser.history", label: t("Tarayıcı geçmişi", "Browser history"), run: () => set({ paletteOpen: false, browserHistoryOpen: true }) },
       { id: "aside", label: asideOpen ? t("Yan sütunu gizle", "Hide sidebar") : t("Yan sütunu göster", "Show sidebar"), hint: comboOf("aside"),
         run: () => set({ paletteOpen: false, asideOpen: !asideOpen }) },
@@ -164,7 +164,7 @@ function useCommands(): Command[] {
     browserPages.forEach((p) =>
       cmds.push({
         id: `bp.${p.id}`,
-        label: `${t("Sayfaya git", "Go to page")} · ${p.incognito ? t("Kayıtsız sekme", "Private tab") : (p.title || p.url || t("Tarayıcı", "Browser"))}`,
+        label: `${t("Sayfaya git", "Go to page")} · ${p.incognito ? t("Kayıtsız sekme", "Incognito tab") : (p.title || p.url || t("Tarayıcı", "Browser"))}`,
         run: () => go("terminals", { terminalId: paneIdForPage(p.id) }),
       }));
     return cmds;

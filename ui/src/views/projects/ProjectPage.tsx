@@ -153,7 +153,7 @@ function HandoffBox({
             <span key={w.text} className="worker-line" data-stale={workerStale(w, now)} title={w.text}>
               <Dot tone={workerStale(w, now) ? "gray" : "green"} />
               <WorkerText text={w.text} now={now} />
-              {workerStale(w, now) && <span className="stale-tag">eski (&gt;2sa)</span>}
+              {workerStale(w, now) && <span className="stale-tag">{t("eski (>2sa)", "old (>2h)")}</span>}
               {workerStale(w, now) && (
                 <button type="button" className="btn vw-inline" data-variant="ghost" title={TR.yazma.silBaslik}
                   aria-label={`${TR.yazma.sil}: ${w.text}`}
@@ -178,7 +178,7 @@ function GitBox({ projectId, git }: { projectId: string; git: GitStatus | null |
       ) : (
         <>
           <dl className="kv">
-            <dt>Dal</dt><dd className="mono">{git.detached ? t("ayrık HEAD", "detached HEAD") : (git.branch ?? "?")}</dd>
+            <dt>{t("Dal", "Branch")}</dt><dd className="mono">{git.detached ? t("ayrık HEAD", "detached HEAD") : (git.branch ?? "?")}</dd>
             <dt>{t("İleri / geri", "Forward / back")}</dt><dd>{git.ahead} / {git.behind}</dd>
             <dt>{t("Değişen dosya", "Changed files")}</dt><dd>{git.changed}</dd>
           </dl>

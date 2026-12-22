@@ -126,38 +126,48 @@ requires = "opencode"
 [[templates]]
 id = "sef-ac"
 label = "Bu projede şef aç"
+label_en = "Open chief in this project"
 profile = "claude-ilk"
 where = "project"
 prompt = "Bu oturumda {proje} projesinin şefisin. Önce {yonetim}/CLAUDE.md dosyasını oku ve şef kurallarına uy: işi böl, alt ajanlara dağıt, projenin kodunu kendin düzenleme. Sonra projenin devir notunu oku ve bana durumu kısaca söyle."
+prompt_en = "In this session you are the chief for the {proje} project. First read {yonetim}/CLAUDE.md and follow the chief rules: split the work, delegate to subagents, and do not edit the project's code yourself. Then read the project's handoff note and briefly tell me the status."
 
 [[templates]]
 id = "temiz-oturum"
 label = "Temiz oturum başlat"
+label_en = "Start a clean session"
 profile = "claude-ilk"
 where = "project"
 prompt = "/start-project-session"
+prompt_en = "/start-project-session"
 
 # 0.5.0 rol şablonları: role = plan (salt-okunur plan modu) | incele (plan modunda inceleme) | uygula (değişiklik).
 [[templates]]
 id = "projeyi-planla"
 label = "Projeyi planla (salt-okunur)"
+label_en = "Plan the project (read-only)"
 profile = "claude-plan-ilk"
 where = "project"
 role = "plan"
 prompt = "Yalnızca oku ve planla: {proje} projesinin yapısını, açık işlerini ve risklerini incele; hiçbir dosyayı değiştirme ve komut çalıştırma. Uygulanabilir bir adım listesi ve gerekçelerini yaz, sonunda onay bekle."
+prompt_en = "Read and plan only: review the structure, open tasks and risks of the {proje} project; do not change any files or run commands. Write a practical step list with reasons, then wait for approval."
 
 [[templates]]
 id = "projeyi-incele"
 label = "Projeyi incele (plan modu)"
+label_en = "Review the project (plan mode)"
 profile = "agy-plan-ilk"
 where = "project"
 role = "incele"
 prompt = "{proje} projesini plan modunda incele: önce devir notunu ve klasör yapısını oku, kodda riskli noktaları ve eksik testleri çıkar. Hiçbir dosyayı değiştirme; bulgularını önem sırasına göre kısaca yaz."
+prompt_en = "Review the {proje} project in plan mode: first read the handoff note and folder structure, then list risky spots and missing tests in the code. Do not change any files; write your findings briefly in order of importance."
 
 [[templates]]
 id = "plani-uygula"
 label = "Uygula (onaylı plan)"
+label_en = "Apply (approved plan)"
 profile = "claude-ilk"
 where = "project"
 role = "uygula"
 prompt = "Onayladığım planı {proje} projesinde uygula: değişiklikleri yap, ilgili testleri çalıştır ve sonucu kısaca özetle. Ortada onaylanmış bir plan yoksa hiçbir dosyayı değiştirme; önce plan iste ve onay bekle."
+prompt_en = "Apply the plan I approved in the {proje} project: make the changes, run the relevant tests and briefly summarize the result. If there is no approved plan, do not change any files; ask for a plan first and wait for approval."

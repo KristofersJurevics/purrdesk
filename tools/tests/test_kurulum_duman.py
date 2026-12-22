@@ -115,6 +115,14 @@ def test_paket_hazirlama_adimi_release_ile_ayni():
     assert betik("installer-smoke.yml", "build") == betik("release.yml", "build-windows")
 
 
+def test_sihirbaz_betigi_dil_penceresini_gecer():
+    metin = (ROOT / "tools" / "ci" / "sihirbaz.ps1").read_text(encoding="utf-8-sig")
+    # LangDLL dil penceresi: #32770, liste kutusu 1002, Tamam 1; ileti kutusu denetiminden önce geçilmeli.
+    assert "[Pencere]::GetDlgItem($h, 1002)" in metin
+    assert "PostMessage($ileri, 0x00F5" in metin
+    assert metin.index("sihirbaz-dil.png") < metin.index("sihirbaz-ileti.png")
+
+
 @pytest.mark.skipif(os.name != "nt", reason="Windows PowerShell gerekir")
 def test_sihirbaz_betigi_ayristirilir():
     yol = ROOT / "tools" / "ci" / "sihirbaz.ps1"

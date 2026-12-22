@@ -6051,6 +6051,33 @@
         "message": {
           "title": "Message",
           "type": "string"
+        },
+        "message_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Message Code"
+        },
+        "message_params": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Message Params"
         }
       },
       "required": [
@@ -9609,6 +9636,19 @@
           "title": "Label",
           "type": "string"
         },
+        "label_en": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label En"
+        },
         "profile": {
           "minLength": 1,
           "title": "Profile",
@@ -9627,6 +9667,19 @@
           "maxLength": 1500,
           "title": "Prompt",
           "type": "string"
+        },
+        "prompt_en": {
+          "anyOf": [
+            {
+              "maxLength": 1500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prompt En"
         },
         "role": {
           "anyOf": [
@@ -13720,6 +13773,33 @@
           ],
           "default": null,
           "title": "Message"
+        },
+        "message_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Message Code"
+        },
+        "message_params": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Message Params"
         }
       },
       "required": [
@@ -13973,6 +14053,33 @@
           ],
           "default": null,
           "title": "Note"
+        },
+        "note_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note Code"
+        },
+        "note_params": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note Params"
         },
         "manual_url": {
           "title": "Manual Url",
@@ -16372,6 +16479,15 @@
           ],
           "default": null,
           "title": "Account Id"
+        },
+        "lang": {
+          "default": "tr",
+          "enum": [
+            "tr",
+            "en"
+          ],
+          "title": "Lang",
+          "type": "string"
         }
       },
       "required": [
@@ -18154,6 +18270,33 @@
           ],
           "default": null,
           "title": "Onedrive Warning"
+        },
+        "onedrive_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Onedrive Code"
+        },
+        "onedrive_params": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Onedrive Params"
         },
         "file_count": {
           "default": 0,

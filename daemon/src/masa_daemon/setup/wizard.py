@@ -55,14 +55,14 @@ def _load_talimat() -> Any:
     if _TALIMAT_MOD is None:
         spec = importlib.util.spec_from_file_location("masa_talimat", _TALIMAT_PATH)
         if spec is None or spec.loader is None:
-            raise vault_init.VaultInitError(f"Talimat aracı yüklenemedi: {_TALIMAT_PATH}")
+            raise vault_init.VaultInitError(f"Talimat aracı yüklenemedi: {_TALIMAT_PATH}", code="instruction_tool_load", params={"error": str(_TALIMAT_PATH)})
         mod = importlib.util.module_from_spec(spec)
         sys.modules[spec.name] = mod  # dataclass'lar modülü sys.modules'ta arar
         try:
             spec.loader.exec_module(mod)
         except (OSError, SyntaxError) as exc:
             sys.modules.pop(spec.name, None)
-            raise vault_init.VaultInitError(f"Talimat aracı yüklenemedi: {exc}") from exc
+            raise vault_init.VaultInitError(f"Talimat aracı yüklenemedi: {exc}", code="instruction_tool_load", params={"error": str(exc)}) from exc
         _TALIMAT_MOD = mod
     return _TALIMAT_MOD
 
@@ -87,14 +87,14 @@ def _load_yalitim() -> Any:
     if _YALITIM_MOD is None:
         spec = importlib.util.spec_from_file_location("masa_ajan_yalitim", _YALITIM_PATH)
         if spec is None or spec.loader is None:
-            raise vault_init.VaultInitError(f"Yalıtım aracı yüklenemedi: {_YALITIM_PATH}")
+            raise vault_init.VaultInitError(f"Yalıtım aracı yüklenemedi: {_YALITIM_PATH}", code="isolation_tool_load", params={"error": str(_YALITIM_PATH)})
         mod = importlib.util.module_from_spec(spec)
         sys.modules[spec.name] = mod
         try:
             spec.loader.exec_module(mod)
         except (OSError, SyntaxError, ImportError) as exc:
             sys.modules.pop(spec.name, None)
-            raise vault_init.VaultInitError(f"Yalıtım aracı yüklenemedi: {exc}") from exc
+            raise vault_init.VaultInitError(f"Yalıtım aracı yüklenemedi: {exc}", code="isolation_tool_load", params={"error": str(exc)}) from exc
         _YALITIM_MOD = mod
     return _YALITIM_MOD
 
@@ -291,18 +291,20 @@ def submit_wizard(
     - `taninmayan_dolu` seçilirse `use_subfolder=True` olmadan yazmaz; onaylıysa `<klasör>/Masa-vault` kullanılır.
     """
     if (params.lang.strip() or "tr") not in vault_init.ALLOWED_LANGS:
-        raise vault_init.VaultInitError(f"Desteklenmeyen dil: {params.lang!r}")
+        raise vault_init.VaultInitError(f"Desteklenmeyen dil: {params.lang!r}", code="unsupported_lang", params={"lang": str(params.lang)})
     info = vault_init.inspect_vault(params.vault_root, template_dir=template_dir)
     if info.mode == "taninmayan_dolu":
         if not params.use_subfolder:
             raise vault_init.VaultInitError(
-                "Tanınmayan dolu klasöre yazılamaz; altında 'Masa-vault' alt klasörü oluşturmayı onayla"
+                "Tanınmayan dolu klasöre yazılamaz; altında 'Masa-vault' alt klasörü oluşturmayı onayla",
+                code="wizard_unrecognized",
             )
         target_vault = vault_init.resolve_subfolder(info.path)
         info = vault_init.inspect_vault(target_vault, template_dir=template_dir)
         if info.mode == "taninmayan_dolu":
             raise vault_init.VaultInitError(
-                f"Alt klasör de tanınmayan dosyalarla dolu, yazılamadı: {target_vault}"
+                f"Alt klasör de tanınmayan dosyalarla dolu, yazılamadı: {target_vault}",
+                code="wizard_subfolder_full", params={"path": str(target_vault)},
             )
     else:
         target_vault = Path(info.path)
@@ -315,17 +317,17 @@ def submit_wizard(
     if params.code_root and params.code_root.strip():
         valid_code = vault_init.validate_vault_path(params.code_root, "Kod")
         if valid_code.exists() and not valid_code.is_dir():
-            raise vault_init.VaultInitError(f"Kod yolu bir klasör değil: {valid_code}")
+            raise vault_init.VaultInitError(f"Kod yolu bir klasör değil: {valid_code}", code="code_not_folder", params={"path": str(valid_code)})
         if not valid_code.is_dir():  # yeni kullanıcı: seçilen kod klasörü yoksa oluşturulur (terminal "bulunamadı" demesin)
             try:
                 valid_code.mkdir(parents=True, exist_ok=True)
             except OSError as exc:
-                raise vault_init.VaultInitError(f"Kod klasörü oluşturulamadı: {valid_code} ({exc.strerror or exc})") from exc
+                raise vault_init.VaultInitError(f"Kod klasörü oluşturulamadı: {valid_code} ({exc.strerror or exc})", code="code_mkdir_failed", params={"path": str(valid_code), "error": str(exc.strerror or exc)}) from exc
         try:
             with tempfile.NamedTemporaryFile(dir=valid_code, prefix=".masa-probe-", delete=True):
                 pass
         except OSError as exc:
-            raise vault_init.VaultInitError(f"Kod klasörü yazılabilir değil: {valid_code} ({exc.strerror or exc})") from exc
+            raise vault_init.VaultInitError(f"Kod klasörü yazılabilir değil: {valid_code} ({exc.strerror or exc})", code="code_not_writable", params={"path": str(valid_code), "error": str(exc.strerror or exc)}) from exc
 
     created: list[Path] = []
     if info.mode == "yeni_iskelet":
@@ -349,7 +351,7 @@ def submit_wizard(
             if proj.selected and (srv := fresh.get(proj.rel_code_path.casefold())) is not None and not srv.already_in_vault
         ]
         if selected_projects:
-            created.extend(project_scan.create_project_cards(target_vault, selected_projects))
+            created.extend(project_scan.create_project_cards(target_vault, selected_projects, lang=params.lang))
 
     # Şef masası (kod klasörü/yonetim): yalnız yeni kurulan iskelette; kullanıcının kendi klasörüne tek bayt yazılmaz.
     chief_desk = ""

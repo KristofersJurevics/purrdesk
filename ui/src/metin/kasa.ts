@@ -1,6 +1,6 @@
 // saha(c): kasa girdi korumasının red nedenleri (TR + EN). Kabuk (kasa.rs) iletiyi `[kasa-girdi:<neden>]` etiketiyle
 // başlatır; arayüz etiketi okuyup sade metni seçer. Güvenlik kuralı değişmez, yalnız ileti açıklanır.
-import { readLangPref, resolveLang } from "../lib/dil";
+import { uiLang } from "../lib/dil";
 export type KasaGirdiNeden = "kanca" | "enjekte" | "rdp" | "yok";
 type Lang = "tr" | "en";
 
@@ -26,12 +26,9 @@ const EN: Record<KasaGirdiNeden, (kod: string) => string> = {
 
 const ETIKET = /^\[kasa-girdi:(kanca|enjekte|rdp|yok)\]/;
 
-/** Ayarlar > Görünüm > Dil seçildiyse o; seçilmediyse eski kural: Windows dili Türkçe ise TR, değilse EN. */
+/** Tek dil kaynağı: arayüz dili (`uiLang`). */
 export function kasaLang(): Lang {
-  const pref = readLangPref();
-  if (pref) return resolveLang(pref);
-  const nav = typeof navigator === "undefined" ? "" : navigator.language || "";
-  return nav.toLowerCase().startsWith("tr") ? "tr" : "en";
+  return uiLang();
 }
 
 /** Etiketli kabuk iletisini sade metne çevirir; etiket yoksa null. */

@@ -12,6 +12,7 @@ import { clockText } from "../../lib/accounts";
 import { useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
 import { t, uiLocale } from "../../lib/dil";
+import { apiTestHataText } from "../../metin/daemon";
 
 const STATE_TEXT = { none: "", ok: t("bütçe içinde", "within budget"), warn: t("bütçenin %80'i aşıldı", "over 80% of budget"), over: t("bütçe doldu", "budget used up") } as const;
 
@@ -68,7 +69,7 @@ function ApiAccountRow({ acc }: { acc: ApiAccount }) {
         <span data-testid={`api-harcama-${acc.id}`}>{spendText(i)}</span>
         <span className="faint">{t(`${i.month_calls} çağrı · ${i.month_input_tokens.toLocaleString(uiLocale())} giriş / ${i.month_output_tokens.toLocaleString(uiLocale())} çıkış token (yerel sayım)`, `${i.month_calls} calls · ${i.month_input_tokens.toLocaleString(uiLocale())} input / ${i.month_output_tokens.toLocaleString(uiLocale())} output tokens (local count)`)}</span>
         {i.last_ok_at != null && <span className="faint">{t("son başarılı", "last success")} {clockText(i.last_ok_at, now)}</span>}
-        {i.last_error_at != null && <span className="faint">{t("son hata", "last error")} {clockText(i.last_error_at, now)}{i.last_error ? `: ${i.last_error}` : ""}</span>}
+        {i.last_error_at != null && <span className="faint">{t("son hata", "last error")} {clockText(i.last_error_at, now)}{i.last_error ? `: ${apiTestHataText(i.last_error)}` : ""}</span>}
       </div>
       {!i.paid_ack && (
         <div className="meta error-text" role="note">{PAID_WARNING} {t("İlk kullanımdan önce onay gerekir.", "Approval is needed before first use.")}</div>
@@ -85,7 +86,7 @@ function ApiAccountRow({ acc }: { acc: ApiAccount }) {
         <form className="row" aria-label={t(`${acc.label} bütçe`, `${acc.label} budget`)} onSubmit={(e) => { e.preventDefault(); void saveBudget(); }}>
           <Input aria-label={t("Aylık bütçe (USD)", "Monthly budget (USD)")} inputMode="decimal" placeholder={t("Aylık bütçe, USD (boş = uyarısız)", "Monthly budget, USD (empty = no warning)")} value={budget}
             disabled={busy} onChange={(e) => setBudget(e.target.value)} />
-          <label className="meta"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> %100'de otomatik duraklat</label>
+          <label className="meta"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> {t("%100'de otomatik duraklat", "Pause automatically at 100%")}</label>
           <button type="submit" className="btn" data-variant="primary" disabled={busy}>{t("Kaydet", "Save")}</button>
           <button type="button" className="btn" data-variant="ghost" disabled={busy} onClick={() => setMode("idle")}>{t("Vazgeç", "Cancel")}</button>
         </form>
@@ -102,7 +103,7 @@ function ApiAccountRow({ acc }: { acc: ApiAccount }) {
           <button type="button" className="btn" disabled={busy || !i.key_present}
             onClick={() => (i.paid_ack ? void test() : setMode("ack"))}>{t("Bağlantıyı dene", "Test connection")}</button>
           <button type="button" className="btn" disabled={busy}
-            onClick={() => void run(() => setApiPaused(acc.id, !i.paused))}>{i.paused ? t("Duraklatmayı kaldır", "Resume") : "Duraklat"}</button>
+            onClick={() => void run(() => setApiPaused(acc.id, !i.paused))}>{i.paused ? t("Duraklatmayı kaldır", "Resume") : t("Duraklat", "Pause")}</button>
           <button type="button" className="btn" data-variant="ghost" disabled={busy}
             onClick={() => { setBudget(i.budget_usd == null ? "" : String(i.budget_usd)); setAuto(i.auto_pause); setMode("budget"); }}>{t("Bütçe", "Budget")}</button>
           <button type="button" className="btn" data-variant="danger" disabled={busy} onClick={() => setMode("confirm")}>{t("Sil", "Delete")}</button>
@@ -165,7 +166,7 @@ function ApiAddForm() {
         <Input aria-label={t("Aylık bütçe (USD)", "Monthly budget (USD)")} inputMode="decimal" placeholder={t("Aylık bütçe USD (boş = uyarısız)", "Monthly budget USD (empty = no warning)")} value={budget}
           disabled={busy} onChange={(e) => setBudget(e.target.value)} />
         <button type="submit" className="btn" data-variant="default" disabled={busy || !key.trim()}>
-          {busy ? "Ekleniyor…" : t("Anahtarı ekle", "Add key")}
+          {busy ? t("Ekleniyor…", "Adding…") : t("Anahtarı ekle", "Add key")}
         </button>
       </div>
       {error && <span className="meta error-text" role="alert">{error}</span>}

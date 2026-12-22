@@ -53,6 +53,8 @@ class Empty(M):
 class ErrorInfo(M):
     code: ErrorCode
     message: str
+    message_code: str | None = None  # makine okunur ayrıntı kodu; arayüz TR/EN metni üretir
+    message_params: dict[str, str] | None = None
 
 
 # --- Varlıklar ---
@@ -1146,9 +1148,11 @@ TemplateRole = Literal["plan", "uygula", "incele"]  # 0.5.0: rol etiketi (plan s
 class LaunchTemplate(M):
     id: Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")]
     label: Annotated[str, Field(min_length=1, max_length=60)]
+    label_en: Annotated[str, Field(max_length=60)] | None = None  # yerleşik şablonun İngilizce adı
     profile: Id
     where: TemplateWhere  # project: seçili projenin klasöründe; chief: şef klasöründe
     prompt: Annotated[str, Field(max_length=1500)] = ""  # ilk mesaj; {proje} {klasor} {yonetim} yer tutucuları
+    prompt_en: Annotated[str, Field(max_length=1500)] | None = None  # yerleşik şablonun İngilizce istemi
     role: TemplateRole | None = None  # isteğe bağlı rol etiketi; eski istemciler alanı yok saymaz, göndermez
     builtin: bool = False  # masa.toml'dan gelir; silinemez
 
@@ -1174,6 +1178,7 @@ class TemplateLaunchParams(M):
     template_id: Id
     project_id: Id | None = None  # where=project için zorunlu, chief için verilmez
     account_id: Id | None = None
+    lang: Literal["tr", "en"] = "tr"  # yerleşik şablonun istemi (varsa) bu dilde gönderilir
 
 
 # --- P32: kalıcı terminal kaydı (yalnız yazma kapsamlı token; read_token komutu yok) ---
@@ -1392,6 +1397,8 @@ class VaultInspectResult(M):
     mode: VaultMode
     is_onedrive: bool = False
     onedrive_warning: str | None = None
+    onedrive_code: str | None = None
+    onedrive_params: dict[str, str] | None = None
     file_count: int = 0
     can_write: bool = True
     subfolder_suggested: str | None = None
@@ -1474,14 +1481,18 @@ class SetupToolStatus(M):
     state: SetupState
     version: str | None = None
     path: str | None = None
-    note: str | None = None  # ör. Git for Windows uyarısı, "claude update" önerisi
+    note: str | None = None  # kısa Türkçe ileti (bilinmeyen kodda yedek)
+    note_code: str | None = None
+    note_params: dict[str, str] | None = None
     manual_url: str
 
 
 class SetupProgress(M):
     target: SetupTarget
     phase: SetupPhase
-    message: str | None = None  # kısa Türkçe ileti (komut çıktısı değil)
+    message: str | None = None  # kısa Türkçe ileti (komut çıktısı değil; bilinmeyen kodda yedek)
+    message_code: str | None = None
+    message_params: dict[str, str] | None = None
 
 
 class SetupConfigStatus(M):

@@ -27,7 +27,7 @@ export function PreferencesSection({ part = "genel" }: { part?: "genel" | "gorun
   const notifications = settings["notifications"] !== false;
   const reduceMotion = settings["reduce_motion"] === true;
   const themePref = parseThemePref(settings[THEME_KEY]) ?? readLocalTheme();
-  const [langPref, setLangPref] = useState<LangPref>(() => readLangPref() ?? "tr");
+  const [langPref, setLangPref] = useState<LangPref>(() => readLangPref() ?? "system");
 
   const onTheme = (pref: ThemePref) => {
     chooseTheme(pref); // hemen uygula; daemon ayarı kalıcı kaynak

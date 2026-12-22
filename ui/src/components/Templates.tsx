@@ -12,8 +12,8 @@ import type { LaunchTarget } from "../lib/store";
 import { templatesFor } from "../lib/worktrees";
 import { kasaLang } from "../metin/kasa";
 import {
-  SABLON_ROLLER, sablonBaslik, sablonGirisGerekli, sablonPlanProfiliYok, sablonProfilEngeli, sablonRolEtiket,
-  sablonRolIpucu, sablonRolPlanGerektirir, sablonRolYok, sablonUygunProfiller, type SablonRol,
+  SABLON_ROLLER, sablonBaslik, sablonEtiket, sablonGirisGerekli, sablonIstem, sablonPlanProfiliYok, sablonProfilEngeli,
+  sablonRolEtiket, sablonRolIpucu, sablonRolPlanGerektirir, sablonRolYok, sablonUygunProfiller, type SablonRol,
 } from "../metin/sablon";
 import { Button, Dialog, Icon, restoreDialogFocus } from "./ui";
 import { t as L } from "../lib/dil";
@@ -106,11 +106,14 @@ export function TemplateManagerBody({
   return (
     <div ref={bodyRef} className="dialog-body stack">
       <ul className="tpl-list" aria-label={L("Şablon listesi", "Template list")}>
-        {items.map((t) => (
+        {items.map((t) => {
+          const label = sablonEtiket(t, lang);
+          const prompt = sablonIstem(t, lang);
+          return (
           <li key={t.id} className="tpl-item">
             <span className="tpl-info">
               <span className="tpl-head">
-                <span className="tpl-label">{t.label}</span>
+                <span className="tpl-label">{label}</span>
                 {t.role && (
                   <span className="tpl-role" data-role={t.role} title={sablonRolIpucu(t.role, lang)}>
                     {sablonRolEtiket(t.role, lang)}
@@ -118,14 +121,15 @@ export function TemplateManagerBody({
                 )}
               </span>
               <span className="meta faint">{WHERE_LABEL[t.where]} · {t.profile}{t.builtin ? L(" · hazır", " · built-in") : ""}</span>
-              {t.prompt && <span className="meta faint tpl-prompt" title={t.prompt}>{t.prompt}</span>}
+              {prompt && <span className="meta faint tpl-prompt" title={prompt}>{prompt}</span>}
             </span>
             {!t.builtin && (
-              <Button variant="ghost" disabled={busy} aria-label={L(`${t.label} şablonunu sil`, `Delete template ${t.label}`)}
+              <Button variant="ghost" disabled={busy} aria-label={L(`${label} şablonunu sil`, `Delete template ${label}`)}
                 onClick={() => void run(() => client.request("template.delete", { id: t.id }))}>{L("Sil", "Delete")}</Button>
             )}
           </li>
-        ))}
+          );
+        })}
         {items.length === 0 && (
           <li className="tpl-empty">
             <strong className="tpl-empty-title">{L("Henüz başlatma şablonu yok", "No launch templates yet")}</strong>
@@ -228,9 +232,10 @@ export function TemplateChips({
       {heading && <span className="section-label tpl-heading">{heading}</span>}
       {list.map((t) => {
         const blocked = sablonProfilEngeli(t.profile, profiles, lang, t.role);
+        const prompt = sablonIstem(t, lang);
         return (
           <button key={t.id} type="button" className="btn tpl-chip" disabled={busy !== null || noTarget || blocked !== null}
-            title={blocked ? sablonBaslik(t, blocked, lang) : (t.prompt || sablonBaslik(t, null, lang))}
+            title={blocked ? sablonBaslik(t, blocked, lang) : (prompt || sablonBaslik(t, null, lang))}
             aria-label={sablonBaslik(t, blocked, lang)} data-role={t.role ?? undefined}
             data-blocked={blocked ? "true" : undefined} onClick={() => void start(t)}>
             {t.role && (
@@ -238,7 +243,7 @@ export function TemplateChips({
                 {sablonRolEtiket(t.role, lang)}
               </span>
             )}
-            {busy === t.id ? L("Açılıyor", "Opening") : t.label}
+            {busy === t.id ? L("Açılıyor", "Opening") : sablonEtiket(t, lang)}
           </button>
         );
       })}

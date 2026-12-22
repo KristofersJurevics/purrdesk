@@ -3,7 +3,8 @@ import type {
   ProjectSuggestion, SetupConfigStatus, SetupProgress, SetupStatus, SetupToolStatus,
   VaultInspectResult, WizardState, WizardToolStatus,
 } from "./protocol.gen";
-import { t, t as tr } from "./dil";
+import { t, t as tr, uiLang, type Lang } from "./dil";
+import { setupOnedriveWarning, setupProgressMessage, setupToolNote } from "../metin/setup";
 
 export const SETUP_DISMISSED_KEY = "setup_dismissed";
 /** Paket D: kod klasörü yokken pencere kapatıldıysa o yol için bir daha kendiliğinden açılmaz (yol değişirse yine uyarır). */
@@ -77,18 +78,34 @@ export function toolText(t: SetupToolStatus): string {
   return tr("Yok", "Not installed");
 }
 
-export function phaseText(p: SetupProgress | undefined): string | null {
+export function phaseText(p: SetupProgress | undefined, lang: Lang = uiLang()): string | null {
   if (!p) return null;
-  if (p.message) return p.message;
-  switch (p.phase) {
-    case "hazirlaniyor": return t("Hazırlanıyor", "Preparing");
-    case "kuruluyor": return t("Kuruluyor", "Installing");
-    case "dogrulaniyor": return t("Doğrulanıyor", "Verifying");
-    case "bitti": return t("Bitti", "Done");
-    case "iptal": return t("İptal edildi", "Cancelled");
-    case "atlandi-ag": return t("Ağ yok, atlandı", "No network, skipped");
-    default: return t("Hata", "Error");
+  const coded = setupProgressMessage(p.message_code, p.message_params, p.message, lang);
+  if (coded) return coded;
+  return phaseFallback(p.phase, lang);
+}
+
+function phaseFallback(phase: SetupProgress["phase"], lang: Lang): string {
+  const tr = (trText: string, enText: string) => (lang === "en" ? enText : trText);
+  switch (phase) {
+    case "hazirlaniyor": return tr("Hazırlanıyor", "Preparing");
+    case "kuruluyor": return tr("Kuruluyor", "Installing");
+    case "dogrulaniyor": return tr("Doğrulanıyor", "Verifying");
+    case "bitti": return tr("Bitti", "Done");
+    case "iptal": return tr("İptal edildi", "Cancelled");
+    case "atlandi-ag": return tr("Ağ yok, atlandı", "No network, skipped");
+    default: return tr("Hata", "Error");
   }
+}
+
+/** Araç notu: makine okunur kod varsa seçili dilde, yoksa daemon'ın ham `note`u. */
+export function noteText(tool: SetupToolStatus, lang: Lang = uiLang()): string | null {
+  return setupToolNote(tool.note_code, tool.note_params, tool.note, lang);
+}
+
+/** OneDrive uyarısı: kod varsa seçili dilde, yoksa ham `onedrive_warning`. */
+export function onedriveWarning(res: VaultInspectResult, lang: Lang = uiLang()): string | null {
+  return setupOnedriveWarning(res.onedrive_code, res.onedrive_params, res.onedrive_warning, lang);
 }
 
 /** Kur düğmesi etiketi: önceki deneme başarısızsa "Tekrar dene". */

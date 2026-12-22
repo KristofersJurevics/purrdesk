@@ -26,7 +26,7 @@ export function SwitchSection() {
     try {
       const clean = Object.fromEntries(Object.entries(caps).filter(([, v]) => v !== "").map(([k, v]) => [k, Number(v)]));
       await setAccountSwitch({ auto, threshold_pct: Number(threshold), caps: clean });
-      setMsg("Kaydedildi");
+      setMsg(t("Kaydedildi", "Saved"));
     } catch (e) {
       setError((e as Error).message || t("Geçiş ayarı kaydedilemedi", "Could not save the switch setting"));
     } finally {

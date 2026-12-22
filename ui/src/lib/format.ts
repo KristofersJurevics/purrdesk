@@ -82,11 +82,30 @@ export function isOldTask(t: { status: string; started?: string | null }, now: n
   return ms !== null && now - ms > OLD_TASK_MS;
 }
 
-/** "2026-11-24 08:10" → "24.11 08:10"; tanınmayan biçim olduğu gibi. */
+/** Gün/ay (isteğe bağlı yıl) biçimi Intl ile: TR "24.11", EN "24/11"; yıl istenirse TR "24.11.2026", EN "24/11/2026". */
+export function dayMonth(date: Date, aria: { year?: boolean; numericDay?: boolean } = {}): string {
+  const loc = uiLocale();
+  const parts = new Intl.DateTimeFormat(loc, {
+    day: aria.numericDay ? "numeric" : "2-digit", month: "2-digit", year: "numeric",
+  }).formatToParts(date);
+  if (aria.year) return parts.map((p) => p.value).join("");
+  const out: Intl.DateTimeFormatPart[] = [];
+  let skipLiteral = false;
+  for (const part of parts) {
+    if (part.type === "year") { skipLiteral = true; continue; }
+    if (skipLiteral && part.type === "literal") { skipLiteral = false; continue; }
+    skipLiteral = false;
+    out.push(part);
+  }
+  return out.map((p) => p.value).join("").replace(/[.,/\s]+$/, "");
+}
+
+/** "2026-11-24 08:10" → TR "24.11 08:10", EN "24/11 08:10"; tanınmayan biçim olduğu gibi. */
 export function taskWhen(started: string | null | undefined): string {
   const m = started ? TASK_DATE.exec(started) : null;
   if (!m) return started ?? "";
-  return `${m[1]}${m[4]}.${m[3]}${m[5] ? ` ${m[5]}:${m[6]}` : ""}`;
+  const day = dayMonth(new Date(+m[2], +m[3] - 1, +m[4]), { numericDay: uiLang() === "tr" });
+  return `${m[1]}${day}${m[5] ? ` ${m[5]}:${m[6]}` : ""}`;
 }
 
 /** Pano "Proje" hücresi: `[[Hedef|takma]]` → takma ad (yoksa hedef); düz metin olduğu gibi. */

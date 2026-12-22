@@ -21,7 +21,7 @@ import type { KasaFillCandidate } from "../lib/protocol.gen";
 import { isAnyOverlayOpen, useStore } from "../lib/store";
 import type { BrowserPageState } from "../lib/store";
 import { TR } from "../metin/tr";
-import { tarayiciDugme, tarayiciHataKarti, tarayiciNeden, tarayiciSayfaHatasi, tarayiciText, WEBVIEW2_INDIRME_URL } from "../metin/tarayici";
+import { ajanEylem, tarayiciDugme, tarayiciHataKarti, tarayiciNeden, tarayiciSayfaHatasi, tarayiciText, WEBVIEW2_INDIRME_URL } from "../metin/tarayici";
 import { invokeBrowser, isPageMounted, markPageMounted, tryInvokeBrowser } from "./bridge";
 import "./browserTabs.css";
 import type { BrowserBounds } from "./ipc";
@@ -592,7 +592,7 @@ export function BrowserPane({
       {showAgentBanner && agentActivity && (
         <div className="browser-banner" data-tone="warn" role="status" data-testid="browser-agent-banner">
           <Icon as={AlertTriangle} size={14} />
-          <span className="browser-banner-text">{TR.tarayici.ajanKontrolSerit(agentActivity.action)}</span>
+          <span className="browser-banner-text">{TR.tarayici.ajanKontrolSerit(ajanEylem(agentActivity.action))}</span>
           <button
             type="button"
             className="btn"

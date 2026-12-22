@@ -163,6 +163,8 @@ def kurulum_kaynagi_hazirla(
     (uygulama / "masa.toml").write_text(paketle.TEMIZ_MASA_TOML, encoding="utf-8")
     if (root / "kurulum" / "BENIOKU.txt").is_file():
         shutil.copy2(root / "kurulum" / "BENIOKU.txt", uygulama / "BENIOKU.txt")
+    if (root / "kurulum" / "README.en.txt").is_file():
+        shutil.copy2(root / "kurulum" / "README.en.txt", uygulama / "README.en.txt")
     kimlik = kimlik if kimlik is not None else iz_kapisi.kimlik_yukle(root)
     skills = skill_disa_aktar.kaynak_coz(root, skills_kaynak)
     if skills is not None and skills.is_dir():  # U5: vault skills salt okunur; kendi iz kapısından geçmeden yayımlanmaz

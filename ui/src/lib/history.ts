@@ -1,6 +1,7 @@
 // P29: geçmiş araması yardımcıları (saf işlevler; bileşenler bunları kullanır).
 import type { HistoryHit, HistorySessionSummary } from "./protocol.gen";
-import { t as L } from "./dil";
+import { t as L, uiLang, uiLocale } from "./dil";
+import { dayMonth } from "./format";
 
 export const HISTORY_MIN_QUERY = 2;
 export const HISTORY_PALETTE_LIMIT = 8;
@@ -17,15 +18,15 @@ export function sessionTitle(s: Pick<HistorySessionSummary, "title"> | Pick<Hist
   return raw || L("Adsız oturum", "Untitled session");
 }
 
-/** Kısa tarih: bugünse saat, bu yılsa gün.ay, değilse gün.ay.yıl. */
+/** Kısa tarih: bugünse saat, bu yılsa gün.ay (TR "3.03", EN "03/03"), değilse gün.ay.yıl (Intl). */
 export function shortWhen(ms: number | null | undefined, now: number = Date.now()): string {
   if (!ms) return "";
   const d = new Date(ms);
   const n = new Date(now);
-  const pad = (x: number) => String(x).padStart(2, "0");
-  if (d.toDateString() === n.toDateString()) return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  if (d.getFullYear() === n.getFullYear()) return `${d.getDate()}.${pad(d.getMonth() + 1)}`;
-  return `${d.getDate()}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
+  if (d.toDateString() === n.toDateString()) {
+    return new Intl.DateTimeFormat(uiLocale(), { hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+  }
+  return dayMonth(d, { year: d.getFullYear() !== n.getFullYear(), numericDay: uiLang() === "tr" });
 }
 
 /** Hesap kimliğini etikete çevirir (bilinmiyorsa kimlik, yoksa boş). */

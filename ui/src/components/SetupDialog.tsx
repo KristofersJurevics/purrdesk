@@ -4,7 +4,7 @@ import { cancelSetup, configureVault, dismissSetup, installSetupTargets, refresh
 import { openExternalUrl } from "../lib/daemon";
 import {
   codeMissing, defaultSelection, installLabel, isFailure, isRunning, lastFor, LOGIN_HINT,
-  isPresent, phaseText, selectedTargets, shouldStartInWizard, TARGET_LABEL, toolText, vaultMissing,
+  isPresent, noteText, phaseText, selectedTargets, shouldStartInWizard, TARGET_LABEL, toolText, vaultMissing,
 } from "../lib/setup";
 import type { SetupTarget } from "../lib/setup";
 import { useStore } from "../lib/store";
@@ -84,11 +84,11 @@ export function SetupDialog() {
                 {!cfg.restart_needed && (
                   <div className="stack">
                     {vaultMissing(status) && (
-                      <Input aria-label={t("Vault klasörü", "Vault folder")} placeholder="D:/Notlarim/Vault" value={vaultPath}
+                      <Input aria-label={t("Vault klasörü", "Vault folder")} placeholder={t("D:/Notlarim/Vault", "D:/Notes/Vault")} value={vaultPath}
                         onChange={(e) => { setVaultPath(e.target.value); setVaultError(null); }} />
                     )}
                     {codeMissing(status) && (
-                      <Input aria-label={t("Kod klasörü", "Code folder")} placeholder="D:/Kod" value={codePath}
+                      <Input aria-label={t("Kod klasörü", "Code folder")} placeholder={t("D:/Kod", "D:/Code")} value={codePath}
                         onChange={(e) => { setCodePath(e.target.value); setVaultError(null); }} />
                     )}
                     {vaultError && <span className="meta error-text" role="alert">{vaultError}</span>}
@@ -139,7 +139,7 @@ export function SetupDialog() {
                   </div>
                   <div className="setup-tool-meta">
                     <span className="meta">{toolText(t)}</span>
-                    {t.note && !installed && <span className="meta faint">{t.note}</span>}
+                    {noteText(t) && !installed && <span className="meta faint">{noteText(t)}</span>}
                     {prog && <span className={failed ? "meta error-text" : "meta"} role={failed ? "alert" : "status"}>{phaseText(prog)}</span>}
                     {installed && <span className="meta faint setup-tool-hint">{LOGIN_HINT[t.target]}</span>}
                   </div>

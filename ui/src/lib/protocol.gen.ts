@@ -898,6 +898,8 @@ export interface ErrorFrame {
 export interface ErrorInfo {
   code: "bad_request" | "unauthorized" | "version_mismatch" | "not_found" | "forbidden_profile" | "forbidden_cwd" | "limit_reached" | "internal" | "forbidden_path" | "busy" | "locked" | "approval_required" | "corrupt" | "confirm_required";
   message: string;
+  message_code?: string | null;
+  message_params?: Record<string, string> | null;
 }
 
 export interface ErrorResponse {
@@ -1551,9 +1553,11 @@ export interface KasaUnlockRequest {
 export interface LaunchTemplate {
   id: string;
   label: string;
+  label_en?: string | null;
   profile: string;
   where: "project" | "chief";
   prompt?: string;
+  prompt_en?: string | null;
   role?: "plan" | "uygula" | "incele" | null;
   builtin?: boolean;
 }
@@ -2263,6 +2267,8 @@ export interface SetupProgress {
   target: "claude" | "agy" | "obsidian";
   phase: "hazirlaniyor" | "kuruluyor" | "dogrulaniyor" | "bitti" | "hata" | "atlandi-ag" | "iptal";
   message?: string | null;
+  message_code?: string | null;
+  message_params?: Record<string, string> | null;
 }
 
 export interface SetupProgressEvent {
@@ -2308,6 +2314,8 @@ export interface SetupToolStatus {
   version?: string | null;
   path?: string | null;
   note?: string | null;
+  note_code?: string | null;
+  note_params?: Record<string, string> | null;
   manual_url: string;
 }
 
@@ -2727,6 +2735,7 @@ export interface TemplateLaunchParams {
   template_id: string;
   project_id?: string | null;
   account_id?: string | null;
+  lang?: "tr" | "en";
 }
 
 export interface TemplateLaunchRequest {
@@ -3057,6 +3066,8 @@ export interface VaultInspectResult {
   mode: "yeni_iskelet" | "taninan_vault" | "taninmayan_dolu";
   is_onedrive?: boolean;
   onedrive_warning?: string | null;
+  onedrive_code?: string | null;
+  onedrive_params?: Record<string, string> | null;
   file_count?: number;
   can_write?: boolean;
   subfolder_suggested?: string | null;

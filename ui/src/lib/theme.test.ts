@@ -111,6 +111,30 @@ describe("açılış betiği (public/tema.js) ilk boyamadan önce temayı koyar"
     expect(run(true, "<script>")).toBe("light");
     expect(run(true, null, true)).toBe("light");
   });
+  it("ilk boyamadan önce <html lang> seçili dile göre ayarlanır", () => {
+    const runLang = (stored: string | null, nav: string) => {
+      const root: { lang: string; dataset: Record<string, string>; setAttribute(k: string, v: string): void } = {
+        lang: "tr", dataset: {}, setAttribute(k, v) { this.dataset[k] = v; },
+      };
+      const store = new Map<string, string>(stored === null ? [] : [["masa.dil", stored]]);
+      const window = {
+        matchMedia: () => ({ matches: false }),
+        localStorage: { getItem: (k: string) => store.get(k) ?? null },
+      };
+      runInNewContext(src, {
+        window,
+        document: { documentElement: root },
+        navigator: { language: nav },
+      });
+      return root.lang;
+    };
+    expect(runLang("en", "tr-TR")).toBe("en");
+    expect(runLang("tr", "en-US")).toBe("tr");
+    expect(runLang(null, "tr-TR")).toBe("tr");
+    expect(runLang(null, "en-US")).toBe("en");
+    expect(runLang("system", "de-DE")).toBe("en");
+  });
+
   it("index.html betiği modülden önce, CSP'ye uygun ayrı dosya olarak yükler; zemin temaya göre", () => {
     const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
     expect(html.indexOf('<script src="/tema.js"></script>')).toBeGreaterThan(-1);

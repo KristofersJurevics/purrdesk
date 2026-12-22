@@ -66,7 +66,7 @@ describe("neden ilerlenemiyor ve Enter", () => {
     fireEvent.change(input, { target: { value: "D:/V" } });
     fireEvent.keyDown(input, { key: "Enter" });
     await flush();
-    expect(rpc.inspectVaultPath).toHaveBeenCalledWith("D:/V");
+    expect(rpc.inspectVaultPath).toHaveBeenCalledWith("D:/V", "tr");
     expect(stepId()).toBe("vault");
     fireEvent.keyDown(screen.getByLabelText("Vault yeri"), { key: "Enter" });
     expect(stepId()).toBe("kod");

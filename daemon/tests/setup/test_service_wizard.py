@@ -292,4 +292,5 @@ async def test_wizard_readonly_code_root_fails_before_init_skeleton(
         )
     assert exc.value.code == "bad_request"
     assert "yazılabilir değil" in exc.value.message
+    assert exc.value.message_code == "code_not_writable" and exc.value.message_params["path"].endswith("ro-kod")
     assert list(empty_vault.iterdir()) == []

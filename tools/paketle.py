@@ -374,6 +374,9 @@ def paketle(
     benioku = hedef_dir / "kurulum" / "BENIOKU.txt"
     if benioku.is_file():
         shutil.copy2(benioku, hedef_dir / "BENIOKU.txt")
+    readme_en = hedef_dir / "kurulum" / "README.en.txt"
+    if readme_en.is_file():
+        shutil.copy2(readme_en, hedef_dir / "README.en.txt")
     (hedef_dir / "kur.cmd").write_text(
         "@echo off\r\ncall \"%~dp0kurulum\\kur.cmd\" %*\r\n",
         encoding="utf-8",

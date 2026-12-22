@@ -14,6 +14,7 @@ import { useStore } from "../../lib/store";
 import { kasaGirdiText } from "../../metin/kasa";
 import { markBrowserPagePasswordField } from "./browserActions";
 import { t } from "../../lib/dil";
+import { kasaHataText } from "../../metin/daemon";
 
 export type KasaGrantAction = "approve" | "copy" | "unlock_remembered" | "settings" | "delete" | "setup" | "list" | "import";
 
@@ -30,7 +31,7 @@ export async function kasaGrant(action: KasaGrantAction, target: string, label: 
   try {
     g = await tauri.invoke("kasa_onay", { action, target, label });
   } catch (e) {
-    throw new ControlError("confirm_required", typeof e === "string" && e ? e : t("Kasa onayı alınamadı.", "Couldn't get vault approval."));
+    throw new ControlError("confirm_required", typeof e === "string" && e ? e : t("Kasa onayı alınamadı.", "Couldn't get password safe approval."));
   }
   if (typeof g !== "string" || !g) throw new KasaCancelled(t("İptal edildi", "Cancelled"));
   return g;
@@ -129,9 +130,9 @@ export function kasaErrorText(e: unknown, fallback: string): string {
   const guard = kasaGirdiText(raw);
   if (guard) return guard;
   if (e instanceof ControlError) {
-    if (e.code === "locked") return t("Kasa kilitli; yeniden açın.", "The vault is locked; unlock it again.");
+    if (e.code === "locked") return t("Kasa kilitli; yeniden açın.", "The password safe is locked; unlock it again.");
     if (e.code === "timeout" || e.code === "closed") return t("Daemon'a ulaşılamadı.", "Couldn't reach the daemon.");
-    return (e.message || fallback).slice(0, 200);
+    return kasaHataText(e.message || fallback).slice(0, 200);
   }
   return fallback;
 }
@@ -144,7 +145,7 @@ export function locksAtText(locksAt: number | null | undefined, now: number): st
 }
 
 export function importSummary(r: KasaImportResult): string {
-  const parts = [t(`${r.added} yeni kayıt`, `${r.added} new entries`)];
+  const parts = [t(`${r.added} yeni kayıt`, `${r.added} new entr${r.added === 1 ? "y" : "ies"}`)];
   if (r.detected_format) parts.push(t(`biçim: ${r.detected_format}`, `format: ${r.detected_format}`));
   if (r.duplicates) parts.push(t(`${r.duplicates} yinelenen atlandı`, `${r.duplicates} duplicates skipped`));
   if (r.skipped_non_login) parts.push(t(`${r.skipped_non_login} giriş olmayan (kart/not/kimlik) atlandı`, `${r.skipped_non_login} non-login items (card/note/identity) skipped`));

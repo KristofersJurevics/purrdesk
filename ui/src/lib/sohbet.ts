@@ -1,4 +1,5 @@
 // 0.5.0 Sohbet Geçmişi yardımcıları: TR/EN metinler, kod bloğu ayrıştırma, biçimleme, filtre aralığı.
+import { uiLang } from "./dil";
 
 export interface SohbetCopy {
   readonly baslik: string;
@@ -259,10 +260,8 @@ export const SOHBET_EN: SohbetCopy = {
 };
 
 export function sohbetCopy(lang?: string): SohbetCopy {
-  let l = lang;
-  if (!l && typeof document !== "undefined") l = document.documentElement.lang;
-  if (!l && typeof navigator !== "undefined") l = navigator.language;
-  return (l ?? "").toLowerCase().startsWith("en") ? SOHBET_EN : SOHBET_TR;
+  const l = lang ?? uiLang();
+  return l.toLowerCase().startsWith("en") ? SOHBET_EN : SOHBET_TR;
 }
 
 export type TextBlock =

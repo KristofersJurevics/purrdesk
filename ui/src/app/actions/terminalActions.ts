@@ -12,7 +12,7 @@ import {
 } from "../../terminal/layout";
 import type { Layout, SplitDir } from "../../terminal/layout";
 import { notifyActionError } from "./errorNotice";
-import { t } from "../../lib/dil";
+import { t, uiLang } from "../../lib/dil";
 
 export type AgentProfile = "claude" | "agy" | "codex" | "opencode" | "pwsh";
 
@@ -335,6 +335,7 @@ export async function launchTemplate(
     template_id: tpl.id,
     ...(tpl.where === "project" && target.kind === "project" ? { project_id: target.projectId } : {}),
     ...(opts?.accountId ? { account_id: opts.accountId } : {}),
+    lang: uiLang(),
   });
   useStore.getState().pushEvent("terminal.opened", t);
   commitLayout(liveLayout());

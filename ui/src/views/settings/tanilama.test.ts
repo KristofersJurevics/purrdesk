@@ -259,14 +259,14 @@ describe("diag eylemleri ve süzgeç yardımcıları", () => {
 
   it("biçimlendiriciler ve özet kartları", () => {
     expect(formatBayt(0)).toBe("0 B");
-    expect(formatBayt(2048)).toBe("2.0 KB");
-    expect(formatBayt(3 * 1024 * 1024)).toBe("3.0 MB");
+    expect(formatBayt(2048)).toBe("2,0 KB");
+    expect(formatBayt(3 * 1024 * 1024)).toBe("3,0 MB");
     expect(formatSure(45.4)).toBe("45 ms");
-    expect(formatSure(1500)).toBe("1.5 sn");
+    expect(formatSure(1500)).toBe("1,5 sn");
     expect(formatSure(90_000)).toBe("1 dk 30 sn");
     expect(formatSure(null)).toBe("—");
     expect(formatZaman(0)).toBe("—");
-    expect(formatZaman(Date.now())).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+    expect(formatZaman(Date.now())).toMatch(/^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}:\d{2}$/);
     const st = {
       total: 12, errors: 2, warnings: 3, failures: 4, commands: [], slow: [], recent_errors: [], files: [],
       logs_bytes: 2048, db_bytes: 1048576, startup_ms: 850, uptime_ms: 65000, memory_mb: 84.5, cpu_pct: 1.2,
@@ -275,7 +275,7 @@ describe("diag eylemleri ve süzgeç yardımcıları", () => {
     const kartlar = ozetKartlari(st, TR_TANILAMA);
     expect(kartlar.find((k) => k.id === "acilis")?.deger).toBe("850 ms");
     expect(kartlar.find((k) => k.id === "hata")?.deger).toBe("2");
-    expect(kartlar.find((k) => k.id === "db")?.deger).toBe("1.0 MB");
+    expect(kartlar.find((k) => k.id === "db")?.deger).toBe("1,0 MB");
     expect(ozetKartlari(null, TR_TANILAMA)).toEqual([]);
   });
 

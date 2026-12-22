@@ -55,7 +55,7 @@ export function ProviderFilter({ value, onChange, lang }: {
 }
 
 function metaLine(s: HistorySessionSummary, accounts: readonly { id: string; label: string }[]): string {
-  return [shortWhen(s.ended ?? s.started), accountName(s.account, accounts), `${s.turns} tur`].filter(Boolean).join(" · ");
+  return [shortWhen(s.ended ?? s.started), accountName(s.account, accounts), t(`${s.turns} tur`, `${s.turns} turn${s.turns === 1 ? "" : "s"}`)].filter(Boolean).join(" · ");
 }
 
 export function HistoryDialog() {
@@ -190,7 +190,7 @@ export function HistoryList({ projectId }: { projectId: string }) {
     <section className="box hist-list" aria-label={t("Oturum geçmişi", "Session history")}>
       <div className="row hist-head">
         <h2 className="section-label">{t("Geçmiş oturumlar", "Past sessions")}</h2>
-        {state.indexing && <span className="meta faint">dizinleniyor…</span>}
+        {state.indexing && <span className="meta faint">{t("dizinleniyor…", "indexing…")}</span>}
       </div>
       <ProviderFilter value={provider} onChange={changeProvider} />
       {state.error && <p className="meta error-text" role="alert">{state.error}</p>}

@@ -26,7 +26,7 @@ import { foldSearch } from "../../lib/format";
 const PAGE_SIZE = 50;
 
 export const PIN_OPTIONS: { id: Pin; label: string }[] = [
-  { id: "otomatik", label: "Otomatik" }, { id: "aktif", label: "Aktif" }, { id: "pasif", label: "Pasif" },
+  { id: "otomatik", label: t("Otomatik", "Auto") }, { id: "aktif", label: t("Aktif", "Active") }, { id: "pasif", label: t("Pasif", "Inactive") },
 ];
 
 export function PinControl({ project }: { project: Project }) {
@@ -72,7 +72,7 @@ function Row({ p, bucket, attention, dots, now, expanded, onToggle }: {
           </span>
         )}
         {shortDate && (
-          <span className="meta faint proj-row-date" title={p.updated ? `Devir ${p.updated}` : undefined}>
+          <span className="meta faint proj-row-date" title={p.updated ? t(`Devir ${p.updated}`, `Handoff ${p.updated}`) : undefined}>
             {shortDate}
           </span>
         )}
@@ -112,7 +112,7 @@ function Row({ p, bucket, attention, dots, now, expanded, onToggle }: {
                 <span key={w.text} className="worker-line" data-stale={workerStale(w, now)} title={w.text}>
                   <Dot tone={workerStale(w, now) ? "gray" : "green"} />
                   <WorkerText text={w.text} now={now} />
-                  {workerStale(w, now) && <span className="stale-tag">eski (&gt;2sa)</span>}
+                  {workerStale(w, now) && <span className="stale-tag">{t("eski (>2sa)", "old (>2h)")}</span>}
                 </span>
               ))}
             </div>

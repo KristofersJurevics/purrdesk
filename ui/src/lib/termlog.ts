@@ -86,6 +86,5 @@ export function segmentLabel(s: Pick<TermlogSegment, "start_ms" | "end_ms" | "di
 }
 
 export function dayLabel(range: [number, number]): string {
-  const d = new Date(range[0]);
-  return `${d.getDate()}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
+  return new Intl.DateTimeFormat(uiLocale(), { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(range[0]));
 }

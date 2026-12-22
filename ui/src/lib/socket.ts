@@ -33,9 +33,13 @@ export function isSnapshot(x: unknown): x is Snapshot {
 
 export class ControlError extends Error {
   readonly code: ErrorCode | "timeout" | "closed";
-  constructor(code: ControlError["code"], message: string) {
+  readonly messageCode: string | null;
+  readonly messageParams: Record<string, string> | null;
+  constructor(code: ControlError["code"], message: string, messageCode: string | null = null, messageParams: Record<string, string> | null = null) {
     super(message);
     this.code = code;
+    this.messageCode = messageCode;
+    this.messageParams = messageParams;
   }
 }
 
@@ -192,8 +196,13 @@ export class ControlClient {
     this.pending.delete(msg.id as string);
     if (msg.ok === true) p.resolve(msg.data);
     else {
-      const err = (msg.error ?? {}) as { code?: ErrorCode; message?: string };
-      p.reject(new ControlError(err.code ?? "internal", err.message ?? L("Bilinmeyen hata", "Unknown error")));
+      const err = (msg.error ?? {}) as { code?: ErrorCode; message?: string; message_code?: string; message_params?: Record<string, string> };
+      p.reject(new ControlError(
+        err.code ?? "internal",
+        err.message ?? L("Bilinmeyen hata", "Unknown error"),
+        typeof err.message_code === "string" ? err.message_code : null,
+        err.message_params && typeof err.message_params === "object" ? err.message_params : null,
+      ));
     }
   }
 

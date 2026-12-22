@@ -36,14 +36,25 @@ Handler = Callable[[Any], Awaitable[Any] | Any]
 
 
 class ControlError(Exception):
-    def __init__(self, code: p.ErrorCode, message: str) -> None:
+    def __init__(
+        self, code: p.ErrorCode, message: str, *,
+        message_code: str | None = None, message_params: dict[str, str] | None = None,
+    ) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
+        self.message_code = message_code
+        self.message_params = message_params
 
 
-def _err(rid: str, code: str, message: str) -> dict[str, Any]:
-    return {"v": 1, "id": rid, "ok": False, "error": {"code": code, "message": message}}
+def _err(rid: str, code: str, message: str, *,
+         message_code: str | None = None, message_params: dict[str, str] | None = None) -> dict[str, Any]:
+    error: dict[str, Any] = {"code": code, "message": message}
+    if message_code is not None:
+        error["message_code"] = message_code
+    if message_params is not None:
+        error["message_params"] = message_params
+    return {"v": 1, "id": rid, "ok": False, "error": error}
 
 
 # Salt-okuma (MCP) token'ına yayınlanmayan olaylar: restore düzeni, hesaplar (e-posta), terminal kaydı durumu;
@@ -398,7 +409,7 @@ class ControlHub:
                         else loglama.maskele(e.message)[:300])
             await asyncio.to_thread(self._diag, lvl, req.cmd, duration_ms=dur, ok=False,
                                     error_class=e.code, message=safe_msg)
-            return _err(req.id, e.code, e.message)
+            return _err(req.id, e.code, e.message, message_code=e.message_code, message_params=e.message_params)
         except Exception as e:  # noqa: BLE001 - beklenmeyen hata: traceback süzgeçten geçerek diag'a gider
             dur = int((time.monotonic() - t0) * 1000)
             tb = traceback.format_exc()

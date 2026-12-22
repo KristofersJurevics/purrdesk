@@ -4,6 +4,7 @@ import { clockText } from "./accounts";
 import { ago } from "./format";
 import type { AccountSummary, AgyQuota, ApiInfo, PoolStatus } from "./protocol.gen";
 import { t, uiLocale } from "./dil";
+import { agyNedenText, havuzNedenText } from "../metin/daemon";
 
 export type ApiAccount = AccountSummary & { api: ApiInfo };
 export type ApiProviderId = ApiInfo["provider"];
@@ -23,11 +24,15 @@ export const PROVIDERS = Object.keys(PROVIDER_LABEL) as ApiProviderId[];
 
 export const PAID_WARNING = t("Bu anahtar ücretli; kullanım faturana yansır.", "This key is paid; usage shows up on your bill.");
 
-/** Sınırlama (arayüzde açıkça yazılır): Masa sağlayıcının fatura/kullanım API'sini okumaz. */
-export const USAGE_LIMITATION =
+/** Sınırlama (arayüzde açıkça yazılır): Purrdesk sağlayıcının fatura/kullanım API'sini okumaz. */
+export const USAGE_LIMITATION = t(
   "Kullanım yalnız Purrdesk üzerinden bildirilen çağrılardan yerel olarak sayılır; anahtarı başka yerde kullanırsan " +
   "(tarayıcı, başka uygulama, sağlayıcı paneli) buraya yansımaz. Gerçek faturan için sağlayıcının panelini kontrol et. " +
-  "Fiyatı tabloda olmayan modelde maliyet \"bilinmiyor\" yazılır ve bütçeye katılmaz (tools/api_fiyat.toml).";
+  "Fiyatı tabloda olmayan modelde maliyet \"bilinmiyor\" yazılır ve bütçeye katılmaz (tools/api_fiyat.toml).",
+  "Usage is counted locally only from calls reported through Purrdesk; using the key elsewhere (browser, another app, " +
+  "provider dashboard) is not reflected here. Check the provider dashboard for your real bill. Models without a price " +
+  "in the table show \"unknown\" and are excluded from the budget (tools/api_fiyat.toml).",
+);
 
 export function apiAccounts(accounts: readonly AccountSummary[]): ApiAccount[] {
   return accounts.filter((a): a is ApiAccount => a.tool === "api" && a.api != null);
@@ -70,7 +75,7 @@ export function alertText(a: BudgetAlert): string {
     return t(`${a.label}: aylık bütçe doldu (%${pct})${a.paused ? "; hesap duraklatıldı" : ""}`,
       `${a.label}: monthly budget used up (${pct}%)${a.paused ? "; account paused" : ""}`);
   }
-  return t(`${a.label}: aylık bütçenin %${pct}'ine ulaşıldı`, `${a.label}: reached ${pct}% of the monthly budget`);
+  return t(`${a.label}: aylık bütçenin %${pct} oranına ulaşıldı`, `${a.label}: reached ${pct}% of the monthly budget`);
 }
 
 /** Yeni ya da yükselen uyarılar; önceki durum `seen` içinde tutulur (düşünce, ör. ay değişince, yeniden uyarılır). */
@@ -98,7 +103,7 @@ const AGY_TEXT: Record<AgyQuota["status"], string> = {
 
 export function agyStatusText(q: AgyQuota | null | undefined, now: number): { headline: string; detail: string; tone: "bad" | "ok" | "unknown" } {
   if (!q) return { headline: t("Veri yok", "No data"), detail: t("Daemon henüz Antigravity günlüğünü okumadı.", "The daemon hasn't read the Antigravity log yet."), tone: "unknown" };
-  const detail: string[] = [q.reason];
+  const detail: string[] = [agyNedenText(q.reason)];
   if (q.status === "limit_reached" && q.resets_at != null) detail.unshift(t(`Sıfırlanma ≈ ${clockText(q.resets_at, now)}`, `Resets ≈ ${clockText(q.resets_at, now)}`));
   if (q.last_error_at != null) detail.push(t(`Son kota hatası ${clockText(q.last_error_at, now)} (${ago(q.last_error_at, now)} önce)`, `Last quota error ${clockText(q.last_error_at, now)} (${ago(q.last_error_at, now)} ago)`));
   const tone = q.status === "limit_reached" ? "bad" : q.status === "no_error_seen" ? "ok" : "unknown";
@@ -107,7 +112,7 @@ export function agyStatusText(q: AgyQuota | null | undefined, now: number): { he
 
 export function poolStatusText(s: PoolStatus | null | undefined, now: number): string {
   if (!s) return t("Durum bilinmiyor", "Status unknown");
-  const parts = [s.reason];
+  const parts = [havuzNedenText(s.reason)];
   if (s.source === "url") {
     parts.push(t(`${s.requests} yoklama`, `${s.requests} checks`));
     if (s.last_ok_at != null) parts.push(t(`son başarılı ${ago(s.last_ok_at, now)} önce`, `last success ${ago(s.last_ok_at, now)} ago`));
