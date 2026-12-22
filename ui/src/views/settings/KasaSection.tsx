@@ -365,7 +365,7 @@ export function KasaSection() {
                 </span>
               )}
             </div>
-            <button type="button" className="btn" disabled={r.busy} onClick={() => void r.run(kasaLock, "Kilitlenemedi")}>{t("Kilitle", "Lock")}</button>
+            <button type="button" className="btn" disabled={r.busy} onClick={() => void r.run(kasaLock, t("Kilitlenemedi", "Could not lock"))}>{t("Kilitle", "Lock")}</button>
           </div>
           <ImportRow st={st} r={r} onDone={refresh} />
           <div className="setting-row">
