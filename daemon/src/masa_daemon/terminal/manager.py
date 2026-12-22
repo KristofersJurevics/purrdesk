@@ -22,7 +22,7 @@ from ..ws_control import ControlError, ControlHub
 from . import profiles
 from . import pty as ptymod
 from .job import Job
-from .session import Session, now_ms
+from .session import InputDelayed, Session, now_ms
 
 LOG = logging.getLogger("masa.terminal")
 DEFAULT_COLS, DEFAULT_ROWS = 120, 30
@@ -527,14 +527,20 @@ class TerminalManager:
     async def _seal_write(self, term: Terminal) -> None:
         term.seal_sent_at, term.seal_saw_prompt = time.monotonic(), False
         self._seal_set(term, "sent")
+        entered = False
         try:
             await asyncio.wait_for(
                 term.session.write(getattr(self.cfg, "seal_prompt", "") or "Devir notunu güncelle."),
                 timeout=SEAL_WRITE_TIMEOUT_S)
             await asyncio.sleep(0.15)  # TUI metni yapıştırma olarak alır; Enter ayrı gönderilir
+            entered = True
             await asyncio.wait_for(term.session.write("\r"), timeout=SEAL_WRITE_TIMEOUT_S)
-        except TimeoutError:
+        except TimeoutError as e:
             LOG.warning("mühürleme yazımı zaman aşımı %s", term.id)
+            if isinstance(e, InputDelayed) and not entered and not e.withdraw():
+                # metnin yazımı başlamış, geri alınamaz: istem kutusunda yarım kalmasın diye Enter hemen arkasına girer
+                with contextlib.suppress(TimeoutError):
+                    await term.session.write("\r")
             self._seal_set(term, "timeout")
 
     async def seal(self, params: p.TerminalSealParams) -> p.Terminal:

@@ -10,7 +10,7 @@ import {
   acquireTermInstance, devTerms, releaseTermInstance, restoreScrollAndRefresh, setTermVisible,
 } from "./termPool";
 import type { PooledTerm } from "./termPool";
-import type { TermState } from "./termSocket";
+import type { InputTrouble, TermState } from "./termSocket";
 import { t } from "../lib/dil";
 
 export { devTerms };
@@ -23,6 +23,11 @@ const MESSAGE: Partial<Record<TermState, string>> = {
   unauthorized: t("Terminale bağlanılamadı: yetki reddedildi (token geçersiz). Purrdesk'i yeniden başlat.", "Could not connect to the terminal: access denied (invalid token). Restart Purrdesk."),
   not_found: t("Bu terminal daemon'da yok (daemon yeniden başlamış olabilir). Sekmeyi kapatıp yenisini aç.", "This terminal is not in the daemon (it may have restarted). Close the tab and open a new one."),
   failed: t("Terminale bağlanılamadı", "Could not connect to the terminal"),
+};
+
+export const INPUT_NOTE: Record<InputTrouble, string> = {
+  delayed: t("Terminal geç yanıt veriyor. Girdin sırada, yeniden yapıştırma.", "The terminal is slow to respond. Your input is queued, don't paste it again."),
+  dropped: t("Terminal yanıt vermiyor. Son girdi iletilmedi.", "The terminal is not responding. Your last input was not sent."),
 };
 
 /** `ended`: kontrol soketinden gelen durum (terminal.exited); terminal soketi exit yollamadan önce de gösterilir. */
@@ -38,6 +43,7 @@ export function TerminalView({ id, visible, focused = true, panes = 1, ended = n
   const [state, setState] = useState<TermState>("connecting");
   const [detail, setDetail] = useState("");
   const [exitCode, setExitCode] = useState<number | null>(null);
+  const [trouble, setTrouble] = useState<InputTrouble | null>(null);
   const [findInst, setFindInst] = useState<PooledTerm | null>(null);
   const info = useStore((s) => s.terminals.find((t) => t.id === id));
 
@@ -54,10 +60,12 @@ export function TerminalView({ id, visible, focused = true, panes = 1, ended = n
     setState(inst.state);
     setDetail(inst.detail);
     setExitCode(inst.exitCode);
+    setTrouble(inst.inputTrouble);
     inst.listener = (snap) => {
       setState(snap.state);
       setDetail(snap.detail);
       setExitCode(snap.exitCode);
+      setTrouble(snap.inputTrouble);
     };
 
     const fitCtrl = createFitController({
@@ -120,7 +128,7 @@ export function TerminalView({ id, visible, focused = true, panes = 1, ended = n
   const code = exitCode ?? ended?.code ?? null;
   const message = state === "exited" || (ended && !BLOCKING.has(state))
     ? `${t("Süreç çıktı", "Process exited")}${code != null ? ` · ${t("çıkış kodu", "exit code")} ${code}` : ""}`
-    : state === "online" ? "" : `${MESSAGE[state] ?? ""}${state === "failed" && detail ? `: ${detail}` : ""}`;
+    : state === "online" ? (trouble ? INPUT_NOTE[trouble] : "") : `${MESSAGE[state] ?? ""}${state === "failed" && detail ? `: ${detail}` : ""}`;
   const blocking = BLOCKING.has(state);
   return (
     <div className="xterm-box" hidden={!visible} data-term={id} data-state={state}>

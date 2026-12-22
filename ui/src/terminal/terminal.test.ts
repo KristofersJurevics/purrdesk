@@ -3,7 +3,8 @@ import { ControlClient, jitteredDelay, STABLE_MS } from "../lib/socket";
 import { terminalKey } from "./keys";
 import { createFitController } from "./fitController";
 import { binaryStringBytes, TermSocket } from "./termSocket";
-import type { TermState } from "./termSocket";
+import type { InputTrouble, TermState } from "./termSocket";
+import { INPUT_NOTE } from "./TerminalView";
 import {
   createWebglLruPool, dropWebglSlot, MAX_WEBGL_CONTEXTS, pickWebglEvictionId, stepWebglLru,
 } from "./webglPool";
@@ -104,12 +105,13 @@ describe("ControlClient sönümleme", () => {
 });
 
 function makeSocket(info: typeof INFO | null = INFO) {
-  const log = { data: [] as Uint8Array[], states: [] as TermState[], resets: 0, exits: [] as (number | null)[] };
+  const log = { data: [] as Uint8Array[], states: [] as TermState[], resets: 0, exits: [] as (number | null)[], inputs: [] as InputTrouble[] };
   const s = new TermSocket("t 1", async () => info, {
     onData: (b) => log.data.push(b),
     onReset: () => { log.resets++; },
     onState: (st) => log.states.push(st),
     onExit: (c) => log.exits.push(c),
+    onInputTrouble: (k) => log.inputs.push(k),
   }, { cols: 80, rows: 24 });
   return { s, log };
 }
@@ -218,6 +220,25 @@ describe("TermSocket", () => {
     expect(FakeWS.all.length).toBe(1);
   });
 
+  it("geciken ve alınmayan girdi bildirilir; oturum sürer, girdi yeniden gönderilmez", async () => {
+    const { s, log } = makeSocket();
+    s.start();
+    await flush();
+    const ws = FakeWS.all[0];
+    ws.open();
+    ws.bytes(new Uint8Array([0x41]));
+    s.write("büyük yapıştırma");
+    const before = ws.sent.length;
+    ws.text({ type: "error", code: "busy", message: "gecikiyor" });
+    ws.text({ type: "error", code: "limit_reached", message: "dolu" });
+    ws.text({ type: "error", code: "bad_request", message: "geçersiz çerçeve" });
+    expect(log.inputs).toEqual(["delayed", "dropped"]);
+    expect(log.states.at(-1)).toBe("online");
+    expect(ws.sent.length).toBe(before);
+    expect(INPUT_NOTE.delayed).not.toBe(INPUT_NOTE.dropped);
+    s.dispose();
+  });
+
   it("resync ekranı sıfırlatır; resize yalnız değişince gider; reattach eski soketi bırakır", async () => {
     const { s, log } = makeSocket();
     s.start();
@@ -246,6 +267,7 @@ describe("TermSocket yarışı", () => {
     const gate = new Promise<typeof INFO>((r) => { release = r; });
     const s = new TermSocket("t 1", () => { calls++; return gate; }, {
       onData: () => undefined, onReset: () => undefined, onState: () => undefined, onExit: () => undefined,
+      onInputTrouble: () => undefined,
     }, { cols: 80, rows: 24 });
     s.start();
     s.reattach(); // ilk connect hâlâ bekliyor

@@ -15,7 +15,7 @@ from pydantic import TypeAdapter, ValidationError
 from . import auth
 from . import protocol as p
 from .terminal.manager import TerminalManager
-from .terminal.session import RESYNC, Client, Session
+from .terminal.session import RESYNC, Client, InputQueueFull, Session
 
 LOG = logging.getLogger("masa.terminal")
 CLIENT_FRAME = TypeAdapter(p.TermClientFrame)
@@ -98,10 +98,12 @@ async def serve(ws: WebSocket, term_id: str, manager: TerminalManager) -> None:
                 if text:
                     try:
                         await session.write(text)
-                    except TimeoutError:
-                        LOG.warning("terminal girdisi zaman aşımı %s", term_id)
+                    except TimeoutError as e:
+                        # limit_reached: girdi alınmadı · busy: sırada, bir kez yazılacak (istemci yeniden göndermez)
+                        LOG.warning("%s: %s", e, term_id)
                         client.push(("text", p.ErrorFrame(
-                            type="error", code="busy", message="terminal girdisi zaman aşımı").model_dump_json()))
+                            type="error", code="limit_reached" if isinstance(e, InputQueueFull) else "busy",
+                            message=str(e)).model_dump_json()))
                         continue
                     if not _AUTO_REPLY.fullmatch(text):
                         manager.notify_input(term_id)
