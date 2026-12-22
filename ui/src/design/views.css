@@ -229,6 +229,8 @@
 .proj-detail-kv dt { color: var(--text-3); }
 .proj-detail-kv dd { margin: 0; color: var(--text); min-width: 0; overflow-wrap: anywhere; }
 .proj-detail-actions { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+.proj-skipped { display: grid; gap: var(--sp-1); padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-control); background: var(--raised); border: var(--hairline) solid var(--edge-strong); }
+.proj-skipped ul { margin: 0; padding-left: var(--sp-4); }
 .proj-more { display: flex; align-items: center; }
 
 .proj-workers { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); width: 100%; min-width: 0; }

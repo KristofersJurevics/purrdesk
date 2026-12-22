@@ -11256,6 +11256,17 @@
           },
           "title": "Projects",
           "type": "array"
+        },
+        "skipped_cards": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SkippedCards"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -14237,6 +14248,38 @@
       "title": "SetupWizardSubmitRequest",
       "type": "object"
     },
+    "SkippedCards": {
+      "additionalProperties": false,
+      "description": "Proje listesine giremeyen kart sayıları (yalnız sayı: ad, yol ya da içerik yok). E4 kartlar sayılmaz.",
+      "properties": {
+        "frontmatter": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Frontmatter",
+          "type": "integer"
+        },
+        "sensitivity": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Sensitivity",
+          "type": "integer"
+        },
+        "type": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Type",
+          "type": "integer"
+        },
+        "id": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Id",
+          "type": "integer"
+        }
+      },
+      "title": "SkippedCards",
+      "type": "object"
+    },
     "Snapshot": {
       "additionalProperties": false,
       "properties": {
@@ -14368,6 +14411,17 @@
           },
           "title": "Components",
           "type": "array"
+        },
+        "skipped_cards": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SkippedCards"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [

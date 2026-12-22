@@ -1847,6 +1847,7 @@ export interface ProjectUpdatedEvent {
 
 export interface ProjectsChanged {
   projects: Project[];
+  skipped_cards?: SkippedCards | null;
 }
 
 export interface ProjectsChangedEvent {
@@ -2347,6 +2348,13 @@ export interface SetupWizardSubmitRequest {
   data: SetupWizardSubmitParams;
 }
 
+export interface SkippedCards {
+  frontmatter?: number;
+  sensitivity?: number;
+  type?: number;
+  id?: number;
+}
+
 export interface Snapshot {
   projects: Project[];
   terminals: Terminal[];
@@ -2365,6 +2373,7 @@ export interface Snapshot {
   panels?: DataPanel[];
   quota?: QuotaState | null;
   components?: ComponentInfo[];
+  skipped_cards?: SkippedCards | null;
 }
 
 export interface SnapshotRequest {

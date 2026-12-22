@@ -878,3 +878,39 @@ def test_v04_p4_importer_e4_ve_e3_notlari_kapilari_ihlal_etmez(vault, hub, tmp_p
     assert {x.id for x in pl.projects()} == {"projeler-alfa", "projeler-beta", "projeler-eski"}
 
 
+def _kart(vault, ad, fm, *, tek=False):
+    path = vault / "projeler" / (f"{ad}.md" if tek else f"{ad}/{ad}.md")
+    write(path, f"---\n{fm}\n---\n# {ad}\n" if fm is not None else f"# {ad}\n")
+    return path
+
+
+def test_eksik_alanli_kart_yalniz_sayiyla_bildirilir(vault, hub):
+    """Alanı eksik kart sessizce kaybolmaz: eksiğin türü ve sayısı yayınlanır, adı ve yolu yayınlanmaz."""
+    p1, _ = make(vault, hub)
+    ilk = p1.skipped_cards()
+    assert ilk == p.SkippedCards(frontmatter=1)  # fixture Bozuk.md; Gizli (E4) sayılmaz
+    _kart(vault, "Tursuz", "sensitivity: E1\nid: projeler-tursuz")
+    _kart(vault, "Kimliksiz", "type: proje\nsensitivity: E1")
+    duyarsiz = _kart(vault, "Duyarsiz", "type: proje\nid: projeler-duyarsiz")
+    _kart(vault, "Yanlis", "type: proje\nid: projeler-yanlis\nsensitivity: orta")
+    _kart(vault, "Basliksiz", None)
+    # Sayılmayanlar: bilerek gizli, başka tür, sıradan tek dosya not, ek not
+    _kart(vault, "Sir", "type: proje\nid: projeler-sir\nsensitivity: E4")
+    _kart(vault, "Dizin", "type: dizin\nsensitivity: E1", tek=True)
+    _kart(vault, "Notlar", None, tek=True)
+    write(vault / "projeler" / "Alfa" / "arsiv" / "Eski not.md", "---\ntype: proje\n---\n")
+    p1.refresh()
+    assert p1.skipped_cards() == p.SkippedCards(frontmatter=2, sensitivity=2, type=1, id=1)
+    olaylar = [d for e, d in hub.events if e == "projects.changed"]
+    assert olaylar[-1].skipped_cards == p1.skipped_cards()
+    dump = olaylar[-1].model_dump_json()
+    assert not any(ad in dump for ad in ("Tursuz", "Kimliksiz", "Duyarsiz", "Yanlis", "Basliksiz", "Sir"))
+
+    n = len(olaylar)
+    p1.refresh()  # değişiklik yoksa olay yok
+    assert len([1 for e, _ in hub.events if e == "projects.changed"]) == n
+
+    write(duyarsiz, "---\ntype: proje\nid: projeler-duyarsiz\nsensitivity: E1\n---\n# Duyarsiz\n")
+    p1.refresh()
+    assert "projeler-duyarsiz" in {x.id for x in p1.projects()}
+    assert p1.skipped_cards().sensitivity == 1

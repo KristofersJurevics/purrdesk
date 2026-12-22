@@ -13,6 +13,7 @@ def setup(app: FastAPI, hub: ControlHub, cfg: Config) -> Poller:
     hub.register("project.get", poller.project_get)
     hub.register("inbox.append", poller.inbox_append)
     hub.register_snapshot("projects", poller.projects)
+    hub.register_snapshot("skipped_cards", poller.skipped_cards)
     hub.register_snapshot("tasks", poller.tasks)
     hub.register_snapshot("limit", poller.limit)
     app.router.add_event_handler("startup", poller.start)

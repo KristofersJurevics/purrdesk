@@ -12,6 +12,7 @@ import logging
 import os
 import threading
 import time
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -23,7 +24,7 @@ from ..ws_control import ControlError, ControlHub
 from . import gate
 from .cards import (
     Card, card_rel_path, evaluate_text, is_card_path, is_closed, note_kind, parse_card, read_note, resolve_card_folder,
-    to_project)
+    skip_reason, to_project)
 from .gate import fold_part
 from .devir import parse_decisions, parse_handoff
 from .inbox import append_inbox
@@ -79,6 +80,7 @@ class Poller:
         self._hidden_folders: dict[Path, tuple[Path, ...]] = {}
         self._hidden_stems: dict[Path, str] = {}
         self._uncertain_cards: set[Path] = set()
+        self._skipped: dict[Path, str] = {}  # alanı eksik kart -> eksik (yalnız sayısı yayınlanır)
         self._closed_cards: set[Path] = set()
         self._missing_card_turns: dict[Path, int] = {}
         self._scan_restricted: bool = False
@@ -92,6 +94,7 @@ class Poller:
         self._deduped: set[Path] = set()  # aynı klasör nedeniyle elenen kopya kartlar (gizli sayılmaz)
         self._dup_warned: set[Path] = set()
         self._pub_projects: list[p.Project] = []
+        self._pub_skipped: p.SkippedCards | None = None
         self._pub_details: dict[str, p.ProjectDetail] = {}
         self._pub_tasks: list[p.Task] = []
         self._pub_limit: p.Limit | None = None
@@ -138,6 +141,7 @@ class Poller:
                     self._hidden_ids[path] = prev_ids | {fold_part(prev_card.id)}
                     self._hidden_stems[path] = fold_part(path.stem)
             self._cards.pop(path, None)
+            self._skipped.pop(path, None)
             if not keep_hidden:
                 self._hidden_ids.pop(path, None)
                 self._hidden_folders.pop(path, None)
@@ -179,6 +183,12 @@ class Poller:
             else:
                 self._uncertain_cards.discard(path)
 
+    def _note_skipped(self, path: Path, text: str | None, res: gate.GateResult) -> None:
+        reason = skip_reason(path, text, res)
+        if reason is not None:
+            with self._state_lock:
+                self._skipped[path] = reason
+
     def _load(self, path: Path, now_ms: int) -> None:
         if path == self.limit_path:
             lim = read_limit(path, now_ms)
@@ -203,6 +213,7 @@ class Poller:
                     abs_strs, uncertain = gate.extract_hidden_folders_bytes(raw, res, limit=gate.MAX_NOTE_BYTES)
                     abs_folders = tuple(pf for f in abs_strs if (pf := resolve_card_folder(f, self.code_root)) is not None)
                     self._commit_hidden_card(path, res, abs_folders, uncertain)
+                    self._note_skipped(path, gate.decode_note_bytes(raw, limit=gate.MAX_NOTE_BYTES), res)
                 else:
                     self._drop(path)
                 return
@@ -222,6 +233,7 @@ class Poller:
                     abs_strs, uncertain = gate.extract_hidden_folders_bytes(raw_enc, res, limit=gate.MAX_NOTE_BYTES)
                     abs_folders = tuple(pf for f in abs_strs if (pf := resolve_card_folder(f, self.code_root)) is not None)
                     self._commit_hidden_card(path, res, abs_folders, uncertain)
+                    self._note_skipped(path, text, res)
                 else:
                     self._drop(path)
                 return
@@ -233,6 +245,8 @@ class Poller:
             self._drop(path)  # okuma ve ayrıştırma başarılı oldu: eski kaydın yerine yenisi
             if card is not None:
                 self._cards[path] = card
+            elif kind == "card":
+                self._note_skipped(path, text, res)
             if handoff is not None:
                 self._handoffs[path] = handoff
             if decisions is not None:
@@ -385,6 +399,12 @@ class Poller:
         now = now or datetime.fromtimestamp(self.clock())
         return [to_project(card, now, card_rel_path(self.root, path)) for path, card in self._visible_cards()]
 
+    def skipped_cards(self) -> p.SkippedCards | None:
+        """Alanı eksik olduğu için listeye giremeyen kartların sayıları; yoksa None. Ad ve yol verilmez."""
+        with self._state_lock:
+            counts = Counter(self._skipped.values())
+        return p.SkippedCards(**counts) if counts else None
+
     def folders(self) -> dict[str, Path]:
         """Görünür (gizli olmayan) projelerin mutlak klasörleri: terminal kökleri ve git hedefleri buradan.
 
@@ -516,15 +536,17 @@ class Poller:
 
     def _remember(self, now: float, now_ms: int) -> None:
         self._pub_projects = self.projects(datetime.fromtimestamp(now))
+        self._pub_skipped = self.skipped_cards()
         self._pub_details = {x.id: d for x in self._pub_projects if (d := self.detail(x.id)) is not None}
         self._pub_tasks = self.tasks()
         self._pub_limit = self.limit(now_ms)
 
     def _publish(self, changed: list[Path], now: float, now_ms: int) -> None:
         projects = self.projects(datetime.fromtimestamp(now))
-        if projects != self._pub_projects:
-            self._pub_projects = projects
-            self.hub.publish("projects.changed", p.ProjectsChanged(projects=projects))
+        skipped = self.skipped_cards()
+        if projects != self._pub_projects or skipped != self._pub_skipped:
+            self._pub_projects, self._pub_skipped = projects, skipped
+            self.hub.publish("projects.changed", p.ProjectsChanged(projects=projects, skipped_cards=skipped))
         touched = {self._card_path_of(x) for x in changed if note_kind(x)}
         for card_path in sorted(touched & set(self._cards)):
             detail = self.detail(self._cards[card_path].id)

@@ -80,6 +80,14 @@ class Project(M):
     card_path: str | None = None
 
 
+class SkippedCards(M):
+    """Proje listesine giremeyen kart sayıları (yalnız sayı: ad, yol ya da içerik yok). E4 kartlar sayılmaz."""
+    frontmatter: Annotated[int, Field(ge=0)] = 0  # baştaki --- bölümü yok ya da okunamıyor
+    sensitivity: Annotated[int, Field(ge=0)] = 0  # sensitivity satırı yok ya da E0-E3 değil
+    type: Annotated[int, Field(ge=0)] = 0  # type satırı yok
+    id: Annotated[int, Field(ge=0)] = 0  # id satırı yok
+
+
 class Handoff(M):
     active_goal: str | None = None
     last_step: str | None = None
@@ -466,6 +474,7 @@ class Snapshot(M):
     panels: list[DataPanel] = Field(default_factory=list)  # F3-1
     quota: QuotaState | None = None
     components: list[ComponentInfo] = Field(default_factory=list)  # U7
+    skipped_cards: SkippedCards | None = None  # alanı eksik olduğu için listede olmayan kartlar; yoksa None
 
 
 class Health(M):
@@ -1340,6 +1349,7 @@ COMMANDS: dict[str, tuple[type[M], type[M]]] = {
 
 class ProjectsChanged(M):
     projects: list[Project]
+    skipped_cards: SkippedCards | None = None
 
 
 class TerminalExited(M):

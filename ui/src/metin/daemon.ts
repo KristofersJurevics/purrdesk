@@ -51,8 +51,8 @@ function kasaPatterns(raw: string): string | null {
   if (m) return `could not copy to clipboard: ${m[1]}`;
   m = /^kasa en çok (\d+) kayıt tutar$/.exec(raw);
   if (m) return `the password safe holds at most ${m[1]} entries`;
-  m = /^kasa en çok (\d+) MB olabilir; (.*)$/.exec(raw);
-  if (m) return `the password safe can be at most ${m[1]} MB; ${m[2]}`;
+  m = /^kasa en çok (\d+) MB olabilir; bu değişiklik kaydedilmedi$/.exec(raw);
+  if (m) return `the password safe can be at most ${m[1]} MB; this change was not saved`;
   return null;
 }
 

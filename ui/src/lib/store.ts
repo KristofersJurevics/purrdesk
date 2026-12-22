@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { runViewTransition } from "./gecis";
 import type { ViewTransitionLike } from "./gecis";
 import type {
-  AccountSummary, AccountSwitch, ActivityItem, Agent, AttentionItem, BrowserExclusions, Events, Limit, ProfileSummary, Project, ProjectDetail, QuotaLocalResult, QuotaState, RestoreOffer, Snapshot, Task, Terminal,
+  AccountSummary, AccountSwitch, ActivityItem, Agent, AttentionItem, BrowserExclusions, Events, Limit, ProfileSummary, Project, ProjectDetail, QuotaLocalResult, QuotaState, RestoreOffer, SkippedCards, Snapshot, Task, Terminal,
 } from "./protocol.gen";
 import type { BrowserBlockedKind } from "../browser/ipc";
 import { sortAttention } from "./agents";
@@ -65,6 +65,8 @@ const ACTIVITY_CAP = 100;
 
 export interface ServerData {
   projects: Project[];
+  /** Alanı eksik olduğu için listede olmayan proje kartlarının sayıları; yoksa (ve eski daemon'da) null. */
+  skippedCards: SkippedCards | null;
   terminals: Terminal[];
   agents: Agent[];
   tasks: Task[];
@@ -101,7 +103,7 @@ export interface ServerData {
 }
 
 export const emptyServerData = (): ServerData => ({
-  projects: [], terminals: [], agents: [], tasks: [], attention: [], limit: null, quota: null,
+  projects: [], skippedCards: null, terminals: [], agents: [], tasks: [], attention: [], limit: null, quota: null,
   settings: {}, vaultRoot: "", codeRoot: "", profiles: [], accounts: [], accountSwitch: null, safeMode: false, restore: null, details: {}, activity: [], loaded: false, snapshotSeq: 0,
   panels: [], components: [], setup: null, kasa: null, kasaFillPrompts: [], browserAgentRequest: null,
 });
@@ -114,7 +116,7 @@ const upsert = <T>(list: T[], item: T, key: (x: T) => string): T[] => {
 export function applySnapshot(s: ServerData, snap: Snapshot): ServerData {
   return {
     ...s,
-    projects: snap.projects, terminals: snap.terminals, agents: snap.agents, tasks: snap.tasks,
+    projects: snap.projects, skippedCards: snap.skipped_cards ?? null, terminals: snap.terminals, agents: snap.agents, tasks: snap.tasks,
     attention: snap.attention, limit: snap.limit ?? null, quota: snap.quota ?? null,
     settings: snap.settings,
     vaultRoot: snap.vault_root ?? s.vaultRoot,
@@ -134,7 +136,10 @@ export function applySnapshot(s: ServerData, snap: Snapshot): ServerData {
 export function applyEvent<K extends keyof Events>(s: ServerData, name: K, data: Events[K]): ServerData {
   const d = data as Events[keyof Events];
   switch (name) {
-    case "projects.changed": return { ...s, projects: (d as Events["projects.changed"]).projects };
+    case "projects.changed": {
+      const e = d as Events["projects.changed"];
+      return { ...s, projects: e.projects, skippedCards: e.skipped_cards ?? null };
+    }
     case "project.updated": {
       const detail = d as ProjectDetail;
       return {

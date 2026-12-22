@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 from pathlib import Path, PureWindowsPath
 
 from .. import protocol as p
+from .fs_safety import clean_text
 from .gate import (
     CLOSED_DIRS,
     MAX_FM_BYTES,
@@ -30,6 +31,7 @@ from .gate import (
     read_note,
     walk_projeler,
 )
+from .yaml_gate import _E4_TOKEN
 
 MAX_FM_CHARS = MAX_FM_BYTES
 STALE_AFTER = timedelta(hours=2)
@@ -66,6 +68,7 @@ __all__ = [
     "read_note",
     "resolve_card_folder",
     "section",
+    "skip_reason",
     "to_project",
     "walk_notes",
 ]
@@ -213,6 +216,30 @@ def parse_card(path: Path, text: str) -> Card | None:
         description=(clean_description(res.fields.get("aciklama")) or clean_description(res.fields.get("ozet"))
                      or clean_description(_first_paragraph(res.body))),
     )
+
+
+def skip_reason(path: Path, text: str | None, res: GateResult) -> str | None:
+    """Proje kartı gibi duran ama listeye giremeyen dosyanın eksiği: SkippedCards alan adı; sayılmayacaksa None.
+
+    Bilerek gizlenen (E4 geçen) ve türü başka olan notlar sayılmaz. Tek dosyalı biçimde (`projeler/<Ad>.md`)
+    frontmatter'ı olmayan not sıradan not sayılır; klasör kartında (`projeler/<Ad>/<Ad>.md`) eksiktir."""
+    if text is None or not is_card_path(path) or res.reason in ("yaml_missing", "read_error"):
+        return None
+    has_fm = text.lstrip("\ufeff").startswith("---")
+    if has_fm and _E4_TOKEN.search(clean_text(text[:MAX_FM_BYTES].split("\n---", 1)[0])):
+        return None
+    if not has_fm:
+        return "frontmatter" if _fold(path.parent.name) == _fold(path.stem) else None
+    if not res.yaml_ok:
+        return "frontmatter"
+    kind = (res.fields.get("type") or "").strip()
+    if kind not in ("", "proje"):
+        return None
+    if not res.visible:
+        return "sensitivity"
+    if not kind:
+        return "type"
+    return None if res.card_id else "id"
 
 
 def is_stale(line: str, now: datetime) -> bool:

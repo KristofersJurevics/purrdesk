@@ -17,7 +17,7 @@ import {
   writeShowAllProjects,
 } from "../../lib/projects";
 import type { Pin } from "../../lib/projects";
-import type { Project } from "../../lib/protocol.gen";
+import type { Project, SkippedCards } from "../../lib/protocol.gen";
 import { useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
 import { t } from "../../lib/dil";
@@ -135,7 +135,27 @@ function Row({ p, bucket, attention, dots, now, expanded, onToggle }: {
   );
 }
 
+/** Listeye giremeyen kartların sayısı ve eksik satırları: kart sessizce kaybolmasın. Ad ve yol daemon'dan gelmez. */
+export function SkippedCardsNote({ cards }: { cards: SkippedCards | null }) {
+  const eksik = cards ? [
+    { n: cards.frontmatter ?? 0, text: t("en üstteki --- bölümü yok ya da okunamıyor", "the --- section at the top is missing or can't be read") },
+    { n: cards.type ?? 0, text: t("type: proje satırı yok", "the type: proje line is missing") },
+    { n: cards.id ?? 0, text: t("id satırı yok", "the id line is missing") },
+    { n: cards.sensitivity ?? 0, text: t("sensitivity satırı yok ya da E0-E3 değil", "the sensitivity line is missing or isn't E0-E3") },
+  ].filter((x) => x.n > 0) : [];
+  const total = eksik.reduce((sum, x) => sum + x.n, 0);
+  if (total === 0) return null;
+  return (
+    <div className="proj-skipped meta" role="status">
+      <strong>{t(`${total} proje kartı listede değil`, total === 1 ? "1 project card isn't in the list" : `${total} project cards aren't in the list`)}</strong>
+      <ul>{eksik.map((x) => <li key={x.text}>{x.n} × {x.text}</li>)}</ul>
+      <span>{t("Eksik satırı vault'taki kartın en üstüne ekle; proje kendiliğinden listeye gelir.", "Add the missing line at the top of the card in your vault; the project then appears on its own.")}</span>
+    </div>
+  );
+}
+
 export function Projects() {
+  const skippedCards = useStore((s) => s.skippedCards);
   const projects = useStore((s) => s.projects);
   const settings = useStore((s) => s.settings);
   const attention = useStore((s) => s.attention);
@@ -181,10 +201,11 @@ export function Projects() {
           onChange={(e) => setQuery(e.target.value)} placeholder={t("Proje ara…", "Search projects…")} aria-label={t("Proje ara", "Search projects")} />
         <span className="meta faint">{ visible.length } / {projects.length} {t("proje", "projects")}</span>
       </div>
+      <SkippedCardsNote cards={skippedCards} />
       <section className="group" aria-label={t("Proje listesi", "Project list")}>
         <div className="list proj-list list-motion" role="list">
           {visible.length === 0 && (
-            <div className="item"><span className="faint">{t("Eşleşen proje yok", "No matching projects")}</span></div>
+            <div className="item"><span className="faint">{q ? t("Eşleşen proje yok", "No matching projects") : t("Proje yok", "No projects")}</span></div>
           )}
           {visible.map((p) => (
             <Row

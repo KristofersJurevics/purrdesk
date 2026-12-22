@@ -31,6 +31,7 @@ EMPTY_SNAPSHOT: dict[str, Any] = {
     "vault_root": "", "code_root": "", "profiles": [], "accounts": [], "account_switch": None, "safe_mode": False, "restore": None, "quota": None, "components": [],
 }
 EMPTY_SNAPSHOT["panels"] = []  # F3-1
+EMPTY_SNAPSHOT["skipped_cards"] = None
 
 Handler = Callable[[Any], Awaitable[Any] | Any]
 
