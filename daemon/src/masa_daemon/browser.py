@@ -1280,14 +1280,14 @@ def setup_browser(app: Any) -> BrowserService:
     st.browser = svc
     hub = st.hub
     svc.publish = hub.publish
-    hub.register("browser.visit.record", svc.visit_record)
-    hub.register("browser.visit.recent", svc.visit_recent)
-    hub.register("browser.visit.search", svc.visit_search)
-    hub.register("browser.visit.clear", svc.visit_clear)
-    hub.register("browser.exclusions.get", svc.exclusions_get)
-    hub.register("browser.exclusions.set", svc.exclusions_set)
-    hub.register("browser.page.share", svc.page_share)
-    hub.register("browser.page.shared", svc.page_shared)
+    hub.register("browser.visit.record", svc.visit_record, blocking=True)
+    hub.register("browser.visit.recent", svc.visit_recent, blocking=True)
+    hub.register("browser.visit.search", svc.visit_search, blocking=True)
+    hub.register("browser.visit.clear", svc.visit_clear, blocking=True)
+    hub.register("browser.exclusions.get", svc.exclusions_get, blocking=True)
+    hub.register("browser.exclusions.set", svc.exclusions_set, blocking=True)
+    hub.register("browser.page.share", svc.page_share, blocking=True)
+    hub.register("browser.page.shared", svc.page_shared, blocking=True)
     hub.register("browser.tabs.sync", svc.tabs_sync)
     hub.register("browser.agent.exec", svc.agent_exec)
     hub.register("browser.agent.reply", svc.agent_reply)

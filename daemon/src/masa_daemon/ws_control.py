@@ -133,10 +133,11 @@ class ControlHub:
         self.clients: set[Client] = set()
         self.handlers: dict[str, Handler] = {}
         self.providers: dict[str, Callable[[], Any]] = {}
+        self.blocking_commands: set[str] = set()  # yalnız disk/SQLite işi yapan senkron komutlar: iş parçacığında koşar
         self.blocking_sections: set[str] = set()  # diske/SQLite'a dokunan sağlayıcılar: iş parçacığında koşar
         self.handshake_timeout = HANDSHAKE_TIMEOUT_S
         self.shutdown_hooks: list[Callable[[bool], Any]] = []
-        self._shutdown_hooks_done = False
+        self._shutdown_task: asyncio.Task[None] | None = None
         self.request_exit: Callable[[], None] = lambda: None
         self.managed = False  # kabuk başlattıysa True (`--managed`): kapanınca kabuk yeniden başlatır
         self.diag: Any = None  # 0.5.0: tanilama.Diagnostics (create_app bağlar; yoksa yalnız günlük)
@@ -148,10 +149,16 @@ class ControlHub:
         self.register("snapshot", self._snapshot)
         self.register("daemon.shutdown", self._shutdown)
 
-    def register(self, cmd: str, handler: Handler) -> None:
+    def register(self, cmd: str, handler: Handler, *, blocking: bool = False) -> None:
+        """Senkron işleyici olay döngüsünde koşar: döngü durumuna (görev, future, `publish`) güvenle dokunabilir.
+        `blocking=True`: yalnız kilitli disk/SQLite işi yapar, döngüyü tutmasın diye `to_thread` ile koşar."""
         if cmd not in p.COMMANDS or cmd == "hello":
             raise ValueError(f"bilinmeyen komut: {cmd}")
         self.handlers[cmd] = handler
+        if blocking:
+            self.blocking_commands.add(cmd)
+        else:
+            self.blocking_commands.discard(cmd)
 
     def register_snapshot(self, section: str, provider: Callable[[], Any], *, blocking: bool = False) -> None:
         """`blocking=True`: sağlayıcı senkron disk/SQLite işi yapar; olay döngüsünü tutmasın diye `to_thread` ile koşar."""
@@ -308,10 +315,13 @@ class ControlHub:
             strict=False).model_dump(mode="json")
 
     async def run_shutdown_hooks(self, kill_terminals: bool) -> None:
-        """Kapanış kancalarını tek kez sırayla çalıştırır (daemon.shutdown ve uvicorn kapanışı ortak yol)."""
-        if self._shutdown_hooks_done:
-            return
-        self._shutdown_hooks_done = True
+        """Kapanış kancalarını tek kez çalıştırır (daemon.shutdown ve uvicorn kapanışı ortak yol). Sonraki çağrılar
+        aynı görevi bekler; bekleyenin iptali (soket koptu) kancaları yarıda kesmez."""
+        if self._shutdown_task is None:
+            self._shutdown_task = asyncio.create_task(self._run_shutdown_hooks(kill_terminals))
+        await asyncio.shield(self._shutdown_task)
+
+    async def _run_shutdown_hooks(self, kill_terminals: bool) -> None:
         for hook in self.shutdown_hooks:
             try:
                 value = hook(kill_terminals)
@@ -352,12 +362,12 @@ class ControlHub:
             return _err(req.id, "not_found", f"komut henüz yok: {req.cmd}")
         rid_token = loglama.request_id_var.set(f"{req.cmd}:{str(req.id)[:64]}")
         try:
-            if inspect.iscoroutinefunction(handler):
-                result = await handler(req.data)
-            else:
+            if req.cmd in self.blocking_commands:
                 result = await asyncio.to_thread(handler, req.data)
-                if inspect.isawaitable(result):
-                    result = await result
+            else:
+                result = handler(req.data)
+            if inspect.isawaitable(result):
+                result = await result
             if hasattr(result, "model_dump"):
                 result = result.model_dump(mode="json")
             dur = int((time.monotonic() - t0) * 1000)

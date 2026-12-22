@@ -92,7 +92,7 @@ class ComponentManager:
         self.hub.register("component.start", lambda d: self.start(d.name))
         self.hub.register("component.stop", lambda d: self.stop(d.name))
         self.hub.register("component.restart", lambda d: self.restart(d.name))
-        self.hub.register("component.emergency_stop", lambda _d: self.emergency_stop())
+        self.hub.register("component.emergency_stop", self._emergency_stop)
         self.hub.register_snapshot("components", self.infos)
         self.hub.shutdown_hooks.append(lambda _kill: self.shutdown())
 
@@ -150,9 +150,12 @@ class ComponentManager:
         await self._halt(s)
         return await self.start(name)
 
+    async def _emergency_stop(self, _d: Any) -> p.ComponentList:
+        return self.emergency_stop()  # döngüde: `_spawn` (senkron) ile iç içe giremez
+
     def emergency_stop(self) -> p.ComponentList:
         """Anında ve beklemeden: tüm bileşen Job'larını kapatır (yalnız bileşenler; terminaller ayrı Job'larda).
-        Senkron bölümdür: yarım bir spawn/atama olamaz (denetçi gen ile geçersizlenir)."""
+        Yalnız olay döngüsünde çağrılır; senkron bölümdür: yarım bir spawn/atama olamaz (denetçi gen ile geçersizlenir)."""
         for s in self.slots.values():
             if s.status == "disabled":
                 continue
