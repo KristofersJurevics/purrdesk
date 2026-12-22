@@ -507,6 +507,7 @@ BILINEN_SABLON_SHA256: dict[str, frozenset[str]] = {
         "eea9b1e29ff4c6b681b467efa3a608fc28ae0758d0679ad1b06c43ef67ef3655",  # 0.4.5+ ([seal], [notes], opencode/codex/claude-* profilleri, [[templates]])
         "0d2fe79da072064fdbce7517501e5886f016d5ee3a0776a690573369253cdaf1",  # 0.5.0 rol profilleri (plan/uygula/incele, [[templates]])
         "d2161489a1970c8ff3e1b25970c0c6a2ffbb1155fe4c925cbb4776a3e86bcb1f",  # 0.7.0-A sadeleştirme ([daily_brief] ve [notes] kaldırıldı)
+        "1d7e3a57f0f3907930cb92feb1a926d30b220cf2085dae260b64ef6223c87744",  # 0.7.0 iki dilli başlatma şablonları (label_en, prompt_en)
     }),
 }
 
