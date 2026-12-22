@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "id": "816",
+  "ok": true,
+  "data": {
+    "items": [
+      {
+        "cmd": "/yayin",
+        "scope": "project",
+        "description": "Sürümü hazırla",
+        "args": "[sürüm]"
+      }
+    ]
+  }
+}

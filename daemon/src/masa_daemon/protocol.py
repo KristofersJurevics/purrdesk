@@ -522,6 +522,21 @@ class TerminalFocusParams(M):
     id: Id
 
 
+SlashScope = Literal["project", "user"]  # project: terminalin klasöründe; user: hesabın ayar klasöründe
+
+
+class SlashItem(M):
+    """Kullanıcının kendi komutu ya da skill'i; dosyanın gövdesi gönderilmez."""
+    cmd: str  # "/" ile başlar
+    scope: SlashScope
+    description: str = ""
+    args: str = ""  # argüman ipucu; boş değilse komuttan sonra bir şey yazılır
+
+
+class SlashItems(M):
+    items: list[SlashItem]
+
+
 class TerminalHiddenParams(M):
     """P30: gizli oturum anahtarı. Gizlenen oturumun geçmişteki turları silinir; açılınca yalnız yeni oturumlar
     dizine girer (gizlenmiş oturum gizli kalır)."""
@@ -1350,6 +1365,7 @@ COMMANDS: dict[str, tuple[type[M], type[M]]] = {
     "terminal.seal": (TerminalSealParams, Terminal),
     "terminal.seal_cancel": (TerminalSealParams, Terminal),
     "terminal.set_hidden": (TerminalHiddenParams, Terminal),
+    "terminal.commands": (TerminalFocusParams, SlashItems),
     "restore.run": (Empty, RestoreResult),
     "restore.dismiss": (Empty, Empty),
     "history.search": (HistorySearchParams, HistorySearchResult),

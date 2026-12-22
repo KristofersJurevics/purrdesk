@@ -386,6 +386,9 @@ def wire(app: FastAPI) -> None:
 
     setup_worktree_view(app)  # W2-W: dal görünümü (ahead/behind, dosyalar, diff; salt okunur)
     setup_templates(app)  # P34: başlatma şablonları
+    from .slash_commands import setup_slash_commands
+
+    setup_slash_commands(app)  # sohbet kutusunda kullanıcının kendi "/" komutları
     if hasattr(app.state, "agents"):
         connect_agents(app.state.agents, app.state.terminals, app.state.vault, app.state.db)
     from .restore import setup_restore

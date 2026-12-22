@@ -225,6 +225,14 @@
         "$ref": "#/$defs/Terminal"
       }
     },
+    "terminal.commands": {
+      "params": {
+        "$ref": "#/$defs/TerminalFocusParams"
+      },
+      "result": {
+        "$ref": "#/$defs/SlashItems"
+      }
+    },
     "restore.run": {
       "params": {
         "$ref": "#/$defs/Empty"
@@ -14296,6 +14304,57 @@
       "title": "SkippedCards",
       "type": "object"
     },
+    "SlashItem": {
+      "additionalProperties": false,
+      "description": "Kullanıcının kendi komutu ya da skill'i; dosyanın gövdesi gönderilmez.",
+      "properties": {
+        "cmd": {
+          "title": "Cmd",
+          "type": "string"
+        },
+        "scope": {
+          "enum": [
+            "project",
+            "user"
+          ],
+          "title": "Scope",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "args": {
+          "default": "",
+          "title": "Args",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cmd",
+        "scope"
+      ],
+      "title": "SlashItem",
+      "type": "object"
+    },
+    "SlashItems": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/SlashItem"
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "SlashItems",
+      "type": "object"
+    },
     "Snapshot": {
       "additionalProperties": false,
       "properties": {
@@ -16969,6 +17028,37 @@
         "data"
       ],
       "title": "TerminalCloseRequest",
+      "type": "object"
+    },
+    "TerminalCommandsRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "terminal.commands",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TerminalFocusParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "TerminalCommandsRequest",
       "type": "object"
     },
     "TerminalContinueParams": {

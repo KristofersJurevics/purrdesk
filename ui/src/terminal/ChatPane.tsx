@@ -9,8 +9,9 @@ import { RichText } from "../components/RichText";
 import { useStore } from "../lib/store";
 import { t, uiLocale } from "../lib/dil";
 import { formatClock } from "../lib/sohbet";
-import type { SohbetMessage } from "../lib/protocol.gen";
+import type { SlashItem, SohbetMessage } from "../lib/protocol.gen";
 import { agentForTerminal, archiveIdFor, chatItemMatches, chatToMarkdown, composerState, fetchNew, fetchOlder, latestTodos, mergeByIdx, readDraft, reducedScrollBehavior, rememberPrompt, saveDraft, slashSuggestions, stateAfterInterrupt, stepPromptHistory, toChatItems } from "./chatView";
+import type { SlashCommand } from "./chatView";
 import type { ChatItem } from "./chatView";
 import { interruptTerminal, sendPromptToTerminal } from "./termPool";
 import { enqueuePrompt, holdQueue, noteDirectSend, QUEUE_LIMIT } from "./promptQueue";
@@ -211,7 +212,18 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
   const lastItem = items[items.length - 1];
   const pendingCall = state === "permission" && lastItem?.kind === "tools" ? lastItem.calls.find((c) => c.output === undefined) : undefined;
   const [slashOff, setSlashOff] = useState(false);
-  const slash = slashOff ? [] : slashSuggestions(agent?.provider, draft);
+  // Kullanıcının kendi komutları: kutuya "/" yazılınca okunur (arada dosya eklenmiş olabilir). Alınamazsa yerleşikler yeter.
+  const [ownCommands, setOwnCommands] = useState<SlashItem[]>([]);
+  const wantsCommands = draft.startsWith("/");
+  useEffect(() => {
+    if (!wantsCommands) return;
+    let off = false;
+    client.request("terminal.commands", { id: terminalId })
+      .then((r) => { if (!off && Array.isArray(r?.items)) setOwnCommands(r.items); })
+      .catch(() => undefined);
+    return () => { off = true; };
+  }, [wantsCommands, terminalId]);
+  const slash = slashOff ? [] : slashSuggestions(agent?.provider, draft, ownCommands);
   const pick = Math.min(slashPick, Math.max(0, slash.length - 1));
   // Sekme/bölme bu sohbete geçince yazı kutusu odağı alır (terminal görünümündeki gibi); içeride başka öğe odaktaysa dokunulmaz.
   useEffect(() => {
@@ -228,7 +240,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
     if (interruptTerminal(terminalId)) { holdQueue(terminalId, "stopped"); setStopping(true); setNote(""); }
     else setNote(t("Terminal bağlı değil; durdurulamadı.", "The terminal is not connected; could not interrupt."));
   };
-  const acceptSlash = (cmd: string) => { setDraft(cmd); setSlashPick(0); };
+  const acceptSlash = (c: SlashCommand) => { setDraft(c.args ? `${c.cmd} ` : c.cmd); setSlashPick(0); };
   const putBack = useCallback((text: string) => {
     rememberPrompt(terminalId, draftRef.current);
     setDraft(text);
@@ -384,8 +396,9 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
           <ul className="chat-slash" role="listbox" id={`chat-slash-${terminalId}`} aria-label={t("Komut önerileri", "Command suggestions")}>
             {slash.map((c, i) => (
               <li key={c.cmd} role="option" aria-selected={i === pick} id={`chat-slash-${terminalId}-${i}`}
-                onMouseDown={(e) => { e.preventDefault(); acceptSlash(c.cmd); }}>
-                <span className="mono">{c.cmd}</span><span className="meta faint">{t(c.tr, c.en)}</span>
+                ref={i === pick ? (el) => el?.scrollIntoView?.({ block: "nearest" }) : undefined}
+                onMouseDown={(e) => { e.preventDefault(); acceptSlash(c); }}>
+                <span className="mono">{c.cmd}{c.args ? ` ${c.args}` : ""}</span><span className="meta faint">{t(c.tr, c.en)}</span>
               </li>
             ))}
           </ul>
@@ -404,7 +417,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
               // Öneri listesi açıkken oklar seçer, Tab/Enter seçileni yazar, Esc listeyi kapatır (terminale dönmez).
               if (e.key === "ArrowDown") { e.preventDefault(); setSlashPick((pick + 1) % slash.length); return; }
               if (e.key === "ArrowUp") { e.preventDefault(); setSlashPick((pick - 1 + slash.length) % slash.length); return; }
-              if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) { e.preventDefault(); acceptSlash(slash[pick].cmd); return; }
+              if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) { e.preventDefault(); acceptSlash(slash[pick]); return; }
               if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setSlashOff(true); return; }
             }
             // Kutu boşken ya da geçmişte gezinirken ↑/↓ önceki istemleri getirir (kabuktaki gibi); yazılan metne dokunmaz.

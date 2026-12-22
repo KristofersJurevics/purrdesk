@@ -270,7 +270,10 @@
   position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 2; margin: 0; padding: 4px; list-style: none;
   background: var(--surface); border: var(--hairline) solid var(--edge-strong); border-radius: var(--radius-card); box-shadow: var(--shadow-1);
   animation: fade-in var(--dur-panel, 180ms) var(--ease) both;
+  max-height: min(260px, 40vh); overflow-y: auto; overscroll-behavior: contain;
 }
+.chat-slash li .mono { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-slash li .meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-slash li { display: flex; gap: var(--sp-3); align-items: baseline; padding: 5px 8px; border-radius: var(--radius-control); cursor: pointer; }
 .chat-slash li[aria-selected="true"], .chat-slash li:hover { background: var(--raised); }
 .chat-bubble { position: relative; }

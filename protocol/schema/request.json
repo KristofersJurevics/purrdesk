@@ -7265,6 +7265,37 @@
       "title": "TerminalCloseRequest",
       "type": "object"
     },
+    "TerminalCommandsRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "terminal.commands",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TerminalFocusParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "TerminalCommandsRequest",
+      "type": "object"
+    },
     "TerminalContinueParams": {
       "additionalProperties": false,
       "description": "P26: limit dolan terminali başka hesapta sürdür (oturum kopyası + --resume; olmazsa devir mesajı).",
@@ -8826,6 +8857,7 @@
       "template.list": "#/$defs/TemplateListRequest",
       "template.save": "#/$defs/TemplateSaveRequest",
       "terminal.close": "#/$defs/TerminalCloseRequest",
+      "terminal.commands": "#/$defs/TerminalCommandsRequest",
       "terminal.continue": "#/$defs/TerminalContinueRequest",
       "terminal.focus": "#/$defs/TerminalFocusRequest",
       "terminal.open": "#/$defs/TerminalOpenRequest",
@@ -8936,6 +8968,9 @@
     },
     {
       "$ref": "#/$defs/TerminalSetHiddenRequest"
+    },
+    {
+      "$ref": "#/$defs/TerminalCommandsRequest"
     },
     {
       "$ref": "#/$defs/RestoreRunRequest"

@@ -2,7 +2,7 @@
 // Claude Desktop benzeri baloncuklar olarak gösterilir. Kaynak terminal metni değil, sohbet geçmişi arşivi
 // (sohbet.get); eski terminal görünümü olduğu gibi kalır, bu yalnız üstüne açılan bir katmandır.
 import { foldSearch } from "../lib/format";
-import type { Agent, SohbetMessage } from "../lib/protocol.gen";
+import type { Agent, SlashItem, SohbetMessage } from "../lib/protocol.gen";
 
 export const CHAT_VIEW_KEY = "experimental_chat_view";
 
@@ -173,7 +173,7 @@ export function saveDraft(terminalId: string, text: string): void {
   else drafts.delete(terminalId);
 }
 
-export interface SlashCommand { cmd: string; tr: string; en: string }
+export interface SlashCommand { cmd: string; tr: string; en: string; args?: string }
 
 // Yalnız oturumu bitirmeyen, ajanın kendi TUI'sinde açılan yaygın komutlar (/exit, /quit bilerek yok).
 const CLAUDE_SLASH: readonly SlashCommand[] = [
@@ -199,12 +199,21 @@ const CODEX_SLASH: readonly SlashCommand[] = [
   { cmd: "/init", tr: "AGENTS.md oluştur", en: "Create AGENTS.md" },
 ];
 
-/** "/" ile başlayan, boşluksuz taslakta ajana uygun komut önerileri (en çok 6). Başka durumda boş liste. */
-export function slashSuggestions(provider: string | null | undefined, draft: string): SlashCommand[] {
-  if (!/^\/[a-z]*$/i.test(draft)) return [];
+const SLASH_MAX = 60; // liste kayar
+
+/** "/" ile başlayan, boşluksuz taslakta komut önerileri. Kullanıcının kendi komutları (`own`) önce gelir ve adın ortasından da
+ *  bulunur; aynı adlı yerleşik komutun yerini alır. Başka durumda boş liste. */
+export function slashSuggestions(provider: string | null | undefined, draft: string, own: readonly SlashItem[] = []): SlashCommand[] {
+  if (!/^\/[\p{L}\p{N}_:.-]*$/u.test(draft)) return [];
   const list = (provider ?? "claude").toLowerCase().startsWith("codex") ? CODEX_SLASH : CLAUDE_SLASH;
   const q = draft.toLowerCase();
-  return list.filter((c) => c.cmd.startsWith(q) && c.cmd !== q).slice(0, 6);
+  const names = new Set(own.map((c) => c.cmd.toLowerCase()));
+  const mine = own.filter((c) => c.cmd.toLowerCase() !== q && c.cmd.toLowerCase().includes(q.slice(1)))
+    .sort((a, b) => Number(b.cmd.toLowerCase().startsWith(q)) - Number(a.cmd.toLowerCase().startsWith(q)))
+    .map((c): SlashCommand => ({ cmd: c.cmd, tr: c.description ?? "", en: c.description ?? "", args: c.args ?? "" }));
+  const builtin = list.filter((c) => c.cmd.startsWith(q) && c.cmd !== q && !names.has(c.cmd));
+  // Yalnız "/" yazılıyken yerleşikler de görünsün: çok sayıda skill listeyi doldurup onları gizlemesin.
+  return (q === "/" ? [...builtin, ...mine] : [...mine, ...builtin]).slice(0, SLASH_MAX);
 }
 
 /** Gönderilen istemler (terminal başına, en çok 50, oturum belleğinde): boş kutuda ↑/↓ ile geri çağrılır. */

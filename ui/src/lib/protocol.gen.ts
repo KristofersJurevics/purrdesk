@@ -2355,6 +2355,17 @@ export interface SkippedCards {
   id?: number;
 }
 
+export interface SlashItem {
+  cmd: string;
+  scope: "project" | "user";
+  description?: string;
+  args?: string;
+}
+
+export interface SlashItems {
+  items: SlashItem[];
+}
+
 export interface Snapshot {
   projects: Project[];
   terminals: Terminal[];
@@ -2813,6 +2824,13 @@ export interface TerminalCloseRequest {
   id: string;
   cmd: "terminal.close";
   data: TerminalCloseParams;
+}
+
+export interface TerminalCommandsRequest {
+  v: 1;
+  id: string;
+  cmd: "terminal.commands";
+  data: TerminalFocusParams;
 }
 
 export interface TerminalContinueParams {
@@ -3410,6 +3428,7 @@ export type ControlRequest =
   | TerminalSealRequest
   | TerminalSealCancelRequest
   | TerminalSetHiddenRequest
+  | TerminalCommandsRequest
   | RestoreRunRequest
   | RestoreDismissRequest
   | HistorySearchRequest
@@ -3589,6 +3608,7 @@ export interface Commands {
   "terminal.seal": { params: TerminalSealParams; result: Terminal };
   "terminal.seal_cancel": { params: TerminalSealParams; result: Terminal };
   "terminal.set_hidden": { params: TerminalHiddenParams; result: Terminal };
+  "terminal.commands": { params: TerminalFocusParams; result: SlashItems };
   "restore.run": { params: Empty; result: RestoreResult };
   "restore.dismiss": { params: Empty; result: Empty };
   "history.search": { params: HistorySearchParams; result: HistorySearchResult };

@@ -17,7 +17,17 @@ describe("sohbet görünümü yazma yardımcıları", () => {
     expect(slashSuggestions("claude", "/compact")).toEqual([]);
     expect(slashSuggestions("claude", "/compact şimdi")).toEqual([]);
     expect(slashSuggestions("claude", "merhaba")).toEqual([]);
-    expect(slashSuggestions("claude", "/").length).toBeLessThanOrEqual(6);
+    expect(slashSuggestions("claude", "/")).toHaveLength(10);
+    const own = [
+      { cmd: "/yayin-notu", scope: "project" as const, description: "Notları yaz", args: "[sürüm]" },
+      { cmd: "/review", scope: "user" as const, description: "Benim incelemem" },
+      { cmd: "/Şablon.v2", scope: "user" as const },
+    ];
+    expect(slashSuggestions("claude", "/re", own).map((c) => [c.cmd, c.tr])).toEqual([["/review", "Benim incelemem"]]);
+    expect(slashSuggestions("claude", "/not", own)).toEqual([{ cmd: "/yayin-notu", tr: "Notları yaz", en: "Notları yaz", args: "[sürüm]" }]);
+    expect(slashSuggestions("claude", "/yayin-notu", own)).toEqual([]);
+    expect(slashSuggestions("claude", "/şab", own).map((c) => c.cmd)).toEqual(["/Şablon.v2"]);
+    expect(slashSuggestions("claude", "/", own).slice(-3).map((c) => c.cmd)).toEqual(own.map((c) => c.cmd));
     expect(slashSuggestions("claude", "/ex")).toEqual([]);
   });
 });
