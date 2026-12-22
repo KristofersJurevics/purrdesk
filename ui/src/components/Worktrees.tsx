@@ -2,11 +2,13 @@
 // "Sil" yalnız daemon'un silinebilir dediği satırda etkindir; onay diyaloğu var, yeniden denetim daemon'da (asla --force).
 // Metinler düz metin düğümü. Eski/uyumsuz daemon'da (worktree.list yok) git durumundaki yalın liste gösterilir.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { listWorktrees, openTerminal, removeWorktree } from "../app/actions";
+import { listWorktrees, removeWorktree } from "../app/actions";
+import { profileUnavailable } from "../lib/accounts";
 import type { GitStatus, WorktreeInfo, WorktreeList } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import { removeHint, wtFlags, wtMeta, wtTitle } from "../lib/worktrees";
+import { AGENTS, LaunchButton, useLauncher } from "./Launch";
 import { Button, Dialog } from "./ui";
 import { WorktreeCreateDialog } from "./WorktreeCreate";
 import { WorktreeDiffDialog } from "./WorktreeDiff";
@@ -14,20 +16,25 @@ import { t, t as L } from "../lib/dil";
 
 type Load = { phase: "loading" } | { phase: "failed" } | { phase: "ready"; data: WorktreeList };
 
-function PlainList({ projectId, git }: { projectId: string; git: GitStatus }) {
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState("");
-  const open = async (worktreeId: string) => {
-    setError("");
-    setBusy(worktreeId);
-    try {
-      await openTerminal("claude", { kind: "project", projectId }, { stay: true, worktreeId });
-    } catch (e) {
-      setError((e as Error).message || t("Worktree terminali açılamadı", "Could not open the worktree terminal"));
-    } finally {
-      setBusy(null);
-    }
-  };
+/** Worktree'de açılacak aracı seçtirir (kurulu araçlar; çok hesaplı araçta hesap oku). Satırın altında açılır. */
+function OpenWith({ projectId, worktreeId, title, onOpened }: { projectId: string; worktreeId: string; title: string; onOpened(): void }) {
+  const profiles = useStore((s) => s.profiles);
+  const launcher = useLauncher({ stay: true, worktreeId });
+  const usable = AGENTS.filter((a) => profileUnavailable(profiles, a.profile) === null);
+  return (
+    <div className="wt-open" role="group" aria-label={t(`${title} içinde açılacak araç`, `Tool to open in ${title}`)}>
+      {usable.map((a) => (
+        <LaunchButton key={a.profile} agent={a} target={{ kind: "project", projectId }} launcher={launcher} variant="chip" onOpened={onOpened} />
+      ))}
+      {usable.length === 0 && <span className="meta">{t("Kurulu araç bulunamadı. Ayarlar > Araçlar'a bak.", "No installed tool found. See Settings > Tools.")}</span>}
+      {launcher.error && <span className="meta error-text" role="alert">{launcher.error}</span>}
+    </div>
+  );
+}
+
+function PlainList({ projectId, git, openFor, setOpenFor }: {
+  projectId: string; git: GitStatus; openFor: string | null; setOpenFor(id: string | null): void;
+}) {
   if (git.worktrees.length === 0) return null;
   return (
     <div className="stack">
@@ -36,14 +43,14 @@ function PlainList({ projectId, git }: { projectId: string; git: GitStatus }) {
         {git.worktrees.map((w) => (
           <li key={w.id} className="wt-row">
             <span className="wt-info mono meta" title={`${w.branch ?? t("ayrık", "detached")} · ${w.path}`}>{w.branch ?? t("ayrık", "detached")} · {w.path}</span>
-            <button type="button" className="btn" disabled={busy !== null} onClick={() => void open(w.id)}
+            <button type="button" className="btn" aria-expanded={openFor === w.id} onClick={() => setOpenFor(openFor === w.id ? null : w.id)}
               aria-label={t(`${w.branch ?? w.id} için terminal aç`, `Open terminal for ${w.branch ?? w.id}`)}>
-              {busy === w.id ? t("Açılıyor", "Opening") : t("Aç", "Open")}
+              {t("Aç", "Open")}
             </button>
+            {openFor === w.id && <OpenWith projectId={projectId} worktreeId={w.id} title={w.branch ?? w.id} onOpened={() => setOpenFor(null)} />}
           </li>
         ))}
       </ul>
-      {error && <span className="meta error-text" role="alert">{error}</span>}
     </div>
   );
 }
@@ -75,8 +82,8 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
   const titles = new Map(terminals.map((t) => [t.id, t.title]));
   const now = useNow(30_000);
   const [load, setLoad] = useState<Load>({ phase: "loading" });
-  const [busyOpen, setBusyOpen] = useState<string | null>(null);
-  const [error, setError] = useState("");
+  // Yalın listeyle ortak: tam liste gelince açık seçim kapanmasın.
+  const [openFor, setOpenFor] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<WorktreeInfo | null>(null);
   const [creating, setCreating] = useState(false);
   const [diffOf, setDiffOf] = useState<WorktreeInfo | null>(null);
@@ -101,21 +108,10 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
     reload(); // sig bilinçli bağımlılık: değişince yeniden oku (proje değişince bileşen key ile sıfırlanır)
   }, [sig, reload]);
 
-  if (load.phase !== "ready") return <PlainList projectId={projectId} git={git} />;
+  if (load.phase !== "ready") return <PlainList projectId={projectId} git={git} openFor={openFor} setOpenFor={setOpenFor} />;
   if (!load.data.available) return null; // git yok / depo değil: bölüm gizli
   const { items, truncated } = load.data;
 
-  const open = async (w: WorktreeInfo) => {
-    setError("");
-    setBusyOpen(w.id);
-    try {
-      await openTerminal("claude", { kind: "project", projectId }, { stay: true, worktreeId: w.id });
-    } catch (e) {
-      setError((e as Error).message || t("Worktree terminali açılamadı", "Could not open the worktree terminal"));
-    } finally {
-      setBusyOpen(null);
-    }
-  };
   const doRemove = async () => {
     if (!confirm) return;
     setRemoving(true);
@@ -150,9 +146,9 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
               <div className="wt-head">
                 <span className="wt-name mono" title={`${title} · ${w.path}`}>{title}</span>
                 <span className="wt-actions">
-                  <button type="button" className="btn" disabled={busyOpen !== null || w.missing}
-                    aria-label={t(`${title} için terminal aç`, `Open terminal for ${title}`)} onClick={() => void open(w)}>
-                    {busyOpen === w.id ? t("Açılıyor", "Opening") : t("Aç", "Open")}
+                  <button type="button" className="btn" disabled={w.missing || w.prunable} aria-expanded={openFor === w.id}
+                    aria-label={t(`${title} için terminal aç`, `Open terminal for ${title}`)} onClick={() => setOpenFor(openFor === w.id ? null : w.id)}>
+                    {t("Aç", "Open")}
                   </button>
                   <button type="button" className="btn" data-variant="ghost" disabled={w.missing || w.prunable}
                     aria-label={t(`${title} değişikliklerini göster`, `Show changes in ${title}`)} onClick={() => setDiffOf(w)}>
@@ -167,6 +163,7 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
                   )}
                 </span>
               </div>
+              {openFor === w.id && !w.missing && <OpenWith projectId={projectId} worktreeId={w.id} title={title} onOpened={() => setOpenFor(null)} />}
               <span className="wt-meta meta">{wtMeta(w, now).join(" · ")}</span>
               <span className="wt-flags">
                 {wtFlags(w).map((f) => <span key={f.id} className="wt-flag" data-tone={f.tone}>{f.text}</span>)}
@@ -184,12 +181,12 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
       </ul>
       {truncated && <span className="meta faint">{t("Liste kesildi: ilk 100 worktree gösteriliyor.", "List cut: showing the first 100 worktrees.")}</span>}
       {notice && <span className="meta wt-notice" role="status">{notice}</span>}
-      {error && <span className="meta error-text" role="alert">{error}</span>}
       {creating && (
         <WorktreeCreateDialog projectId={projectId} onClose={() => { setCreating(false); reload(); }}
-          onCreated={(branch) => {
+          onCreated={(branch, id) => {
             setCreating(false);
-            setNotice(t(`${branch} için worktree hazır`, `The worktree for ${branch} is ready`));
+            setOpenFor(id);
+            setNotice(t(`${branch} için worktree hazır. Açmak için araç seç.`, `The worktree for ${branch} is ready. Pick a tool to open it.`));
             reload();
           }} />
       )}

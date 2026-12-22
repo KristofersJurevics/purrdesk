@@ -25,7 +25,12 @@ const files = [
 const diff = "@@ -10,3 +10,4 @@ def yenile():\n     a = 1\n-    return eski\n+    # <b>kalın değil</b>\n+    return yeni\n     b = 2\n"
   + "@@ -90,40 +91,40 @@\n" + Array.from({ length: 40 }, (_, i) => `     satir_${i} = "${"x".repeat(i * 4)}"\n`).join("");
 
-async function mock(page: Page) {
+const term = (id: string, over: Record<string, unknown> = {}) => ({
+  id, launch_id: `l-${id}`, project_id: "masa", profile: "claude", title: "Claude · Masa", cwd: "C:\\code\\masa", status: "running",
+  started_at: now, last_activity_at: now, account_id: null, account_label: null, worktree_id: null, limit_reached: false, ...over,
+});
+
+async function mock(page: Page, terminals: unknown[] = []) {
   await page.routeWebSocket(/\/ws\/control$/, (ws) => {
     ws.onMessage((raw) => {
       const req = JSON.parse(String(raw));
@@ -33,11 +38,12 @@ async function mock(page: Page) {
       switch (req.cmd) {
         case "hello": return reply({ protocol_version: 1, daemon_version: "0.7.0" });
         case "snapshot": return reply({
-          projects: [{ id: "masa", name: "Masa", folder: "C:\\code\\masa", workers: [] }], terminals: [], agents: [], attention: [],
+          projects: [{ id: "masa", name: "Masa", folder: "C:\\code\\masa", workers: [] }], terminals, agents: [], attention: [],
           limit: null, settings: {}, accounts: [], tasks: [], profiles: [{ name: "claude", label: "Claude Code", first_prompt: true }],
         });
         case "project.get": return reply({ project: { id: "masa", name: "Masa", workers: [] }, handoff: {}, decisions: [],
-          git: { branch: "master", detached: false, ahead: 0, behind: 0, changed: 0, worktrees: [] } });
+          git: { branch: "master", detached: false, ahead: 0, behind: 0, changed: 0, worktrees: [{ id: "oturum-yenileme", path: "C:\\wt", branch: "özellik/oturum-yenileme-uzun-dal" }] } });
+        case "worktree.branches": return reply({ project_id: "masa", branches: ["master", "gelistirme"], default: "master" });
         case "worktree.list": return reply({ project_id: "masa", available: true, items, truncated: false });
         case "worktree.overview": return reply({ project_id: "masa", available: true, base_branch: "master", items: [{ info: items[1], ahead: 2, behind: 1 }] });
         case "worktree.files": return reply({ project_id: "masa", worktree_id: req.data.worktree_id, scope: req.data.scope, files, truncated: false });
@@ -76,3 +82,31 @@ for (const [w, h] of [[1440, 900], [960, 640]] as const) {
     await expect(dlg).toHaveCount(0);
   });
 }
+
+test("yeni worktree formu ve araç seçimi dar yan sütunda taşmaz", async ({ page }) => {
+  await mock(page);
+  await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/proje/masa`);
+  await page.getByRole("button", { name: "özellik/oturum-yenileme için terminal aç" }).click();
+  const menu = page.getByRole("group", { name: "özellik/oturum-yenileme içinde açılacak araç" });
+  await expect(menu.getByRole("button", { name: "Claude" })).toBeVisible();
+  const sec = (await page.getByRole("group", { name: "Worktree'ler" }).boundingBox())!;
+  for (const b of [...await menu.getByRole("button").all(), page.getByRole("button", { name: "Yeni worktree" })]) {
+    const r = (await b.boundingBox())!;
+    expect(r.x + r.width).toBeLessThanOrEqual(sec.x + sec.width + 1);
+  }
+  await menu.scrollIntoViewIfNeeded();
+  await shot(page, "agac-arac");
+  await page.getByRole("button", { name: "Yeni worktree" }).click();
+  await expect(page.getByLabel("Yeni dalın adı")).toBeFocused();
+  await expect(page.getByLabel("Şu daldan başla")).toContainText("gelistirme");
+  await shot(page, "agac-yeni");
+});
+
+test("aynı projenin iki sekmesi dal rozetiyle ayrılır", async ({ page }) => {
+  await mock(page, [term("t1"), term("t2", { worktree_id: "oturum-yenileme" })]);
+  await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/terminaller`);
+  const badge = page.locator(".tab-branch");
+  await expect(badge).toHaveCount(1);
+  await expect(badge).toContainText("özellik/oturum-yenileme-uzun-dal");
+  await shot(page, "agac-sekme");
+});

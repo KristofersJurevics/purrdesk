@@ -23,6 +23,7 @@ import { AGENT_LABEL, ago } from "../../lib/format";
 import { comboOf, eventCombo, resolveShortcut } from "../../lib/shortcuts";
 import { isAnyOverlayOpen, useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
+import { branchBadge, useWorktreeDetails } from "../../lib/worktreeBadge";
 import {
   currentLayout, cycleFocus, isPagePane, MAX_PANES, pageIdOf, paneIdForPage, tabDisplayInfo,
 } from "../../terminal/layout";
@@ -112,6 +113,7 @@ export function Terminals() {
     const valid = new Set(validTabIds);
     return [tab.id, ...recentTabs.filter((id) => id !== tab.id && valid.has(id))].slice(0, KEEP_ALIVE);
   }, [tab, recentTabs, validTabIds]);
+  const details = useWorktreeDetails(terminals);
   const tabInfo = useMemo(
     () => tabDisplayInfo(layout.tabs, terminals, browserPages, projects),
     [layout.tabs, terminals, browserPages, projects],
@@ -350,6 +352,7 @@ export function Terminals() {
                 shape: focusDot.shape,
                 badge,
                 secret,
+                branch: branchBadge(focusTerm, details),
               };
             })} />
         )}

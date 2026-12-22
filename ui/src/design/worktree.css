@@ -1,4 +1,5 @@
 /* Worktree satırı: dar yan sütunda ad ve düğmeler alt alta sığsın. */
+.wt-section .wt-bar { flex-wrap: wrap; }
 .wt-rich .wt-head { flex-wrap: wrap; }
 .wt-rich .wt-name { flex: 1 1 14ch; }
 .wt-rich .wt-actions { flex-wrap: wrap; }
@@ -43,3 +44,16 @@
 
 /* Yeni worktree formu */
 .wtc-field { display: grid; gap: var(--sp-1); color: var(--text-2); }
+
+/* Araç seçimi: kutu taşanı kırptığı için hesap listesi üstte yüzmez, satırın içinde açılır. */
+.wt-open { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-2); min-width: 0; padding: var(--sp-1) 0; }
+.wt-row .wt-open { flex-basis: 100%; }
+.wt-list .wt-row:has(.wt-open) { flex-wrap: wrap; }
+.wt-list .wt-row:has(.wt-open) .wt-info { flex: 1 1 0; }
+.wt-open .launch-split { flex-wrap: wrap; max-width: 100%; }
+.wt-open .launch-split .launch-menu { position: static; flex: 1 0 100%; margin-top: var(--sp-1); max-width: 100%; box-shadow: none; }
+
+/* Sekmede dal rozeti */
+.tab-branch { display: inline-flex; align-items: center; gap: var(--sp-1); flex: none; margin-left: var(--sp-2); color: var(--text-3); font-size: var(--fs-2xs); }
+.tab-branch-text { max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[aria-selected="true"] > .tab-branch { color: var(--text-2); }
