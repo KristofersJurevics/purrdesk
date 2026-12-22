@@ -2,7 +2,8 @@
 // Sekme adresi #/ayarlar/<sekme> olarak replaceState ile yazılır (geri düğmesi geçmişi kirletmez).
 import { useEffect, useState } from "react";
 import { TabBar } from "../../components/ui";
-import { t } from "../../lib/dil";
+import { parseSettingsTab, SETTINGS_TABS } from "../../lib/settingsTabs";
+import type { SettingsTabId } from "../../lib/settingsTabs";
 import { useStore } from "../../lib/store";
 import { TR } from "../../metin/tr";
 import { AccountsSection } from "./AccountsSection";
@@ -17,22 +18,8 @@ import { SystemSection } from "./SystemSection";
 import { ToolsSection } from "./ToolsSection";
 
 export { confirmQuitApplication, VersionRow, VersionRowView };
-
-export const SETTINGS_TABS = [
-  { id: "genel", label: TR.ayarlar.genel },
-  { id: "gorunum", label: TR.ayarlar.gorunum },
-  { id: "kisayollar", label: t("Kısayollar", "Shortcuts") },
-  { id: "hesaplar", label: TR.ayarlar.ajanlar },
-  { id: "kasa", label: TR.ayarlar.kasa },
-  { id: "araclar", label: TR.ayarlar.araclar },
-  { id: "tanilama", label: TR.ayarlar.tanilama },
-  { id: "gelismis", label: TR.ayarlar.gelismis },
-] as const;
-export type SettingsTabId = (typeof SETTINGS_TABS)[number]["id"];
-
-export function parseSettingsTab(v: unknown): SettingsTabId {
-  return SETTINGS_TABS.some((x) => x.id === v) ? (v as SettingsTabId) : "genel";
-}
+export { parseSettingsTab, SETTINGS_TABS };
+export type { SettingsTabId };
 
 function initialTab(): SettingsTabId {
   try {

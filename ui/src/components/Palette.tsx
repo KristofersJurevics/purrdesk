@@ -20,6 +20,7 @@ import type { SearchGlobalParams, SearchGlobalResult } from "../lib/protocol.gen
 import { launchBlockReason, orderedProjects } from "../lib/projects";
 import { PANELS } from "../lib/panels";
 import { comboOf } from "../lib/shortcuts";
+import { openSettingsTab, SETTINGS_TABS } from "../lib/settingsTabs";
 import { useStore } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import type { LaunchTarget } from "../lib/store";
@@ -31,7 +32,8 @@ import { Dialog, Icon, Kbd } from "./ui";
 import { t, t as L, uiLang } from "../lib/dil";
 
 const PALETTE_CAP = 50;
-interface Command { id: string; label: string; hint?: string; disabled?: string; res?: SearchGlobalResult; run(): void }
+/** `typed`: yalnız yazınca bulunur; boş paletin listesini uzatmaz. */
+interface Command { id: string; label: string; typed?: boolean; hint?: string; disabled?: string; res?: SearchGlobalResult; run(): void }
 
 /** Komut kimliğinden grup ve simge. Sorgu boşken liste bu gruplarla başlıklanır; yazınca sıra eşleşme puanınındır. */
 type GroupId = "git" | "baslat" | "sablon" | "eylem" | "proje" | "acik";
@@ -51,7 +53,7 @@ const ICONS: Record<string, LucideIcon> = {
 };
 export function commandGroup(id: string): GroupId {
   const head = id.split(".")[0];
-  if (head === "v" || head === "panel") return "git";
+  if (head === "v" || head === "panel" || head === "set") return "git";
   if (head === "a" || head === "ap" || id === "launch") return "baslat";
   if (head === "tp") return "sablon";
   if (head === "p") return "proje";
@@ -61,7 +63,7 @@ export function commandGroup(id: string): GroupId {
 const GROUP_ICON: Record<GroupId, LucideIcon> = {
   git: Compass, baslat: Bot, sablon: LayoutTemplate, eylem: Compass, proje: FolderKanban, acik: SquareTerminal,
 };
-const commandIcon = (id: string): LucideIcon => ICONS[id] ?? (id.startsWith("bp.") ? Globe : GROUP_ICON[commandGroup(id)]);
+const commandIcon = (id: string): LucideIcon => ICONS[id] ?? (id.startsWith("bp.") ? Globe : id.startsWith("set.") ? Settings : GROUP_ICON[commandGroup(id)]);
 /** Gruplar bir arada dursun diye kararlı sıralama (grup içi sıra korunur). */
 export function groupCommands<T extends { id: string }>(cmds: readonly T[]): T[] {
   const rank = new Map(GROUPS.map((g, i) => [g.id, i]));
@@ -94,6 +96,7 @@ function useCommands(): Command[] {
   return useMemo(() => {
     const activeProject = projects.find((p) => p.id === projectId) ?? projects[0];
     const ocDisabled = profileUnavailable(profiles, "opencode") ?? undefined;
+    const cxDisabled = profileUnavailable(profiles, "codex") ?? undefined;
     const lang = uiLang();
     const launchTpl = (tpl: (typeof templateItems)[number], target: LaunchTarget, accountId: string | null) => {
       void launchTemplate(tpl, target, { accountId }).catch((e: Error) =>
@@ -122,12 +125,13 @@ function useCommands(): Command[] {
       })),
       { id: "a.claude", label: t("Claude başlat · şef olarak", "Start Claude · as chief"), run: () => launch("claude", { kind: "chief" }) },
       { id: "a.agy", label: t("Antigravity başlat · şef olarak", "Start Antigravity · as chief"), run: () => launch("agy", { kind: "chief" }) },
+      { id: "a.codex", label: t("Codex başlat · şef olarak", "Start Codex · as chief"), disabled: cxDisabled, run: () => launch("codex", { kind: "chief" }) },
       { id: "a.opencode", label: t("OpenCode başlat · şef olarak", "Start OpenCode · as chief"), disabled: ocDisabled, run: () => launch("opencode", { kind: "chief" }) },
       { id: "a.pwsh", label: t("PowerShell başlat · şef olarak", "Start PowerShell · as chief"), run: () => launch("pwsh", { kind: "chief" }) },
       ...(activeProject ? [
-        ...([["claude", "Claude"], ["agy", "Antigravity"], ["opencode", "OpenCode"], ["pwsh", "PowerShell"]] as const).map(([profile, name]) => ({
+        ...([["claude", "Claude"], ["agy", "Antigravity"], ["codex", "Codex"], ["opencode", "OpenCode"], ["pwsh", "PowerShell"]] as const).map(([profile, name]) => ({
           id: `ap.${profile}`, label: t(`${name} başlat · ${activeProject.name}`, `Start ${name} · ${activeProject.name}`),
-          disabled: launchBlockReason(activeProject) ?? (profile === "opencode" ? ocDisabled : undefined),
+          disabled: launchBlockReason(activeProject) ?? (profile === "opencode" ? ocDisabled : profile === "codex" ? cxDisabled : undefined),
           run: () => launch(profile, { kind: "project", projectId: activeProject.id }),
         })),
       ] : []),
@@ -141,6 +145,9 @@ function useCommands(): Command[] {
       { id: "v.sohbet", label: t("Sohbet Geçmişi", "Chat history"), run: () => go("sohbet") },
       { id: "v.routines", label: t("Rutinler", "Routines"), run: () => go("routines") },
       { id: "v.settings", label: t("Ayarlar", "Settings"), run: () => go("settings") },
+      ...SETTINGS_TABS.map((x) => ({
+        id: `set.${x.id}`, label: `${t("Ayarlar", "Settings")} · ${x.label}`, typed: true, run: () => openSettingsTab(x.id),
+      })),
       { id: "note", label: t("Hızlı not al (Vault inbox)", "Quick note (vault inbox)"), run: () => set({ paletteOpen: false, noteOpen: true }) },
       { id: "handoff", label: t("Devir notunu göster", "Show handoff note"),
         run: () => {
@@ -228,7 +235,8 @@ function PaletteBody() {
   const [index, setIndex] = useState(0);
   const listRef = useRef<HTMLDivElement | null>(null);
   const ran = useRef(false);
-  const filtered = useMemo(() => (query.trim() ? fuzzyFilter(commands, query, (c) => c.label) : groupCommands(commands)), [commands, query]);
+  const filtered = useMemo(() => (query.trim() ? fuzzyFilter(commands, query, (c) => c.label) 
+    : groupCommands(commands.filter((c) => !c.typed))), [commands, query]);
   const grouped = !query.trim();
   const showGlobal = globalSearchQueryOk(query);
   const executeResult = (r: SearchGlobalResult) => {
