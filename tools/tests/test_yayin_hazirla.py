@@ -304,3 +304,18 @@ def test_agac_kapi_denetle_birlesik_iz_ve_sir_kapisi(tmp_path: Path):
     iz2, sirlar2 = yh.agac_kapi_denetle(d, kimlik=SAHTE, izin=["paket/skills/*"], bolgeler=["paket/skills/ucuncu/*"], lisans_istisnasi=False)
     assert not iz2.temiz and len(sirlar2) == 1
 
+
+@pytest.mark.parametrize("pubkey,uclar,temiz", [
+    ("", ["https://github.com/ornek/purrdesk/releases/latest/download/latest.json"], False),
+    ("A" * 56, ["https://github.com/OWNER/purrdesk/releases/latest/download/latest.json"], False),
+    ("OWNER" * 12, ["https://github.com/ornek/purrdesk/releases/latest/download/latest.json"], False),
+    ("A" * 56, [], False),
+    ("A" * 56, ["http://github.com/ornek/purrdesk/releases/latest/download/latest.json"], False),
+    ("A" * 56, ["https://github.com/ornek/purrdesk/releases/latest/download/latest.json"], True),
+])
+def test_guncelleyici_denetimi(tmp_path: Path, capsys, pubkey, uclar, temiz):
+    conf = tmp_path / "shell" / "src-tauri" / "tauri.conf.json"
+    conf.parent.mkdir(parents=True)
+    conf.write_text(json.dumps({"plugins": {"updater": {"pubkey": pubkey, "endpoints": uclar}}}), encoding="utf-8")
+    assert yh.main(["--root", str(tmp_path), "--guncelleyici-denetle"]) == (0 if temiz else 1)
+    assert ("HATA" in capsys.readouterr().err) is not temiz

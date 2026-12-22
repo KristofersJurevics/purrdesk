@@ -106,7 +106,7 @@ git push origin v0.3.0
 
 `v*` etiketi pushlandığında `.github/workflows/release.yml` otomatik olarak çalışır:
 1. `gate` işi manifesti (`denendi: true` + etiket eşleşmesi), sır taramasını, protokol şemasını ve testleri doğrular.
-2. `build-windows` işi gömülü Python + wheel + U2 `manifest.json` + NSIS kancalarını hazırlar, `tauri-action` ile imzalı NSIS setup `.exe`, `.sig` ve `latest.json` üretip **taslak (Draft) GitHub Release** oluşturur. `TAURI_SIGNING_PRIVATE_KEY` sırrı yoksa iş düşmez: yerel `tools/derle.py` gibi **imzasız önizleme** derler (`createUpdaterArtifacts=false`, `.sig` ve `latest.json` yok), sürüm adına "(unsigned)" ekler ve Actions özetine uyarı yazar. Sır eklenince imzalı yol kendiliğinden kullanılır.
+2. `build-windows` işi gömülü Python + wheel + U2 `manifest.json` + NSIS kancalarını hazırlar, `tauri-action` ile imzalı NSIS setup `.exe`, `.sig` ve `latest.json` üretip **taslak (Draft) GitHub Release** oluşturur. `TAURI_SIGNING_PRIVATE_KEY` sırrı yoksa iş düşmez: yerel `tools/derle.py` gibi **imzasız önizleme** derler (`createUpdaterArtifacts=false`, `.sig` ve `latest.json` yok), sürüm adına "(unsigned)" ekler ve Actions özetine uyarı yazar. Sır eklenince imzalı yol kendiliğinden kullanılır; `tauri.conf.json` içindeki `pubkey` boş ya da adres `OWNER` ise derleme düşer (`tools/yayin_hazirla.py --guncelleyici-denetle`).
 3. Taslak yayındaki kurulum dosyasını ve `SHA256SUMS.txt` özetini doğruladıktan sonra GitHub arayüzünden **Publish release** düğmesine basın.
 
 ### Skill paketleme: yerel nötrleştirme politikası (fail-closed)
@@ -116,13 +116,15 @@ Skill'ler `tools/skill_disa_aktar.py` ile paketlenir; kişisel/proje adı nötrl
 
 ### Kanal ayrımı (`stable` vs `preview`)
 - **Kararlı (`stable`):** GitHub Release `prerelease: false` olarak yayınlanır; `/releases/latest/download/latest.json` otomatik olarak son kararlı sürüme yönlenir.
-- **Önizleme (`preview`):** `channel: "preview"` etiketleri `prerelease: true` olarak yayınlanır. GitHub'ın `/releases/latest/` yolu önizleme sürümlerini atlar; bu yüzden önizleme kullanıcıları için `preview` etiketli sabit bir release altında `latest.json` yayımlanır (`.../releases/download/preview/latest.json`).
+- **Önizleme (`preview`):** `channel: "preview"` etiketleri `prerelease: true` olarak yayınlanır. GitHub'ın `/releases/latest/` yolu önizleme sürümlerini atlar; bu yüzden önizleme kullanıcıları için `preview` etiketli sabit bir release altında `latest.json` yayımlanır (`.../releases/download/preview/latest.json`). Bunu `.github/workflows/preview-channel.yml` yapar: taslak **Publish release** ile yayımlanınca imzalı sürümün `latest.json`'ını oraya kopyalar (kararlı sürümlerinkini de; imzasız sürümde değişiklik olmaz).
 
 ### Python daemon ve U2 korumalı güncelleme uyumu
 Kullanıcı uygulama içinden **İndir ve kur** dediğinde:
 1. Kabuk (`shell/src-tauri/src/updater.rs`) önce kurulum paketini indirip minisign imzasını doğrular (hata olursa çalışan daemon'a dokunulmaz).
 2. Doğrulama geçince `daemon.json`'daki PID'in gerçekten bu kurulum klasöründeki Python daemon'ı olduğu doğrulanır ve süreç güvenle sonlandırılır (`.exe`/`.pyd`/`.dll` kilidi kalmaz).
 3. NSIS `passive` modda başlar; mevcut U2 `NSIS_HOOK_PREINSTALL` (`tools/guncelle.py --hazirla` ile SQLite + manifest yedeği) ve `NSIS_HOOK_POSTINSTALL` (`--yerinde` ile yetim temizliği) kancaları kullanıcı verisini koruyarak yükseltmeyi tamamlar.
+
+Kullanıcı Setup dosyasını elle açtığında da (`/UPDATE` yok) aynı korumalı akış çalışır: `hooks.nsh` kurulu Purrdesk'i `.masa-kurulum` işaretinden tanır, klasör sormadan yerinde günceller. Özelleştirilmiş şablon (`shell/src-tauri/windows/installer.nsi`) Tauri'nin "önce eski sürümü kaldır" sayfasını atlar; yeni Setup eski sürümün kaldırıcısını hiç çağırmaz. Tauri CLI yükseltilince `tools/tests/test_nsis_sablon.py` düşerse şablonu yeni gömülü şablondan işaretli blokları koruyarak yeniden türetin.
 
 ---
 
@@ -143,7 +145,7 @@ Kullanıcı uygulama içinden **İndir ve kur** dediğinde:
 - Kurulum exe'si Python içinde taşır; kullanıcıda Python gerekmez. `tools/runtime_hazirla.py`: python-build-standalone 3.14 `install_only_stripped` (sürüm + SHA-256 sabit, derleme zamanında indirilir, hash uyuşmazsa durur) → `runtime\python\`; daemon bağımlılıkları `wheels\` altında `--hash` kilitli; kurulumda `.venv` gömülü runtime'dan, `pip --no-index --isolated --no-cache-dir` ile kurulur. Daemon `.venv\Scripts\pythonw.exe` ile başlar; geliştirici `MASA_PYTHONW` ile sistem Python'unu seçer.
 - Bilinçli sapma: kaynak python.org "embeddable" zip'i değil, GitHub'daki astral-sh/python-build-standalone yayınıdır (sabit SHA-256). Embeddable paket `venv`/`ensurepip` içermez; `.venv`, hook'lar ve U2 akışı bunlara dayanır. python.org'a geçiş ayrı karardır.
 - İzolasyon: daemon `-I -B -X utf8` (yalıtılmış kip) ile başlar, `daemon/src` ortamla değil argümanla eklenir; daemon ortamına hiçbir değişken eklenmez, böylece açılan kullanıcı terminalleri kullanıcının kendi ortamını (PYTHON* dahil) aynen görür ve daemon'un kendi `daemon/src`'si terminallere/bileşenlere PYTHONPATH ile geçmez. Kurulum adımları tüm `PYTHON*/PIP_*/VIRTUAL_ENV`'i temizler (allowlist), `PYTHONSAFEPATH` + python klasörü cwd ile, pip `-I` ile koşar; kaldırıcı (`PREUNINSTALL`) `-I` ile çalışır. Geliştirici `MASA_PYTHONW` ile sistem Python'u seçerse kullanıcı site-packages'ı daemon'a görünmez (bağımlılıklar `.venv`'de olmalı).
-- Çıkış 7 yalnız K2 öncesi (Python'suz/.venv'siz) kurulumun korumalı güncellemesinde çıkar; yedek alınamadığı için veri korunarak durulur. Sıfırdan kurulumda çıkmaz.
+- Çıkış 7: yedek alınamadığı için veri korunarak durulur (uygulama içi güncellemede Python bulunamaması ya da yalın yedeğin kopyalanamaması). Elle açılan Setup, Python'u eksik kurulumu `data\yedek\onarim-N` altına düz yedek alıp onarır. Sıfırdan kurulumda çıkmaz.
 - Bilinen not: `pythonw.exe` bazı antivirüslerde yanlış pozitif verebilir; kod imzası (SignPath) bunu azaltır.
 
 ## 4. Public README Taslağı (İngilizce + Kısa Türkçe)

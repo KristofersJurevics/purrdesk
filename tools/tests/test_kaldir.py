@@ -459,3 +459,30 @@ def test_unc_hedef_reddedilir():
         kaldir.guvenlik(Path(r"\\sunucu\paylasim\Masa"))
     with pytest.raises(kaldir.Reddedildi, match="UNC"):
         kaldir.guvenlik(Path(r"\\sunucu\paylasim"))
+
+
+def test_psutil_yoksa_kalan_adimlar_calisir(ortam, monkeypatch, capsys):
+    """.venv silinmiş/bozuk: süreç adımı atlanır; hook, statusline, görev ve dosya temizliği yine yapılır."""
+    o = ortam
+    ayarlar = _hook_kur(o)
+    monkeypatch.setattr(kaldir, "psutil", None)
+    assert kaldir.calistir(o["kok"], sessiz=True) in (0, 3)
+    assert "psutil" in capsys.readouterr().out
+    for ad in ("ana", "hesap2"):
+        assert "masa_hook" not in ayarlar[ad].read_text(encoding="utf-8")
+    assert any("Masa_DailyBrief" in " ".join(c) for c in o["cagrilar"] if c[0] == "schtasks")
+    assert not (o["kok"] / "runtime").exists()
+
+
+def test_patlayan_adim_sonrakileri_durdurmaz(ortam, monkeypatch, capsys):
+    o = ortam
+    ayarlar = _hook_kur(o)
+
+    def patla(_c):
+        raise RuntimeError("sinama")
+
+    monkeypatch.setattr(kaldir, "adim_surecler", patla)
+    assert kaldir.calistir(o["kok"], sessiz=True) == 3
+    assert "sinama" in capsys.readouterr().out
+    assert "masa_hook" not in ayarlar["ana"].read_text(encoding="utf-8")
+    assert (o["kok"] / ".masa-kurulum").is_file()  # uyarı varken işaret kalır: kaldırma yeniden çalıştırılabilir

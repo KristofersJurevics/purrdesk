@@ -17,6 +17,7 @@ desenler = [
   "kurulum/*",  # kurulum betikleri, ajan-sablon ve v0.4 iki dilli (TR/_en) başlangıç vault-sablon ağacı
   "tools/masa_hook.py",
   "tools/daily_brief.py",
+  "tools/install_daily_brief_task.ps1",  # GELISTIRME.md: isteğe bağlı günlük bakış görevi (elle)
   "tools/masa_statusline.py",
   "tools/kurulum_adim.py",
   "tools/kaldir.py",

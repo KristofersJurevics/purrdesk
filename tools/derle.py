@@ -31,10 +31,12 @@ import surum as surum_mod  # noqa: E402
 import skill_disa_aktar  # noqa: E402
 
 # Kuruluma giren uygulama dosyaları (depo köküne göre); klasörler paketle.py hariç tutma kurallarıyla kopyalanır.
-KURULUM_KLASORLERI: tuple[str, ...] = ("daemon/src", "migrations", "protocol/schema", "kurulum/vault-sablon", "kurulum/ajan-sablon")
+KURULUM_KLASORLERI: tuple[str, ...] = ("daemon/src", "migrations", "protocol/schema", "kurulum/vault-sablon", "kurulum/ajan-sablon",
+                                      "kurulum/sef-sablon")
 KURULUM_ARACLARI: tuple[str, ...] = (
     "masa_hook.py",
     "daily_brief.py",
+    "install_daily_brief_task.ps1",  # GELISTIRME.md: isteğe bağlı günlük bakış görevi elle kurulur
     "masa_statusline.py",
     "kurulum_adim.py",
     "kaldir.py",
@@ -247,6 +249,7 @@ def kaynak_haritasi(kaynak: Path, tauri_dir: Path) -> dict[str, str]:
 
 def kurulum_derle(root: Path, hedef: Path, cikti: Path, skills_kaynak: Path | None = None, skills_yok: bool = False) -> int:
     import runtime_hazirla
+    import yayin_hazirla
 
     tauri_dir = root / "shell" / "src-tauri"
     kaynak = root / "data" / "kurulum-kaynak"
@@ -272,6 +275,12 @@ def kurulum_derle(root: Path, hedef: Path, cikti: Path, skills_kaynak: Path | No
         # İmza anahtarı yok (imzasız önizleme): güncelleme yapıtı (.sig) üretilmez, yoksa Tauri derlemeyi düşürür.
         bundle["createUpdaterArtifacts"] = False
         print("[derle] not: TAURI_SIGNING_PRIVATE_KEY yok; güncelleme yapıtı üretilmiyor (imzasız önizleme).")
+    else:
+        try:
+            yayin_hazirla.guncelleyici_dogrula(root)
+        except yayin_hazirla.YayinHatasi as exc:
+            print(f"[derle] HATA: {exc}", file=sys.stderr)
+            return 1
     ek_ayar = json.dumps({"bundle": bundle})
     env = dict(os.environ, CARGO_TARGET_DIR=str(hedef), PYTHONUTF8="1")
     env["RUSTFLAGS"] = rust_bayraklari(root, env)

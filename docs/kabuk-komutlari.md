@@ -29,3 +29,7 @@ Plan §4.8'deki "en az ayrıcalık" ilkesi doğrultusunda kabukta tanımlanan 5 
 ## 5. `send_notification` (bildirim)
 - **Amaç:** Bir ajan `permission` ("izin bekliyor") veya `your_turn` ("sıra sende") durumuna geçtiğinde Windows yerel bildirimi göstermek ve bildirime tıklanınca Masa penceresini öne getirip ilgili sekmeye odaklanmak (`masa://notification-click` olayı) (Plan K13).
 - **Güvenlik sınırı:** Pencere zaten odaktaysa (`is_focused()`) bildirim gönderilmez. Bildirim sessizdir (`silent()`), yalnız başlık, kısa durum metni ve oturum/terminal/proje kimliklerini (`sessionId`, `terminalId`, `projectId`) taşır; prompt veya terminal içeriği taşımaz.
+
+## `kabuk_dili`
+- **Amaç:** Arayüz açılışta (dil değişince sayfa yenilendiği için o zaman da) çözülmüş dilini bildirir; tepsi menüsü ve kabuğun kendi iletişim kutuları (kasa onayı) o dile geçer. Arayüz yüklenene dek Windows arayüz dili kullanılır.
+- **Güvenlik sınırı:** Yalnız `main` görünümünden çağrılır; yalnız `"tr"` ya da `"en"` kabul eder. Diske bir şey yazmaz.

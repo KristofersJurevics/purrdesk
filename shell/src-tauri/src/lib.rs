@@ -4,11 +4,13 @@ mod baslik;
 mod browser;
 mod daemon;
 mod debounce;
+mod dil;
 mod kasa;
 mod obsidian;
 mod tray;
 mod updater;
 mod url;
+mod webview2;
 mod window_state;
 
 use std::process::Command;
@@ -125,10 +127,14 @@ fn send_notification(
 
 pub fn run() {
     daemon::install_panic_hook();
+    dil::init();
+    if !webview2::ensure_available() {
+        return;
+    }
     static SHOWN: AtomicBool = AtomicBool::new(false);
     static SAVER: OnceLock<Debouncer> = OnceLock::new();
     static TRAY_OK: AtomicBool = AtomicBool::new(false);
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show_main(app)))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -145,6 +151,7 @@ pub fn run() {
             updater::updater_check,
             updater::updater_install,
             kasa::kasa_onay,
+            dil::kabuk_dili,
             browser::browser_mount,
             browser::browser_navigate,
             browser::browser_go_back,
@@ -217,13 +224,16 @@ pub fn run() {
             }
             _ => {}
         })
-        .build(tauri::generate_context!())
-        .expect("kabuk başlatılamadı")
-        .run(|app, event| {
-            if let RunEvent::ExitRequested { code, api, .. } = event {
-                if browser::shutdown_browser(app, code) {
-                    api.prevent_exit(); // 500 ms sonra sekmeler kapanıp yeniden çıkılır
-                }
+        .build(tauri::generate_context!());
+    let app = match app {
+        Ok(app) => app,
+        Err(e) => return webview2::report_start_failure(&e.to_string()),
+    };
+    app.run(|app, event| {
+        if let RunEvent::ExitRequested { code, api, .. } = event {
+            if browser::shutdown_browser(app, code) {
+                api.prevent_exit(); // 500 ms sonra sekmeler kapanıp yeniden çıkılır
             }
-        });
+        }
+    });
 }

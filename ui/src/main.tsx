@@ -12,8 +12,9 @@ import { App } from "./app/App";
 import "./design/ince.css";
 import { startSpotlight } from "./lib/spotlight";
 import { applyDocumentLang } from "./lib/dil";
+import { syncShellLang } from "./lib/daemon";
 
-applyDocumentLang();
+void syncShellLang(applyDocumentLang());
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

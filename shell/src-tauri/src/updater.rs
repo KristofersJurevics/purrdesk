@@ -15,6 +15,7 @@ use tauri_plugin_updater::UpdaterExt;
 
 use crate::browser::ensure_main_webview;
 use crate::daemon::{env, log};
+use crate::dil;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Channel {
@@ -255,9 +256,9 @@ mod win_proc {
     }
 }
 
-/// Güncelleme kurulumu (NSIS) başlamadan önce bu Masa kurulumuna ait Python daemon sürecini durdurur.
+/// Bu Masa kurulumuna ait Python daemon sürecini durdurur (güncelleme kurulumundan önce; arayüz yanıt vermeyen çıkışta).
 /// Yalnız `daemon.json`'daki PID'in exe yolu kurulum kökü altındaysa sonlandırır; token loglanmaz.
-pub(crate) fn stop_daemon_for_update() -> bool {
+pub(crate) fn stop_verified_daemon(reason: &str) -> bool {
     #[derive(Deserialize)]
     struct Recorded {
         pid: Option<u32>,
@@ -272,20 +273,27 @@ pub(crate) fn stop_daemon_for_update() -> bool {
     {
         let stopped = win_proc::stop_verified_pid(pid, &e.root, 5_000);
         if stopped {
-            log(&format!("güncelleme öncesi daemon durduruldu pid={pid}"));
+            log(&format!("{reason}: daemon durduruldu pid={pid}"));
         }
         stopped
     }
     #[cfg(not(windows))]
     {
-        let _ = pid;
+        let _ = (pid, reason);
         false
     }
 }
 
 // ---------------------------------------------------------------- Tauri komutları
 
-const UPDATER_DISABLED_MSG: &str = "Güncelleme denetimi bu önizlemede kapalı.";
+fn disabled_msg() -> String {
+    dil::pick(
+        dil::is_english(),
+        "Güncelleme denetimi bu önizlemede kapalı.",
+        "Update checks are turned off in this preview.",
+    )
+    .into()
+}
 
 #[tauri::command]
 pub(crate) async fn updater_check(
@@ -307,7 +315,7 @@ pub(crate) async fn updater_check(
             date: None,
             body: None,
             channel: ch.as_str().into(),
-            reason: Some(UPDATER_DISABLED_MSG.into()),
+            reason: Some(disabled_msg()),
         });
     }
 
@@ -359,7 +367,7 @@ pub(crate) async fn updater_install(
     let settings = read_settings(&app);
 
     if !is_configured(&settings, ch) {
-        return Err(UPDATER_DISABLED_MSG.into());
+        return Err(disabled_msg());
     }
 
     let endpoint = resolve_endpoint(&settings.endpoints, ch)?;
@@ -391,7 +399,7 @@ pub(crate) async fn updater_install(
         .map_err(|e| format!("Güncelleme indirilemedi veya doğrulanamadı: {e}"))?;
 
     // 2. Doğrulanmış paket hazır: dosya kilidi kalmaması için Python daemon'ını güvenle durdur.
-    let daemon_stopped = tauri::async_runtime::spawn_blocking(stop_daemon_for_update)
+    let daemon_stopped = tauri::async_runtime::spawn_blocking(|| stop_verified_daemon("güncelleme öncesi"))
         .await
         .unwrap_or(false);
 
@@ -480,6 +488,6 @@ mod tests {
 
     #[test]
     fn kapali_iletisi_ortak_sabitten_gelir() {
-        assert_eq!(UPDATER_DISABLED_MSG, "Güncelleme denetimi bu önizlemede kapalı.");
+        assert_eq!(disabled_msg(), "Güncelleme denetimi bu önizlemede kapalı.");
     }
 }

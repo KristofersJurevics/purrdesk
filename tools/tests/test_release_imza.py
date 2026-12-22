@@ -5,6 +5,7 @@ ise aynı durumda `createUpdaterArtifacts=false` ile imzasız kurulum üretir. �
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import yaml
@@ -52,3 +53,51 @@ def test_imza_denetimi_derlemeden_once():
     denetim = next(i for i, ad in enumerate(adlar) if "Check signing secret" in ad)
     derleme = next(i for i, ad in enumerate(adlar) if "Build signed" in ad)
     assert denetim < derleme
+
+
+def _gate() -> list[dict]:
+    return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]["gate"]["steps"]
+
+
+def test_anahtar_varken_guncelleyici_yer_tutucuysa_derleme_duser():
+    """Anahtar eklenip pubkey boş/OWNER kalırsa imzalı kurulum çıkar ama uygulama hiç güncelleme denetlemez."""
+    adimlar = _adimlar()
+    kapi = _adim(adimlar, "Check updater config")
+    assert kapi["if"].replace(" ", "") == "steps.imza.outputs.imzali=='true'"
+    assert "--guncelleyici-denetle" in kapi["run"]
+    adlar = [a.get("name", "") for a in adimlar]
+    assert adlar.index(kapi["name"]) < next(i for i, ad in enumerate(adlar) if "Build signed" in ad)
+
+
+def test_sha256sums_taslak_surume_eklenir():
+    """Sürüm notu kullanıcıyı SHA256SUMS.txt'e yönlendiriyor: dosya sürüm varlıkları arasında olmalı."""
+    adimlar = _adimlar()
+    adim = _adim(adimlar, "Attach SHA256SUMS")
+    assert "gh release upload" in adim["run"] and "data/SHA256SUMS.txt" in adim["run"]
+    assert "GH_TOKEN" in adim["env"] and "if" not in adim
+    adlar = [a.get("name", "") for a in adimlar]
+    assert adlar.index("Generate SHA256SUMS") < adlar.index(adim["name"])
+
+
+def test_kapi_kurulum_ve_kabuk_testlerini_kosar():
+    betik = "\n".join(a.get("run", "") for a in _gate())
+    for parca in ("test_hooks_nsis.py", "test_nsis_sablon.py", "test_kaldir.py", "test_kurulum_adim.py", "test_release_imza.py",
+                  "test_derle_kurulum.py", "test_guncelleme_koruma.py", "kurulum/tests", "cargo clippy", "cargo test"):
+        assert parca in betik, f"gate işinde eksik: {parca}"
+    kok = WORKFLOW.parents[2]
+    for yol in re.findall(r"(?:tools|daemon)/tests/\w+\.py", betik):
+        assert (kok / yol).is_file(), f"gate olmayan test dosyasını çağırıyor: {yol}"
+
+
+def test_onizleme_kanali_yayin_aninda_guncellenir():
+    """Kabuk preview kanalında `releases/download/preview/latest.json` okur; taslak yayımlanınca oraya kopyalanmalı."""
+    veri = yaml.safe_load((WORKFLOW.parent / "preview-channel.yml").read_text(encoding="utf-8"))
+    olay = veri.get("on", veri.get(True))  # YAML 1.1: `on` anahtarı True okunur
+    assert olay == {"release": {"types": ["published"]}}
+    is_ = veri["jobs"]["preview"]
+    assert is_["permissions"] == {"contents": "write"} and "startsWith(github.event.release.tag_name, 'v')" in is_["if"]
+    betik = "\n".join(a.get("run", "") for a in is_["steps"])
+    assert "gh release upload preview" in betik and "latest.json" in betik
+    assert "${{" not in betik  # olay verisi betiğe yalnız ortam değişkeniyle geçer
+    rust = (WORKFLOW.parents[2] / "shell" / "src-tauri" / "src" / "updater.rs").read_text(encoding="utf-8")
+    assert "/releases/download/preview/" in rust

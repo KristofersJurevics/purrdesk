@@ -1,0 +1,159 @@
+name: Installer smoke test
+
+# Gerçek Setup'ı temiz bir Windows makinesinde sınar: yayındaki 0.6.11'den yükseltme (sessiz ve sihirbazla, /UPDATE yok),
+# Türkçe ve boşluklu yola temiz kurulum, uygulama açılışı, kaldırma. İmzasız derler; sır kullanmaz, yayın yapmaz.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["gece/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installer-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build unsigned installer
+    runs-on: windows-latest
+    timeout-minutes: 75
+    outputs:
+      version: ${{ steps.surum.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Set up Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Create isolated Python .venv
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install --upgrade pip
+          .\.venv\Scripts\python.exe -m pip install -e ".\daemon[dev]" pywinpty
+
+      # Depo hâlâ 0.6.11 ise yükseltme gerçek bir sürüm farkıyla sınansın (yalnız bu makinede; commit yok).
+      - name: Make sure the new version is newer than 0.6.11
+        id: surum
+        shell: pwsh
+        run: |
+          if ((Get-Content VERSION -Raw).Trim() -eq "0.6.11") {
+            .\.venv\Scripts\python.exe tools/surum.py --bump patch
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          "version=$((Get-Content VERSION -Raw).Trim())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Install and build UI
+        working-directory: ui
+        shell: pwsh
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run build
+
+      # release.yml "Prepare embedded Python runtime" adımının aynısı (test_kurulum_duman.py eşitliği denetler).
+      - name: Prepare embedded Python runtime, U2 manifest and NSIS hooks
+        shell: pwsh
+        run: |
+          $kaynak = Join-Path $PWD "data\kurulum-kaynak"
+          .\.venv\Scripts\python.exe tools/runtime_hazirla.py --cikti $kaynak
+          .\.venv\Scripts\python.exe -c @"
+          import json, sys
+          from pathlib import Path
+          sys.path.insert(0, 'tools')
+          import derle, iz_kapisi
+          root = Path('.').resolve()
+          kaynak = root / 'data' / 'kurulum-kaynak'
+          tauri_dir = root / 'shell' / 'src-tauri'
+          kimlik = iz_kapisi.Kimlik(adlar=('Zxqv Wjkp',), kaynak='ci')
+          derle.kurulum_kaynagi_hazirla(root, kaynak, kimlik=kimlik, skills_zorunlu=False)
+          derle.hazirla_betikleri_hazirla(root, kaynak, tauri_dir)
+          overlay = {'bundle': {'resources': derle.kaynak_haritasi(kaynak, tauri_dir)}}
+          (root / 'data' / 'tauri-release-overlay.json').write_text(json.dumps(overlay, indent=2), encoding='utf-8')
+          "@
+
+      - name: Build unsigned NSIS installer
+        working-directory: shell/src-tauri
+        shell: pwsh
+        env:
+          RUSTFLAGS: "--remap-path-prefix=${{ github.workspace }}=/masa -C link-arg=/PDBALTPATH:%_PDB%"
+        run: |
+          '{"bundle":{"createUpdaterArtifacts":false}}' | Out-File -FilePath ../../data/tauri-imzasiz.json -Encoding utf8NoBOM
+          ../../ui/node_modules/.bin/tauri.cmd build --bundles nsis --ci --config ../../data/tauri-release-overlay.json --config ../../data/tauri-imzasiz.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: yeni-setup
+          path: shell/src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          retention-days: 3
+
+  smoke:
+    name: Smoke (${{ matrix.senaryo }})
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        senaryo: [sessiz, sihirbaz, temiz]
+    env:
+      SENARYO: ${{ matrix.senaryo }}
+      YENI_SURUM: ${{ needs.build.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Download new installer
+        uses: actions/download-artifact@v4
+        with:
+          name: yeni-setup
+          path: yeni
+
+      - name: Download published 0.6.11 installer
+        if: matrix.senaryo != 'temiz'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release download v0.6.11 --pattern Purrdesk_0.6.11_x64-setup.exe --dir eski
+
+      - name: Run smoke test
+        shell: pwsh
+        run: |
+          $yeni = @(Get-ChildItem yeni -Filter *-setup.exe)
+          if ($yeni.Count -ne 1) { throw "expected exactly one new installer, found $($yeni.Count)" }
+          $ek = if ($env:SENARYO -ne "temiz") { @("--eski", "eski/Purrdesk_0.6.11_x64-setup.exe") } else { @() }
+          python tools/ci/kurulum_duman.py --senaryo $env:SENARYO --yeni $yeni[0].FullName --yeni-surum $env:YENI_SURUM --gunluk duman-gunluk @ek
+          exit $LASTEXITCODE
+
+      - name: Upload logs and screenshots
+        if: ${{ !success() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: duman-gunluk-${{ matrix.senaryo }}
+          path: duman-gunluk
+          if-no-files-found: warn
+          retention-days: 7

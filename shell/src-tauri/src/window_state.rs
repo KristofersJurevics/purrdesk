@@ -13,6 +13,48 @@ struct WinState {
     w: u32,
     h: u32,
     max: bool,
+    /// Kayıt anındaki ekran ölçeği (1.25 = %125); eski kayıtlarda yok.
+    #[serde(default)]
+    scale: Option<f64>,
+}
+
+/// Bir monitörün çalışma alanı (görev çubuğu hariç, fiziksel piksel) ve ölçeği.
+#[derive(Clone, Copy)]
+struct Area {
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    scale: f64,
+}
+
+/// Kayıtlı pencerenin yeni konumu ve iç boyutu. Boyut mantıksal olarak korunur (ölçek değiştiyse fiziksel boyut oranlanır);
+/// başlık şeridi görünen, en çok örtüşen monitörün çalışma alanına kıstırılır. Hiçbirinde görünmüyorsa `None`.
+/// `frame`: dış - iç boyut farkı. Windows'un görünmez kenarlığı (yanlarda ve altta) alanın dışına taşabilir.
+fn fit(st: &WinState, areas: &[Area], frame: (i32, i32)) -> Option<(i32, i32, u32, u32)> {
+    let size = |a: &Area| {
+        let ratio = st.scale.filter(|s| (0.5..=8.0).contains(s)).map_or(1.0, |s| a.scale / s);
+        ((f64::from(st.w) * ratio).round() as i32, (f64::from(st.h) * ratio).round() as i32)
+    };
+    let overlap = |a: &Area| {
+        let (w, h) = size(a);
+        let ox = (st.x + w).min(a.x + a.w) - st.x.max(a.x);
+        let oy = (st.y + h).min(a.y + a.h) - st.y.max(a.y);
+        i64::from(ox.max(0)) * i64::from(oy.max(0))
+    };
+    let a = areas
+        .iter()
+        .filter(|a| {
+            st.x + size(a).0 > a.x + 100 && st.x < a.x + a.w - 100 && st.y >= a.y && st.y < a.y + a.h - 60
+        })
+        .max_by_key(|a| overlap(a))?;
+    let border = frame.0 / 2;
+    let (w, h) = size(a);
+    let w = w.min(a.w + 2 * border - frame.0).max(1);
+    let h = h.min(a.h + border - frame.1).max(1);
+    let x = st.x.min(a.x + a.w + border - w - frame.0).max(a.x - border);
+    let y = st.y.min(a.y + a.h + border - h - frame.1).max(a.y);
+    Some((x, y, w as u32, h as u32))
 }
 
 pub(crate) fn main_window(app: &impl Manager<tauri::Wry>) -> Option<Window> {
@@ -48,7 +90,7 @@ pub(crate) fn save_state(w: &Window) {
     }
     let (Ok(p), Ok(s), Some(path)) = (w.outer_position(), w.inner_size(), state_path()) else { return };
     let max = w.is_maximized().unwrap_or(false);
-    let cur = WinState { x: p.x, y: p.y, w: s.width, h: s.height, max };
+    let cur = WinState { x: p.x, y: p.y, w: s.width, h: s.height, max, scale: w.scale_factor().ok() };
     let st = if max { load_state().map(|o| WinState { max, ..o }).unwrap_or(cur) } else { cur };
     let _ = std::fs::create_dir_all(path.parent().unwrap_or(Path::new(".")));
     if let Ok(json) = serde_json::to_string(&st) {
@@ -64,16 +106,25 @@ pub(crate) fn save_state(w: &Window) {
 /// (monitör çıkarıldı) boyutu birincil ekrana sığdırıp ortalar.
 pub(crate) fn restore_state(w: &Window) {
     let Some(st) = load_state() else { return };
-    let on_screen = w.available_monitors().unwrap_or_default().iter().any(|m| {
-        let (p, z) = (m.position(), m.size());
-        st.x + st.w as i32 > p.x + 100
-            && st.x < p.x + z.width as i32 - 100
-            && st.y >= p.y
-            && st.y < p.y + z.height as i32 - 60
-    });
-    if on_screen {
-        let _ = w.set_size(PhysicalSize::new(st.w, st.h));
-        let _ = w.set_position(PhysicalPosition::new(st.x, st.y));
+    let areas: Vec<Area> = w
+        .available_monitors()
+        .unwrap_or_default()
+        .iter()
+        .map(|m| {
+            let r = m.work_area();
+            let (p, z) = (r.position, r.size);
+            Area { x: p.x, y: p.y, w: z.width as i32, h: z.height as i32, scale: m.scale_factor() }
+        })
+        .collect();
+    let frame = match (w.outer_size(), w.inner_size()) {
+        (Ok(o), Ok(i)) => (o.width.saturating_sub(i.width) as i32, o.height.saturating_sub(i.height) as i32),
+        _ => (0, 0),
+    };
+    if let Some((x, y, width, height)) = fit(&st, &areas, frame) {
+        // Önce konum: farklı ölçekli monitöre geçişte Windows boyutu kendisi oranlar, kesin boyut ondan sonra verilir.
+        let _ = w.set_position(PhysicalPosition::new(x, y));
+        let _ = w.set_size(PhysicalSize::new(width, height));
+        let _ = w.set_position(PhysicalPosition::new(x, y));
         if st.max {
             let _ = w.maximize();
         }
@@ -85,5 +136,59 @@ pub(crate) fn restore_state(w: &Window) {
             ));
         }
         let _ = w.center();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FRAME: (i32, i32) = (16, 39);
+
+    fn st(x: i32, y: i32, w: u32, h: u32, scale: Option<f64>) -> WinState {
+        WinState { x, y, w, h, max: false, scale }
+    }
+
+    fn area(x: i32, w: i32, h: i32, scale: f64) -> Area {
+        Area { x, y: 0, w, h, scale }
+    }
+
+    #[test]
+    fn olcek_degisince_mantiksal_boyut_korunur() {
+        let s = st(100, 50, 1600, 950, Some(1.25));
+        assert_eq!(fit(&s, &[area(0, 1920, 1040, 1.0)], FRAME), Some((100, 50, 1280, 760)));
+        assert_eq!(fit(&s, &[area(0, 3840, 2080, 1.5)], FRAME), Some((100, 50, 1920, 1140)));
+        assert_eq!(fit(&s, &[area(0, 1920, 1040, 1.25)], FRAME), Some((100, 50, 1600, 950)));
+    }
+
+    #[test]
+    fn olceksiz_ya_da_bozuk_eski_kayit_oldugu_gibi_okunur() {
+        let eski: WinState = serde_json::from_str(r#"{"x":10,"y":20,"w":1280,"h":760,"max":false}"#).unwrap();
+        assert_eq!(fit(&eski, &[area(0, 1920, 1040, 1.5)], FRAME), Some((10, 20, 1280, 760)));
+        let bozuk = st(10, 20, 1280, 760, Some(0.0));
+        assert_eq!(fit(&bozuk, &[area(0, 1920, 1040, 1.5)], FRAME), Some((10, 20, 1280, 760)));
+    }
+
+    #[test]
+    fn kuculen_monitorde_pencere_calisma_alanina_sigar() {
+        let (x, y, w, h) = fit(&st(400, 200, 1600, 900, Some(1.0)), &[area(0, 1366, 728, 1.0)], FRAME).unwrap();
+        assert!(x >= -8 && y >= 0);
+        assert!(x + w as i32 + FRAME.0 <= 1366 + 8, "sağ kenar taşıyor");
+        assert!(y + h as i32 + FRAME.1 <= 728 + 8, "alt kenar taşıyor");
+    }
+
+    #[test]
+    fn ekrana_yaslanmis_pencere_kaymaz() {
+        // Windows yaslaması: görünmez kenarlık yüzünden x = -8
+        let s = st(-8, 0, 960, 1009, Some(1.0));
+        assert_eq!(fit(&s, &[area(0, 1920, 1040, 1.0)], FRAME), Some((-8, 0, 960, 1009)));
+    }
+
+    #[test]
+    fn ikinci_monitor_secilir_cikarilmissa_none() {
+        let s = st(2000, 50, 1000, 700, Some(1.0));
+        let (a, b) = (area(0, 1920, 1040, 1.0), area(1920, 1920, 1040, 1.5));
+        assert_eq!(fit(&s, &[a, b], FRAME), Some((2000, 0, 1500, 1009)));
+        assert_eq!(fit(&s, &[a], FRAME), None);
     }
 }

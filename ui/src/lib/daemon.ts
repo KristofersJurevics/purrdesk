@@ -72,6 +72,15 @@ export async function quitApp(): Promise<void> {
   }
 }
 
+/** Tepsi menüsü ve kabuk iletişim kutuları arayüz diline uysun (`kabuk_dili`); Tauri dışında güvenli no-op. */
+export async function syncShellLang(lang: "tr" | "en"): Promise<void> {
+  try {
+    await tauri()?.invoke("kabuk_dili", { lang });
+  } catch {
+    /* eski kabuk komutu bilmiyor: tepsi Windows dilinde kalır */
+  }
+}
+
 /** Tepsi `quit_all` zamanlayıcısını iptal eder (`cancel_quit_all`); Tauri dışında güvenli no-op. */
 export async function cancelQuitAll(): Promise<void> {
   try {

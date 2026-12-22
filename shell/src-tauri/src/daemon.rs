@@ -480,7 +480,8 @@ fn connect(port: u16) -> Option<TcpStream> {
 fn health_pid(port: u16) -> Option<u32> {
     let mut s = connect(port)?;
     let _ = s.set_read_timeout(Some(Duration::from_secs(2)));
-    write!(s, "GET /health HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n").ok()?;
+    // Tek yazma: `write!` isteği parça parça yollar; ilk parçada yanıtlayıp kapatan sunucuda bağlantı sıfırlanır.
+    s.write_all(format!("GET /health HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n").as_bytes()).ok()?;
     let mut buf = String::new();
     let _ = (&s).take(8192).read_to_string(&mut buf);
     let v = serde_json::from_str::<serde_json::Value>(buf.split("\r\n\r\n").nth(1)?).ok()?;

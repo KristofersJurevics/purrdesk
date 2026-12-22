@@ -15,6 +15,7 @@ use tauri::{AppHandle, Webview};
 
 use crate::browser::ensure_main_webview;
 use crate::daemon::{current_pid, current_port, log};
+use crate::dil;
 use crate::window_state::main_window;
 
 const MB_OKCANCEL: u32 = 0x1;
@@ -265,41 +266,64 @@ impl Drop for FillSecret {
 
 /// H2: her doldurmada gösterilecek yerel Windows onay penceresi metni.
 /// Punycode/ASCII alan adı açıkça görünür; kardeş alt alan adında hem kayıt hem sayfa alanı ayrı satırlarda yazılır.
-pub(crate) fn dialog_fill_text(page_host: &str, entry_host: &str, label: &str) -> String {
+pub(crate) fn dialog_fill_text(english: bool, page_host: &str, entry_host: &str, label: &str) -> String {
     let ph = clean_label(page_host);
     let eh = clean_label(entry_host);
     let lbl = clean_label(label);
-    let foot = "\n\nBu isteği siz başlatmadıysanız (örneğin bir ajan ya da betik) İptal'e basın.";
-    let mut msg = if lbl.is_empty() {
-        format!("{ph} sayfasındaki giriş formuna kasadan şifre doldurulsun mu?")
-    } else {
-        format!("{ph} sayfasındaki giriş formuna \"{lbl}\" kaydının şifresi doldurulsun mu?")
+    let mut msg = match (english, lbl.is_empty()) {
+        (false, true) => format!("{ph} sayfasındaki giriş formuna kasadan şifre doldurulsun mu?"),
+        (false, false) => format!("{ph} sayfasındaki giriş formuna \"{lbl}\" kaydının şifresi doldurulsun mu?"),
+        (true, true) => format!("Fill a password from the vault into the sign-in form on {ph}?"),
+        (true, false) => format!("Fill the password of \"{lbl}\" into the sign-in form on {ph}?"),
     };
     if !eh.is_empty() && eh != ph {
-        msg.push_str(&format!("\n\nKayıt alanı: {eh}\nAçık sayfa: {ph}"));
+        let (entry, page) = if english { ("Saved site", "Open page") } else { ("Kayıt alanı", "Açık sayfa") };
+        msg.push_str(&format!("\n\n{entry}: {eh}\n{page}: {ph}"));
     }
-    msg.push_str("\n\nŞifre yalnız bu sayfanın üst çerçevesindeki şifre alanına yazılır; ajana verilmez.");
-    msg.push_str(foot);
+    msg.push_str(dil::pick(
+        english,
+        "\n\nŞifre yalnız bu sayfanın üst çerçevesindeki şifre alanına yazılır; ajana verilmez.",
+        "\n\nThe password is written only into the password field in this page's top frame; it is not given to the agent.",
+    ));
+    msg.push_str(dialog_foot(english));
     msg
 }
 
+fn dialog_foot(english: bool) -> &'static str {
+    dil::pick(
+        english,
+        "\n\nBu isteği siz başlatmadıysanız (örneğin bir ajan ya da betik) İptal'e basın.",
+        "\n\nIf you did not start this request (for example, an agent or a script did), press Cancel.",
+    )
+}
+
 /// Eylem başına onay penceresi metni; `None`: pencere sorulmaz (kopyalama: ana pencere odakta olmalı; list: sessiz).
-pub(crate) fn dialog_text(action: &str, label: &str) -> Result<Option<String>, String> {
-    let foot = "\n\nBu isteği siz başlatmadıysanız (örneğin bir ajan ya da betik) İptal'e basın.";
-    Ok(match action {
-        "copy" | "list" => None,
-        "import" => Some(format!(
-            "\"{label}\" dosyası kasaya içe aktarılsın mı?\n\nİçe aktarılan kayıtlar kasaya eklenir; sonra tek tek silinebilir.{foot}"
-        )),
-        "approve" => Some(format!(
-            "{label} için kasadaki şifre kopyalanabilsin mi?\n\nBu onay bu site için kalıcıdır; Ayarlar > Kasa'dan geri alınabilir.{foot}"
-        )),
-        "unlock_remembered" => Some(format!("Kasa bu PC'de hatırlanan kilitle parolasız açılsın mı?{foot}")),
-        "settings" => Some(format!("Kasa ayarları değişsin mi?\n\n{label}{foot}")),
-        "delete" => Some(format!("\"{label}\" kaydı kasadan kalıcı olarak silinsin mi?{foot}")),
-        "setup" => Some(format!("Bu bilgisayarda yeni bir Purrdesk kasası kurulsun mu?{foot}")),
+pub(crate) fn dialog_text(english: bool, action: &str, label: &str) -> Result<Option<String>, String> {
+    let body = match (action, english) {
+        ("copy" | "list", _) => return Ok(None),
+        ("import", false) => format!(
+            "\"{label}\" dosyası kasaya içe aktarılsın mı?\n\nİçe aktarılan kayıtlar kasaya eklenir; sonra tek tek silinebilir."
+        ),
+        ("import", true) => format!(
+            "Import the file \"{label}\" into the vault?\n\nImported entries are added to the vault; you can delete them one by one later."
+        ),
+        ("approve", false) => format!(
+            "{label} için kasadaki şifre kopyalanabilsin mi?\n\nBu onay bu site için kalıcıdır; Ayarlar > Kasa'dan geri alınabilir."
+        ),
+        ("approve", true) => format!(
+            "{label}: allow copying the vault password for this site?\n\nThis approval is permanent for this site; you can revoke it in Settings > Vault."
+        ),
+        ("unlock_remembered", false) => "Kasa bu PC'de hatırlanan kilitle parolasız açılsın mı?".into(),
+        ("unlock_remembered", true) => "Unlock the vault without a password, using the lock remembered on this PC?".into(),
+        ("settings", false) => format!("Kasa ayarları değişsin mi?\n\n{label}"),
+        ("settings", true) => format!("Change the vault settings?\n\n{label}"),
+        ("delete", false) => format!("\"{label}\" kaydı kasadan kalıcı olarak silinsin mi?"),
+        ("delete", true) => format!("Permanently delete \"{label}\" from the vault?"),
+        ("setup", false) => "Bu bilgisayarda yeni bir Purrdesk kasası kurulsun mu?".into(),
+        ("setup", true) => "Set up a new Purrdesk vault on this PC?".into(),
         _ => return Err("bilinmeyen kasa eylemi".into()),
-    })
+    };
+    Ok(Some(body + dialog_foot(english)))
 }
 
 /// Arayüzden gelen etiket: denetim karakterleri atılır, uzunluk sınırlanır (onay penceresinde yanıltıcı satır olmasın).
@@ -322,7 +346,7 @@ fn wide(s: &str) -> Vec<u16> {
 }
 
 fn confirm(owner: *mut c_void, text: &str) -> bool {
-    let (t, c) = (wide(text), wide("Purrdesk kasası"));
+    let (t, c) = (wide(text), wide(dil::pick(dil::is_english(), "Purrdesk kasası", "Purrdesk vault")));
     // SAFETY: metinler NUL sonlu ve çağrı boyunca yaşıyor; owner geçerli bir pencere ya da null.
     unsafe {
         MessageBoxW(owner, t.as_ptr(), c.as_ptr(), MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2 | MB_SETFOREGROUND | MB_TOPMOST)
@@ -399,7 +423,7 @@ pub(crate) fn confirm_and_fetch_fill(
     }
     let port = current_port().ok_or("daemon bağlı değil; Purrdesk'i yeniden başlatmayı deneyin")?;
     let owner = w.hwnd().map(|h| h.0 as usize).unwrap_or(0);
-    let text = dialog_fill_text(page_host, entry_host, label);
+    let text = dialog_fill_text(dil::is_english(), page_host, entry_host, label);
     if !confirm(owner as *mut c_void, &text) {
         log("kasa doldurma onayı iptal edildi");
         return Ok(None);
@@ -445,7 +469,7 @@ pub(crate) async fn kasa_onay(
     if target.chars().count() > TARGET_MAX {
         return Err("hedef çok uzun".into());
     }
-    let text = dialog_text(&action, &clean_label(&label))?;
+    let text = dialog_text(dil::is_english(), &action, &clean_label(&label))?;
     let w = main_window(&app).ok_or("ana pencere yok")?;
     let port = current_port().ok_or("daemon bağlı değil; Purrdesk'i yeniden başlatmayı deneyin")?;
     if is_silent(&action) {
@@ -517,17 +541,31 @@ mod tests {
 
     #[test]
     fn eylem_metinleri_ve_bilinmeyen_eylem() {
-        assert_eq!(dialog_text("copy", "x").unwrap(), None);
-        assert_eq!(dialog_text("list", "").unwrap(), None);
+        assert_eq!(dialog_text(false, "copy", "x").unwrap(), None);
+        assert_eq!(dialog_text(false, "list", "").unwrap(), None);
         assert!(is_silent("list") && !is_silent("copy") && !is_silent("import"));
-        assert!(dialog_text("import", "bw dışa aktarım.json").unwrap().unwrap().contains("bw dışa aktarım.json"));
+        assert!(dialog_text(false, "import", "bw dışa aktarım.json").unwrap().unwrap().contains("bw dışa aktarım.json"));
         for a in ["approve", "unlock_remembered", "settings", "delete", "setup", "import"] {
-            let t = dialog_text(a, "ornek.com").unwrap().unwrap();
+            let t = dialog_text(false, a, "ornek.com").unwrap().unwrap();
             assert!(t.contains("İptal"), "{a}: {t}");
         }
-        assert!(dialog_text("approve", "ornek.com").unwrap().unwrap().starts_with("ornek.com"));
-        assert!(dialog_text("kasa.list", "").is_err());
-        assert!(dialog_text("", "").is_err());
+        assert!(dialog_text(false, "approve", "ornek.com").unwrap().unwrap().starts_with("ornek.com"));
+        assert!(dialog_text(false, "kasa.list", "").is_err());
+        assert!(dialog_text(false, "", "").is_err());
+    }
+
+    #[test]
+    fn ingilizce_onay_metinleri_ayni_bilgiyi_tasir() {
+        for a in ["approve", "unlock_remembered", "settings", "delete", "setup", "import"] {
+            let t = dialog_text(true, a, "ornek.com").unwrap().unwrap();
+            assert!(t.contains("press Cancel") && !t.contains("İptal"), "{a}: {t}");
+            let etiketli = dialog_text(false, a, "ornek.com").unwrap().unwrap().contains("ornek.com");
+            assert_eq!(t.contains("ornek.com"), etiketli, "{a}");
+        }
+        assert_eq!(dialog_text(true, "copy", "x").unwrap(), None);
+        assert!(dialog_text(true, "yok", "").is_err());
+        let t = dialog_fill_text(true, "b.ornek.com", "a.ornek.com", "GitHub");
+        assert!(t.contains("Saved site: a.ornek.com\nOpen page: b.ornek.com") && t.contains("\"GitHub\""), "{t}");
     }
 
     #[test]
@@ -635,11 +673,11 @@ mod tests {
 
     #[test]
     fn h2_doldurma_onay_metni_punycode_alt_alan_ve_bidi_temizler() {
-        let t = dialog_fill_text("b.ornek.com", "a.ornek.com", "GitHub\u{202e}sahte");
+        let t = dialog_fill_text(false, "b.ornek.com", "a.ornek.com", "GitHub\u{202e}sahte");
         assert!(t.contains("b.ornek.com") && t.contains("a.ornek.com"), "{t}");
         assert!(t.contains("GitHubsahte") && !t.contains('\u{202e}'), "{t}");
         assert!(t.contains("İptal"), "{t}");
-        let puny = dialog_fill_text("xn--pple-43d.com", "xn--pple-43d.com", "Apple");
+        let puny = dialog_fill_text(false, "xn--pple-43d.com", "xn--pple-43d.com", "Apple");
         assert!(puny.contains("xn--pple-43d.com"), "{puny}");
         assert!(!puny.contains("Kayıt alanı:"), "aynı alan adında ikinci satır gerekmez: {puny}");
     }

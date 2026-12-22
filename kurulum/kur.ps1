@@ -214,21 +214,15 @@ function Install-VenvAndDeps {
         return
     }
 
-    Write-Host ""
-    Write-Host "Sistemde Python 3.14 bulunamadı." -ForegroundColor Yellow
-    $onay = Read-EvetHayir -Soru "Resmî 'uv' aracı kullanıcı klasörüne indirilip Python 3.14 + .venv kurulsun mu?" -VarsayilanEvet $true
-    if (-not $onay) {
-        throw "Python 3.14 olmadan Purrdesk daemon'u çalışamaz. Python 3.14 kurup kurulumu yeniden başlatın."
-    }
-
+    # Uzak betik indirilip çalıştırılmaz (AGENTS.md): yalnız kullanıcının zaten kurduğu uv kullanılır.
     $uvExe = Find-Uv
     if (-not $uvExe) {
-        Write-Host "uv indiriliyor (astral.sh/uv/install.ps1)..." -ForegroundColor Cyan
-        powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://astral.sh/uv/install.ps1 | iex"
-        $uvExe = Find-Uv
-        if (-not $uvExe) {
-            throw "uv kuruldu ancak çalıştırılabilir dosya bulunamadı. Yeni bir terminal açıp tekrar deneyin."
-        }
+        throw ("Sistemde Python 3.14 bulunamadı. https://www.python.org/downloads/ adresinden Python 3.14 kurup kurulumu yeniden başlatın. " +
+            "Python 3.14 was not found. Install it from https://www.python.org/downloads/ and run this setup again.")
+    }
+    $onay = Read-EvetHayir -Soru "Python 3.14 yok. Kurulu 'uv' ile Python 3.14 + .venv kurulsun mu?" -VarsayilanEvet $true
+    if (-not $onay) {
+        throw "Python 3.14 olmadan Purrdesk daemon'u çalışamaz. Python 3.14 kurup kurulumu yeniden başlatın."
     }
 
     Write-Host "uv ile Python 3.14 indiriliyor ve .venv hazırlanıyor..." -ForegroundColor Cyan

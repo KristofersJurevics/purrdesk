@@ -87,6 +87,43 @@ jobs:
           npm run tsc
           npm run lint
           npm test
+          npm run build
+
+      # Gerçek NSIS şablonu ve kancaları yer tutucu bir exe ile derlenir (kurulum çalıştırılmaz). Tauri CLI bu sırada
+      # doğrulanmış makensis'i önbelleğe indirir; sonraki kanca testleri onu kullanır.
+      - name: Compile NSIS installer template with a placeholder executable
+        working-directory: shell/src-tauri
+        shell: pwsh
+        run: |
+          $env:CARGO_TARGET_DIR = Join-Path $env:RUNNER_TEMP "nsis-sablon"
+          New-Item -ItemType Directory -Force -Path "$env:CARGO_TARGET_DIR/release" | Out-Null
+          Copy-Item "$env:WINDIR/System32/where.exe" "$env:CARGO_TARGET_DIR/release/masa.exe"
+          '{"bundle":{"createUpdaterArtifacts":false}}' | Out-File -FilePath "$env:RUNNER_TEMP/sablon.json" -Encoding utf8NoBOM
+          ../../ui/node_modules/.bin/tauri.cmd bundle --bundles nsis --ci --config "$env:RUNNER_TEMP/sablon.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Installer, updater and uninstaller tests
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH = "$PWD\daemon\src"
+          .\.venv\Scripts\python.exe -m pytest tools/tests/test_hooks_nsis.py tools/tests/test_nsis_sablon.py tools/tests/test_derle_kurulum.py tools/tests/test_manifest.py tools/tests/test_kurulum_adim.py tools/tests/test_kaldir.py tools/tests/test_kaldir_manifest.py tools/tests/test_u4_kaldir.py tools/tests/test_ad_gecisi.py tools/tests/test_guncelleme_koruma.py tools/tests/test_guncelleme_kesinti_onarim.py tools/tests/test_guncelleme_diff.py tools/tests/test_release_imza.py tools/tests/test_surum.py kurulum/tests -q
+
+      - name: Rust shell lint and tests
+        working-directory: shell/src-tauri
+        shell: pwsh
+        run: |
+          cargo clippy --release -- -D warnings
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Canlı WebView2 testi ağa ve makine yüküne duyarlı (8 sn sınırı): ayrı koşar, en çok 3 deneme; üçü de kalırsa kapı düşer.
+          $canli = "live_webview2_blocks_local_ws_and_tauri_protocol_while_allowing_public_and_oreilly"
+          cargo test -- --skip $canli
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($deneme in 1..3) {
+            cargo test --lib -- $canli
+            if ($LASTEXITCODE -eq 0) { break }
+            Write-Host "::warning::Live WebView2 test failed (attempt $deneme of 3)"
+          }
+          exit $LASTEXITCODE
 
   build-windows:
     name: Build signed NSIS installer and updater artifacts
@@ -138,6 +175,12 @@ jobs:
           python -m venv .venv
           .\.venv\Scripts\python.exe -m pip install --upgrade pip
           .\.venv\Scripts\python.exe -m pip install -e ".\daemon[dev]" pywinpty
+
+      # Anahtar varken pubkey boş ya da adres OWNER ise imzalı kurulum çıkar ama uygulama hiç güncelleme görmez.
+      - name: Check updater config (public key and endpoint must be real when signing)
+        if: steps.imza.outputs.imzali == 'true'
+        shell: pwsh
+        run: .\.venv\Scripts\python.exe tools/yayin_hazirla.py --guncelleyici-denetle
 
       - name: Install and build UI
         working-directory: ui
@@ -209,6 +252,13 @@ jobs:
           }
           $lines | Out-File -FilePath data/SHA256SUMS.txt -Encoding utf8
           Get-Content data/SHA256SUMS.txt
+
+      - name: Attach SHA256SUMS to the draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.gate.outputs.tag }}
+        run: gh release upload $env:TAG data/SHA256SUMS.txt --clobber
 
       - name: Upload SHA256SUMS to workflow artifacts
         uses: actions/upload-artifact@v4
