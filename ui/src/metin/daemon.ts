@@ -174,3 +174,14 @@ export function apiTestHataText(raw: string, lang: Lang = uiLang()): string {
   return lang === "en" ? mapPatterns(API_TEST_EN, raw) : raw;
 }
 
+/** `message_code` taşıyan daemon hataları; kod bilinmiyorsa daemon metni kalır. */
+export function controlErrorText(code: string | null, params: Record<string, string> | null, raw: string, lang: Lang = uiLang()): string {
+  const s = (tr: string, en: string) => (lang === "en" ? en : tr);
+  switch (code) {
+    case "worktree_creating": return s("Yeni worktree hazırlanıyor, bitince tekrar dene", "A new worktree is being prepared; try again when it is done");
+    case "worktree_busy": return s("Başka bir worktree işlemi sürüyor, bitince tekrar dene", "Another worktree operation is running; try again when it is done");
+    case "worktree_locked": return s("Worktree hazırlanıyor ya da siliniyor", "The worktree is being prepared or deleted");
+    case "worktree_remove_blocked": return `${s("Silinemez", "Can't be deleted")}: ${worktreeEngelText(params?.why ?? "", lang)}`;
+    default: return raw;
+  }
+}

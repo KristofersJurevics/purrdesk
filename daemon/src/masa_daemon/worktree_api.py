@@ -81,7 +81,7 @@ class WorktreeService:
     def _not_creating(self) -> None:
         """Oluşturma kilidi 60 sn tutabilir; soketi o kadar bekletmek yerine hemen söyle."""
         if any(not t.done() for t, _ in self._creates.values()):
-            raise ControlError("busy", "Yeni worktree hazırlanıyor, bitince tekrar dene")
+            raise ControlError("busy", "Yeni worktree hazırlanıyor, bitince tekrar dene", message_code="worktree_creating")
 
     async def branches(self, params: p.WorktreeBranchesParams) -> p.WorktreeBranches:
         root = str(self._root(params.project_id))
@@ -105,7 +105,8 @@ class WorktreeService:
         if job is None:
             self._not_creating()
             if self._remove_lock.locked():
-                raise ControlError("busy", "Başka bir worktree işlemi sürüyor, bitince tekrar dene")
+                raise ControlError("busy", "Başka bir worktree işlemi sürüyor, bitince tekrar dene",
+                                   message_code="worktree_busy")
             wait = CREATE_WAIT_S
             job = (asyncio.create_task(self._create(root, params)), [])
             job[0].add_done_callback(lambda _t, end=job[1]: end.append(time.monotonic()))
@@ -148,7 +149,8 @@ class WorktreeService:
             self._attach(col, root)
             target = next(i for i in col.items if i.id == params.worktree_id)
             if (why := target.blocked_reason) is not None:
-                raise ControlError("forbidden_cwd", f"Silinemez: {why}")
+                raise ControlError("forbidden_cwd", f"Silinemez: {why}", message_code="worktree_remove_blocked",
+                                   message_params={"why": why})
             lock = wt.norm(target.path)
             self.terminals.locked_paths.add(lock)  # bu andan sonra içinde yeni terminal açılamaz
             try:
@@ -159,7 +161,8 @@ class WorktreeService:
                     raise ControlError("not_found", "worktree yok")
                 self._attach(col2, root)
                 if (why := again.blocked_reason) is not None:
-                    raise ControlError("forbidden_cwd", f"Silinemez: {why}")
+                    raise ControlError("forbidden_cwd", f"Silinemez: {why}", message_code="worktree_remove_blocked",
+                                   message_params={"why": why})
                 main = col2.items[0].path
                 try:
                     out = await asyncio.to_thread(wt.remove_worktree, main, again.path, again.branch or "")
