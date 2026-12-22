@@ -18,7 +18,7 @@ beforeEach(() => {
   vi.stubGlobal("window", { localStorage: fakeStorage, location: { reload: () => {} } });
   vi.stubGlobal("document", { documentElement: { lang: "tr" } });
 });
-afterEach(() => { mem.delete(LANG_KEY); resetLangCache(); vi.unstubAllGlobals(); });
+afterEach(() => { mem.clear(); resetLangCache(); vi.unstubAllGlobals(); });
 
 describe("arayüz dili", () => {
   it("kayıt yoksa Türkçe (eski davranış)", () => {
@@ -59,6 +59,21 @@ describe("arayüz dili", () => {
     expect(tanilamaLang()).toBe("en");
     expect(routinesCopy().baslik).toBe("Routines");
     expect(sohbetCopy().baslik).toBe("Chat History");
+  });
+
+  it("yükseltmede dil seçmemiş mevcut kullanıcı İngilizce Windows'ta da Türkçe kalır", () => {
+    vi.stubGlobal("navigator", { language: "en-US" });
+    mem.set("masa.ilk_acilis_goruldu", "1");
+    expect(uiLang()).toBe("tr");
+    expect(mem.get(LANG_KEY)).toBe("tr");
+  });
+
+  it("yeni kurulum sistem diline uyar ve kendi bayrakları yazılınca Türkçeye dönmez", () => {
+    vi.stubGlobal("navigator", { language: "en-US" });
+    expect(uiLang()).toBe("en");
+    mem.set("masa.ilk_acilis_goruldu", "1");
+    resetLangCache();
+    expect(uiLang()).toBe("en");
   });
 
   it("kayıtlı tercih sistem dilini her zaman yener", () => {
