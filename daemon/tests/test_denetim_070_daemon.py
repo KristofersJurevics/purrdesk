@@ -515,6 +515,32 @@ def test_termlog_close_zaman_asiminda_ikinci_yazici_baslatmaz(tmp_path):
     assert log._thread is None
 
 
+# --- Bulgu 10: alt ajanın tool.end olayı ana ajanın permission beklemesini silmez ---
+
+def test_alt_ajan_tool_end_ana_ajanin_izin_beklemesini_silmez():
+    from masa_daemon.agents import AgentRegistry, claude
+    from masa_daemon.ws_control import ControlHub
+
+    reg = AgentRegistry(ControlHub("t", frozenset({"127.0.0.1:8770"}), "0"))
+
+    def send(payload: dict, ts: int):
+        ev = claude.to_event(payload, ts)
+        assert ev is not None
+        return reg.apply(ev)
+
+    send({"session_id": "s1", "hook_event_name": "SessionStart"}, 1)
+    send({"session_id": "s1", "hook_event_name": "UserPromptSubmit"}, 2)
+    send({"session_id": "s1", "hook_event_name": "PermissionRequest", "tool_name": "Bash"}, 3)
+    agent = next(a for a in reg.list() if a.session_id == "s1")
+    assert agent.state == "permission" and len(reg.attention()) == 1
+    send({"session_id": "s1", "hook_event_name": "SubagentStart", "agent_id": "sub1"}, 4)
+    send({"session_id": "s1", "hook_event_name": "PostToolUse", "agent_id": "sub1",
+          "tool_name": "Read", "tool_use_id": "tu1"}, 5)
+    agent = next(a for a in reg.list() if a.session_id == "s1")
+    assert agent.state == "permission"
+    assert agent.attention is True and len(reg.attention()) == 1
+
+
 # --- Bulgu 6: snapshot yanıtı, hazırlanırken yayınlanan olaylardan önce teslim edilir ---
 
 def test_snapshot_yaniti_hesap_sirasinda_yayinlanan_olaydan_once_gider():

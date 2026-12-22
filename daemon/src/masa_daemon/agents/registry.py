@@ -155,6 +155,7 @@ class _Entry:
     provider: p.Provider = "claude"
     last_hook_at: int = 0
     idle_since: int | None = None
+    permission_owner: str | None = None  # izni isteyen alt ajan kimliği; None = ana ajan
 
     def model(self) -> p.Agent:
         return p.Agent(
@@ -239,7 +240,10 @@ class AgentRegistry:
             if sid in self._closed:
                 self._closed.remove(sid)
         cur = e.state if e is not None else "unknown"
-        new_state, att_delta = state.step(cur, ev.kind, ev.detail)
+        state_detail = ev.detail
+        if ev.kind in ("tool.end", "tool.error"):
+            state_detail = {**ev.detail, "_permission_owner": e.permission_owner if e is not None else None}
+        new_state, att_delta = state.step(cur, ev.kind, state_detail)
         continued = (e is not None and ev.kind == "tool.start" and not ev.detail.get("agent_id")
                      and cur in ("your_turn", "error") and ev.ts - e.updated_at >= CONTINUE_AFTER_MS)
         if continued:
@@ -299,6 +303,10 @@ class AgentRegistry:
 
         prev_state = e.state
         e.state, e.updated_at, e.last_sig = new_state, ev.ts, sig
+        if ev.kind == "permission.request" and new_state == "permission":
+            e.permission_owner = aid if isinstance(aid, str) and aid else None
+        elif new_state != "permission":
+            e.permission_owner = None
         if new_state != prev_state:
             # Yalnız durum geçişi (sağlayıcı, önce→sonra, olay türü); prompt/araç içeriği yok.
             LOG.debug("ajan durumu: %s %s→%s (%s)", ev.provider, prev_state, new_state, ev.kind,
