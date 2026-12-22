@@ -101,7 +101,7 @@ button.card:hover { border-color: var(--line-strong); translate: 0 -2px; box-sha
 .tabs { position: relative; display: flex; align-items: center; gap: var(--sp-2); border-bottom: var(--hairline) solid var(--edge); padding: var(--sp-1) var(--sp-2); overflow-x: auto; }
 /* P25 §4: tek kayan alt çizgi (TabBar ölçer, yalnız transform). Ölçülünce sekme başına sabit çizgi gizlenir. */
 .tab-ink {
-  position: absolute; top: 0; left: 0; width: 1px; height: var(--stroke-accent); background: var(--accent-text);
+  position: absolute; top: 0; left: 0; width: 100px; height: var(--stroke-accent); background: var(--accent-text);
   transform-origin: 0 0; opacity: 0; pointer-events: none; z-index: 1;
 }
 .tab-ink[data-ready="true"] { transition: transform var(--dur-hover) var(--ease-out), opacity var(--dur-hover) var(--ease-std); }

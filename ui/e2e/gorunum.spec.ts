@@ -48,3 +48,52 @@ test("kaydırma çubukları tek stilde: oklu standart çubuk hiçbir yerde açı
     expect(bad).toEqual([]);
   }
 });
+
+/** Ekran görüntüsünde satırdaki en uzun koyu çizgi: boyanan pikselleri ölçer (getBoundingClientRect yuvarlama hatasını görmez). */
+async function paintedInk(page: Page, clip: { x: number; y: number; width: number; height: number }) {
+  const png = (await page.screenshot({ clip })).toString("base64");
+  return page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = new OffscreenCanvas(img.width, img.height).getContext("2d")!;
+    c.drawImage(img, 0, 0);
+    const { data } = c.getImageData(0, 0, img.width, img.height);
+    let best = { left: 0, width: 0 };
+    for (let y = 0; y < img.height; y++) {
+      let start = -1;
+      for (let x = 0; x <= img.width; x++) {
+        const dark = x < img.width && data[(y * img.width + x) * 4] < 90;
+        if (dark && start < 0) start = x;
+        if (!dark && start >= 0) { if (x - start > best.width) best = { left: start, width: x - start }; start = -1; }
+      }
+    }
+    return best;
+  }, png);
+}
+
+for (const scale of [1, 1.25, 1.5]) {
+  test.describe(`ekran ölçeği ${scale}`, () => {
+    test.use({ deviceScaleFactor: scale, colorScheme: "light" });
+    test("sekme çizgisi seçili sekmenin tamamının altında boyanır", async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem("masa.theme", "light"));
+      for (const [hash, name] of [["#/ayarlar/gorunum", "Görünüm"], ["#/terminaller", ""]]) {
+        await open(page, hash);
+        const tab = page.locator('.tabs [aria-selected="true"]').first();
+        await expect(tab).toContainText(name);
+        await expect.poll(() => inkDelta(page)).toBeLessThan(1.5);
+        await page.waitForTimeout(400); // çizgi kayması bitsin
+        const box = await tab.evaluate((el) => { const r = (el.closest(".tab-wrap") ?? el).getBoundingClientRect(); return { x: r.x, y: r.bottom - 5, width: r.width, height: 7 }; });
+        const ink = await paintedInk(page, { ...box, x: box.x - 4, width: box.width + 8 });
+        expect(Math.abs(ink.width - box.width * scale), `${hash}: ${ink.width} / ${box.width * scale}`).toBeLessThanOrEqual(3);
+      }
+    });
+  });
+}
+
+test("terminal kaydırma tutamağı da ince çizilir", async ({ page }) => {
+  await open(page, "#/terminaller");
+  const slider = page.locator(".xterm-box:not([hidden]) .xterm-scrollable-element > .scrollbar.vertical > .slider");
+  await expect(slider).toBeAttached();
+  expect(await slider.evaluate((el) => getComputedStyle(el).clipPath)).toContain("inset(3px 5px");
+});

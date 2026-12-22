@@ -120,7 +120,8 @@ export function TabBar({ tabs, active, onSelect, onClose, onRename, onContextMen
       const box = (tab?.closest(".tab-wrap") as HTMLElement | null) ?? tab;
       if (!box || box.offsetWidth === 0) { ink.style.opacity = "0"; list.removeAttribute("data-ink"); return; }
       const y = box.offsetTop + box.offsetHeight - ink.offsetHeight;
-      ink.style.transform = `translate(${box.offsetLeft}px, ${y}px) scaleX(${box.offsetWidth})`;
+      // Çizginin CSS genişliği 100 px: 1 px'lik öğe %125 ölçekte tek fiziksel piksele yuvarlanır, büyütülünce çizgi kısa kalırdı.
+      ink.style.transform = `translate(${box.offsetLeft}px, ${y}px) scaleX(${box.offsetWidth / 100})`;
       ink.style.opacity = "1";
       list.setAttribute("data-ink", "true");
     };
