@@ -58,7 +58,7 @@ vi.mock("./termSocket", () => ({
   },
 }));
 
-const { acquireTermInstance, disposeTermInstance, pruneTermPool, releaseTermInstance } = await import("./termPool");
+const { acquireTermInstance, disposeTermInstance, pruneTermPool, releaseTermInstance, sendPromptToTerminal } = await import("./termPool");
 
 const term = (id: string): Terminal => ({
   id, launch_id: "l", project_id: null, profile: "pwsh", title: id, cwd: "C:/x",
@@ -100,5 +100,19 @@ describe("termPool temizliği", () => {
     expect(sockets[0].disposed).toBe(true);
     expect(readDraft("t9")).toBe("");
     expect(openChatPanes.has("t9")).toBe(false);
+  });
+
+  it("sohbet istemi gövdeyi ve Enter'ı tek yazmada gönderir; yazılamazsa false döner", () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const inst = acquireTermInstance("t2", host, false);
+    inst.state = "online";
+    expect(sendPromptToTerminal("t2", "merhaba")).toBe(true);
+    expect(sockets[0].writes).toEqual(["merhaba\r"]);
+    expect(sendPromptToTerminal("t2", "satır 1\nsatır 2")).toBe(true);
+    expect(sockets[0].writes.at(-1)).toBe("\x1b[200~satır 1\nsatır 2\x1b[201~\r");
+    sockets[0].writeResult = false;
+    expect(sendPromptToTerminal("t2", "kopuk")).toBe(false);
+    disposeTermInstance("t2");
   });
 });
