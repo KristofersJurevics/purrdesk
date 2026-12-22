@@ -293,3 +293,77 @@ def test_uzun_ayni_yanit_yapilanlar_listesinde_iki_kez_cikmaz():
     out = ozet_cikar([SummaryTurn("hedef", (), (), uzun), SummaryTurn("tekrar", (), (), uzun)], vault_name=VAULT)
     assert len(out.done) == len(set(out.done))
     assert sum(1 for d in out.done if d.startswith("Giriş sayfasındaki")) == 1
+
+
+def test_gizli_terminal_kapanista_ozet_uretilmez(tmp_path):
+    """#4: term.hidden=True ise kapanış kancası özet kuyruklamaz; görünür terminal kuyruklar."""
+    db = Database(tmp_path / "masa.db", MIGRATIONS_DIR)
+    try:
+        handlers: dict = {}
+        app = _work_app(tmp_path, db, handlers)
+        home = tmp_path / "home"
+        body = _user("Gizli kapanış") + _assistant("Tamamlandı.", [("Edit", {"file_path": "gizli.py"})])
+        _session_file(home / ".claude", SID, body)
+        cfg = app.state.config
+        cfg.accounts = (AccountConfig("claude-ana", "Claude Ana", "claude", {}),)
+        cfg.vault_root = tmp_path / "ornek-vault"
+        svc = setup_history(app, home=home)
+        try:
+            cagirildi: list[set[str]] = []
+            svc.schedule_summaries = lambda sids: cagirildi.append(set(sids))
+            term = SimpleNamespace(hidden=True, session_ids={SID}, last_session_id=SID)
+            app.state.terminals.on_close(term)
+            assert cagirildi == []
+            with sqlite3.connect(db.path) as c:
+                assert c.execute("SELECT COUNT(*) FROM session_summaries WHERE session_id=?",
+                                 (SID,)).fetchone()[0] == 0
+            # pozitif kontrol: aynı terminal görünür olunca özet kuyruklanır
+            term.hidden = False
+            app.state.terminals.on_close(term)
+            assert cagirildi == [{SID}]
+        finally:
+            asyncio.run(svc.stop())
+    finally:
+        db.close()
+
+
+def test_session_ozet_komutlari_salt_okuma_tokenina_kapali(tmp_path):
+    """#4: summarize yazma, summary.get serbest metin; ikisi de read-token ACL dışında (fail-closed).
+
+    Karar: özet metni salt-okuma süzgecinde özel işlem görmüyor; aynı içerik süzülmüş
+    `history.session` üzerinden zaten okunabiliyor. Yeni bir okuma ucu açmaya gerek yok.
+    """
+    from starlette.testclient import TestClient
+
+    from masa_daemon import auth, config
+    from masa_daemon.app import create_app
+
+    token, read = "y-token-p4", "o-token-p4"
+    host = "127.0.0.1:8770"
+    app = create_app(config.load_config(tmp_path, 8770), token)
+    app.state.hub.read_token = read
+    assert "session.summarize" not in auth.READ_COMMANDS
+    assert "session.summary.get" not in auth.READ_COMMANDS
+    with TestClient(app, base_url=f"http://{host}") as client:
+        ws = client.websocket_connect("/ws/control", headers={"host": host})
+        ws.__enter__()
+        try:
+            ws.send_text(json.dumps({"v": 1, "id": "hello", "cmd": "hello",
+                                     "data": {"token": read, "protocol_version": 1}}))
+            assert ws.receive_json()["ok"] is True
+
+            def call(rid: str, cmd: str, data: dict) -> dict:
+                ws.send_text(json.dumps({"v": 1, "id": rid, "cmd": cmd, "data": data}))
+                while True:
+                    msg = ws.receive_json()
+                    if msg.get("id") == rid:
+                        return msg
+
+            for i, cmd in enumerate(("session.summarize", "session.summary.get")):
+                got = call(f"r{i}", cmd, {"id": SID})
+                assert got["ok"] is False and got["error"]["code"] == "unauthorized", (cmd, got)
+            # kontrol pozitifi: history.session salt-okuma kapsamında (handler'a ulaşır, not_found döner)
+            got = call("r2", "history.session", {"id": SID})
+            assert got["ok"] is False and got["error"]["code"] == "not_found", got
+        finally:
+            ws.__exit__(None, None, None)

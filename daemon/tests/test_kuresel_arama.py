@@ -1,7 +1,10 @@
 """0.6.0 #14: küresel arama — birleşik sonuçlar, süzgeçler, sayfalama, fail-closed gizlilik."""
 
+import asyncio
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -10,7 +13,7 @@ from masa_daemon.db.register import MIGRATIONS_DIR
 from masa_daemon.db.store import Database
 from masa_daemon.history.ingest import Indexer, Root, fold, strip_marks
 from masa_daemon.history.service import HistoryStore
-from masa_daemon.search_global import GlobalSearchService
+from masa_daemon.search_global import GlobalSearchService, setup_search_global
 
 SID = "11111111-2222-3333-4444-555555555555"
 VAULT = "ornek-vault"
@@ -404,3 +407,152 @@ def test_gizli_kart_klasorundeki_dosya_yolu_dosya_sonucu_olmaz(db, tmp_path):
     assert [Path(r.title).name for r in res.results] == ["maas-tablosu.md"]
     assert res.counts["file"] == 1
     assert not [r for r in ham.results if r.kind == "file"]
+
+
+def test_bm25_gerideki_tam_baslik_eslesmesi_sayfalama_oncesi_siralanir(db):
+    """#1 KRİTİK regresyon: tam başlık eşleşmesi bm25'te geride kalsa da ilk sayfada görünmeli.
+
+    35 gürültü turu sorgu terimini defalarca içerir (yüksek bm25); başlığı tam eşleşen tek geçişli
+    tur bm25'te sonda kalır. Eski kod `need = offset + limit + 1` satırı çekip kırptığı için bu turu
+    hiç aday havuzuna almıyor, kalite sıralaması ise kırpmadan sonra çalışıyordu.
+    """
+    q = "hedefbaslik"
+    for i in range(35):
+        _raw_session(db, f"gurultu-{i:02d}", " ".join([q] * 60), title="Gurultu", ts=10_000 + i)
+    _raw_session(db, "hedef", f"{q} tek gecis", title=q, ts=1)
+    svc = _service(db)
+    try:
+        first = svc.search(p.SearchGlobalParams(query=q, kind="turn", limit=5))
+        assert [r.session_id for r in first.results][0] == "hedef"
+        assert first.results[0].title == q
+        assert first.more is True
+        # sıralama yalnız ilk sayfa değil tüm aday havuzu üzerinde: hedef ilk sayfada, sonraki sayfada yok
+        second = svc.search(p.SearchGlobalParams(query=q, kind="turn", offset=5, limit=5))
+        assert all(r.session_id != "hedef" for r in second.results)
+    finally:
+        svc.close()
+
+
+def test_unicode_baslik_eslesmesi_kalite_siralamasinda_one_gelir(db):
+    """#1 kenar durum: birleşik işaretli başlık (ç→c) katlanmış sorguyla tam eşleşir."""
+    q = "çiçek"
+    for i in range(35):
+        _raw_session(db, f"u{i:02d}", " ".join([q] * 60), title="Gurultu", ts=10_000 + i)
+    _raw_session(db, "unicode-hedef", f"{q} tek gecis", title=q, ts=1)
+    svc = _service(db)
+    try:
+        res = svc.search(p.SearchGlobalParams(query=q, kind="turn", limit=5))
+        assert res.results[0].session_id == "unicode-hedef"
+        assert res.results[0].title == q
+    finally:
+        svc.close()
+
+
+def test_buyuk_aday_havuzu_ust_sinirda_da_calisir(db):
+    """#1 kenar durum: 1000+ satır çökmez, sayaç doğru kalır, havuz içindeki eşleşme önde gelir."""
+    q = "buyukkelime"
+    n = 1010
+    for i in range(n):
+        _raw_session(db, f"b{i:04d}", " ".join([q] * 20), title="Gurultu", ts=10_000 + i)
+    # bm25 eşit; ts ile tam ortaya (cap=1000 içine) düşen güçlü başlık eşleşmesi
+    _raw_session(db, "buyuk-hedef", " ".join([q] * 20), title=q, ts=10_500)
+    svc = _service(db)
+    try:
+        res = svc.search(p.SearchGlobalParams(query=q, kind="turn", limit=10))
+        assert len(res.results) == 10 and res.results[0].session_id == "buyuk-hedef"
+        assert res.counts["turn"] == n + 1  # sayaç üst sınırdan bağımsız, tüm satırlar gezilir
+        assert res.more is True
+        # Derin sayfalama: offset aday havuzu üst sınırını (1000) aşınca sayfa boşalmamalı.
+        derin = svc.search(p.SearchGlobalParams(query=q, kind="turn", offset=1000, limit=10))
+        assert len(derin.results) == 10 and derin.more is True
+        son = svc.search(p.SearchGlobalParams(query=q, kind="turn", offset=1001, limit=10))
+        assert len(son.results) == 10 and son.more is False
+    finally:
+        svc.close()
+
+
+def test_es_zamanli_arama_tutarli_sonuc_verir(db):
+    """#1 kenar durum: aynı bağlantı üzerinde paralel aramalar sıralamayı bozmaz."""
+    q = "eskelime"
+    for i in range(40):
+        _raw_session(db, f"e{i:02d}", " ".join([q] * 40), title="Gurultu", ts=10_000 + i)
+    _raw_session(db, "es-hedef", f"{q} tek gecis", title=q, ts=1)
+    svc = _service(db)
+    try:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            ilkler = list(pool.map(
+                lambda _: svc.search(p.SearchGlobalParams(query=q, kind="turn", limit=5)).results[0].session_id,
+                range(8)))
+        assert ilkler == ["es-hedef"] * 8
+    finally:
+        svc.close()
+
+
+def _setup_app(db, *, safe_mode: bool = False, vault_extra: dict | None = None):
+    handlers: dict = {}
+    events: dict = {}
+
+    class Hub:
+        def register(self, name: str, fn) -> None:
+            handlers[name] = fn
+
+    vault = SimpleNamespace(
+        projects=lambda: [], folders=lambda: {},
+        hidden_project_ids=lambda: set(), history_restricted=False,
+    )
+    for key, value in (vault_extra or {}).items():
+        setattr(vault, key, value)
+    st = SimpleNamespace(
+        db=SimpleNamespace(path=db.path, safe_mode=safe_mode),
+        vault=vault,
+        templates=SimpleNamespace(items=lambda: []),
+        config=SimpleNamespace(vault_root=Path("C:/kullanici/ornek-vault")),
+        hub=Hub(),
+    )
+    app = SimpleNamespace(
+        state=st,
+        router=SimpleNamespace(add_event_handler=lambda name, fn: events.__setitem__(name, fn)),
+    )
+    return app, handlers, events
+
+
+def test_setup_search_global_safe_mode_kapali(db):
+    """#2: güvenli kipte servis kurulmaz, komut/kanca kaydedilmez."""
+    app, handlers, events = _setup_app(db, safe_mode=True)
+    assert setup_search_global(app) is None
+    assert not hasattr(app.state, "search_global")
+    assert "search.global" not in handlers and "shutdown" not in events
+
+
+def test_setup_search_global_fail_closed_kisitli_modda(db):
+    """#2: gizli kart sağlayıcısı yoksa restricted_fn=True (fail-closed)."""
+    app, handlers, events = _setup_app(db)
+    svc = setup_search_global(app)
+    try:
+        assert svc is not None and app.state.search_global is svc
+        assert svc.filter._restricted is True
+        assert "search.global" in handlers and "shutdown" in events
+        _raw_session(db, "s-projesiz", "kisitkelime", project=None)
+        assert svc.search(p.SearchGlobalParams(query="kisitkelime")).results == []
+    finally:
+        svc.close()
+
+
+def test_setup_search_global_indexing_bayragi_ve_wiring(db):
+    """#2: normal vault bağlantısı, indexing bayrağı ve kapatma kancası."""
+    app, handlers, events = _setup_app(db, vault_extra={"hidden_folders": lambda: ()})
+    app.state.history = SimpleNamespace(indexing=True)
+    app.state.sohbet = SimpleNamespace(indexing=False)
+    svc = setup_search_global(app)
+    try:
+        assert svc is not None and svc.filter._restricted is False
+        assert svc._vault_name == "ornek-vault"
+        res = asyncio.run(handlers["search.global"](p.SearchGlobalParams(query="yokkelime")))
+        assert res.indexing is True
+        app.state.history.indexing = False
+        assert asyncio.run(handlers["search.global"](p.SearchGlobalParams(query="yokkelime"))).indexing is False
+        app.state.sohbet.indexing = True
+        assert asyncio.run(handlers["search.global"](p.SearchGlobalParams(query="yokkelime"))).indexing is True
+        assert callable(events["shutdown"])
+    finally:
+        svc.close()

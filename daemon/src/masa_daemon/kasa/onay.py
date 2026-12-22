@@ -38,9 +38,9 @@ LOG = logging.getLogger("masa.kasa")
 
 GRANT_TTL_S = 60.0
 MAX_PENDING = 32
-REQUEST_MAX = 8192  # O4: içe aktarım hedefi tam dosya yolu (en çok 1024 karakter, UTF-8)
+REQUEST_MAX = 20_480  # O4: içe aktarım hedefi tam dosya yolu (en çok 1024 karakter, UTF-8); fill URL'i için de yeterli
 TARGET_MAX = 1024
-URL_MAX = 2048
+URL_MAX = 16_384
 _ENTRY_ID_RE = re.compile(r"^[0-9a-f]{1,64}$")
 # O4 (karar 26.11 23:15): list ve import da belirteç ister (yazma token'ı olan ajan dizini çıkaramasın / kayıt
 # ekleyemesin). list sessizdir (diyalog yok, kabuk yalnız kendi ana penceresinden ister).

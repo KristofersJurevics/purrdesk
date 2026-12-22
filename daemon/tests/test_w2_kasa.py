@@ -783,6 +783,24 @@ def test_o1_lookup_genel_sonek_reddedilir_etld1_eslesir(tmp_path, svc):
     assert registrable("a.b.uk.com") == "b.uk.com"
 
 
+def test_b04_cok_kiracili_sonek_tam_host_esitligi():
+    from masa_daemon.kasa.alan_adi import registrable
+
+    # user1 ve user2 aynı paylaşımlı sonekte ama farklı kayıt edilebilir alanlar olmalı
+    assert registrable("user1.blogspot.co.uk") == "user1.blogspot.co.uk"
+    assert registrable("user2.blogspot.co.uk") == "user2.blogspot.co.uk"
+    assert registrable("user1.blogspot.co.uk") != registrable("user2.blogspot.co.uk")
+    # aynı host eşleşir
+    assert registrable("user1.blogspot.co.uk") == registrable("user1.blogspot.co.uk")
+    # r2.dev de çok kiracılı
+    assert registrable("a.r2.dev") == "a.r2.dev"
+    assert registrable("b.r2.dev") == "b.r2.dev"
+    assert registrable("a.r2.dev") != registrable("b.r2.dev")
+    # sonekin kendisi genel sonek gibi davranır (kayıt edilebilir değil)
+    assert registrable("blogspot.co.uk") is None
+    assert registrable("r2.dev") is None
+
+
 def test_www_onekli_kayit_ve_etld1_eslesme_doldurma(tmp_path, svc):
     from masa_daemon.kasa.alan_adi import registrable
     from masa_daemon.kasa.service import parse_page_origin, verify_fill_origin
@@ -1108,3 +1126,20 @@ def test_salt_okuma_istemcisine_kasa_doldurma_ve_ajan_istegi_olayi_gitmez():
     hub = ControlHub("t", frozenset(), "x")
     assert hub._redact_event("kasa.fill.requested", {"username": "gizli@ornek.com", "entry_host": "ornek.com"}) is False
     assert hub._redact_event("browser.agent.request", {"text": "ajan metni", "url": "https://ornek.com"}) is False
+
+
+def test_b05_fill_url_siniri_16k(tmp_path):
+    from masa_daemon.kasa.onay import GrantStore, ShellChannel
+
+    store = GrantStore()
+    ch = ShellChannel(store, tmp_path, 0, verify=lambda exe: True, name="kullanilmaz")
+    entry_id = "a" * 16
+    ok_url = "https://example.com/" + ("x" * (3000 - len("https://example.com/")))
+    assert len(ok_url) == 3000
+    r = ch.handle_request(json.dumps({"action": "fill", "entry_id": entry_id, "page_url": ok_url}).encode())
+    assert r == {"error": "doldurma desteklenmiyor"}  # doğrulamadan geçti, fill_fn yok
+
+    bad_url = "https://example.com/" + ("x" * (16385 - len("https://example.com/")))
+    assert len(bad_url) == 16385
+    r = ch.handle_request(json.dumps({"action": "fill", "entry_id": entry_id, "page_url": bad_url}).encode())
+    assert r == {"error": "geçersiz istek"}

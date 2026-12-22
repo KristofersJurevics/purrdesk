@@ -20,8 +20,8 @@ _GENERIC_SLD = frozenset({
 # ccTLD kuralına uymayan, sık görülen çok etiketli sonekler
 _EXTRA_SUFFIXES = frozenset({
     "github.io", "gitlab.io", "pages.dev", "workers.dev", "vercel.app", "netlify.app", "herokuapp.com",
-    "blogspot.com", "azurewebsites.net", "cloudfront.net", "appspot.com", "firebaseapp.com", "web.app",
-    "s3.amazonaws.com", "onrender.com", "fly.dev", "ngrok.io", "ngrok-free.app",
+    "blogspot.com", "blogspot.co.uk", "azurewebsites.net", "cloudfront.net", "appspot.com", "firebaseapp.com", "web.app",
+    "s3.amazonaws.com", "onrender.com", "fly.dev", "ngrok.io", "ngrok-free.app", "r2.dev",
     "uk.com", "gb.com", "eu.com", "us.com", "de.com", "co.com",
 })
 

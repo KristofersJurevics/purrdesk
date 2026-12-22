@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import queue
@@ -23,6 +24,27 @@ from masa_daemon.ws_control import ControlError
 
 ROOT = Path(__file__).resolve().parents[2]
 MIGRATIONS = ROOT / "migrations"
+
+COK_ARACLI_MCP = r'''
+import json, sys
+TOOLS = [{"name": f"arac{i}", "description": f"Araç {i}", "inputSchema": {"type": "object"}} for i in range(25)]
+for line in sys.stdin:
+    line = line.strip()
+    if not line:
+        continue
+    msg = json.loads(line)
+    mid = msg.get("id")
+    if mid is None:
+        continue
+    if msg.get("method") == "initialize":
+        res = {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}}, "serverInfo": {"name": "cok-arac"}}
+    elif msg.get("method") == "tools/list":
+        res = {"tools": TOOLS}
+    else:
+        continue
+    print(json.dumps({"jsonrpc": "2.0", "id": mid, "result": res}), flush=True)
+'''
+
 
 FAKE_MCP = r'''
 import json, os, sys, time
@@ -326,3 +348,75 @@ def test_komut_junction_uzerinden_kapali_klasore_gidemez(tmp_path, kapali_ad):
             subprocess.run(["cmd", "/c", "rmdir", str(bag)], capture_output=True)
         else:
             bag.unlink()
+
+
+def test_sse_yonlendirme_302_reddedilir(env):
+    """#3: 302 Location izlenmez; hem keşif (GET) hem POST yolu fail-closed."""
+    _db, _cfg, svc, _tmp = env
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            return
+
+        def _yonlendir(self):
+            self.send_response(302)
+            self.send_header("Location", "http://127.0.0.1:9/baska")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        do_GET = _yonlendir
+        do_POST = _yonlendir
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server.daemon_threads = True
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        url = f"http://127.0.0.1:{server.server_address[1]}/sse"
+        sid = svc.ekle(p.McpExternalAddParams(name="Yonlendir", transport="sse", url=url)).servers[0].id
+        res = svc.dene(p.McpExternalTestParams(id=sid))
+        assert res.ok is False and res.status == "error" and "yönlendirme" in res.message
+        with pytest.raises(ControlError) as ei:
+            svc.araclar(p.McpExternalToolsParams(id=sid))
+        assert ei.value.code == "internal" and "yönlendirme" in ei.value.message
+        # streamable HTTP POST yolu da yönlendirmeyi izlemez
+        with pytest.raises(md.McpDisHatasi, match="yönlendirme"):
+            md._sse_post(url, {"jsonrpc": "2.0", "id": 1, "method": "initialize"}, time.monotonic() + 2)
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_sse_satir_64kb_ust_siniri():
+    """#3: 64KB üzeri SSE satırı reddedilir, tam sınır kabul edilir."""
+    uzun = b"data: " + b"A" * (md.MAX_SSE_LINE + 1) + b"\n\n"
+    with pytest.raises(md.McpDisHatasi, match="çok uzun"):
+        md._SseAkis(None, False, uzun).olay(time.monotonic() + 1)
+    tam = b"data: " + b"A" * (md.MAX_SSE_LINE - 6) + b"\n\n"
+    ev, data = md._SseAkis(None, False, tam).olay(time.monotonic() + 1)
+    assert ev == "message" and len(data) == md.MAX_SSE_LINE - 6
+
+
+def test_stdio_yanit_ust_siniri():
+    """#3 kenar durum: 512KB üzeri stdio satırı okuyucu hata kuyruğuna düşer."""
+    stream = io.BytesIO(b"x" * (md.MAX_RESPONSE_BYTES + 2) + b"\n")
+    reader = md._SatirOkuyucu(stream, md.MAX_RESPONSE_BYTES)
+    with pytest.raises(md.McpDisHatasi, match="çok büyük"):
+        reader.al(time.monotonic() + 2)
+
+
+def test_max_tools_asimi_truncated_doner(env, tmp_path):
+    """#3: max_tools aşımında araç listesi kırpılır ve truncated=True döner."""
+    _db, _cfg, svc, _tmp = env
+    svc.ayar = McpExternalConfig(timeout_s=3.0, max_servers=4, max_tools=10)
+    script = tmp_path / "cok_aracli.py"
+    script.write_text(COK_ARACLI_MCP, encoding="utf-8")
+    sid = _add(svc, script, name="CokArac", allowed_tools=["arac0", "arac3"]).servers[0].id
+    res = svc.araclar(p.McpExternalToolsParams(id=sid))
+    assert res.truncated is True
+    assert [t.name for t in res.tools] == [f"arac{i}" for i in range(10)]
+    assert [t.allowed for t in res.tools] == [i in (0, 3) for i in range(10)]
+    # tam sınır ve boş liste kesme üretmez
+    raw = [{"name": f"t{i}", "description": "d", "inputSchema": {}} for i in range(10)]
+    assert md._arac_ayikla(raw, 10)[1] is False
+    assert md._arac_ayikla([], 10) == ([], False)

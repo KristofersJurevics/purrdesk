@@ -291,6 +291,8 @@ class _SatirOkuyucu:
             raise McpDisHatasi("MCP sunucusu zaman aşımına uğradı", zaman_asimi=True) from None
         if item is None:
             raise McpDisHatasi("MCP sunucusu bağlantıyı kapattı")
+        if isinstance(item, McpDisHatasi):
+            raise item  # okuyucunun koyduğu boyut/time-out nedeni korunur
         if isinstance(item, Exception):
             raise McpDisHatasi(f"MCP çıktısı okunamadı ({type(item).__name__})")
         return item

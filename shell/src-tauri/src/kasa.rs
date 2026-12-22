@@ -78,7 +78,7 @@ pub(crate) enum InputBlock {
     NoInput,
 }
 
-/// Saf karar: `None` = işleme izin. Öncelik: kanca yok > gerçek girdi var (izin) > enjekte > RDP > girdi yok.
+/// Saf karar: `None` = işleme izin. Öncelik: kanca yok > enjekte (gerçekten yeni/eşit) > gerçek girdi > RDP > girdi yok.
 pub(crate) fn classify_block(
     guard_ok: bool,
     hook_err: u32,
@@ -90,11 +90,11 @@ pub(crate) fn classify_block(
     if !guard_ok {
         return Some(InputBlock::Hook(hook_err));
     }
+    if input_recent(last_injected, now, GENUINE_INPUT_WINDOW_MS) && last_injected >= last_genuine {
+        return Some(InputBlock::Injected);
+    }
     if input_recent(last_genuine, now, GENUINE_INPUT_WINDOW_MS) {
         return None;
-    }
-    if input_recent(last_injected, now, GENUINE_INPUT_WINDOW_MS) {
-        return Some(InputBlock::Injected);
     }
     Some(if remote { InputBlock::Remote } else { InputBlock::NoInput })
 }
@@ -646,8 +646,13 @@ mod tests {
         assert_eq!(classify_block(false, 0x8007_0005, 100, 0, 200, false), Some(InputBlock::Hook(0x8007_0005)));
         assert!(block_message(&InputBlock::Hook(0x8007_0005)).contains("0x80070005"));
         assert!(block_message(&InputBlock::Hook(0)).starts_with("[kasa-girdi:kanca]"));
-        // Yakın gerçek girdi: izin (enjekte ya da RDP olsa da).
-        assert_eq!(classify_block(true, 0, 100, 150, 200, true), None);
+        // B-01: enjekte girdi gerçek girdiden sonra veya aynı anda geldiyse reddedilir.
+        let now = 10_000u64;
+        assert_eq!(classify_block(true, 0, now - 1_000, now, now, false), Some(InputBlock::Injected));
+        // Enjekte >= gerçek (eski 612): enjekte daha yeni olduğu için reddedilir.
+        assert_eq!(classify_block(true, 0, 100, 150, 200, true), Some(InputBlock::Injected));
+        // Gerçek girdi enjekte'den daha yeniyse izin verilir.
+        assert_eq!(classify_block(true, 0, 150, 100, 200, true), None);
         // Yalnız enjekte girdi: enjekte nedeni (RDP'den önce gelir).
         assert_eq!(classify_block(true, 0, 0, 150, 200, true), Some(InputBlock::Injected));
         // Eski enjekte + RDP: RDP nedeni.
