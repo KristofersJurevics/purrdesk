@@ -12,6 +12,7 @@ Worktrees from start to finish, your own shortcuts and a long list of fixes. 0.7
 - Projects: cards that cannot be listed are counted on the Projects page, with the line that is missing.
 - Terminals: the place you were reading no longer moves while a background terminal prints, and is kept when you change pages. With many tabs open, the selected tab always stays in view and the mouse wheel scrolls the tab strip.
 - Command palette: Codex can be started like the other tools, and typing finds each settings tab.
+- Terminals: when a process ends, the pane offers "Open again" with the same tool, folder and account, and "Resume session" for a Claude session.
 - Usage: the local cost estimate counted cached input at full price, so it was too high.
 - In-app browser: Stop now really stops loading. Agents get complete screenshots (they were cut off), long page actions no longer report a lost connection, and pages with a backslash in their text can be read.
 - Import: YouTube archives use the watch history instead of the search history, and dates are read correctly; the 1Password e-mail field is imported.

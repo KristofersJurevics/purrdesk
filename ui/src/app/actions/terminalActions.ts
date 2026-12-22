@@ -8,7 +8,7 @@ import { useStore } from "../../lib/store";
 import type { BrowserPageState, LaunchTarget } from "../../lib/store";
 import {
   addPane, currentLayout, focusPane, isPagePane, LAYOUT_KEY, MAX_PANES, nearestTerminalId, paneIdForPage, parseLayout,
-  removePane, renameTab, stripEphemeralPanes,
+  removePane, renameTab, replacePane, stripEphemeralPanes,
 } from "../../terminal/layout";
 import type { Layout, SplitDir } from "../../terminal/layout";
 import { notifyActionError } from "./errorNotice";
@@ -205,6 +205,37 @@ export async function closeTerminal(id: string): Promise<void> {
     if ((e as ControlError).code !== "not_found") {
       notifyActionError(e, t("Terminal kapatılamadı", "Couldn't close the terminal"));
     }
+  }
+}
+
+const restarting = new Set<string>();
+/** Çıkmış terminalde sürdürülebilecek Claude oturumu; yoksa null (gizli oturum arşivde olmadığı için sürdürülemez). */
+export function resumableSession(id: string, s: Pick<ReturnType<typeof useStore.getState>, "terminals" | "agents"> = useStore.getState()): string | null {
+  const term = s.terminals.find((t) => t.id === id);
+  if (!term || term.hidden || profileTool(term.profile) !== "claude") return null;
+  const mine = s.agents.filter((a) => a.terminal_id === id).sort((a, b) => (b.updated_at ?? 0) - (a.updated_at ?? 0))[0];
+  return mine?.session_id ?? null;
+}
+
+/** Süreci bitmiş terminalin yerine, aynı bölmede yenisini açar: `resume` ile aynı oturum, yoksa aynı araç ve klasör. */
+export async function reopenTerminal(id: string, resume: boolean): Promise<void> {
+  const s = useStore.getState();
+  const old = s.terminals.find((t) => t.id === id);
+  if (!old || restarting.has(id)) return;
+  restarting.add(id);
+  try {
+    const sid = resume ? resumableSession(id) : null;
+    const t = sid
+      ? await client.request("history.continue", { id: sid })
+      : await client.request("terminal.open", launchParams(splitProfile(old.profile, s.profiles),
+        old.project_id ? { kind: "project", projectId: old.project_id } : { kind: "chief" },
+        old.worktree_id, old.account_id, old.hidden));
+    useStore.getState().pushEvent("terminal.opened", t);
+    commitLayout(replacePane(liveLayout(), id, t.id));
+    useStore.setState({ terminalId: t.id }); // düğme bu bölmede tıklandı: seçim yerinde kalır (proje sayfasında da)
+    await closeTerminal(id);
+  } finally {
+    restarting.delete(id);
   }
 }
 

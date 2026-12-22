@@ -21,6 +21,8 @@ export {
   mergeWorktree,
   removeWorktree,
   renameTabAction,
+  reopenTerminal,
+  resumableSession,
   sealTerminal,
   setTerminalHidden,
   splitTab,

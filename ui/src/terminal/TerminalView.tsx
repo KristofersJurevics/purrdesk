@@ -2,6 +2,7 @@
 // rAF üzerinden boyutlandırma, dönüşte imleç/scroll koruma ve klavye odağı.
 import "@xterm/xterm/css/xterm.css";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { reopenTerminal, resumableSession } from "../app/actions";
 import { useStore } from "../lib/store";
 import { createFitController } from "./fitController";
 import { TermFind } from "./TermFind";
@@ -12,6 +13,28 @@ import {
 import type { PooledTerm } from "./termPool";
 import type { InputTrouble, TermState } from "./termSocket";
 import { t } from "../lib/dil";
+
+/** Süreç bitince: aynı bölmede yeniden aç ya da (Claude) oturumu sürdür. */
+function EndedActions({ id }: { id: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const canResume = useStore((s) => resumableSession(id, s) !== null);
+  const run = (resume: boolean) => {
+    setBusy(true);
+    setError("");
+    reopenTerminal(id, resume).catch((e: Error) => {
+      setError(e.message || t("Terminal açılamadı", "Could not open terminal"));
+      setBusy(false);
+    });
+  };
+  return (
+    <>
+      {canResume && <button type="button" className="btn" disabled={busy} onClick={() => run(true)}>{t("Oturumu sürdür", "Resume session")}</button>}
+      <button type="button" className="btn" disabled={busy} onClick={() => run(false)}>{t("Yeniden aç", "Open again")}</button>
+      {error && <span className="error-text" role="alert">{error}</span>}
+    </>
+  );
+}
 
 export { devTerms };
 export const RESIZE_DELAY_MS = 75;
@@ -132,6 +155,7 @@ export function TerminalView({ id, visible, focused = true, panes = 1, ended = n
     ? `${t("Süreç çıktı", "Process exited")}${code != null ? ` · ${t("çıkış kodu", "exit code")} ${code}` : ""}`
     : state === "online" ? (trouble ? INPUT_NOTE[trouble] : "") : `${MESSAGE[state] ?? ""}${state === "failed" && detail ? `: ${detail}` : ""}`;
   const blocking = BLOCKING.has(state);
+  const finished = state === "exited" || (ended !== null && !blocking);
   return (
     <div className="xterm-box" hidden={!visible} data-term={id} data-state={state}>
       <div ref={host} className="xterm-host" />
@@ -140,7 +164,10 @@ export function TerminalView({ id, visible, focused = true, panes = 1, ended = n
           hidden={info?.hidden ?? false} onClose={() => { setFindInst(null); findInst.term.focus(); }} />
       )}
       {message && (
-        <div className={blocking ? "term-note term-note-block" : "term-note"} role={blocking ? "alert" : "status"}>{message}</div>
+        <div className={blocking ? "term-note term-note-block" : "term-note"} role={blocking ? "alert" : "status"}>
+          <span>{message}</span>
+          {finished && info && <EndedActions id={id} />}
+        </div>
       )}
     </div>
   );

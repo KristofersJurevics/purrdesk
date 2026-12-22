@@ -128,6 +128,13 @@ export function currentLayout(settings: Record<string, unknown>, terminalIds: st
   return reconcile(parseLayout(settings[LAYOUT_KEY]), terminalIds);
 }
 
+/** Bölmedeki terminalin yerine başkasını koyar; sekmenin adı, sırası ve bölme düzeni kalır. */
+export function replacePane(layout: Layout, oldId: string, newId: string): Layout {
+  if (oldId === newId || !layout.tabs.some((t) => t.panes.includes(oldId))) return layout;
+  const swap = (id: string) => (id === oldId ? newId : id);
+  return { tabs: strip(layout, newId).tabs.map((t) => ({ ...t, panes: t.panes.map(swap), focus: swap(t.focus) })) };
+}
+
 const strip = (layout: Layout, terminalId: string): Layout => ({
   tabs: layout.tabs
     .map((t) => {

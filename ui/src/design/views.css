@@ -138,8 +138,9 @@
 .term-note {
   position: absolute; top: var(--sp-2); right: var(--sp-4); z-index: 5; padding: var(--sp-1) var(--sp-3);
   background: var(--raised); border: var(--hairline) solid var(--edge-strong); border-radius: var(--radius-control);
-  color: var(--text-2); font-size: var(--fs-meta);
+  color: var(--text-2); font-size: var(--fs-meta); display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); max-width: calc(100% - 2 * var(--sp-4));
 }
+.term-note .btn { height: calc(var(--control-h) - 6px); padding-inline: var(--sp-3); }
 .term-note-block { top: 50%; left: 50%; right: auto; transform: translate(-50%, -50%); max-width: min(var(--note-max-w), 90%); color: var(--danger-text); padding: var(--sp-3) var(--sp-4); }
 .term-hold { display: grid; gap: var(--sp-2); justify-items: center; text-align: center; max-width: var(--hold-max-w); color: var(--text-2); }
 .term-hold .launch { width: min(var(--launch-max-w), 100%); margin-top: var(--sp-3); }
