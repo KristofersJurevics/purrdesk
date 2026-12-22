@@ -221,6 +221,8 @@ export function TanismaWizard({ data, onChangeLang, onSaveDraft, onFinish, onClo
     [data.categories, data.questions, answers],
   );
 
+  const lastSaved = useRef(JSON.stringify([data.state.answers ?? {}, data.state.skipped ?? []]));
+
   const persistDraft = useCallback(
     async (next: { lang?: TanismaLang; mode?: TanismaMode; index?: number; answers?: Record<string, string>; skipped?: string[] }) => {
       setSaving(true);
@@ -248,7 +250,6 @@ export function TanismaWizard({ data, onChangeLang, onSaveDraft, onFinish, onClo
 
   // Çökme/pencere kapanması koruması: cevaplar yazıldıktan kısa süre sonra sessizce daemon taslağına yazılır
   // (cevaplar yalnız yerel daemon'a gider; tarayıcı depolamasına yazılmaz: E4 gizliliği).
-  const lastSaved = useRef(JSON.stringify([data.state.answers ?? {}, data.state.skipped ?? []]));
   useEffect(() => {
     if (stage !== "questions") return;
     const key = JSON.stringify([answers, skipped]);
