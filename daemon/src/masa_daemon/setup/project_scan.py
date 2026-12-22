@@ -44,7 +44,7 @@ def _safe_card_name(name: str) -> str:
     clean = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", clean).strip(". ")
     if (not clean or not safe_name(clean) or fold_part(clean) in CLOSED_DIRS
             or clean.split(".")[0].strip().upper() in _RESERVED_DEVICE_NAMES):
-        raise VaultInitError(f"Geçersiz proje kartı adı: {name!r}")
+        raise VaultInitError(f"Geçersiz proje kartı adı: {name!r}", code="project_card_bad_name", params={"name": str(name)})
     return clean
 
 
@@ -52,15 +52,15 @@ def _validate_rel_code_path(rel: str) -> str:
     """`klasör:` alanına yazılacak göreli POSIX yolunu doğrular (`..`, sürücü, UNC, kapalı klasör yasak)."""
     norm = unicodedata.normalize("NFC", rel).strip().replace("\\", "/")
     if not norm or "\x00" in norm or norm.startswith("/") or ":" in norm:
-        raise VaultInitError(f"Proje göreli yolu geçersiz: {rel!r}")
+        raise VaultInitError(f"Proje göreli yolu geçersiz: {rel!r}", code="project_rel_invalid", params={"path": str(rel)})
     pure = PureWindowsPath(norm)
     if pure.is_absolute() or pure.drive or pure.root:
-        raise VaultInitError(f"Proje göreli yolu mutlak olamaz: {rel!r}")
+        raise VaultInitError(f"Proje göreli yolu mutlak olamaz: {rel!r}", code="project_rel_absolute", params={"path": str(rel)})
     parts = [part for part in norm.split("/") if part]
     if not parts or any(part in (".", "..") for part in parts):
-        raise VaultInitError(f"Proje göreli yolu geçersiz: {rel!r}")
+        raise VaultInitError(f"Proje göreli yolu geçersiz: {rel!r}", code="project_rel_invalid", params={"path": str(rel)})
     if any(fold_part(part) in CLOSED_DIRS for part in parts):
-        raise VaultInitError(f"Proje yolu kapalı klasör içeremez: {rel!r}")
+        raise VaultInitError(f"Proje yolu kapalı klasör içeremez: {rel!r}", code="project_path_closed", params={"path": str(rel)})
     return "/".join(parts)
 
 
@@ -231,7 +231,7 @@ def _free_card_name(proj_dir: Path, card_name: str, rel_code: str, pid: str) -> 
         sahibi = _card_folder_of(existing, aday)
         if sahibi is not None and sahibi.replace("\\", "/").casefold() == want:
             return aday  # aynı deponun kartı: eksik dosyaları tamamlanır, var olanlara dokunulmaz
-    raise VaultInitError(f"Proje kartı için boş ad bulunamadı: {card_name}")
+    raise VaultInitError(f"Proje kartı için boş ad bulunamadı: {card_name}", code="project_card_no_name", params={"name": card_name})
 
 
 def create_project_cards(
@@ -239,6 +239,7 @@ def create_project_cards(
     projects: list[p.ProjectSuggestion],
     *,
     today: str | None = None,
+    lang: str = "tr",
 ) -> list[Path]:
     """Seçilen depolar için standart 5'li proje kartlarını atomik oluşturur (`klasör:` göreli yol yazar).
 
@@ -247,7 +248,7 @@ def create_project_cards(
     v_root = validate_vault_path(str(vault_root), "Vault", must_exist=True)
     proj_dir = _ci_child(v_root, "projeler") or (v_root / "projeler")
     if os.path.lexists(proj_dir) and _is_junction_or_symlink(proj_dir):
-        raise VaultInitError("Vault içindeki 'projeler' klasörü junction veya sembolik bağ olamaz")
+        raise VaultInitError("Vault içindeki 'projeler' klasörü junction veya sembolik bağ olamaz", code="projeler_junction")
     proj_dir.mkdir(parents=True, exist_ok=True)
 
     day = today or datetime.date.today().isoformat()
@@ -264,11 +265,12 @@ def create_project_cards(
         existing_dir = _ci_child(proj_dir, card_name)
         card_dir = existing_dir if existing_dir is not None else (proj_dir / card_name)
         if os.path.lexists(card_dir) and _is_junction_or_symlink(card_dir):
-            raise VaultInitError(f"Proje klasörü junction/symlink olamaz: {card_dir}")
+            raise VaultInitError(f"Proje klasörü junction/symlink olamaz: {card_dir}", code="project_dir_link", params={"path": str(card_dir)})
         card_dir.mkdir(parents=True, exist_ok=True)
 
         branch = proj.default_branch if proj.default_branch and re.fullmatch(r"[\w./+-]{1,100}", proj.default_branch) else None
-        branch_note = f" (dal: `{branch}`)" if branch else ""
+        en = lang == "en"
+        branch_note = f" (branch: `{branch}`)" if en and branch else f" (dal: `{branch}`)" if branch else ""
         files: list[tuple[str, str]] = [
             (
                 f"{card_name}.md",
@@ -277,14 +279,14 @@ def create_project_cards(
                     "type: proje\n"
                     f"id: {pid}\n"
                     "durum: aktif\n"
-                    "faz: Başlangıç\n"
-                    "sonraki_eylem: İlk adımı belirle\n"
+                    f"faz: {'Starting' if en else 'Başlangıç'}\n"
+                    f"sonraki_eylem: {'Pick the first step' if en else 'İlk adımı belirle'}\n"
                     f"klasör: {_quote_yaml(rel_code)}\n"
                     f"guncelleme: {_quote_yaml(day)}\n"
                     "sensitivity: E0\n"
                     "---\n\n"
                     f"# {card_name}\n\n"
-                    f"Kod klasörü: `{rel_code}`{branch_note}.\n\n"
+                    f"{'Code folder' if en else 'Kod klasörü'}: `{rel_code}`{branch_note}.\n\n"
                     "## Şu an çalışan\n"
                 ),
             ),
@@ -297,10 +299,17 @@ def create_project_cards(
                     f"guncelleme: {_quote_yaml(day)}\n"
                     "---\n\n"
                     f"# {card_name} - devir\n\n"
-                    "- **Aktif Hedef:** İlk çalışma hedefini belirle.\n"
-                    "- **Son Yapılan Adım:** Purrdesk kurulum sihirbazıyla proje kartı açıldı.\n"
-                    "- **Sıradaki Adım:** Projeyi terminalde açıp ilk adımı başlat.\n"
-                    "- **Açık Soru:** Yok.\n"
+                    + (
+                        "- **Active Goal:** Set the first goal for this session.\n"
+                        "- **Last Step:** Project card created by the Purrdesk setup wizard.\n"
+                        "- **Next Step:** Open the project in a terminal and start the first step.\n"
+                        "- **Open Question:** None.\n"
+                        if en else
+                        "- **Aktif Hedef:** İlk çalışma hedefini belirle.\n"
+                        "- **Son Yapılan Adım:** Purrdesk kurulum sihirbazıyla proje kartı açıldı.\n"
+                        "- **Sıradaki Adım:** Projeyi terminalde açıp ilk adımı başlat.\n"
+                        "- **Açık Soru:** Yok.\n"
+                    )
                 ),
             ),
             (
@@ -312,10 +321,10 @@ def create_project_cards(
                     f"guncelleme: {_quote_yaml(day)}\n"
                     "---\n\n"
                     f"# {card_name} - bağlam\n\n"
-                    "## Ne?\n"
-                    f"`{rel_code}` deposunun proje özeti.\n\n"
-                    "## Durum\n"
-                    f"- {day}: Kurulum sihirbazıyla eklendi.\n"
+                    f"{'## What?' if en else '## Ne?'}\n"
+                    f"{'Project summary of the `' + rel_code + '` repository.' if en else f'`{rel_code}` deposunun proje özeti.'}\n\n"
+                    f"{'## State' if en else '## Durum'}\n"
+                    f"- {day}: {'Added by the setup wizard.' if en else 'Kurulum sihirbazıyla eklendi.'}\n"
                 ),
             ),
             (
@@ -327,7 +336,7 @@ def create_project_cards(
                     f"guncelleme: {_quote_yaml(day)}\n"
                     "---\n\n"
                     f"# {card_name} - kararlar\n\n"
-                    f"- **{day}:** Proje kartı Purrdesk kurulum sihirbazıyla oluşturuldu.\n"
+                    f"- **{day}:** {'Project card created by the Purrdesk setup wizard.' if en else 'Proje kartı Purrdesk kurulum sihirbazıyla oluşturuldu.'}\n"
                 ),
             ),
             (
@@ -339,7 +348,7 @@ def create_project_cards(
                     f"guncelleme: {_quote_yaml(day)}\n"
                     "---\n\n"
                     f"# {card_name} - oturumlar\n\n"
-                    f"- **{day} · Purrdesk:** Proje kartı açıldı.\n"
+                    f"- **{day} · Purrdesk:** {'Project card created.' if en else 'Proje kartı açıldı.'}\n"
                 ),
             ),
         ]

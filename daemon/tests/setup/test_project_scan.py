@@ -83,6 +83,21 @@ def test_create_project_cards_writes_relative_path_and_five_files(mock_code_dir:
     assert card_a.read_text(encoding="utf-8") == custom
 
 
+def test_create_project_cards_english_follows_lang(mock_code_dir: Path, empty_vault: Path) -> None:
+    vi.init_skeleton(empty_vault, user_name="Deniz", lang="en", today="2026-11-27")
+    suggestions = [s for s in ps.scan_git_projects(mock_code_dir, empty_vault) if s.rel_code_path == "repo-b"]
+    created = ps.create_project_cards(empty_vault, suggestions, today="2026-11-27", lang="en")
+    assert len(created) == 5
+    pdir = empty_vault / "projeler" / "repo-b"
+    card = (pdir / "repo-b.md").read_text(encoding="utf-8")
+    assert "faz: Starting" in card and "Code folder: `repo-b` (branch: `main`)" in card
+    devir = (pdir / "repo-b - devir.md").read_text(encoding="utf-8")
+    assert "Active Goal" in devir and "Last Step" in devir and "Aktif Hedef" not in devir
+    baglam = (pdir / "repo-b - bağlam.md").read_text(encoding="utf-8")
+    assert "## What?" in baglam and "## State" in baglam and "Ne?" not in baglam
+    assert "Project card created." in (pdir / "repo-b - oturumlar.md").read_text(encoding="utf-8")
+
+
 def test_poller_reads_relative_and_absolute_folder(mock_code_dir: Path, empty_vault: Path) -> None:
     """§7 Karar 2: yeni kartlar göreli yol yazar, okuyucu (Poller) hem göreli hem mutlak yolu kabul eder."""
     vi.init_skeleton(empty_vault, user_name="Deniz", today="2026-11-26")
