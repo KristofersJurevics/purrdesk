@@ -415,6 +415,39 @@ def test_migration_yedek_temizligi_oserror_guvenli_kipe_dusurmez(tmp_path, monke
     assert (backups / "masa.db.v1.0.bak").exists()
 
 
+# --- Bulgu 14: kontrol soketine ikili çerçeve protokol hatasıyla reddedilir ---
+
+def test_kontrol_ws_ikili_cerceve_bad_request_ve_1008(tmp_path):
+    from starlette.testclient import TestClient
+    from starlette.websockets import WebSocketDisconnect
+
+    from masa_daemon import config
+    from masa_daemon.app import create_app
+
+    app = create_app(config.load_config(tmp_path, 8770), "tok")
+    client = TestClient(app, base_url="http://127.0.0.1:8770")
+    try:
+        with client.websocket_connect("/ws/control", headers={"host": "127.0.0.1:8770"}) as ws:
+            ws.send_text(json.dumps({"v": 1, "id": "h", "cmd": "hello",
+                                     "data": {"token": "tok", "protocol_version": 1}}))
+            assert ws.receive_json()["ok"] is True
+            ws.send_bytes(b"\x00\x01")
+            err = ws.receive_json()
+            assert err["ok"] is False and err["error"]["code"] == "bad_request", err
+            with pytest.raises(WebSocketDisconnect) as exc:
+                ws.receive_json()
+            assert exc.value.code == 1008, exc.value.code
+        with client.websocket_connect("/ws/control", headers={"host": "127.0.0.1:8770"}) as ws:
+            ws.send_bytes(b"\x00\x01")
+            err = ws.receive_json()
+            assert err["ok"] is False and err["error"]["code"] == "bad_request", err
+            with pytest.raises(WebSocketDisconnect) as exc:
+                ws.receive_json()
+            assert exc.value.code == 1008, exc.value.code
+    finally:
+        app.state.db.close()
+
+
 # --- Bulgu 6: snapshot yanıtı, hazırlanırken yayınlanan olaylardan önce teslim edilir ---
 
 def test_snapshot_yaniti_hesap_sirasinda_yayinlanan_olaydan_once_gider():

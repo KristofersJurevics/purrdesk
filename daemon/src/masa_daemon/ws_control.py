@@ -408,11 +408,21 @@ class ControlHub:
     async def _handshake(self, ws: WebSocket) -> bool | str:
         """Başarıda "write" ya da "read" (kapsam), başarısızlıkta False."""
         try:
-            raw = await asyncio.wait_for(ws.receive_text(), timeout=self.handshake_timeout)
+            msg = await asyncio.wait_for(ws.receive(), timeout=self.handshake_timeout)
         except TimeoutError:
             auth.record_login(False, "timeout")
             LOG.warning("hello zaman aşımı: bağlantı kapatılıyor", extra=loglama.log_ek(
                 category="auth", diag_name="hello", ok=False, error_class="timeout"))
+            await ws.close(code=1008)
+            return False
+        if msg.get("type") == "websocket.disconnect":
+            return False
+        raw = msg.get("text")
+        if not isinstance(raw, str):
+            auth.record_login(False, "bad_request")
+            LOG.warning("hello reddedildi: metin çerçevesi bekleniyordu", extra=loglama.log_ek(
+                category="auth", diag_name="hello", ok=False, error_class="bad_request"))
+            await ws.send_json(_err("0", "bad_request", "ilk mesaj hello olmalı"))
             await ws.close(code=1008)
             return False
         try:
@@ -477,8 +487,19 @@ class ControlHub:
         writer = asyncio.create_task(self._writer(ws, client))
         try:
             while True:
+                msg = await ws.receive()
+                if msg.get("type") == "websocket.disconnect":
+                    break
+                text = msg.get("text")
+                if not isinstance(text, str):
+                    LOG.warning("kontrol soketi: metin çerçevesi bekleniyordu", extra=loglama.log_ek(
+                        category="protocol", diag_name="control_frame", ok=False, error_class="bad_request"))
+                    client.push(_err("0", "bad_request", "geçersiz istek"))
+                    await asyncio.sleep(0.05)
+                    await ws.close(code=1008)
+                    break
                 try:
-                    req = REQ.validate_json(await ws.receive_text())
+                    req = REQ.validate_json(text)
                 except ValidationError:
                     client.push(_err("0", "bad_request", "geçersiz istek"))
                     continue
@@ -509,7 +530,7 @@ class ControlHub:
                     client.finish_snapshot(resp)
                 else:
                     client.push(resp)
-        except WebSocketDisconnect:
+        except (WebSocketDisconnect, RuntimeError):
             pass
         finally:
             self.clients.discard(client)
