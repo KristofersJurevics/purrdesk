@@ -1,6 +1,6 @@
 // Terminal yaşam döngüsü, sekme/bölme düzeni, mühürleme, şablon ve worktree eylemleri.
 import { client } from "../connection";
-import type { JsonValue, LaunchTemplate, Terminal } from "../../lib/protocol.gen";
+import type { JsonValue, LaunchTemplate, Terminal, WorktreeCreateResult, WorktreeFilesParams } from "../../lib/protocol.gen";
 import { PROJECT_ACCOUNTS_KEY, profileTool, readProjectAccounts, rememberedAccountId, splitProfile } from "../../lib/accounts";
 import { setSetting } from "./sessionActions";
 import type { ControlError } from "../../lib/socket";
@@ -278,9 +278,51 @@ export function listWorktrees(projectId: string) {
   return client.request("worktree.list", { project_id: projectId });
 }
 
+/** Yeni worktree'nin çıkabileceği yerel dallar. */
+export function worktreeBranches(projectId: string) {
+  return client.request("worktree.branches", { project_id: projectId });
+}
+
+export const CREATE_POLL_MS = 800;
+/** Daemon'daki git sınırından (60 sn) uzun: normalde son sözü daemon söyler. */
+export const CREATE_GIVE_UP_MS = 90_000;
+
+/** Worktree oluşturur. Yol yollanmaz. Uzun sürerse daemon "running" döner; aynı istek yinelenerek sonuç alınır. */
+export async function createWorktree(projectId: string, branch: string, base: string | null): Promise<WorktreeCreateResult> {
+  const until = Date.now() + CREATE_GIVE_UP_MS;
+  for (;;) {
+    const res = await client.request("worktree.create", { project_id: projectId, branch, base });
+    if (res.state !== "running") return res;
+    if (Date.now() > until) throw new Error(t("Hâlâ sürüyor. Birazdan listeyi yenile.", "Still running. Refresh the list in a moment."));
+    await new Promise((r) => setTimeout(r, CREATE_POLL_MS));
+  }
+}
+
+/** work: çalışma klasörü (HEAD'e göre); branch: ana daldan ayrıldığından beri commit'lenenler. */
+export type WorktreeScope = NonNullable<WorktreeFilesParams["scope"]>;
+
+/** Worktree'nin taban dalı ve önde/geride sayıları (salt okunur). */
+export function worktreeOverview(projectId: string, refresh = false) {
+  return client.request("worktree.overview", { project_id: projectId, refresh });
+}
+
+export function worktreeFiles(projectId: string, worktreeId: string, scope: WorktreeScope) {
+  return client.request("worktree.files", { project_id: projectId, worktree_id: worktreeId, scope });
+}
+
+/** Tek dosyanın diff'i; `path` yalnız daemon'un kendi listesinden gelen yoldur. */
+export function worktreeDiff(projectId: string, worktreeId: string, scope: WorktreeScope, path: string) {
+  return client.request("worktree.diff", { project_id: projectId, worktree_id: worktreeId, scope, path });
+}
+
 /** P34: worktree'yi güvenli sil (daemon yeniden denetler: birleşmiş, temiz, kilitsiz, terminalsiz). */
 export function removeWorktree(projectId: string, worktreeId: string) {
   return client.request("worktree.remove", { project_id: projectId, worktree_id: worktreeId });
+}
+
+/** Klasörü diskte olmayan, onaylanan kayıtları temizler. Daemon yeniden denetler; klasör ve dal silinmez. */
+export function pruneWorktrees(projectId: string, worktreeIds: string[]) {
+  return client.request("worktree.prune", { project_id: projectId, worktree_ids: worktreeIds });
 }
 
 /** P34: başlatma şablonuyla terminal aç (klasör ve ilk mesaj daemon'da çözülür; arayüz yol yollamaz). */

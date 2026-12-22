@@ -369,6 +369,30 @@
         "$ref": "#/$defs/WorktreeRemoveResult"
       }
     },
+    "worktree.branches": {
+      "params": {
+        "$ref": "#/$defs/WorktreeBranchesParams"
+      },
+      "result": {
+        "$ref": "#/$defs/WorktreeBranches"
+      }
+    },
+    "worktree.create": {
+      "params": {
+        "$ref": "#/$defs/WorktreeCreateParams"
+      },
+      "result": {
+        "$ref": "#/$defs/WorktreeCreateResult"
+      }
+    },
+    "worktree.prune": {
+      "params": {
+        "$ref": "#/$defs/WorktreePruneParams"
+      },
+      "result": {
+        "$ref": "#/$defs/WorktreePruneResult"
+      }
+    },
     "worktree.overview": {
       "params": {
         "$ref": "#/$defs/WorktreeOverviewParams"
@@ -18453,6 +18477,92 @@
       "title": "Worktree",
       "type": "object"
     },
+    "WorktreeBranches": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        },
+        "branches": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Branches",
+          "type": "array"
+        },
+        "default": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Default"
+        },
+        "truncated": {
+          "default": false,
+          "title": "Truncated",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "project_id",
+        "branches"
+      ],
+      "title": "WorktreeBranches",
+      "type": "object"
+    },
+    "WorktreeBranchesParams": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "title": "WorktreeBranchesParams",
+      "type": "object"
+    },
+    "WorktreeBranchesRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "worktree.branches",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/WorktreeBranchesParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "WorktreeBranchesRequest",
+      "type": "object"
+    },
     "WorktreeCommit": {
       "additionalProperties": false,
       "properties": {
@@ -18476,6 +18586,156 @@
         "ts"
       ],
       "title": "WorktreeCommit",
+      "type": "object"
+    },
+    "WorktreeCreateParams": {
+      "additionalProperties": false,
+      "description": "İstemci yol yollamaz; klasörü daemon hesaplar. Aynı istek sürerken yinelenirse yeni iş açmaz, süreni izler.",
+      "properties": {
+        "project_id": {
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        },
+        "branch": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Branch",
+          "type": "string"
+        },
+        "base": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base"
+        }
+      },
+      "required": [
+        "project_id",
+        "branch"
+      ],
+      "title": "WorktreeCreateParams",
+      "type": "object"
+    },
+    "WorktreeCreateRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "worktree.create",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/WorktreeCreateParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "WorktreeCreateRequest",
+      "type": "object"
+    },
+    "WorktreeCreateResult": {
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "enum": [
+            "done",
+            "running",
+            "refused"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "worktree_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Worktree Id"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "bad_name",
+                "exists",
+                "conflict",
+                "base_missing",
+                "no_commits",
+                "path_exists",
+                "path_blocked",
+                "limit",
+                "timeout",
+                "timeout_partial",
+                "failed",
+                "failed_partial"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detail"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "title": "WorktreeCreateResult",
       "type": "object"
     },
     "WorktreeDiff": {
@@ -19050,6 +19310,133 @@
         "data"
       ],
       "title": "WorktreeOverviewRequest",
+      "type": "object"
+    },
+    "WorktreePruneKept": {
+      "additionalProperties": false,
+      "description": "Onaylanan ama korunan kayıt. present: klasör duruyor ya da silindiği kesin değil (çıkarılabilir/ağ sürücüsü).",
+      "properties": {
+        "worktree_id": {
+          "minLength": 1,
+          "title": "Worktree Id",
+          "type": "string"
+        },
+        "branch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Branch"
+        },
+        "reason": {
+          "enum": [
+            "locked",
+            "present",
+            "terminal",
+            "submodule",
+            "unreachable",
+            "staged",
+            "unknown"
+          ],
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "worktree_id",
+        "reason"
+      ],
+      "title": "WorktreePruneKept",
+      "type": "object"
+    },
+    "WorktreePruneParams": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        },
+        "worktree_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Worktree Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "project_id",
+        "worktree_ids"
+      ],
+      "title": "WorktreePruneParams",
+      "type": "object"
+    },
+    "WorktreePruneRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "worktree.prune",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/WorktreePruneParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "WorktreePruneRequest",
+      "type": "object"
+    },
+    "WorktreePruneResult": {
+      "additionalProperties": false,
+      "properties": {
+        "removed": {
+          "minimum": 0,
+          "title": "Removed",
+          "type": "integer"
+        },
+        "kept": {
+          "items": {
+            "$ref": "#/$defs/WorktreePruneKept"
+          },
+          "title": "Kept",
+          "type": "array"
+        },
+        "still_locked": {
+          "default": false,
+          "title": "Still Locked",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "removed",
+        "kept"
+      ],
+      "title": "WorktreePruneResult",
       "type": "object"
     },
     "WorktreeRemoveParams": {

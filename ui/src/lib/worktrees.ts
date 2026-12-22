@@ -1,7 +1,7 @@
 // P34: worktree satırı metinleri ve şablon süzgeci. Saf işlevler; HTML üretmez (metinler düz metin düğümü olarak basılır).
 import { ago } from "./format";
 import { t } from "./dil";
-import type { LaunchTemplate, WorktreeInfo } from "./protocol.gen";
+import type { LaunchTemplate, WorktreeCreateResult, WorktreeInfo, WorktreePruneResult } from "./protocol.gen";
 import type { LaunchTarget } from "./store";
 
 /** Satır başlığı: dal adı ya da ayrık HEAD (kısa commit ile). */
@@ -50,4 +50,57 @@ export function refreshKey(gitSig: string, terminalSig: string): string {
 export function templatesFor(items: readonly LaunchTemplate[], target: LaunchTarget): LaunchTemplate[] {
   const want = target.kind === "project" ? "project" : "chief";
   return items.filter((t) => t.where === want);
+}
+
+/** Oluşturma reddinin açıklaması; git'in kendi satırı varsa sona eklenir. */
+export function createRefusal(r: WorktreeCreateResult): string {
+  const kept = t(" Yarım kalan dal ve klasör silinmedi; terminalden kontrol et.", " The unfinished branch and folder were not deleted; check them in a terminal.");
+  const text = (() => {
+    switch (r.reason) {
+      case "bad_name": return t("Bu dal adı kullanılamaz. Boşluk, baştaki tire ve ~ ^ : ? * [ gibi işaretler olmaz.", "This branch name can't be used. Spaces, a leading dash and characters such as ~ ^ : ? * [ are not allowed.");
+      case "exists": return t("Bu adda bir dal zaten var. Başka bir ad yaz.", "A branch with this name already exists. Type another name.");
+      case "conflict": return t("Var olan bir dal bu adla çakışıyor (ör. \"a\" varken \"a/b\" açılamaz).", "An existing branch conflicts with this name (for example, \"a/b\" can't exist next to \"a\").");
+      case "base_missing": return t("Taban dal bulunamadı. Listeden yeniden seç.", "The base branch was not found. Pick it again from the list.");
+      case "no_commits": return t("Depoda henüz commit yok. Önce ilk commit'i yap.", "The repository has no commits yet. Make the first commit.");
+      case "path_exists": return t("Hedef klasör zaten var. Başka bir dal adı yaz.", "The target folder already exists. Type another branch name.");
+      case "path_blocked": return t("Hedef klasör kod klasörünün dışına çıkıyor ya da kullanılamıyor.", "The target folder is outside the code folder or can't be used.");
+      case "limit": return t("Bu projede 100 worktree var. Önce bitenleri sil.", "This project has 100 worktrees. Remove finished ones first.");
+      case "timeout": return t("Git 60 saniyede bitirmedi; değişiklik geri alındı.", "Git did not finish in 60 seconds; the change was undone.");
+      case "timeout_partial": return t("Git 60 saniyede bitirmedi.", "Git did not finish in 60 seconds.") + kept;
+      case "failed_partial": return t("Worktree oluşturulamadı.", "Could not create the worktree.") + kept;
+      default: return t("Worktree oluşturulamadı.", "Could not create the worktree.");
+    }
+  })();
+  return r.detail ? `${text} (git: ${r.detail})` : text;
+}
+
+/** Temizliğe aday: klasörü diskte olmayan, kilitsiz ve terminalsiz kayıt. Son kararı daemon verir. */
+export function prunable(items: readonly WorktreeInfo[]): WorktreeInfo[] {
+  return items.filter((w) => !w.is_main && w.missing && !w.locked && w.terminals.length === 0);
+}
+
+/** Onaylandığı hâlde korunan kaydın nedeni. */
+export function keptText(reason: WorktreePruneResult["kept"][number]["reason"]): string {
+  switch (reason) {
+    case "locked": return t("kilitli", "locked");
+    case "present": return t("klasörün silindiği kesin değil (çıkarılabilir ya da ağ sürücüsünde olabilir)", "the folder may still exist (it may be on a removable or network drive)");
+    case "terminal": return t("içinde çalışan terminal var", "a terminal is running in it");
+    case "submodule": return t("alt modül deposu içeriyor", "it contains a submodule repository");
+    case "unreachable": return t("hiçbir dalda olmayan commit var; önce o commit'e dal ver", "it has a commit that is on no branch; create a branch for it first");
+    case "staged": return t("hazırlanmış ama commit'lenmemiş değişiklik var", "it has staged changes that were never committed");
+    default: return t("durumu okunamadı", "its state could not be read");
+  }
+}
+
+/** Dosya durum harfinin (M A D T U ?) açıklaması. */
+export function fileStatusText(status: string): string {
+  switch (status) {
+    case "M": return t("değişti", "modified");
+    case "A": return t("eklendi", "added");
+    case "D": return t("silindi", "deleted");
+    case "T": return t("türü değişti", "type changed");
+    case "U": return t("çakışma", "conflict");
+    case "?": return t("izlenmiyor", "untracked");
+    default: return status;
+  }
 }

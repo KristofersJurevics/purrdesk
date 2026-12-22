@@ -3112,10 +3112,49 @@ export interface Worktree {
   branch?: string | null;
 }
 
+export interface WorktreeBranches {
+  project_id: string;
+  branches: string[];
+  default?: string | null;
+  truncated?: boolean;
+}
+
+export interface WorktreeBranchesParams {
+  project_id: string;
+}
+
+export interface WorktreeBranchesRequest {
+  v: 1;
+  id: string;
+  cmd: "worktree.branches";
+  data: WorktreeBranchesParams;
+}
+
 export interface WorktreeCommit {
   hash: string;
   subject: string;
   ts: number;
+}
+
+export interface WorktreeCreateParams {
+  project_id: string;
+  branch: string;
+  base?: string | null;
+}
+
+export interface WorktreeCreateRequest {
+  v: 1;
+  id: string;
+  cmd: "worktree.create";
+  data: WorktreeCreateParams;
+}
+
+export interface WorktreeCreateResult {
+  state: "done" | "running" | "refused";
+  worktree_id?: string | null;
+  path?: string | null;
+  reason?: "bad_name" | "exists" | "conflict" | "base_missing" | "no_commits" | "path_exists" | "path_blocked" | "limit" | "timeout" | "timeout_partial" | "failed" | "failed_partial" | null;
+  detail?: string | null;
 }
 
 export interface WorktreeDiff {
@@ -3227,6 +3266,30 @@ export interface WorktreeOverviewRequest {
   data: WorktreeOverviewParams;
 }
 
+export interface WorktreePruneKept {
+  worktree_id: string;
+  branch?: string | null;
+  reason: "locked" | "present" | "terminal" | "submodule" | "unreachable" | "staged" | "unknown";
+}
+
+export interface WorktreePruneParams {
+  project_id: string;
+  worktree_ids: string[];
+}
+
+export interface WorktreePruneRequest {
+  v: 1;
+  id: string;
+  cmd: "worktree.prune";
+  data: WorktreePruneParams;
+}
+
+export interface WorktreePruneResult {
+  removed: number;
+  kept: WorktreePruneKept[];
+  still_locked?: boolean;
+}
+
 export interface WorktreeRemoveParams {
   project_id: string;
   worktree_id: string;
@@ -3299,6 +3362,9 @@ export type ControlRequest =
   | SohbetIngestRequest
   | WorktreeListRequest
   | WorktreeRemoveRequest
+  | WorktreeBranchesRequest
+  | WorktreeCreateRequest
+  | WorktreePruneRequest
   | WorktreeOverviewRequest
   | WorktreeFilesRequest
   | WorktreeDiffRequest
@@ -3473,6 +3539,9 @@ export interface Commands {
   "sohbet.ingest": { params: SohbetIngestParams; result: SohbetIngestResult };
   "worktree.list": { params: WorktreeListParams; result: WorktreeList };
   "worktree.remove": { params: WorktreeRemoveParams; result: WorktreeRemoveResult };
+  "worktree.branches": { params: WorktreeBranchesParams; result: WorktreeBranches };
+  "worktree.create": { params: WorktreeCreateParams; result: WorktreeCreateResult };
+  "worktree.prune": { params: WorktreePruneParams; result: WorktreePruneResult };
   "worktree.overview": { params: WorktreeOverviewParams; result: WorktreeOverview };
   "worktree.files": { params: WorktreeFilesParams; result: WorktreeFiles };
   "worktree.diff": { params: WorktreeDiffParams; result: WorktreeDiff };

@@ -8108,6 +8108,120 @@
       "title": "VaultProposeRequest",
       "type": "object"
     },
+    "WorktreeBranchesParams": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "title": "WorktreeBranchesParams",
+      "type": "object"
+    },
+    "WorktreeBranchesRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "worktree.branches",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/WorktreeBranchesParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "WorktreeBranchesRequest",
+      "type": "object"
+    },
+    "WorktreeCreateParams": {
+      "additionalProperties": false,
+      "description": "İstemci yol yollamaz; klasörü daemon hesaplar. Aynı istek sürerken yinelenirse yeni iş açmaz, süreni izler.",
+      "properties": {
+        "project_id": {
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        },
+        "branch": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Branch",
+          "type": "string"
+        },
+        "base": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base"
+        }
+      },
+      "required": [
+        "project_id",
+        "branch"
+      ],
+      "title": "WorktreeCreateParams",
+      "type": "object"
+    },
+    "WorktreeCreateRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "worktree.create",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/WorktreeCreateParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "WorktreeCreateRequest",
+      "type": "object"
+    },
     "WorktreeDiffParams": {
       "additionalProperties": false,
       "properties": {
@@ -8334,6 +8448,63 @@
       "title": "WorktreeOverviewRequest",
       "type": "object"
     },
+    "WorktreePruneParams": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        },
+        "worktree_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Worktree Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "project_id",
+        "worktree_ids"
+      ],
+      "title": "WorktreePruneParams",
+      "type": "object"
+    },
+    "WorktreePruneRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "worktree.prune",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/WorktreePruneParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "WorktreePruneRequest",
+      "type": "object"
+    },
     "WorktreeRemoveParams": {
       "additionalProperties": false,
       "properties": {
@@ -8521,10 +8692,13 @@
       "termlog.segments": "#/$defs/TermlogSegmentsRequest",
       "vault.apply": "#/$defs/VaultApplyRequest",
       "vault.propose": "#/$defs/VaultProposeRequest",
+      "worktree.branches": "#/$defs/WorktreeBranchesRequest",
+      "worktree.create": "#/$defs/WorktreeCreateRequest",
       "worktree.diff": "#/$defs/WorktreeDiffRequest",
       "worktree.files": "#/$defs/WorktreeFilesRequest",
       "worktree.list": "#/$defs/WorktreeListRequest",
       "worktree.overview": "#/$defs/WorktreeOverviewRequest",
+      "worktree.prune": "#/$defs/WorktreePruneRequest",
       "worktree.remove": "#/$defs/WorktreeRemoveRequest"
     },
     "propertyName": "cmd"
@@ -8667,6 +8841,15 @@
     },
     {
       "$ref": "#/$defs/WorktreeRemoveRequest"
+    },
+    {
+      "$ref": "#/$defs/WorktreeBranchesRequest"
+    },
+    {
+      "$ref": "#/$defs/WorktreeCreateRequest"
+    },
+    {
+      "$ref": "#/$defs/WorktreePruneRequest"
     },
     {
       "$ref": "#/$defs/WorktreeOverviewRequest"

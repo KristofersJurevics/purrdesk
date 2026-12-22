@@ -6,6 +6,7 @@ export {
   closeTerminal,
   commitLayout,
   continueHistory,
+  createWorktree,
   focusPaneAction,
   focusTerminalAction,
   hasTerminalAttention,
@@ -15,14 +16,19 @@ export {
   liveLayout,
   openAgentTarget,
   openTerminal,
+  pruneWorktrees,
   rememberProjectAccount,
   removeWorktree,
   renameTabAction,
   sealTerminal,
   setTerminalHidden,
   splitTab,
+  worktreeBranches,
+  worktreeDiff,
+  worktreeFiles,
+  worktreeOverview,
 } from "./actions/terminalActions";
-export type { AgentProfile } from "./actions/terminalActions";
+export type { AgentProfile, WorktreeScope } from "./actions/terminalActions";
 export {
   addAccount,
   autoSwitchTerminal,

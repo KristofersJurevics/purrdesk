@@ -1,0 +1,120 @@
+// @vitest-environment jsdom
+// Worktree değişiklik görüntüleyicisi: liste, klavye, kapsam, kırpma/ikili notu, HTML enjeksiyonu, yenile, kopma.
+import { createElement } from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { WorktreeInfo } from "../lib/protocol.gen";
+
+const m = vi.hoisted(() => ({ files: vi.fn(), diff: vi.fn(), overview: vi.fn() }));
+vi.mock("../app/actions", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../app/actions")>(),
+  worktreeFiles: m.files, worktreeDiff: m.diff, worktreeOverview: m.overview,
+}));
+
+import { WorktreeDiffDialog } from "./WorktreeDiff";
+
+const wt = (over: Partial<WorktreeInfo> = {}): WorktreeInfo => ({
+  id: "w1", path: "C:\\kod alanı\\çalışma", branch: "özellik/x", detached: false, is_main: false, missing: false,
+  prunable: false, locked: false, lock_reason: null, changed: 2, commit: null, merged: false, terminals: [],
+  removable: false, blocked_reason: null, ...over,
+});
+const F = [
+  { path: "a.txt", status: "M", additions: 1, deletions: 1, binary: false },
+  { path: "klasör/şu dosya.txt", status: "?", additions: null, deletions: null, binary: false },
+  { path: "resim.png", status: "A", additions: null, deletions: null, binary: true },
+];
+const text = (p: string) => `--- a/${p}\n+++ b/${p}\n@@ -7 +7 @@\n-eski ${p}\n+<img src=x onerror=alert(1)>\n`;
+const show = (w = wt()) => render(createElement(WorktreeDiffDialog, { projectId: "p1", w, onClose: () => undefined }));
+
+beforeEach(() => {
+  m.files.mockImplementation(async (_p, id, scope) => ({ project_id: "p1", worktree_id: id, scope, files: F, truncated: false }));
+  m.diff.mockImplementation(async (_p, _w, scope, path) => ({ path, scope, diff: text(path), truncated: false, binary: path.endsWith(".png") }));
+  m.overview.mockResolvedValue({ project_id: "p1", available: true, base_branch: "master", items: [{ info: wt(), ahead: 2, behind: 1 }] });
+});
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+describe("WorktreeDiffDialog", () => {
+  it("ilk dosyanın diff'ini satır numarası ve işaretle gösterir; içerik HTML olmaz", async () => {
+    const { baseElement } = show();
+    await screen.findByText("<img src=x onerror=alert(1)>");
+    expect(baseElement.querySelector("img")).toBeNull();
+    const add = baseElement.querySelector('[data-kind="add"]')!;
+    expect(add.querySelector(".wtd-sign")!.textContent).toBe("+");
+    expect([...add.querySelectorAll(".wtd-no")].map((n) => n.getAttribute("data-n"))).toEqual(["", "7"]);
+    expect(baseElement.querySelector('[data-kind="del"] .wtd-sign')!.textContent).toBe("-");
+    expect(await screen.findByText("master dalına göre 2 önde, 1 geride")).toBeTruthy();
+  });
+
+  it("ok tuşları ve End dosya değiştirir; hızlı geçişte yalnız durulan dosya istenir", async () => {
+    show();
+    await screen.findByText("eski a.txt");
+    m.diff.mockClear();
+    const list = screen.getByRole("listbox");
+    fireEvent.keyDown(list, { key: "ArrowDown" });
+    expect(screen.getAllByRole("option")[1].getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(screen.getAllByRole("option")[1]);
+    fireEvent.keyDown(list, { key: "End" });
+    fireEvent.keyDown(list, { key: "ArrowDown" }); // sonda kalır
+    expect(await screen.findByText("İkili dosya: metin farkı yok.")).toBeTruthy();
+    expect(m.diff.mock.calls.map((c) => c[3])).toEqual(["resim.png"]);
+  });
+
+  it("geç gelen eski yanıt seçili dosyanın üstüne yazmaz", async () => {
+    let late: (v: unknown) => void = () => undefined;
+    m.diff.mockImplementationOnce(() => new Promise((r) => { late = r; }));
+    show();
+    await waitFor(() => expect(m.diff).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getAllByRole("option")[1]);
+    await screen.findByText("eski klasör/şu dosya.txt");
+    await act(async () => late({ path: "a.txt", scope: "work", diff: text("a.txt"), truncated: false, binary: false }));
+    expect(screen.queryByText("eski a.txt")).toBeNull();
+  });
+
+  it("kapsam değişince dalın commit'leri istenir; temiz worktree doğrudan bu kapsamla açılır; ana klasörde kapsam yok", async () => {
+    show();
+    await screen.findByText("eski a.txt");
+    fireEvent.click(screen.getByRole("radio", { name: "Dalın commit'leri" }));
+    await waitFor(() => expect(m.diff.mock.lastCall?.[2]).toBe("branch"));
+    cleanup();
+    m.files.mockClear();
+    show(wt({ changed: 0 }));
+    await waitFor(() => expect(m.files.mock.calls[0]?.[2]).toBe("branch"));
+    cleanup();
+    show(wt({ is_main: true, changed: 0 }));
+    await waitFor(() => expect(m.files.mock.lastCall?.[2]).toBe("work"));
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+  });
+
+  it("kırpılmış diff ve liste söylenir", async () => {
+    m.files.mockResolvedValue({ project_id: "p1", worktree_id: "w1", scope: "work", files: F, truncated: true });
+    m.diff.mockResolvedValue({ path: "a.txt", scope: "work", diff: text("a.txt"), truncated: true, binary: false });
+    show();
+    expect(await screen.findByText(/yalnız başı gösteriliyor/)).toBeTruthy();
+    expect(screen.getByText("3+ dosya")).toBeTruthy();
+  });
+
+  it("yenile seçimi korur ve diff'i yeniden okur; bağlantı koparsa eldeki diff kalır, hata yazılır", async () => {
+    show();
+    await screen.findByText("eski a.txt");
+    fireEvent.click(screen.getAllByRole("option")[1]);
+    await screen.findByText("eski klasör/şu dosya.txt");
+    m.diff.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Yenile" }));
+    await waitFor(() => expect(m.diff.mock.calls.map((c) => c[3])).toEqual(["klasör/şu dosya.txt"]));
+    m.files.mockRejectedValueOnce(new Error("Bağlantı yok"));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Yenile" }) as HTMLButtonElement).disabled).toBe(false));
+    m.diff.mockRejectedValue(new Error("Bağlantı yok"));
+    fireEvent.click(screen.getByRole("button", { name: "Yenile" }));
+    expect((await screen.findAllByRole("alert"))[0].textContent).toBe("Bağlantı yok");
+    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2)); // liste + diff
+    expect(screen.getAllByRole("option")).toHaveLength(3);
+    expect(screen.getByText("eski klasör/şu dosya.txt")).toBeTruthy();
+  });
+
+  it("değişiklik yoksa boş durum, diff istenmez", async () => {
+    m.files.mockResolvedValue({ project_id: "p1", worktree_id: "w1", scope: "work", files: [], truncated: false });
+    show();
+    expect(await screen.findByText("Commit'lenmemiş değişiklik yok.")).toBeTruthy();
+    expect(m.diff).not.toHaveBeenCalled();
+  });
+});

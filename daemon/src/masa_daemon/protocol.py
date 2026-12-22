@@ -1025,6 +1025,56 @@ class WorktreeRemoveResult(M):
     message: str
 
 
+class WorktreeBranchesParams(M):
+    project_id: Id
+
+
+class WorktreeBranches(M):
+    project_id: Id
+    branches: list[str]  # yerel dallar, en son commit'lenen önce
+    default: str | None = None  # ana klasörün dalı; None = ayrık HEAD
+    truncated: bool = False
+
+
+class WorktreeCreateParams(M):
+    """İstemci yol yollamaz; klasörü daemon hesaplar. Aynı istek sürerken yinelenirse yeni iş açmaz, süreni izler."""
+    project_id: Id
+    branch: Annotated[str, Field(min_length=1, max_length=200)]
+    base: Annotated[str, Field(min_length=1, max_length=1024)] | None = None  # yerel dal; None = ana klasörün dalı
+
+
+WorktreeCreateReason = Literal[
+    "bad_name", "exists", "conflict", "base_missing", "no_commits", "path_exists", "path_blocked", "limit",
+    "timeout", "timeout_partial", "failed", "failed_partial",  # _partial: yarım kalan dal/klasör silinmedi
+]
+
+
+class WorktreeCreateResult(M):
+    state: Literal["done", "running", "refused"]  # running: aynı isteği yineleyerek sonucu al
+    worktree_id: Id | None = None
+    path: str | None = None
+    reason: WorktreeCreateReason | None = None
+    detail: str | None = None  # git'in kendi hata satırı (gösterim için)
+
+
+class WorktreePruneParams(M):
+    project_id: Id
+    worktree_ids: Annotated[list[Id], Field(min_length=1, max_length=100)]  # kullanıcının onayladığı eksik kayıtlar
+
+
+class WorktreePruneKept(M):
+    """Onaylanan ama korunan kayıt. present: klasör duruyor ya da silindiği kesin değil (çıkarılabilir/ağ sürücüsü)."""
+    worktree_id: Id
+    branch: str | None = None
+    reason: Literal["locked", "present", "terminal", "submodule", "unreachable", "staged", "unknown"]
+
+
+class WorktreePruneResult(M):
+    removed: Annotated[int, Field(ge=0)]
+    kept: list[WorktreePruneKept]
+    still_locked: bool = False  # korunan bir kaydın geçici kilidi kaldırılamadı
+
+
 # --- W2-W: worktree dal görünümü (salt okunur: ahead/behind, değişen dosyalar, diff) ---
 
 WorktreeScope = Literal["work", "branch"]  # work: çalışma klasörü (HEAD'e göre); branch: tabandan bu yana commit'ler
@@ -1259,6 +1309,9 @@ COMMANDS: dict[str, tuple[type[M], type[M]]] = {
     "sohbet.ingest": (SohbetIngestParams, SohbetIngestResult),
     "worktree.list": (WorktreeListParams, WorktreeList),
     "worktree.remove": (WorktreeRemoveParams, WorktreeRemoveResult),
+    "worktree.branches": (WorktreeBranchesParams, WorktreeBranches),
+    "worktree.create": (WorktreeCreateParams, WorktreeCreateResult),
+    "worktree.prune": (WorktreePruneParams, WorktreePruneResult),
     "worktree.overview": (WorktreeOverviewParams, WorktreeOverview),
     "worktree.files": (WorktreeFilesParams, WorktreeFiles),
     "worktree.diff": (WorktreeDiffParams, WorktreeDiff),

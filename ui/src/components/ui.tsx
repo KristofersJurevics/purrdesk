@@ -3,12 +3,13 @@
 import { soldur } from "../lib/cikis";
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { GitBranch, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import type { Shape, Tone } from "../lib/format";
 import { workerParts } from "../lib/projects";
 import { t as L } from "../lib/dil";
+import "../design/worktree.css";
 
 /** Durum noktası; `shape` verilmezse CSS tondan şekil seçer (kırmızı kare, kehribar baklava, diğerleri daire). */
 export function Dot({ tone = "gray", pulse = false, label, shape }: { tone?: Tone; pulse?: boolean; label?: string; shape?: Shape }) {
@@ -55,6 +56,8 @@ export interface TabItem {
   badge?: { text: string; level: string; title?: string };
   /** P30: gizli oturum rozeti (kısa metin + açıklama). */
   secret?: { text: string; title: string };
+  /** Terminal bir worktree'de açıksa dalı: aynı projenin iki sekmesi karışmasın. */
+  branch?: { text: string; title: string };
 }
 function TabRenameInput({ initial, onFinish }: { initial: string; onFinish(save: boolean, value: string): void }) {
   const [draft, setDraft] = useState(initial);
@@ -160,6 +163,11 @@ export function TabBar({ tabs, active, onSelect, onClose, onRename, onContextMen
             onAuxClick={onClose ? (e) => { if (e.button === 1) { e.preventDefault(); onClose(t.id); } } : undefined}>
             {t.tone && <Dot tone={t.tone} pulse={t.pulse} shape={t.shape} />}
             <span className="tab-label">{t.label}</span>
+            {t.branch && (
+              <span className="tab-branch mono" title={t.branch.title}>
+                <Icon as={GitBranch} size={12} /><span className="sr-only">{L("dal", "branch")} </span><span className="tab-branch-text">{t.branch.text}</span>
+              </span>
+            )}
             {t.secret && <span className="secret-badge" title={t.secret.title}>{t.secret.text}</span>}
             {t.badge && <span className="ctx-badge tab-ctx mono" data-level={t.badge.level} title={t.badge.title}>{t.badge.text}</span>}
           </button>
