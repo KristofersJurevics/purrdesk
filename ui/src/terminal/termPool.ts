@@ -11,7 +11,7 @@ import { getDaemonInfo } from "../lib/daemon";
 import { profileTool } from "../lib/accounts";
 import { useStore } from "../lib/store";
 import { THEME_EVENT } from "../lib/theme";
-import { forgetTerminal } from "./chatView";
+import { agentForTerminal, forgetTerminal } from "./chatView";
 import { isElementVisible } from "./fitController";
 import { terminalKey } from "./keys";
 import { createReplayGuard } from "./replayGuard";
@@ -306,6 +306,11 @@ export function acquireTermInstance(id: string, hostEl: HTMLElement, visible: bo
     if (inst.visible) sock.resize(cols, rows);
   });
   term.attachCustomKeyEventHandler((e) => {
+    // xterm Shift+Enter'ı yalın Enter gibi yollar: yarım istem giderdi. Ajanların yeni satır tuşu Alt+Enter'dır.
+    if (isNewlineKey(e) && takesNewline(id)) {
+      if (e.type === "keydown") { e.preventDefault(); send(NEWLINE); }
+      return false;
+    }
     const action = terminalKey(e, term.hasSelection());
     if (action === "term") return true;
     if (action === "find") {
@@ -437,6 +442,16 @@ export function sendPromptToTerminal(id: string, text: string): Promise<SendResu
     for (const write of held) write();
     resolve(ok ? "sent" : "no-enter");
   }, ENTER_DELAY_MS));
+}
+
+const NEWLINE = "\x1b\r"; // Alt+Enter
+const isNewlineKey = (e: KeyboardEvent) => e.key === "Enter" && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !e.isComposing;
+/** Terminalde ajan mı çalışıyor (kabukta elle açılmış olabilir)? Kabukta ya da ajan çıkınca tuş olduğu gibi kalır. */
+function takesNewline(id: string): boolean {
+  const s = useStore.getState();
+  const state = agentForTerminal(s.agents, id)?.state;
+  if (state !== undefined) return state !== "ended" && state !== "interrupted";
+  return profileTool(s.terminals.find((x) => x.id === id)?.profile ?? "") !== null;
 }
 
 const PASTE_IMAGE = "\x1bv"; // Alt+V

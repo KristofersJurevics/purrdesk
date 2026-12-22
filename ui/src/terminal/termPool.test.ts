@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Terminal havuzu: terminal store'dan silinince soket/örnek bırakılır ve sohbet verisi temizlenir.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Agent } from "../lib/protocol.gen";
 import type { Terminal } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
 import { openChatPanes, readDraft, rememberPrompt, saveDraft } from "./chatView";
@@ -18,6 +19,7 @@ const sockets: FakeSocket[] = [];
 let typed: (d: string) => void = () => undefined;
 let screen: string[] = [];
 
+let pressKey: (e: KeyboardEvent) => boolean = () => true;
 vi.mock("@xterm/xterm", () => ({
   Terminal: class {
     cols = 80;
@@ -34,7 +36,8 @@ vi.mock("@xterm/xterm", () => ({
     onData(fn: (d: string) => void) { typed = fn; }
     onBinary() {}
     onResize() {}
-    attachCustomKeyEventHandler() {}
+    attachCustomKeyEventHandler(fn: (e: KeyboardEvent) => boolean) { pressKey = fn; }
+    hasSelection() { return false; }
     reset() {}
     write(_d: string, cb?: () => void) { cb?.(); }
     scrollToBottom() {}
@@ -237,5 +240,24 @@ describe("termPool temizliği", () => {
     expect(sockets[1].writes).toEqual([]);
     disposeTermInstance("t6");
     disposeTermInstance("t7");
+  });
+
+  it("Shift+Enter ajan terminalinde yeni satırdır; kabukta ve ajan çıkınca olağan Enter kalır", () => {
+    const key = (init: KeyboardEventInit, type = "keydown") => pressKey(new KeyboardEvent(type, { key: "Enter", cancelable: true, ...init }));
+    useStore.setState({ terminals: [{ ...term("t8"), profile: "claude" }, term("t9")], agents: [] });
+    hazirla("t8");
+    expect(key({ shiftKey: true })).toBe(false);
+    expect(key({ shiftKey: true }, "keyup")).toBe(false);
+    expect(sockets[0].writes).toEqual(["\x1b\r"]);
+    expect(key({})).toBe(true);
+    useStore.setState({ agents: [{ session_id: "s", provider: "claude", terminal_id: "t8", state: "ended", updated_at: 1 } as Agent] });
+    expect(key({ shiftKey: true })).toBe(true);
+    hazirla("t9");
+    expect(key({ shiftKey: true })).toBe(true);
+    useStore.setState({ agents: [{ session_id: "s", provider: "codex", terminal_id: "t9", state: "your_turn", updated_at: 1 } as Agent] });
+    expect(key({ shiftKey: true })).toBe(false);
+    expect(sockets[1].writes).toEqual(["\x1b\r"]);
+    disposeTermInstance("t8");
+    disposeTermInstance("t9");
   });
 });

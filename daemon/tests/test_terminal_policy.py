@@ -194,6 +194,17 @@ def test_halka_tampon_bayt_siniri():
     assert ring.get() == b"23456789AB" and ring.size == 10
 
 
+def test_halka_kesimi_kacis_dizisinin_ortasindan_baslamaz():
+    ring = Ring(cap=20)
+    ring.append(b"\x1b[38;5;12mmavi\x1b[0m son\n")
+    assert ring.get() == b"\x1b[0m son\n" and ring.size == len(ring.get())
+    ring.append(b"bir\niki uc dort bes")  # satır sonu da temiz başlangıçtır
+    assert ring.get() == b"iki uc dort bes" and ring.size == 15
+    duz = Ring(cap=8)
+    duz.append(b"abcdefghijkl")
+    assert duz.get() == b"efghijkl"
+
+
 def test_terminal_pid_ozelligi(tmp_path):
     from types import SimpleNamespace
     from masa_daemon.terminal.manager import Terminal

@@ -14,6 +14,7 @@
 - Chat view: typing "/" also suggests your own commands and skills from the project and account folders (Claude), and your saved prompts (Codex).
 - Chat history: sessions that ran in a worktree now belong to their project, and continuing one opens it in that worktree. Before, they had no project and continued in the wrong folder. Worktree sessions of a hidden project are hidden too.
 - Codex: sessions can be continued in a terminal from the chat history, and open Codex sessions continue after Purrdesk restarts, like Claude sessions. Sessions of every Codex account show their state (before, only the default account), and a session that was quiet for 30 minutes is linked to its terminal again when you continue it.
+- Terminals: Shift+Enter starts a new line in an agent's prompt instead of sending it half-written.
 - In-app browser: an address typed while the page is still opening is no longer lost, and switching tabs during that time no longer opens the page twice.
 - Password vault: filling works on pages with long addresses (sign-in redirects), sites on shared hosts such as blogspot.co.uk and r2.dev are kept apart, and a click made by another program right after yours is refused.
 - MCP tools: when a server's answer is too large, the message says so instead of "could not be read".

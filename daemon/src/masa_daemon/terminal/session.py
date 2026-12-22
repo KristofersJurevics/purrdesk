@@ -7,6 +7,7 @@ tampon ve kuyruklar yalnız döngüde değişir. İstemci kopması oturumu öld�
 import asyncio
 import itertools
 import logging
+import re
 import threading
 import time
 from collections import deque
@@ -22,6 +23,8 @@ BATCH_BYTES = 64 * 1024
 RING_BYTES = 2 * 1024 * 1024
 CLIENT_BYTES = 4 * 1024 * 1024
 CLIENT_MAX_ITEMS = 4096
+CUT_SCAN = 256  # kırpılan başta temiz başlangıç bu kadar baytta aranır (CSI dizileri kısadır)
+_CLEAN_START = re.compile(rb"\x1b|\n")
 RESET = b"\x1bc"  # yeniden oynatmanın başı: tam sıfırlama (tampon kaçış dizisinin ortasından başlayabilir)
 RESYNC = object()
 STALE_QUERY_S = 3.0  # kimse bağlı değilken bundan önce gelen çıktıdaki sorguları program artık beklemiyordur
@@ -71,7 +74,8 @@ class Ring:
         self._align()
 
     def _align(self) -> None:
-        """Kesilen baş çok baytlı UTF-8 karakterin ortasına düştüyse devam baytlarını (10xxxxxx) atar."""
+        """Kesilen baş çok baytlı UTF-8 karakterin ya da bir kaçış dizisinin ortasına düşmesin: devam baytları
+        (10xxxxxx) ve ilk ESC ya da satır başına kadarki artık atılır (yoksa ekranın tepesinde "8;5;12m" yazardı)."""
         while self._chunks:
             first = self._chunks[0]
             i = 0
@@ -79,8 +83,13 @@ class Ring:
                 i += 1
             self.size -= i
             if i < len(first):
-                self._chunks[0] = first[i:]
-                return
+                # Yakında ESC ya da satır sonu yoksa baş düz metindir: dokunulmaz.
+                m = _CLEAN_START.search(first, i, i + CUT_SCAN)
+                cut = i if m is None else m.start() if m[0] == b"\x1b" else m.end()
+                self.size -= cut - i
+                if cut < len(first):
+                    self._chunks[0] = first[cut:]
+                    return
             self._chunks.popleft()
 
     def get(self) -> bytes:
