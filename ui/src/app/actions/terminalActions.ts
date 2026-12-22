@@ -1,7 +1,8 @@
 // Terminal yaşam döngüsü, sekme/bölme düzeni, mühürleme, şablon ve worktree eylemleri.
 import { client } from "../connection";
 import type { JsonValue, LaunchTemplate, Terminal } from "../../lib/protocol.gen";
-import { splitProfile } from "../../lib/accounts";
+import { PROJECT_ACCOUNTS_KEY, profileTool, readProjectAccounts, rememberedAccountId, splitProfile } from "../../lib/accounts";
+import { setSetting } from "./sessionActions";
 import type { ControlError } from "../../lib/socket";
 import { useStore } from "../../lib/store";
 import type { BrowserPageState, LaunchTarget } from "../../lib/store";
@@ -124,7 +125,11 @@ export async function openTerminal(
   target: LaunchTarget,
   opts?: { stay?: boolean; worktreeId?: string | null; accountId?: string | null; hidden?: boolean },
 ): Promise<Terminal> {
-  const t = await client.request("terminal.open", launchParams(profile, target, opts?.worktreeId, opts?.accountId, opts?.hidden));
+  // Hesap verilmediyse (palet, worktree) projede hatırlanan hesap; o da yoksa daemon global varsayılanı kullanır.
+  const s = useStore.getState();
+  const accountId = opts?.accountId
+    ?? (target.kind === "project" ? rememberedAccountId(s.accounts, profileTool(profile), target.projectId, s.settings) : null);
+  const t = await client.request("terminal.open", launchParams(profile, target, opts?.worktreeId, accountId, opts?.hidden));
   useStore.getState().pushEvent("terminal.opened", t);
   commitLayout(liveLayout());
   const cur = useStore.getState();
@@ -132,6 +137,16 @@ export async function openTerminal(
   if (stay) cur.set({ terminalId: t.id, launchOpen: false });
   else cur.go("terminals", { terminalId: t.id });
   return t;
+}
+
+/** Menüden açıkça seçilen hesabı proje + araç için hatırlar; proje dışı açılışta bir şey yazmaz. */
+export function rememberProjectAccount(profile: string, target: LaunchTarget, accountId: string): void {
+  const tool = profileTool(profile);
+  if (!tool || target.kind !== "project" || !target.projectId) return;
+  const map = readProjectAccounts(useStore.getState().settings);
+  if (map[target.projectId]?.[tool] === accountId) return;
+  setSetting(PROJECT_ACCOUNTS_KEY, { ...map, [target.projectId]: { ...map[target.projectId], [tool]: accountId } })
+    .catch((e) => notifyActionError(e, t("Hesap seçimi kaydedilemedi", "Couldn't save the account choice")));
 }
 
 /** P27: Mühürle ve kapat (yalnız Claude). Ajan çalışıyorsa daemon bitmesini bekler, sonra devir istemini yazar. */

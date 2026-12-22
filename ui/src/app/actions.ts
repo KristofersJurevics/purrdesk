@@ -15,6 +15,7 @@ export {
   liveLayout,
   openAgentTarget,
   openTerminal,
+  rememberProjectAccount,
   removeWorktree,
   renameTabAction,
   sealTerminal,

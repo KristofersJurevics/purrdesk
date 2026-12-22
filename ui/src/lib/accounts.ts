@@ -49,6 +49,34 @@ export function defaultAccountId(
   return (list.find((a) => a.launch_default) ?? list[0]).id;
 }
 
+/** Proje başına hatırlanan hesap seçimi (ayar): { projectId: { tool: accountId } }. */
+export const PROJECT_ACCOUNTS_KEY = "project_accounts";
+export type ProjectAccounts = Record<string, Record<string, string>>;
+
+export function readProjectAccounts(settings: Record<string, unknown>): ProjectAccounts {
+  const raw = settings[PROJECT_ACCOUNTS_KEY];
+  return raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as ProjectAccounts) : {};
+}
+
+/** Projede bu araç için hatırlanan hesap; kayıt yoksa ya da hesap silinmişse null. */
+export function rememberedAccountId(
+  accounts: readonly AccountSummary[],
+  tool: AccountTool | null,
+  projectId: string | null | undefined,
+  settings: Record<string, unknown>,
+): string | null {
+  if (!tool || !projectId) return null;
+  const id = readProjectAccounts(settings)[projectId]?.[tool];
+  return typeof id === "string" && accountsForTool(accounts, tool).some((a) => a.id === id) ? id : null;
+}
+
+/** Hesap silinince ona bağlı proje kayıtları düşer (aynı kimlikle yeniden eklenen hesap devralmasın). */
+export function withoutProjectAccount(map: ProjectAccounts, accountId: string): ProjectAccounts {
+  return Object.fromEntries(Object.entries(map)
+    .map(([pid, tools]) => [pid, Object.fromEntries(Object.entries(tools ?? {}).filter(([, v]) => v !== accountId))] as const)
+    .filter(([, tools]) => Object.keys(tools).length > 0));
+}
+
 /** Giriş terminali için profil (daemon'daki LOGIN_PROFILE ile aynı): Codex `codex login`, OpenCode `opencode auth login`; profil yoksa PowerShell. */
 export function loginProfileFor(tool: AccountTool, profiles: readonly ProfileSummary[]): string {
   const want = tool === "claude" ? "claude" : tool === "codex" ? "codex-giris" : tool === "opencode" ? "opencode-giris" : "agy";

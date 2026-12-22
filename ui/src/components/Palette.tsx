@@ -102,7 +102,8 @@ function useCommands(): Command[] {
     };
     const tplCmd = (tpl: (typeof templateItems)[number], target: LaunchTarget, whereText: string) => {
       const role = tpl.role ? `[${sablonRolEtiket(tpl.role, lang)}] ` : "";
-      const acc = templateAccountFor(tpl.profile, accounts, selectedAccounts, lang);
+      const acc = templateAccountFor(tpl.profile, accounts, selectedAccounts, lang,
+        tpl.where === "project" && target.kind === "project" ? target.projectId : null);
       const blocked = sablonProfilEngeli(tpl.profile, profiles, lang, tpl.role) ?? acc.blocked
         ?? (target.kind === "project" ? (() => {
           const p = projects.find((x) => x.id === target.projectId);

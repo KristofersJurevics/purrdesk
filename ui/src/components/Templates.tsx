@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { create } from "zustand";
 import { launchTemplate } from "../app/actions";
 import { client } from "../app/connection";
-import { accountsForTool, defaultAccountId, profileTool } from "../lib/accounts";
+import { accountsForTool, defaultAccountId, profileTool, rememberedAccountId } from "../lib/accounts";
 import type { AccountSummary, LaunchTemplate, TemplateSaveParams, Terminal } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
 import type { LaunchTarget } from "../lib/store";
@@ -42,9 +42,11 @@ export function templateAccountFor(
   accounts: readonly AccountSummary[],
   selected: Record<string, string>,
   lang = kasaLang(),
+  projectId: string | null = null,
 ): { accountId: string | null; blocked: string | null } {
   const tool = profileTool(profile);
-  const accountId = defaultAccountId(accounts, tool, selected);
+  const accountId = rememberedAccountId(accounts, tool, projectId, useStore.getState().settings)
+    ?? defaultAccountId(accounts, tool, selected);
   const acc = accountsForTool(accounts, tool).find((a) => a.id === accountId);
   if (acc?.logged_in === false) return { accountId, blocked: sablonGirisGerekli(acc.label, lang) };
   return { accountId, blocked: null };
@@ -207,7 +209,8 @@ export function TemplateChips({
 
   const start = async (tpl: LaunchTemplate) => {
     setError("");
-    const { accountId: accId, blocked } = templateAccountFor(tpl.profile, accounts, selected, lang);
+    const { accountId: accId, blocked } = templateAccountFor(tpl.profile, accounts, selected, lang,
+      tpl.where === "project" && target.kind === "project" ? target.projectId : null);
     if (blocked) { setError(blocked); return; }
     setBusy(tpl.id);
     try {
