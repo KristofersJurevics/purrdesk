@@ -205,9 +205,14 @@ class SetupService:
                     )
             except (tanisma.TanismaError, OSError):
                 LOG.warning("bekleyen tanışma taslağı yeni vault'a aktarılamadı")
+        status = await asyncio.to_thread(self.status)
+        # Kapanışı yanıt hazırlandıktan sonra planla: yavaş status() sırasında zamanlayıcı erken ateşlenmesin.
         restarting = self._schedule_self_restart()
         self.restart_needed = not restarting
-        return await asyncio.to_thread(self.status)
+        if status.config is not None:
+            status = status.model_copy(update={
+                "config": status.config.model_copy(update={"restart_needed": self.restart_needed})})
+        return status
 
     def _schedule_self_restart(self) -> bool:
         """Sihirbaz sonrası yeni yollar ancak yeniden açılışta geçerli (Config donuk). Daemon kabuk tarafından

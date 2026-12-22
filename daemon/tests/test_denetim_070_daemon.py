@@ -286,6 +286,104 @@ def test_oturum_ozeti_yazma_kilidini_hesap_boyunca_tutmaz(tmp_path, monkeypatch)
     assert not th.is_alive() and out.get("res") is not None and out["res"].goal
 
 
+# --- Bulgu 7: lifespan kapanışı hub kapanış kancalarını çalıştırır; restore clean doğru ---
+
+def test_lifespan_kapanisi_hub_kancalarini_ve_db_kapatmayi_calistirir(tmp_path):
+    from starlette.testclient import TestClient
+
+    from masa_daemon import config
+    from masa_daemon.app import create_app
+
+    app = create_app(config.load_config(tmp_path, 8770), "tok")
+    seen: list[bool] = []
+    app.state.hub.shutdown_hooks.insert(0, lambda kill: seen.append(kill))
+    with TestClient(app, base_url="http://127.0.0.1:8770"):
+        pass
+    assert seen == [False]
+    with pytest.raises(sqlite3.ProgrammingError):
+        app.state.db._conn.execute("SELECT 1")
+
+
+def test_restore_temiz_isareti_yalniz_nazik_kapanista():
+    from masa_daemon.restore import LayoutKeeper
+
+    class _DB:
+        def __init__(self) -> None:
+            self.saved: list[bool] = []
+
+        def settings(self):
+            return {}
+
+        def save_layout(self, slot, saved_at, clean, terminals_json, layout_json):
+            self.saved.append(clean)
+
+        def delete_layout(self, slot):
+            pass
+
+    class _Terms:
+        def __init__(self, running: bool) -> None:
+            sess = SimpleNamespace(exited=not running, exit_code=None, last_activity_at=0)
+            term = SimpleNamespace(id="t1", profile="claude", project_id=None, worktree_id=None,
+                                   account_id=None, account_label=None, title="x", hidden=False,
+                                   cwd=Path("."), last_session_id=None, started_at=1000, seal=None,
+                                   session=sess)
+            self.terminals = {"t1": term}
+
+    import asyncio
+
+    cfg = SimpleNamespace(profiles={"claude": {}})
+    db1 = _DB()
+    asyncio.run(LayoutKeeper(SimpleNamespace(), db1, _Terms(running=True), cfg, dict).stop())
+    assert db1.saved == [False]
+    db2 = _DB()
+    LayoutKeeper(SimpleNamespace(), db2, _Terms(running=True), cfg, dict).shutdown(True)
+    assert db2.saved == [True]
+
+
+# --- Bulgu 15: sihirbaz sonrası yeniden başlatma yanıtı tamamlanmadan tetiklenmez ---
+
+def test_sihirbaz_restart_yanit_tamamlanmadan_tetiklenmez(tmp_path):
+    import asyncio
+
+    from masa_daemon.config import load_config
+    from masa_daemon.protocol import SetupWizardSubmitParams
+    from masa_daemon.setup.service import SetupService
+
+    (tmp_path / "masa.toml").write_text('[paths]\nvault_root = "vault"\ncode_root = "code"\n', encoding="utf-8")
+    cfg = load_config(tmp_path, port=1)
+    vault_dir = tmp_path / "vault"
+    vault_dir.mkdir()
+    code_dir = tmp_path / "code"
+    code_dir.mkdir()
+    exits: list[int] = []
+    hub = SimpleNamespace(managed=True, request_exit=lambda: exits.append(1), publish=lambda *a, **k: None)
+    svc = SetupService(hub, tmp_path / "data",
+                       detect=lambda _t: {"state": "yok", "version": None, "path": None}, config=cfg)
+    svc.terminals_running = lambda: False
+    real_status = svc.status
+
+    def slow_status():
+        time.sleep(1.2)
+        return real_status()
+
+    svc.status = slow_status  # type: ignore[method-assign]
+    params = SetupWizardSubmitParams(
+        lang="tr", user_name="Test", vault_root=str(vault_dir), code_root=str(code_dir),
+        selected_tools=[], skill_profile="minimal", link_instructions=False, agent_isolation=False,
+    )
+
+    async def run():
+        st = await svc.cmd_wizard_submit(params)
+        at_return = list(exits)
+        await asyncio.sleep(0.05)
+        return st, at_return
+
+    st, at_return = asyncio.run(run())
+    assert at_return == []
+    assert exits == []
+    assert st.config is not None and st.config.restart_needed is False
+
+
 # --- Bulgu 6: snapshot yanıtı, hazırlanırken yayınlanan olaylardan önce teslim edilir ---
 
 def test_snapshot_yaniti_hesap_sirasinda_yayinlanan_olaydan_once_gider():

@@ -101,16 +101,19 @@ class LayoutKeeper:
         except Exception as e:  # noqa: BLE001 - kayıt hatası terminali etkilemez
             LOG.warning("düzen kaydedilemedi (%s)", type(e).__name__)
 
-    def shutdown(self, _kill: bool = False) -> None:
-        """Temiz kapanış: son görüntü 'temiz' işaretiyle yazılır, sonra kayıt dondurulur."""
-        self._safe_save_clean()
+    def _running_terminals(self) -> bool:
+        return any(not getattr(t.session, "exited", False) for t in self.terminals.terminals.values())
+
+    def shutdown(self, _kill: bool = False, *, clean: bool | None = None) -> None:
+        """Temiz kapanış: son görüntü yazılır. `clean` verilmezse daemon.shutdown nazik kapanışı sayılır."""
+        self._safe_save_clean(clean=True if clean is None else clean)
         self.frozen = True
         if self._debounce is not None:
             self._debounce.cancel()
 
-    def _safe_save_clean(self) -> None:
+    def _safe_save_clean(self, *, clean: bool = True) -> None:
         try:
-            self.save(clean=True)
+            self.save(clean=clean)
         except Exception as e:  # noqa: BLE001
             LOG.warning("düzen kaydedilemedi (%s)", type(e).__name__)
 
@@ -120,7 +123,8 @@ class LayoutKeeper:
 
     async def stop(self) -> None:
         if not self.frozen:  # uvicorn'un kendi kapanışı (daemon.shutdown kancası çalışmadan)
-            self.shutdown()
+            # Açık terminaller varsa (SIGBREAK / ani çıkış) Job onları öldürecek: temiz işareti yazma.
+            self.shutdown(clean=not self._running_terminals())
         if self._task is not None:
             self._task.cancel()
             with contextlib.suppress(asyncio.CancelledError):

@@ -136,6 +136,7 @@ class ControlHub:
         self.blocking_sections: set[str] = set()  # diske/SQLite'a dokunan sağlayıcılar: iş parçacığında koşar
         self.handshake_timeout = HANDSHAKE_TIMEOUT_S
         self.shutdown_hooks: list[Callable[[bool], Any]] = []
+        self._shutdown_hooks_done = False
         self.request_exit: Callable[[], None] = lambda: None
         self.managed = False  # kabuk başlattıysa True (`--managed`): kapanınca kabuk yeniden başlatır
         self.diag: Any = None  # 0.5.0: tanilama.Diagnostics (create_app bağlar; yoksa yalnız günlük)
@@ -306,14 +307,26 @@ class ControlHub:
             {k: (v.model_dump(mode="json") if hasattr(v, "model_dump") else v) for k, v in out.items()},
             strict=False).model_dump(mode="json")
 
-    async def _shutdown(self, params: p.DaemonShutdownParams) -> dict[str, Any]:
+    async def run_shutdown_hooks(self, kill_terminals: bool) -> None:
+        """Kapanış kancalarını tek kez sırayla çalıştırır (daemon.shutdown ve uvicorn kapanışı ortak yol)."""
+        if self._shutdown_hooks_done:
+            return
+        self._shutdown_hooks_done = True
         for hook in self.shutdown_hooks:
             try:
-                value = hook(params.kill_terminals)
+                value = hook(kill_terminals)
                 if inspect.isawaitable(value):
                     await value
             except Exception:
                 LOG.exception("kapanış kancası başarısız")
+
+    async def graceful_shutdown(self, kill_terminals: bool) -> None:
+        """Tüm kapanış yolları için ortak temizlik: kancalar → çıkış isteği."""
+        await self.run_shutdown_hooks(kill_terminals)
+        self.request_exit()
+
+    async def _shutdown(self, params: p.DaemonShutdownParams) -> dict[str, Any]:
+        await self.run_shutdown_hooks(params.kill_terminals)
         LOG.info("daemon.shutdown istendi")
         asyncio.get_running_loop().call_later(0.2, self.request_exit)  # yanıt önce gitsin
         return {}
