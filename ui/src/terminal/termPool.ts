@@ -14,6 +14,8 @@ import { forgetTerminal } from "./chatView";
 import { isElementVisible } from "./fitController";
 import { terminalKey } from "./keys";
 import { createReplayGuard } from "./replayGuard";
+import { applyAnchor, captureAnchor } from "./scrollAnchor";
+import type { ScrollAnchor } from "./scrollAnchor";
 import { clearUnsentInput, noteTerminalInput } from "./terminalInput";
 import { TermSocket } from "./termSocket";
 import type { InputTrouble, TermState } from "./termSocket";
@@ -64,6 +66,8 @@ export interface PooledTerm {
   visible: boolean;
   mounted: boolean;
   scroll: { viewportY: number; atBottom: boolean } | null;
+  /** Tampondan yeniden kurulumdan önce okunan yer; replay bitince uygulanır. */
+  anchor: ScrollAnchor | null;
   listener: ((snap: TermSnapshot) => void) | null;
   /** P32: Ctrl+F (görünüm bağlar). */
   onFind: (() => void) | null;
@@ -73,6 +77,10 @@ export interface PooledTerm {
 
 const INPUT_NOTE_MS = 6000;
 const pool = new Map<string, PooledTerm>();
+/** Budanan (terminali hâlâ açık) örneklerin okunan yeri: görünüme dönünce geri verilir. */
+const parkedAnchors = new Map<string, ScrollAnchor>();
+/** Enter'ı gidemeyen istem gövdesi: hâlâ girdi satırında duruyorsa ikinci kez yazılmaz. */
+const stuckPrompts = new Map<string, string>();
 let parkEl: HTMLDivElement | null = null;
 
 const webglPool = createWebglLruPool<WebglAddon>({
@@ -216,8 +224,9 @@ export function acquireTermInstance(id: string, hostEl: HTMLElement, visible: bo
     sock: null as unknown as TermSocket,
     queue: null as unknown as WriteQueue,
     state: "connecting", detail: "", exitCode: null, inputTrouble: null, inputTimer: null,
-    visible, mounted: true, scroll: null, listener: null, onFind: null, pending: null,
+    visible, mounted: true, scroll: null, anchor: parkedAnchors.get(id) ?? null, listener: null, onFind: null, pending: null,
   };
+  parkedAnchors.delete(id);
   pool.set(id, inst);
   webglPool.touch(id, visible);
 
@@ -237,7 +246,7 @@ export function acquireTermInstance(id: string, hostEl: HTMLElement, visible: bo
   });
   const sock = new TermSocket(id, getDaemonInfo, {
     onData: (b, replay) => queue.push(b, replay),
-    onReset: () => { queue.clear(); term.reset(); },
+    onReset: () => { inst.anchor ??= captureAnchor(term); queue.clear(); term.reset(); },
     onState: (s, d) => {
       inst.state = s;
       inst.detail = d ?? "";
@@ -260,9 +269,13 @@ export function acquireTermInstance(id: string, hostEl: HTMLElement, visible: bo
 
   const queue = new WriteQueue((d, done, replay) => {
     if (!replay) return term.write(d, done);
+    // Tampon tam sıfırlamayla başlar; yukarı kaydırılmış okuma yeri kaybolmasın.
+    const anchor = inst.anchor ?? captureAnchor(term);
+    inst.anchor = null;
     guard.begin();
     term.write(d, () => {
       const focus = guard.end();
+      if (anchor) applyAnchor(term, anchor);
       if (focus) send(focus);
       done();
     });
@@ -271,7 +284,11 @@ export function acquireTermInstance(id: string, hostEl: HTMLElement, visible: bo
   inst.queue = queue;
 
   const inOrder = (write: () => void) => { if (inst.pending) inst.pending.push(write); else write(); };
-  const send = (d: string) => inOrder(() => { noteTerminalInput(id, d); sock.write(d); });
+  const send = (d: string) => inOrder(() => {
+    if (d === "\r" || d === "\x03") stuckPrompts.delete(id); // kullanıcı kalan metni kendisi gönderdi ya da sildi
+    noteTerminalInput(id, d);
+    sock.write(d);
+  });
   term.onData((d) => { if (!guard.swallows(d)) send(d); });
   term.onBinary((d) => inOrder(() => sock.writeBinary(d)));
   term.onResize(({ cols, rows }) => {
@@ -341,6 +358,8 @@ export function pinTermInstance(id: string, on: boolean): void {
 export function pruneTermPool(keepIds: ReadonlySet<string>): void {
   for (const [id, inst] of pool) {
     if (!keepIds.has(id) && !inst.mounted && !inst.pending && !pinned.has(id)) {
+      const anchor = inst.anchor ?? captureAnchor(inst.term);
+      if (anchor) parkedAnchors.set(id, anchor);
       disposeTermInstance(id);
     }
   }
@@ -350,17 +369,34 @@ useStore.subscribe((state, prev) => {
   if (state.terminals === prev.terminals) return;
   const alive = new Set(state.terminals.map((t) => t.id));
   for (const t of prev.terminals) {
-    if (!alive.has(t.id)) forgetTerminal(t.id);
+    if (alive.has(t.id)) continue;
+    forgetTerminal(t.id);
+    parkedAnchors.delete(t.id);
+    stuckPrompts.delete(t.id);
   }
   for (const id of Array.from(pool.keys())) {
     if (!alive.has(id)) disposeTermInstance(id);
   }
 });
 
-/** sent: gövde ve Enter yazıldı · failed: hiçbir şey yazılmadı · no-enter: gövde yazıldı, Enter gitmedi. */
-export type SendResult = "sent" | "failed" | "no-enter";
+/** sent: gövde ve Enter yazıldı · failed: hiçbir şey yazılmadı · no-enter: gövde yazıldı, Enter gitmedi ·
+ *  blocked: önceki istemin metni girdi satırında duruyor, üstüne yazılmadı. */
+export type SendResult = "sent" | "failed" | "no-enter" | "blocked";
 /** Gövdeyle Enter arası. Tek okumada gelen uzun metin + Enter'ı ajan yapıştırma sayıp göndermiyor (manager.py ile aynı). */
 export const ENTER_DELAY_MS = 150;
+
+/** Claude Code ve Codex uzun yapıştırmayı girdi satırında bu yer tutucuyla gösterir. */
+const PASTE_MARK = /\[Pasted (?:text|content)\b/i;
+
+/** Enter'ı gitmeyen gövde ekranda (son satırlarda) hâlâ duruyor mu? Boşluk ve çerçeve çizgileri sayılmaz. */
+function isOnScreen(term: Terminal, body: string): boolean {
+  const buf = term.buffer.active;
+  let screen = "";
+  for (let y = buf.baseY; y < buf.baseY + term.rows; y++) screen += buf.getLine(y)?.translateToString(true) ?? "";
+  if ((body.length > 400 || body.includes("\n")) && PASTE_MARK.test(screen)) return true;
+  const bare = (s: string) => s.replace(/[\s\u2500-\u257f]/g, "");
+  return bare(screen).includes(bare(body).slice(-40));
+}
 
 /** Deneysel sohbet görünümü: metni terminale yazar, ayrı ve gecikmeli Enter ile gönderir. Çok satırlı metin köşeli
  *  yapıştırma (bracketed paste) ile gider ki ajan satırları tek istem sayar. Arada başka yazım ya da ikinci gönderim
@@ -373,13 +409,20 @@ export function sendPromptToTerminal(id: string, text: string): Promise<SendResu
   if (!body) return Promise.resolve("failed");
   // Sekme karakteri de yapıştırma olarak gider: tek başına Tab tuşu sayılır (tamamlama, kip değiştirme).
   const connection = inst.sock.connection;
-  if (!inst.sock.write(/[\n\t]/.test(body) ? `\x1b[200~${body}\x1b[201~` : body)) return Promise.resolve("failed");
+  // Önceki denemede Enter gitmediyse metin girdi satırındadır: aynı istemde yalnız Enter yazılır, başkası eklenmez.
+  const left = stuckPrompts.get(id);
+  if (left !== undefined && !inst.queue.idle) return Promise.resolve("failed"); // ekran henüz yeniden kuruluyor
+  const waiting = left !== undefined && isOnScreen(inst.term, left);
+  if (waiting && left !== body) return Promise.resolve("blocked");
+  stuckPrompts.delete(id);
+  if (!waiting && !inst.sock.write(/[\n\t]/.test(body) ? `\x1b[200~${body}\x1b[201~` : body)) return Promise.resolve("failed");
   const held: (() => void)[] = [];
   inst.pending = held;
   return new Promise((resolve) => setTimeout(() => {
     inst.pending = null;
     const ok = pool.get(id) === inst && inst.sock.connection === connection && inst.exitCode === null && inst.sock.write("\r");
     if (ok) clearUnsentInput(id);
+    else if (pool.get(id) === inst && inst.exitCode === null) stuckPrompts.set(id, body);
     for (const write of held) write();
     resolve(ok ? "sent" : "no-enter");
   }, ENTER_DELAY_MS));

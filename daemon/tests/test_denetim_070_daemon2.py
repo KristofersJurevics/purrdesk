@@ -236,7 +236,7 @@ def test_ws_buyuk_yapistirma_kaybolmaz_ciftlenmez_ve_kodlar_ayrilir():
             async def close(self, code=1000):
                 pass
 
-        mgr = SimpleNamespace(hub=_hub(), get=lambda _i: SimpleNamespace(session=sess), notify_input=lambda _i: None)
+        mgr = SimpleNamespace(hub=_hub(), get=lambda _i: SimpleNamespace(session=sess), notify_input=lambda _i, **_k: None)
         task = asyncio.create_task(ws_term.serve(_WS(), "t1", mgr))  # type: ignore[arg-type]
         try:
             await _until(lambda: len(sent) == 3)

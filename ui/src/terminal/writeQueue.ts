@@ -14,6 +14,8 @@ export class WriteQueue {
   constructor(private readonly sink: Sink, private readonly onOverflow: () => void, private readonly cap = QUEUE_CAP) {}
 
   get pending(): number { return this.queued; }
+  /** Bekleyen ya da ayrıştırılmakta olan çıktı yok. */
+  get idle(): boolean { return !this.busy && this.chunks.length === 0; }
 
   /** `replay`: tampondan yeniden oynatma; canlı çıktıyla aynı yazmada birleşmez. */
   push(data: Uint8Array, replay = false): void {

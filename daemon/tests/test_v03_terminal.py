@@ -219,6 +219,26 @@ def test_manager_canli_baslik_rename_gizli_ve_etkin_surec(tmp_path):
     assert t_claude.title == "Özel /rename Başlığı"
     assert t_pwsh.has_active_process is True
 
+    # 2b. Kabukta Enter: izleyicinin sonraki turunu beklemeden yalnız o terminale bakılır, art arda Enter tek yoklama açar
+    async def enter_yoklamasi() -> list[int]:
+        bakilan: list[int] = []
+        mgr._process_checker = lambda pid, _is_shell: bakilan.append(pid) or True
+        t_pwsh.has_active_process = False
+        mgr.notify_input("t2")
+        mgr.notify_input("t1", enter=True)
+        await asyncio.sleep(0.05)
+        assert bakilan == []
+        for _ in range(3):
+            mgr.notify_input("t2", enter=True)
+        await asyncio.sleep(0.2)
+        return bakilan
+
+    monkeypatch.setattr("masa_daemon.terminal.manager.ENTER_PROBE_S", 0.01)
+    published.clear()
+    assert asyncio.run(enter_yoklamasi()) == [1234]
+    assert t_pwsh.has_active_process is True
+    assert [d.id for ev, d in published if ev == "terminal.updated"] == ["t2"]
+
     # 3. Kullanıcı terminal.rename verirse otomatik başlık üstüne yazamaz
     asyncio.run(mgr.rename(p.TerminalRenameParams(id="t1", title="Kullanıcı Sekmesi")))
     assert t_claude.title == "Kullanıcı Sekmesi" and t_claude.user_renamed is True

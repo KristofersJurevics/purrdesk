@@ -8,7 +8,8 @@ import { agentForTerminal } from "./chatView";
 const AUTO_REPLY = /\x1b\[[IO]|\x1b\[[?>=]?[0-9;]*[cnRt]|\x1b\[<[0-9;]*[Mm]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1bP[^\x1b]*\x1b\\/g;
 
 const dirty = new Set<string>();
-type Listener = (terminalId: string, interrupt: boolean) => void;
+/** submit: yalın Enter (girdi satırı gönderildi). */
+type Listener = (terminalId: string, interrupt: boolean, submit: boolean) => void;
 const listeners = new Set<Listener>();
 
 export const hasUnsentInput = (terminalId: string): boolean => dirty.has(terminalId);
@@ -28,7 +29,7 @@ export function noteTerminalInput(terminalId: string, data: string): void {
   if (!interrupt && agentForTerminal(useStore.getState().agents, terminalId)?.state === "permission") return;
   if (text === "\r" || text === "\x03") dirty.delete(terminalId);
   else if (!interrupt) dirty.add(terminalId);
-  for (const fn of listeners) fn(terminalId, interrupt);
+  for (const fn of listeners) fn(terminalId, interrupt, text === "\r");
 }
 
 /** Testler için sıfırlama (dinleyiciler kendi aboneliklerini kaldırır). */

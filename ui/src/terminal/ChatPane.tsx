@@ -255,6 +255,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
         setDraftState((cur) => (cur === text ? "" : cur));
         if (readDraft(terminalId) === text) saveDraft(terminalId, "");
       } else if (result === "no-enter") setNote(t("Metin terminale yazıldı ama Enter gönderilemedi; terminali kontrol et. İstem kutuda duruyor.", "The text reached the terminal but Enter was not sent; check the terminal. The prompt is still in the box."));
+      else if (result === "blocked") setNote(t("Önceki istemin metni terminalde Enter bekliyor; önce onu terminalde gönder ya da sil.", "The previous prompt is still in the terminal waiting for Enter; send or clear it there first."));
       else setNote(t("Terminal bağlı değil; istem gönderilemedi.", "The terminal is not connected; the prompt was not sent."));
     });
   };

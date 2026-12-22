@@ -123,7 +123,7 @@ async def serve(ws: WebSocket, term_id: str, manager: TerminalManager) -> None:
                             message=str(e)).model_dump_json()))
                         continue
                     if not _AUTO_REPLY.fullmatch(text):
-                        manager.notify_input(term_id)
+                        manager.notify_input(term_id, enter="\r" in text)
             elif msg.get("text") is not None:
                 try:
                     frame = CLIENT_FRAME.validate_json(msg["text"])

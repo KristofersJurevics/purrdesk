@@ -113,3 +113,32 @@ def test_cok_istemcide_otomatik_yaniti_yalniz_ilk_istemci_verir(live, monkeypatc
         time.sleep(0.02)
     b.send(DA1.encode())
     expect(["\x1b[I", "b", DA1, DA1])
+
+
+def test_ekran_disinda_bitmis_programin_sorgusu_donuste_canli_sayilmaz(live, monkeypatch):
+    monkeypatch.setattr(sessmod, "STALE_QUERY_S", 0.3)
+    tid = live.open()
+    session = live.manager.get(tid).session
+    ws = _attach(live, tid)
+    _emit(session, b"ILK")
+    _until(ws, b"ILK")
+    ws.close()
+    deadline = time.monotonic() + 10
+    while session.clients and time.monotonic() < deadline:
+        time.sleep(0.02)
+    _emit(session, b"BITMIS-SORGU")
+    time.sleep(0.6)
+    _emit(session, b"TAZE-SORGU")
+    first, *rest = _until(_attach(live, tid), b"TAZE-SORGU")
+    assert b"BITMIS-SORGU" in first and b"TAZE-SORGU" not in first
+    assert b"BITMIS-SORGU" not in b"".join(rest)
+
+
+def test_hic_baglanilmamis_terminalde_acilis_sorgusu_beklese_de_canli_gider(live, monkeypatch):
+    monkeypatch.setattr(sessmod, "STALE_QUERY_S", 0.1)
+    tid = live.open()
+    session = live.manager.get(tid).session
+    _emit(session, b"ACILIS-SORGUSU")
+    time.sleep(0.5)
+    first, *rest = _until(_attach(live, tid), b"ACILIS-SORGUSU")
+    assert first == sessmod.RESET and b"ACILIS-SORGUSU" in b"".join(rest)

@@ -41,6 +41,7 @@ _TOOL_DISPLAY = {
     "pwsh": "PowerShell",
     "powershell": "PowerShell",
 }
+ENTER_PROBE_S = 0.4  # kabuğun alt süreci başlatmasına yetecek kadar
 _SHELL_NAMES = frozenset({"pwsh", "pwsh.exe", "powershell", "powershell.exe", "cmd", "cmd.exe"})
 _PTY_HELPER_PROCS = frozenset({"conhost.exe", "openconsole.exe"})
 _TITLE_EVENT_KINDS = frozenset({"session.start", "prompt", "turn.end", "waiting.user", "compact"})
@@ -147,6 +148,7 @@ class TerminalManager:
         self.project_roots: Callable[[], dict[str, Path]] = dict
         self.project_names: Callable[[], dict[str, str]] = dict
         self._title_tasks: set[asyncio.Task[Any]] = set()
+        self._probing: set[str] = set()  # Enter sonrası süreç yoklaması bekleyen terminaller
         self._monitor_task: asyncio.Task[None] | None = None
         self.monitor_interval_s = MONITOR_INTERVAL_S
         self._process_checker: Callable[[int, bool], bool] = check_active_process
@@ -196,8 +198,10 @@ class TerminalManager:
         except Exception as e:  # kanca hatası terminali etkilemez; içerik loglanmaz
             LOG.warning("%s başarısız (%s)", what, type(e).__name__)
 
-    def notify_input(self, tid: str) -> None:
+    def notify_input(self, tid: str, *, enter: bool = False) -> None:
         """Terminal soketinden girdi gelince bağlanan dikkat temizleme kancasını çağırır.
+
+        `enter`: kabukta komut başlamış olabilir; kapatma onayı izleyicinin sonraki turunu beklemesin.
 
         P26: limit bayrağı kalkalı LIMIT_REARM_S geçtiyse kullanıcı aynı terminalde sürdürüyor demektir;
         bayrak iner ve algılayıcı yeniden kurulur (kalıcı 'limit doldu' kalmaz)."""
@@ -207,7 +211,36 @@ class TerminalManager:
             if term.detector is not None:
                 term.detector.reset()
             self.hub.publish("terminal.updated", term.model())
+        if enter and term is not None:
+            self._schedule_probe(term)
         self._notify(self.on_input, tid, "terminal dikkat temizliği")
+
+    def _schedule_probe(self, term: Terminal) -> None:
+        """Enter'dan kısa süre sonra yalnız bu kabuğun alt süreçlerine bakar (terminal başına en çok bir bekleyen)."""
+        if term.id in self._probing or term.has_active_process or not self._is_shell_profile(term.profile):
+            return
+
+        async def _run() -> None:
+            try:
+                await asyncio.sleep(ENTER_PROBE_S)
+                active = await asyncio.to_thread(self._process_checker, term.pid, True)
+            except Exception as e:  # izleyicinin olağan turu yine bakar
+                LOG.warning("terminal süreç yoklaması başarısız (%s)", type(e).__name__)
+                return
+            finally:
+                self._probing.discard(term.id)
+            if active and self.terminals.get(term.id) is term:
+                self._set_active(term, True)
+
+        self._probing.add(term.id)
+        task = asyncio.create_task(_run())
+        self._title_tasks.add(task)
+        task.add_done_callback(self._title_tasks.discard)
+
+    def _set_active(self, term: Terminal, active: bool) -> None:
+        if not term.session.exited and term.has_active_process != active:
+            term.has_active_process = active
+            self.hub.publish("terminal.updated", term.model())
 
     # --- P26: hesap bilgisi, otomatik geçiş, sürdürme ---
 
@@ -396,11 +429,8 @@ class TerminalManager:
             states = {}
         for tid, active in states.items():
             term = self.terminals.get(tid)
-            if term is None or term.session.exited:
-                continue
-            if term.has_active_process != active:
-                term.has_active_process = active
-                self.hub.publish("terminal.updated", term.model())
+            if term is not None:
+                self._set_active(term, active)
         for term in running:
             if self._can_auto_title(term):
                 await self.refresh_title(term.id)

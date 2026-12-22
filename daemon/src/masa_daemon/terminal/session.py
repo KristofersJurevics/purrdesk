@@ -24,6 +24,7 @@ CLIENT_BYTES = 4 * 1024 * 1024
 CLIENT_MAX_ITEMS = 4096
 RESET = b"\x1bc"  # yeniden oynatmanın başı: tam sıfırlama (tampon kaçış dizisinin ortasından başlayabilir)
 RESYNC = object()
+STALE_QUERY_S = 3.0  # kimse bağlı değilken bundan önce gelen çıktıdaki sorguları program artık beklemiyordur
 INPUT_TIMEOUT_S = 2.0
 MAX_INPUT_QUEUE = 64
 
@@ -151,6 +152,7 @@ class Session:
         self.clients: set[Client] = set()
         self.total = 0  # PTY'den gelen toplam bayt
         self.delivered = 0  # bunun en az bir istemciye yollanan kısmı
+        self._unseen: deque[tuple[float, int]] = deque()  # istemci yokken gelen demetler: (an, o andaki total)
         self.exited = False
         self.exit_code: int | None = None
         self.last_activity_at = now_ms()
@@ -207,6 +209,13 @@ class Session:
         self.ring.append(data)
         self.total += len(data)
         self.last_activity_at = now_ms()
+        if self.delivered and not self.clients:
+            now = time.monotonic()
+            if self._unseen and now - self._unseen[-1][0] < 0.1:  # sel altında liste büyümesin
+                self._unseen[-1] = (self._unseen[-1][0], self.total)
+            else:
+                self._unseen.append((now, self.total))
+            self._age_unseen(now)
         if self._on_output is not None:
             self._on_output(data)
         for c in self.clients:
@@ -252,10 +261,18 @@ class Session:
 
     def replay(self) -> tuple[bytes, bytes]:
         """(sıfırlama + daha önce iletilmiş kısım, hiç iletilmemiş kuyruk). İlkindeki sorgular eskidir, arayüz
-        yanıtlamaz; ikincisi canlı çıktıdır (ör. yeni terminalde ConPTY'nin yanıt bekleyen açılış sorgusu)."""
+        yanıtlamaz; ikincisi canlı çıktıdır (ör. yeni terminalde ConPTY'nin yanıt bekleyen açılış sorgusu).
+        Terminal ekrandan çıktıktan sonra gelen ve STALE_QUERY_S'den eski çıktı da eski sayılır: sorguyu soran program
+        çoktan vazgeçmiş ya da bitmiştir, geç yanıt kabuğa çöp yazı olarak düşer. Hiç bağlanılmamış terminalde
+        (`delivered == 0`) açılış sorgusu ne kadar beklese de yanıtlanır."""
+        self._age_unseen(time.monotonic())
         data = self.ring.get()
         old = max(0, len(data) - (self.total - self.delivered))
         return RESET + data[:old], data[old:]
+
+    def _age_unseen(self, now: float) -> None:
+        while self._unseen and now - self._unseen[0][0] > STALE_QUERY_S:
+            self.delivered = max(self.delivered, self._unseen.popleft()[1])
 
     def sent(self, client: Client, size: int = 0) -> None:
         """`size` bayt daha (ya da attach/resync anlık görüntüsü) istemciye yollandı."""

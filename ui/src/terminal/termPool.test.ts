@@ -16,6 +16,7 @@ interface FakeSocket {
 
 const sockets: FakeSocket[] = [];
 let typed: (d: string) => void = () => undefined;
+let screen: string[] = [];
 
 vi.mock("@xterm/xterm", () => ({
   Terminal: class {
@@ -25,7 +26,7 @@ vi.mock("@xterm/xterm", () => ({
     unicode = { activeVersion: "" };
     modes = { sendFocusMode: false };
     parser = { registerCsiHandler() {}, registerDcsHandler() {}, registerOscHandler() {} };
-    buffer = { active: { viewportY: 0, baseY: 0 } };
+    buffer = { active: { viewportY: 0, baseY: 0, getLine: (y: number) => ({ translateToString: () => screen[y] ?? "" }) } };
     loadAddon() {}
     open() {}
     refresh() {}
@@ -75,6 +76,7 @@ const term = (id: string): Terminal => ({
 
 beforeEach(() => {
   sockets.length = 0;
+  screen = [];
   useStore.setState({ terminals: [] });
   document.body.innerHTML = "";
 });
@@ -151,6 +153,45 @@ describe("termPool temizliği", () => {
       await expect(sonuc).resolves.toBe("no-enter");
       expect(sockets[0].writes.filter((w) => w === "\r").length).toBeLessThanOrEqual(boz.toString().includes("writeResult") ? 1 : 0);
     }
+    vi.useRealTimers();
+  });
+
+  it("Enter'ı gitmeyen istem ekranda duruyorsa yeniden gönderimde yalnız Enter yazılır, başka istem üstüne eklenmez", async () => {
+    vi.useFakeTimers();
+    hazirla("t5");
+    const s = sockets[0];
+    const gonder = async (metin: string) => {
+      const sonuc = sendPromptToTerminal("t5", metin);
+      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+      return sonuc;
+    };
+    const kopar = async () => {
+      const sonuc = sendPromptToTerminal("t5", "testleri çalıştır");
+      s.connection++;
+      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+      await expect(sonuc).resolves.toBe("no-enter");
+    };
+    await kopar();
+    screen = ["│ > testleri çalış │", "│ tır              │"];
+    await expect(gonder("başka istem")).resolves.toBe("blocked");
+    await expect(gonder("testleri çalıştır")).resolves.toBe("sent");
+    expect(s.writes).toEqual(["testleri çalıştır", "\r"]);
+
+    // Metin ekranda yoksa (gövde hiç ulaşmadı ya da silindi) istem baştan yazılır.
+    screen = [];
+    await kopar();
+    s.writes.length = 0;
+    await expect(gonder("testleri çalıştır")).resolves.toBe("sent");
+    expect(s.writes).toEqual(["testleri çalıştır", "\r"]);
+
+    // Kullanıcı Enter'a kendisi bastıysa kalan metin sayılmaz.
+    await kopar();
+    screen = ["> testleri çalıştır"];
+    typed("\r");
+    s.writes.length = 0;
+    await expect(gonder("başka istem")).resolves.toBe("sent");
+    expect(s.writes).toEqual(["başka istem", "\r"]);
+    disposeTermInstance("t5");
     vi.useRealTimers();
   });
 

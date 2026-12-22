@@ -32,7 +32,7 @@ beforeAll(() => {
   HTMLCanvasElement.prototype.getContext = (() => ({ clearRect() {}, fillRect() {} })) as never;
 });
 
-const { acquireTermInstance, disposeTermInstance } = await import("./termPool");
+const { acquireTermInstance, disposeTermInstance, pruneTermPool, releaseTermInstance } = await import("./termPool");
 const enc = (s: string) => new TextEncoder().encode(s);
 const RESET = "\x1bc";
 
@@ -151,5 +151,48 @@ describe("daralma", () => {
     const b = inst.term.buffer.active;
     const text = Array.from({ length: b.length }, (_, i) => b.getLine(i)?.translateToString(true) ?? "").join("");
     expect(text.trimEnd()).toBe(prompt.trimEnd());
+  });
+});
+
+describe("okunan yer", () => {
+  const satirlar = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => `satır ${from + i}`).join("\r\n");
+  const ilk = (inst: ReturnType<typeof open>["inst"]) => {
+    const b = inst.term.buffer.active;
+    return b.getLine(b.viewportY)?.translateToString(true);
+  };
+
+  it("sayfadan çıkıp dönünce yukarı kaydırılmış terminal aynı satırda açılır; arada çıkan satırlar onu kaydırmaz", async () => {
+    const a = open("t1");
+    a.h.onData(enc(RESET + satirlar(0, 200)), true);
+    await a.settled();
+    a.inst.term.scrollToLine(50);
+    expect(ilk(a.inst)).toBe("satır 50");
+    releaseTermInstance("t1", a.inst.stageEl.parentElement);
+    pruneTermPool(new Set());
+
+    const b = open("t1");
+    expect(b.inst).not.toBe(a.inst);
+    // Tamponun başı da kırpılmış olabilir: satır numarası değil metin bulunur.
+    b.h.onData(enc(RESET + satirlar(20, 230)), true);
+    await b.settled();
+    expect(ilk(b.inst)).toBe("satır 50");
+  });
+
+  it("yeniden bağlanma ve resync okunan yeri korur; dipteki terminal dipte kalır", async () => {
+    const { inst, h, settled } = open("t1");
+    h.onData(enc(RESET + satirlar(0, 100)), true);
+    await settled();
+    inst.term.scrollToLine(10);
+    h.onData(enc(RESET + satirlar(0, 120)), true);
+    await settled();
+    expect(ilk(inst)).toBe("satır 10");
+    h.onReset();
+    h.onData(enc(RESET + satirlar(0, 130)), true);
+    await settled();
+    expect(ilk(inst)).toBe("satır 10");
+    inst.term.scrollToBottom();
+    h.onData(enc(RESET + satirlar(0, 140)), true);
+    await settled();
+    expect(inst.term.buffer.active.viewportY).toBe(inst.term.buffer.active.baseY);
   });
 });

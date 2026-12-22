@@ -102,7 +102,7 @@ function putBack(tid: string, before: PromptQueue, item: QueuedPrompt, result: S
   const rest = (now ?? { items: before.items.filter((x) => x.id !== item.id) }).items;
   write(tid, {
     ...(now ?? before), items: [item, ...rest.filter((x) => x.id !== item.id)], turns: before.turns,
-    held: result === "no-enter" ? "enter" : (now ?? before).held,
+    held: result === "no-enter" ? "enter" : result === "blocked" ? "input" : (now ?? before).held,
   });
 }
 
@@ -130,8 +130,14 @@ function check(): void {
 }
 
 function watch(): void {
-  unsubscribe ??= [useStore.subscribe(check), usePromptQueue.subscribe(check), onTerminalInput((tid, interrupt) => {
+  unsubscribe ??= [useStore.subscribe(check), usePromptQueue.subscribe(check), onTerminalInput((tid, interrupt, submit) => {
     const q = read(tid);
+    if (q?.held === "enter") {
+      // Metin terminaldeydi: kullanıcı Enter'a kendisi bastıysa istem gitti (ikinci kez gönderilmez), kestiyse silindi.
+      if (submit) write(tid, { ...q, items: q.items.slice(1), held: null, turns: agentOf(tid)?.turns_done ?? 0 });
+      else if (interrupt) holdQueue(tid, "stopped");
+      return;
+    }
     if (!q || q.held) return;
     if (interrupt) holdQueue(tid, "stopped");
   })];

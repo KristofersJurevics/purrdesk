@@ -282,6 +282,32 @@ describe("istem kuyruğu", () => {
     expect(sent).toEqual([]);
   });
 
+  it("Enter gitmeyen istemi kullanıcı terminalde gönderirse sıradan düşer; Ctrl+C ile silerse kuyruk durur", async () => {
+    noEnter = true;
+    enqueuePrompt("t1", "bir");
+    enqueuePrompt("t1", "iki");
+    now("your_turn", 1);
+    await wait();
+    noEnter = false;
+    noteTerminalInput("t1", "\r");
+    expect(queue().held).toBeNull();
+    expect(queue().items.map((x) => x.text)).toEqual(["iki"]);
+    now("running", 1);
+    now("your_turn", 2);
+    await wait();
+    expect(texts()).toEqual(["iki"]);
+
+    noEnter = true;
+    now("running", 2);
+    enqueuePrompt("t1", "üç");
+    now("your_turn", 3);
+    await wait();
+    expect(queue().held).toBe("enter");
+    noteTerminalInput("t1", "\x03");
+    expect(queue().held).toBe("stopped");
+    expect(queue().items.map((x) => x.text)).toEqual(["üç"]);
+  });
+
   it("boş istem ve sınır üstü reddedilir", async () => {
     expect(enqueuePrompt("t1", "  \n ")).toBe(false);
     expect(enqueuePrompt("yok", "x")).toBe(false);
