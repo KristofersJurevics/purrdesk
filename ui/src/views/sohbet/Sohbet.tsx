@@ -28,7 +28,7 @@ export function providerBadge(provider: string): string {
     case "codex": return "Codex";
     case "opencode": return "OpenCode";
     case "agy": return "Antigravity";
-    case "masa": return "Masa";
+    case "masa": return "Purrdesk";
     default: return provider;
   }
 }

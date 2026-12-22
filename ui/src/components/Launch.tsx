@@ -32,7 +32,7 @@ export const AGENTS: AgentDef[] = [
 ];
 
 export function targetLabel(target: LaunchTarget, name?: string): string {
-  return target.kind === "chief" ? t("Şef olarak", "As chief") : (name ?? "Projede");
+  return target.kind === "chief" ? t("Şef olarak", "As chief") : (name ?? t("Projede", "In the project"));
 }
 
 function useTargetName(target: LaunchTarget) {

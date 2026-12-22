@@ -64,7 +64,7 @@ function BoxBody({ children, long = false, label }: { children: ReactNode; long?
         <div>
           <button type="button" className="btn" data-variant="ghost" aria-expanded={expanded}
             onClick={() => setExpanded((e) => !e)}>
-            {expanded ? "Daralt" : t("Tamamını gör", "See all")}
+            {expanded ? t("Daralt", "Show less") : t("Tamamını gör", "See all")}
           </button>
         </div>
       )}
