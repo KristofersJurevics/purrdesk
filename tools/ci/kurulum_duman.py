@@ -71,8 +71,10 @@ def paket_sorunlari(hedef: Path, eski: dict, yeni: dict) -> dict[str, list[str]]
         if d.split("/")[0] in yeni["managed_directories"] and d.casefold() not in kucuk
         and not d.endswith((".pyc", ".pyo")) and not d.startswith(ornek)
     )
+    # .pyc: Python ilk çalışmada kendisi yeniden üretir; içerik farkı kusur değil, yokluğu kusurdur.
     bozuk = sorted(d for d, m in yeni["files"].items()
-                   if not (hedef / d).is_file() or sha256(hedef / d).casefold() != m["sha256"].casefold())
+                   if not (hedef / d).is_file()
+                   or (not d.endswith(".pyc") and sha256(hedef / d).casefold() != m["sha256"].casefold()))
     return {"yetim": yetim, "fazla": fazla, "eksik/farklı": bozuk}
 
 
@@ -271,7 +273,7 @@ class Sinama:
         kos([str(py), "-X", "utf8", "-c",
              "import sys\nsys.path.insert(0, sys.argv.pop(1))\nfrom masa_daemon.araclar import mcp_baglama as m\n"
              "h = next(h for h in m.hedefler() if h.agent == 'claude')\n"
-             "m.uygula(m.hesapla(h, 'bagla', sys.argv[1], sys.argv[2]))", str(self.kok / "daemon" / "src"), str(py), str(tools / "masa_mcp.py")])
+             "m.uygula(m.hesapla(h, 'bagla', sys.argv[1], sys.argv[2]))", str(self.hedef / "daemon" / "src"), str(py), str(tools / "masa_mcp.py")])
         skill = self.hedef / ORNEK_SKILL
         skill.mkdir(parents=True)
         (skill / "SKILL.md").write_text("---\nname: duman-skill\ndescription: Smoke test skill.\n---\n", encoding="utf-8")
