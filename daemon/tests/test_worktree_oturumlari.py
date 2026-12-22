@@ -80,7 +80,9 @@ def test_gizli_projenin_worktreesi_gizli(db, tmp_path, kod):  # noqa: F811
     shutil.rmtree(kod.dal)
     gizli2 = HistoryStore(db.path, hidden_folders=lambda: [], hidden_projects=lambda: ["alfa"])
     assert gizli2.row(CXID) is None
-    for s in (acik, gizli, gizli2):
+    benzer = HistoryStore(db.path, hidden_folders=lambda: [], hidden_projects=lambda: ["Alfa!", "alfa-2"])
+    assert benzer.row(CXID) is not None
+    for s in (acik, gizli, gizli2, benzer):
         s.close()
 
 

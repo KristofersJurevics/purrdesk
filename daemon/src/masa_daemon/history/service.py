@@ -341,7 +341,8 @@ class HistoryStore:
             own = container_parts(cwd)
             if main and snap.hidden_targets and _matches_targets(_norm_dir(main), snap.hidden_targets, snap.hidden_with_sep):
                 hidden = True
-            elif own and any(own[1] == slug(pid) for pid in snap.hidden_projs):
+            elif not main and own and own[1] in snap.hidden_projs and own[1] == slug(own[1]):
+                # Klasör silinmiş: yalnız adı proje kimliğiyle birebir aynı kapsayıcı (benzer adlı görünür proje gizlenmesin)
                 hidden = True
         if not hidden and cwd:
             try:
