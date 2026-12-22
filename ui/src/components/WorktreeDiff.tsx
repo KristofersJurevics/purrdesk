@@ -10,6 +10,9 @@ import type { WorktreeDiff as DiffData, WorktreeFile, WorktreeFiles, WorktreeInf
 import { copyText } from "../lib/buildInfo";
 import { commitRefusal, conflictPrompt, fileStatusText, mergeBlock, mergePreview, mergeRefusal, secretLooking, updateBlock, updateRefusal, wtTitle } from "../lib/worktrees";
 import type { MergePreview } from "../lib/worktrees";
+import { lineTarget, readNotes, writeNotes } from "../lib/reviewNotes";
+import type { NoteTarget } from "../lib/reviewNotes";
+import { ReviewNotes } from "./ReviewNotes";
 import { Button, Dialog, Segmented } from "./ui";
 import "../design/worktree.css";
 
@@ -59,7 +62,7 @@ function FileList({ files, selected, onSelect }: { files: WorktreeFile[]; select
   );
 }
 
-function DiffBody({ data }: { data: DiffData }) {
+function DiffBody({ data, onNote }: { data: DiffData; onNote(target: NoteTarget): void }) {
   const rows = useMemo(() => (data.binary ? [] : parseDiff(data.diff)), [data]);
   return (
     <>
@@ -71,9 +74,14 @@ function DiffBody({ data }: { data: DiffData }) {
       ) : rows.length === 0 ? (
         <p className="meta wtd-note">{t("Gösterilecek satır farkı yok.", "No line changes to show.")}</p>
       ) : (
-        <div className="wtd-lines mono">
+        // Numaraya tıklamak o satıra not açar (klavyede: "Dosyaya not"). Binlerce satırda tek dinleyici.
+        <div className="wtd-lines mono" onClick={(e) => {
+          const cell = (e.target as HTMLElement).closest<HTMLElement>(".wtd-no");
+          const target = cell && lineTarget(data.path, rows[Number(cell.parentElement?.dataset.i)]);
+          if (target) onNote(target);
+        }}>
           {rows.map((r, i) => (
-            <div key={i} className="wtd-line" data-kind={r.kind}>
+            <div key={i} className="wtd-line" data-kind={r.kind} data-i={i}>
               {/* Numaralar CSS ile basılır: satırlar seçilip kopyalanınca metne karışmaz. */}
               <span className="wtd-no" data-n={r.oldNo ?? ""} />
               <span className="wtd-no" data-n={r.newNo ?? ""} />
@@ -199,6 +207,8 @@ export function WorktreeDiffDialog({ projectId, w, onClose, onMerged }: { projec
   const [merged, setMerged] = useState("");
   const [baseBranch, setBaseBranch] = useState("");
   const [copied, setCopied] = useState("");
+  const [noteOn, setNoteOn] = useState<NoteTarget | null>(null);
+  const [notes, setNotes] = useState(() => readNotes(w.path));
   const pane = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(() => { setLoading(true); setRound((r) => r + 1); }, []);
@@ -267,6 +277,8 @@ export function WorktreeDiffDialog({ projectId, w, onClose, onMerged }: { projec
             options={[{ id: "work", label: t("Commit'lenmemiş", "Uncommitted") }, { id: "branch", label: t("Dalın commit'leri", "Branch commits") }]} />
         )}
         <span className="meta faint wtd-base">{base}</span>
+        {selected && <Button variant="ghost" title={t("Satıra not için satır numarasına tıkla", "Click a line number to note a line")}
+          onClick={() => setNoteOn({ path: selected, line: null, removed: false, code: "" })}>{t("Dosyaya not", "Note on file")}</Button>}
         <Button variant="ghost" disabled={loading} onClick={refresh}>{loading ? t("Okunuyor", "Reading") : t("Yenile", "Refresh")}</Button>
         <Button variant="ghost" onClick={onClose}>{t("Kapat", "Close")}</Button>
       </div>
@@ -313,6 +325,8 @@ export function WorktreeDiffDialog({ projectId, w, onClose, onMerged }: { projec
             refresh();
           }} />
       )}
+      <ReviewNotes w={w} target={noteOn} notes={notes} onTarget={setNoteOn}
+        onNotes={(n) => { writeNotes(w.path, n); setNotes(n); }} />
       {merged && <p className="meta wtd-note" role="status">{merged}</p>}
       {listError && <p className="meta error-text wtd-note" role="alert">{listError}</p>}
       {list.length === 0 ? (
@@ -335,7 +349,7 @@ export function WorktreeDiffDialog({ projectId, w, onClose, onMerged }: { projec
           <div className="wtd-pane" role="region" aria-label={t(`${selected} farkı`, `Diff of ${selected}`)} tabIndex={0} ref={pane}
             aria-busy={!current}>
             {current?.error && <p className="meta error-text wtd-note" role="alert">{current.error}</p>}
-            {current?.data ? <DiffBody data={current.data} />
+            {current?.data ? <DiffBody data={current.data} onNote={setNoteOn} />
               : !current && <p className="meta faint wtd-note">{t("Okunuyor", "Reading")}</p>}
           </div>
         </div>
