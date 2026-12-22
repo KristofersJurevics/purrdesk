@@ -4,7 +4,7 @@ import { fireEvent, render } from "@testing-library/react";
 import { createElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const setSetting = vi.fn(async (..._a: unknown[]) => undefined);
+const setSetting = vi.fn(() => Promise.resolve());
 vi.mock("../app/actions/sessionActions", async (orig) => ({ ...(await orig<object>()), setSetting }));
 const { decideTanismaFlow, LOCAL_TANISMA_RESUME_DISMISSED, TANISMA_RESUME_DISMISSED_KEY } = await import("./logic");
 const { TanismaNudge } = await import("./TanismaNudge");

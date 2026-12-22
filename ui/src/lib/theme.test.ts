@@ -144,7 +144,9 @@ describe("açılış betiği (public/tema.js) ilk boyamadan önce temayı koyar"
     // ilk boyama zemini açık temanın --bg token'ıyla aynı (v3 "Mürekkep": nötr kâğıt beyazı)
     const lightBg = /:root\[data-theme="light"\]\s*\{[^}]*--bg: (#[0-9a-f]{6});/.exec(tokens)?.[1];
     expect(lightBg).toBe("#f5f5f5");
-    expect(html).toContain(`html[data-theme="light"] body{background:${lightBg}}`);
+    const acilis = readFileSync(new URL("../../public/acilis.css", import.meta.url), "utf8");
+    expect(html).toContain('<link rel="stylesheet" href="/acilis.css" />');
+    expect(acilis).toContain(`html[data-theme="light"] body{background:${lightBg}}`);
     expect(src).toContain(THEME_LOCAL_KEY);
   });
 });
