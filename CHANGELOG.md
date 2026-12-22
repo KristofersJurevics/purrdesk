@@ -1,5 +1,24 @@
 # Değişiklik günlüğü
 
+## 0.7.1 — 2026-12-22 (preview)
+
+Worktrees from start to finish, your own shortcuts and a long list of fixes. 0.7.0 had no installer: GitHub's build machine moved to a newer Rust with a stricter check, so everything listed under 0.7.0 reaches you with this version.
+
+- Worktrees: before merging, Purrdesk says whether a branch would conflict with the main branch and in which files. A clean branch can be merged from the changes window after you confirm; it does not start if either side has uncommitted changes, it is undone if git stops half-way, and nothing is pushed. If there are conflicts, you can copy a ready prompt for the agent.
+- Worktrees: a new worktree can link node_modules and .venv from the main folder instead of installing them again (off by default).
+- Shortcuts: every shortcut can be changed or turned off in Settings > Shortcuts, and an optional global shortcut brings Purrdesk to the front from any app (off by default). Split right is now Ctrl+Shift+D.
+- Routines: pick a time and days instead of writing cron; interval units and clearer messages for mistakes in the form.
+- Browse buttons: vault, code, import and export paths can be picked in the Windows dialog instead of typed.
+- Projects: cards that cannot be listed are counted on the Projects page, with the line that is missing.
+- Terminals: the place you were reading no longer moves while a background terminal prints, and is kept when you change pages. With many tabs open, the selected tab always stays in view and the mouse wheel scrolls the tab strip.
+- Usage: the local cost estimate counted cached input at full price, so it was too high.
+- In-app browser: Stop now really stops loading. Agents get complete screenshots (they were cut off), long page actions no longer report a lost connection, and pages with a backslash in their text can be read.
+- Import: YouTube archives use the watch history instead of the search history, and dates are read correctly; the 1Password e-mail field is imported.
+- Look: the danger button and old limit readings are readable in both themes, and settings tabs wrap in a narrow window.
+- English: about 200 more error messages and the remaining labels are translated.
+
+Known limits: this build passed the automated tests on Windows, but nobody has tried it by hand yet. The installer is not signed, so Windows SmartScreen may warn.
+
 ## 0.7.0 — 2026-12-22 (preview)
 
 Design, worktree and reliability release: a redesigned interface, a prompt queue, worktrees managed inside the app, and an installer that upgrades in place.

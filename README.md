@@ -215,6 +215,8 @@ The full developer guide is in Turkish: [GELISTIRME.md](GELISTIRME.md).
 - [x] Public source code (MIT)
 - [x] English interface option (0.6.5, most pages in 0.6.6)
 - [x] Experimental chat view for agent sessions (0.6.6; Stop, search, prompt history and plan in 0.6.10)
+- [x] Worktrees inside the app: create, open with an agent, see changes, merge, clean up (0.7.0, merging in 0.7.1)
+- [x] Custom and global shortcuts (0.7.1)
 - [ ] Signed installer and auto-update
 - [ ] First stable release
 
