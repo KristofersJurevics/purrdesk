@@ -250,13 +250,13 @@
           "https://takeout.google.com adresini aç ve 'Tümünün seçimini kaldır' ile yalnız istediğin servisleri seç.",
           "'Birden fazla biçim' ayarından makine-okunur JSON biçimini tercih et.",
           "Teslimat yöntemi olarak .zip ve indirme bağlantısını seçip dışa aktarımı başlat.",
-          "İndirdiğin arşivi burada ham-veri klasörüne SHA-256 manifestiyle güvenle arşivleyebilirsin (ayrıştırıcı v0.5)."
+          "İndirdiğin arşivi burada ham-veri klasörüne SHA-256 manifestiyle güvenle arşivleyebilirsin (Purrdesk bu dosyayı saklar ama içini henüz okumaz)."
         ],
         "en": [
           "Open https://takeout.google.com, click 'Deselect all', and pick only the services you want.",
           "Prefer machine-readable JSON under 'Multiple formats' where available.",
           "Choose .zip delivery via download link and start the export.",
-          "You can archive the downloaded file safely into your raw-data folder with a SHA-256 manifest here (full parser in v0.5)."
+          "You can archive the downloaded file safely into your raw-data folder with a SHA-256 manifest here (Purrdesk keeps the file but can't read its contents yet)."
         ]
       },
       "privacy_note": {
@@ -294,13 +294,13 @@
           "https://privacy.apple.com adresinde Apple Hesabınla giriş yap.",
           "'Verilerinizin bir kopyasını isteyin' seçeneğini seç ve kategorileri işaretle.",
           "Bölüm dosya boyutunu (ör. 1 GB / 5 GB) seçip talebi gönder; e-posta gelince 14 gün içinde indir.",
-          "İndirdiğin paketi vault dışındaki ham-veri klasörüne kaydedebilirsin (ayrıştırıcı v0.5)."
+          "İndirdiğin paketi vault dışındaki ham-veri klasörüne kaydedebilirsin (Purrdesk bu dosyayı saklar ama içini henüz okumaz)."
         ],
         "en": [
           "Sign in with your Apple Account at https://privacy.apple.com.",
           "Choose 'Request a copy of your data' and check the categories you need.",
           "Pick a maximum split size (e.g., 1 GB / 5 GB), submit, and download within 14 days when notified.",
-          "Save the downloaded package into your external raw-data folder here (parser in v0.5)."
+          "Save the downloaded package into your external raw-data folder here (Purrdesk keeps the file but can't read its contents yet)."
         ]
       },
       "privacy_note": {
@@ -340,13 +340,13 @@
           "Meta Hesaplar Merkezini (https://accountscenter.facebook.com veya https://accountscenter.instagram.com) aç.",
           "Bilgilerin ve izinlerin → Bilgilerini dışa aktar / indir → Dışa aktarım oluştur yolunu izle.",
           "Profili ve 'Cihaza aktar' seçeneğini seç; biçim olarak JSON belirleyip başlat.",
-          "Hazır olunca 4 gün içinde indirip ham-veri klasörüne arşivle (ayrıştırıcı v0.5)."
+          "Hazır olunca 4 gün içinde indirip ham-veri klasörüne arşivle (Purrdesk bu dosyayı saklar ama içini henüz okumaz)."
         ],
         "en": [
           "Open Meta Accounts Center (https://accountscenter.facebook.com or https://accountscenter.instagram.com).",
           "Go to Your information and permissions → Export / Download your information → Create export.",
           "Select your profile, choose 'Export to device', pick JSON format, and start.",
-          "Download within 4 days when ready and archive into your raw-data folder (parser in v0.5)."
+          "Download within 4 days when ready and archive into your raw-data folder (Purrdesk keeps the file but can't read its contents yet)."
         ]
       },
       "privacy_note": {
@@ -383,12 +383,12 @@
         "tr": [
           "https://x.com/settings/download_your_data sayfasını aç.",
           "Şifre ve iki aşamalı doğrulamayı geçip 'Arşiv iste' düğmesine tıkla.",
-          "Arşiv hazır olduğunda aynı sayfadan .zip dosyasını indir ve ham-veri klasörüne kaydet (ayrıştırıcı v0.5)."
+          "Arşiv hazır olduğunda aynı sayfadan .zip dosyasını indir ve ham-veri klasörüne kaydet (Purrdesk bu dosyayı saklar ama içini henüz okumaz)."
         ],
         "en": [
           "Open https://x.com/settings/download_your_data.",
           "Complete password and 2FA verification, then click 'Request archive'.",
-          "Download the .zip when ready and archive it into your raw-data folder (parser in v0.5)."
+          "Download the .zip when ready and archive it into your raw-data folder (Purrdesk keeps the file but can't read its contents yet)."
         ]
       },
       "privacy_note": {
@@ -427,12 +427,12 @@
         "tr": [
           "https://account.microsoft.com/privacy/download-data sayfasında Microsoft hesabınla giriş yap.",
           "'Verilerinizi indirin' sekmesinde yeni arşiv isteği oluştur.",
-          "E-posta bildirimi gelince .zip dosyasını indir ve ham-veri klasörüne arşivle (ayrıştırıcı v0.5)."
+          "E-posta bildirimi gelince .zip dosyasını indir ve ham-veri klasörüne arşivle (Purrdesk bu dosyayı saklar ama içini henüz okumaz)."
         ],
         "en": [
           "Sign in at https://account.microsoft.com/privacy/download-data.",
           "Create a new archive request under the 'Download your data' tab.",
-          "Download the .zip when notified by email and archive it into your raw-data folder (parser in v0.5)."
+          "Download the .zip when notified by email and archive it into your raw-data folder (Purrdesk keeps the file but can't read its contents yet)."
         ]
       },
       "privacy_note": {
@@ -470,13 +470,13 @@
           "https://www.spotify.com/account/privacy/ sayfasını aç.",
           "'Verilerinizi indirin' altında Hesap verileri ve/veya Genişletilmiş yayın geçmişini işaretleyip 'Veri iste'ye bas.",
           "Gelen onay e-postasındaki bağlantıya tıkla (onaylanmazsa süreç başlamaz).",
-          "İndirdiğin .zip dosyasını ham-veri klasörüne arşivle (ayrıştırıcı v0.5)."
+          "İndirdiğin .zip dosyasını ham-veri klasörüne arşivle (Purrdesk bu dosyayı saklar ama içini henüz okumaz)."
         ],
         "en": [
           "Open https://www.spotify.com/account/privacy/.",
           "Select Account data and/or Extended streaming history under 'Download your data' and click 'Request data'.",
           "Click the confirmation link in the email Spotify sends (required to start the export).",
-          "Archive the downloaded .zip into your raw-data folder (parser in v0.5)."
+          "Archive the downloaded .zip into your raw-data folder (Purrdesk keeps the file but can't read its contents yet)."
         ]
       },
       "privacy_note": {
@@ -513,12 +513,12 @@
         "tr": [
           "Discord uygulamasında Kullanıcı Ayarları → Veri ve Gizlilik bölümünü aç.",
           "'Tüm verilerimi talep et' (veya kategori seçimi) ile talebi onayla (aynı anda en fazla 1 aktif talep).",
-          "E-posta ile gelen bağlantıyı 30 gün içinde indirip ham-veri klasörüne arşivle (ayrıştırıcı v0.5)."
+          "E-posta ile gelen bağlantıyı 30 gün içinde indirip ham-veri klasörüne arşivle (Purrdesk bu dosyayı saklar ama içini henüz okumaz)."
         ],
         "en": [
           "In Discord, open User Settings → Data & Privacy.",
           "Request all data (or select specific categories) and confirm (at most 1 active request at a time).",
-          "Download within 30 days from the email link and archive into your raw-data folder (parser in v0.5)."
+          "Download within 30 days from the email link and archive into your raw-data folder (Purrdesk keeps the file but can't read its contents yet)."
         ]
       },
       "privacy_note": {
@@ -557,12 +557,12 @@
         "tr": [
           "Hızlı izleme geçmişi için https://www.netflix.com/viewingactivity sayfasını açıp en alttan 'Tümünü indir'e bas.",
           "Tam paket için https://www.netflix.com/account/getmyinfo üzerinden talep gönder ve e-postayla onayla.",
-          "İndirdiğin .csv veya .zip dosyasını ham-veri klasörüne arşivle (ayrıştırıcı v0.5)."
+          "İndirdiğin .csv veya .zip dosyasını ham-veri klasörüne arşivle (Purrdesk bu dosyayı saklar ama içini henüz okumaz)."
         ],
         "en": [
           "For quick viewing history, open https://www.netflix.com/viewingactivity and click 'Download all' at the bottom.",
           "For the full package, submit a request at https://www.netflix.com/account/getmyinfo and confirm via email.",
-          "Archive the downloaded .csv or .zip file into your raw-data folder (parser in v0.5)."
+          "Archive the downloaded .csv or .zip file into your raw-data folder (Purrdesk keeps the file but can't read its contents yet)."
         ]
       },
       "privacy_note": {

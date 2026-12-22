@@ -398,7 +398,7 @@ export const TR_METIN = {
     gizlilikBaslik: "Tamamen yerel — ham dosya vault'a girmez",
     gizlilikAciklama: "Ham arşivler yalnız vault dışındaki ham-veri klasöründe SHA-256 manifestiyle saklanır. Vault'a yalnız onayladığın özet not (E3 / sohbetler E4, allow_external_ai: false) yazılır.",
     ayristiriciRozet: "Yerel ayrıştırıcı",
-    rehberRozet: "Rehber + Ham arşiv (v0.5)",
+    rehberRozet: "Rehber + Ham arşiv",
     e3Rozet: "E3 · 03-kaynaklar/",
     e4Rozet: "E4 · Yalnız ozel/",
     sureEtiket: "Beklenen süre",

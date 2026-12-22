@@ -234,6 +234,7 @@ def test_1password_1pux_ice_aktarma(tmp_path: Path, svc: KasaService):
                                     {"title": "Tek kullanımlık", "value": {"totp": "otpauth://totp/Ex?secret=JBSWY3DPEHPK3PXP"}},
                                     {"title": "Yedek Kod", "value": {"concealed": "ABCD-1234"}},
                                     {"title": "Bölge", "value": {"string": "eu-west"}},
+                                    {"title": "Kurtarma", "value": {"email": {"email_address": "x@example.com", "provider": None}}},
                                 ],
                             }],
                         },
@@ -252,7 +253,7 @@ def test_1password_1pux_ice_aktarma(tmp_path: Path, svc: KasaService):
 
     e = svc.list(p.KasaListParams(grant=_G(svc, "list"))).entries[0]
     assert (e.name, e.host, e.username, e.has_totp, e.url_count, e.custom_field_count) == (
-        "Bulut Hesabı", "app.example.com", "kullanici-1p", True, 4, 2,
+        "Bulut Hesabı", "app.example.com", "kullanici-1p", True, 4, 3,
     )
     assert e.folder == "Kişisel Kasa"
     assert svc.lookup(p.KasaLookupParams(host="eu.example.net")).exists is True

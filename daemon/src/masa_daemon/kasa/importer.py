@@ -462,8 +462,11 @@ def parse_1pux(raw: bytes) -> Parsed:
                             cfields.append({"name": fname, "value": val_obj["concealed"], "type": "hidden"})
                         else:
                             for k in ("string", "email", "url", "phone", "reference"):
-                                if isinstance(val_obj.get(k), str) and val_obj[k]:
-                                    cfields.append({"name": fname, "value": val_obj[k], "type": "text"})
+                                v = val_obj.get(k)
+                                if isinstance(v, dict):  # 1Password 8: {"email": {"email_address": ..., "provider": ...}}
+                                    v = v.get("email_address")
+                                if isinstance(v, str) and v:
+                                    cfields.append({"name": fname, "value": v, "type": "text"})
                                     break
                 tags = overview.get("tags") if isinstance(overview.get("tags"), list) else []
                 tag_str = ", ".join(t for t in tags if isinstance(t, str) and t.strip())

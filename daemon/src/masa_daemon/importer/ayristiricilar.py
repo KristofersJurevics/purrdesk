@@ -482,12 +482,47 @@ class _YouTubeHtmlParser(HTMLParser):
             self._cell_text.append(data)
 
 
+# Türkçe Takeout izleme sözcüğünü başa değil sona koyar: "<başlık> başlıklı videoyu izlediniz"
+_WATCHED_SUFFIX_RE = re.compile(r"\s+(?:(?:adlı|başlıklı)\s+(?:videoyu|içeriği)\s+)?(?:izlediniz|izlendi)\s*$", re.I)
+
+
 def _strip_watched_prefix(title: str) -> str:
     t = sec.clean_inline(title, max_len=220)
     for pref in _WATCHED_PREFIXES:
         if t.startswith(pref):
             return t[len(pref):].strip()
-    return t
+    return _WATCHED_SUFFIX_RE.sub("", t).strip()
+
+
+_MONTHS = {
+    name: i
+    for i, names in enumerate((
+        ("oca", "jan"), ("şub", "feb"), ("mar", "mar"), ("nis", "apr"), ("may", "may"), ("haz", "jun"),
+        ("tem", "jul"), ("ağu", "aug"), ("eyl", "sep"), ("eki", "oct"), ("kas", "nov"), ("ara", "dec"),
+    ), 1)
+    for name in names
+}
+_DAY_MONTH_YEAR_RE = re.compile(r"(?<!\d)(\d{1,2})\s+([A-Za-zÇĞİÖŞÜçğıöşü]{3,9})\.?,?\s+(\d{4})(?!\d)")
+_MONTH_DAY_YEAR_RE = re.compile(r"(?<!\w)([A-Za-z]{3,9})\.?\s+(\d{1,2}),\s+(\d{4})(?!\d)")
+
+
+def _parse_long_day(raw: str) -> str | None:
+    """HTML dışa aktarımdaki yazılı tarih: `15 Kas 2026 14:32` ya da `Nov 15, 2026, 2:32 PM`."""
+    m = _DAY_MONTH_YEAR_RE.search(raw)
+    if m:
+        day, month, year = m.group(1), m.group(2), m.group(3)
+    else:
+        m = _MONTH_DAY_YEAR_RE.search(raw)
+        if not m:
+            return None
+        month, day, year = m.group(1), m.group(2), m.group(3)
+    num = _MONTHS.get(month.replace("İ", "i").lower()[:3])
+    if num is None:
+        return None
+    try:
+        return datetime.date(int(year), num, int(day)).isoformat()
+    except ValueError:
+        return None
 
 
 def parse_youtube(path: Path, lang: IcerialLang = "tr") -> ParseOutput:
@@ -500,9 +535,12 @@ def parse_youtube(path: Path, lang: IcerialLang = "tr") -> ParseOutput:
                 if e.clean_name.lower().endswith((".json", ".html", ".htm"))
                 and ("watch-history" in e.clean_name.lower() or "izleme" in e.clean_name.lower() or "youtube" in e.clean_name.lower())
             ]
+            # Takeout aynı klasöre arama geçmişini ve yorumları da koyar; varsayılan HTML dışa aktarımda alfabetik ilk
+            # sırada "search-history.html" gelir ve "izleme kaydı yok" hatası veriyordu. Önce izleme geçmişi, sonra JSON.
             candidates.sort(
                 key=lambda e: (
-                    0 if "watch-history.json" in e.clean_name.lower() else (1 if e.clean_name.lower().endswith(".json") else 2),
+                    0 if any(k in Path(e.clean_name).name.lower() for k in ("watch-history", "izleme")) else 1,
+                    0 if e.clean_name.lower().endswith(".json") else 1,
                     e.clean_name.lower(),
                 )
             )
@@ -568,7 +606,8 @@ def parse_youtube(path: Path, lang: IcerialLang = "tr") -> ParseOutput:
             if ch:
                 channels[ch] += 1
 
-        day = _parse_iso_day(str(item.get("time") or ""))
+        raw_time = str(item.get("time") or "")
+        day = _parse_iso_day(raw_time) or _parse_long_day(raw_time)
         if day:
             days.append(day)
             months[day[:7]] += 1
@@ -1233,14 +1272,14 @@ def parse_raw_archive_metadata(
     if lang == "en":
         lines.extend([
             "## Archived Export Metadata",
-            "- Automatic parser for this source is planned for v0.5; the raw export is safely stored outside your vault with a SHA-256 manifest.",
+            "- Purrdesk can't read this source's contents yet; the raw export is safely stored outside your vault with a SHA-256 manifest.",
             f"- Files inside export: **{file_count}**",
             f"- Uncompressed size: **{uncompressed_total} bytes**",
         ])
     else:
         lines.extend([
             "## Arşivlenen Dışa Aktarım Üst Verisi",
-            "- Bu kaynak için otomatik ayrıştırıcı v0.5'te eklenecek; ham dosya SHA-256 manifestiyle vault dışındaki ham-veri klasörüne kaydedilir.",
+            "- Purrdesk bu kaynağın içini henüz okuyamıyor; ham dosya SHA-256 manifestiyle vault dışındaki ham-veri klasörüne kaydedilir.",
             f"- Arşivdeki dosya sayısı: **{file_count}**",
             f"- Açılmış toplam boyut: **{uncompressed_total} bayt**",
         ])
@@ -1261,9 +1300,9 @@ def parse_raw_archive_metadata(
             "uncompressed_bytes": uncompressed_total,
         },
         warnings=[
-            "Bu kaynak için v0.4'te yalnız ham arşivleme ve üst veri katalog notu desteklenir."
+            "Bu kaynak için yalnız ham dosya saklanır ve dosya listesi özetlenir; içeriği henüz okunmaz."
             if lang == "tr"
-            else "In v0.4 this source supports safe raw archiving and a metadata catalog note."
+            else "For this source the raw file is stored and its file list summarised; the contents aren't read yet."
         ],
         markdown_body="\n".join(lines),
     )

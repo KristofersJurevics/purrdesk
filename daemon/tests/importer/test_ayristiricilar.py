@@ -326,3 +326,32 @@ def test_whatsapp_abd_sirasi_ve_belirsiz_dosya_eski_davranisi_korur(tmp_path: Pa
     abd.write_text("11/03/26, 9:00 AM - Alex: a\n11/16/26, 9:00 AM - Alex: b\n", encoding="utf-8")
     assert "2026-11-03 → 2026-11-16" in parsers.parse_whatsapp(abd, lang="tr", selected_sender="Alex").markdown_body
     assert parsers._parse_wa_date("11/05/26") == "2026-11-05"  # belirsiz tek tarih: ay/gün (eski varsayılan)
+
+
+def test_youtube_takeout_html_arama_gecmisini_degil_izlemeyi_okur(tmp_path: Path) -> None:
+    """Varsayılan Takeout HTML'dir; arama geçmişi alfabetik olarak önce gelir ama izleme kaydı içermez."""
+    def hucre(metin: str) -> str:
+        return f'<div class="outer-cell"><div class="content-cell mdl-cell">{metin}</div></div>'
+
+    izleme = (
+        hucre('Watched <a href="https://www.youtube.com/watch?v=a1">Rust Dersleri</a><br>'
+              '<a href="https://www.youtube.com/channel/UC1">Kanal A</a><br>15 Kas 2026 14:32:05 GMT+03:00')
+        + hucre('Watched <a href="https://www.youtube.com/watch?v=a2">Python Notes</a><br>'
+                '<a href="https://www.youtube.com/@b">Kanal B</a><br>Dec 2, 2026, 2:32:05 PM GMT')
+    )
+    arama = hucre('Searched for <a href="https://www.youtube.com/results?search_query=x">x</a><br>1 Oca 2020')
+    zp = tmp_path / "takeout.zip"
+    with zipfile.ZipFile(zp, "w") as zf:
+        zf.writestr("Takeout/YouTube and YouTube Music/history/search-history.html", arama)
+        zf.writestr("Takeout/YouTube and YouTube Music/history/watch-history.html", izleme)
+        zf.writestr("Takeout/YouTube and YouTube Music/playlists/a.json", "{}")
+    out = parsers.parse_youtube(zp, lang="tr")
+    assert out.item_count == 2 and "Kanal A" in out.markdown_body
+    assert "2026-11-15 → 2026-12-02" in out.markdown_body
+
+
+def test_youtube_turkce_baslik_soneki_atilir() -> None:
+    assert parsers._strip_watched_prefix("Rust Dersleri başlıklı videoyu izlediniz") == "Rust Dersleri"
+    assert parsers._strip_watched_prefix("Watched Rust") == "Rust"
+    assert parsers._parse_long_day("31 Şub 2026") is None
+    assert parsers._parse_long_day("3 Ağustos 2026 10:00") == "2026-08-03"

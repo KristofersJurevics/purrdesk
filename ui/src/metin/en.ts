@@ -256,7 +256,7 @@ export const EN_ICERIAL: IcerialCopy = {
   gizlilikBaslik: "100% local — raw files never enter the vault",
   gizlilikAciklama: "Raw exports stay in your external raw-data folder with a SHA-256 manifest. Only your approved Markdown summary (E3 / chats E4, allow_external_ai: false) is written to the vault.",
   ayristiriciRozet: "Local parser",
-  rehberRozet: "Guide + Raw archive (v0.5)",
+  rehberRozet: "Guide + Raw archive",
   e3Rozet: "E3 · 03-kaynaklar/",
   e4Rozet: "E4 · ozel/ only",
   sureEtiket: "Expected duration",
