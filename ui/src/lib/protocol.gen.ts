@@ -181,6 +181,7 @@ export interface Agent {
   desktop?: boolean;
   subagents: number;
   error_reason?: string | null;
+  turns_done?: number;
   context_pct?: number | null;
   context_approx?: boolean;
   started_at: number;
@@ -1929,6 +1930,7 @@ export interface RestoreItem {
   account_id?: string | null;
   account_label?: string | null;
   title: string;
+  user_title?: string | null;
   cwd: string;
   resume?: boolean;
   hidden?: boolean;
@@ -2773,6 +2775,7 @@ export interface Terminal {
   seal?: "waiting" | "sent" | "done" | "timeout" | null;
   hidden?: boolean;
   title: string;
+  user_title?: string | null;
   title_full?: string | null;
   has_active_process?: boolean;
   cwd: string;

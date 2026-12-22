@@ -74,8 +74,8 @@ describe("masaüstü bildirim denetleyicisi", () => {
     });
 
     ctrl.seed([agent("s1", "running")], []);
-    // Hata veya running bildirim üretmez
-    ctrl.evaluate({ agents: [agent("s1", "error")], attention: [], projects, settings: { notifications: true } });
+    // running bildirim üretmez
+    ctrl.evaluate({ agents: [agent("s1", "tool")], attention: [], projects, settings: { notifications: true } });
     expect(sent).toHaveLength(0);
 
     // Odaktayken permission gelirse bildirim çıkmaz

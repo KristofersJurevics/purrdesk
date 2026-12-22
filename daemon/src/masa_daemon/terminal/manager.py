@@ -97,6 +97,7 @@ class Terminal:
         self.id, self.launch_id, self.project_id, self.profile = tid, launch_id, project_id, profile
         self.cwd, self.session, self.title, self.started_at = cwd, session, title or profile, now_ms()
         self.title_full: str | None = None
+        self.user_title: str | None = None  # yalnız terminal.rename
         self.user_renamed = False  # kullanıcı terminal.rename ile ad verdiyse otomatik başlık üstüne yazmaz
         self.has_active_process = has_active_process
         self._title_sig: tuple[int, int] | None = None  # son okunan oturum jsonl (mtime_ns, size)
@@ -124,6 +125,7 @@ class Terminal:
             account_id=self.account_id, account_label=self.account_label, worktree_id=self.worktree_id,
             limit_reached=self.limit_reached, seal=self.seal, hidden=self.hidden,
             title=self.title, title_full=None if self.hidden else self.title_full,
+            user_title=self.user_title,
             has_active_process=False if s.exited else self.has_active_process,
             cwd=str(self.cwd),
             status="exited" if s.exited else "running", exit_code=s.exit_code,
@@ -642,6 +644,11 @@ class TerminalManager:
                 term.user_renamed = True
             model = term.model()
             self.hub.publish("terminal.updated", model)
+        if item.user_title and not term.hidden:
+            term.title = term.user_title = item.user_title[:80]
+            term.title_full, term.user_renamed = None, True
+            model = term.model()
+            self.hub.publish("terminal.updated", model)
         if resume_sid and not term.hidden:
             self.schedule_title_refresh(term.id)
         return model
@@ -939,6 +946,7 @@ class TerminalManager:
         term.title = cleaned or params.title.strip()[:80] or term.title
         term.title_full = None
         term.user_renamed = True
+        term.user_title = term.title
         self._changed()
         model = term.model()
         self.hub.publish("terminal.updated", model)

@@ -123,6 +123,8 @@ class Terminal(M):
     # P30 (K21): gizli oturum: geçmiş dizinine girmez, geri yükleme düzenine başlık yazılmaz, MCP'den görünmez
     hidden: bool = False
     title: str
+    # Yalnız kullanıcının terminal.rename ile verdiği ad (otomatik başlık istem içerebilir; bildirimde bu kullanılır)
+    user_title: str | None = None
     # v0.3: tam temiz oturum başlığı (tooltip için; gizli/E4 oturumlarda None)
     title_full: str | None = None
     # v0.3: kabuk/terminal içinde çalışan canlı alt süreç var mı (boş kabuğu kapatma onayından ayırt etmek için)
@@ -145,6 +147,8 @@ class Agent(M):
     desktop: bool = False  # P26: Claude Desktop oturumu (Masa dışı, kendi arayüzü var; dikkat istemez)
     subagents: Annotated[int, Field(ge=0)]
     error_reason: str | None = None
+    # Tamamlanan ana tur sayısı (Stop). Sohbet istem kuyruğu yalnız bu artınca gönderir: durum titremesi tekrar göndertmez
+    turns_done: Annotated[int, Field(ge=0)] = 0
     # P27: bağlam doluluğu (oturum jsonl'indeki son assistant kullanımı / model penceresi); okunamazsa yok.
     # context_approx: pencere bilinmiyor, 200k varsayıldı (arayüz '~' gösterir)
     context_pct: Annotated[float, Field(ge=0)] | None = None
@@ -381,6 +385,7 @@ class RestoreItem(M):
     account_id: Id | None = None
     account_label: str | None = None
     title: str
+    user_title: str | None = None
     cwd: str
     resume: bool = False  # Claude oturumu `--resume` ile sürdürülecek
     hidden: bool = False  # P30: gizli oturum (başlık kaydedilmez; yeniden açılınca yine gizli)
