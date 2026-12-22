@@ -67,7 +67,7 @@
 /* Cancel / Kapat düğmeleri yalnız ghost olarak sade kalır (renksiz, kısayol çipsiz). */
 .btn[data-variant="ghost"][data-role="cancel"] .kbd,
 .btn[data-variant="ghost"][data-role="close"] .kbd { display: none; }
-.btn[data-variant="danger"] { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
+.btn[data-variant="danger"] { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
 .btn:disabled { color: var(--text-3); cursor: not-allowed; }
 .btn[data-variant="primary"]:disabled { opacity: 0.45; box-shadow: none; }
 .btn:disabled::before { opacity: 0; }

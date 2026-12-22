@@ -42,12 +42,12 @@ describe("gezinme: bulunulan sayfa belli", () => {
     expect(side.match(/aria-current="page"/g)).toHaveLength(1);
     const top = renderToStaticMarkup(createElement(TopBar));
     expect(top).toContain("Ana ekran");
-    expect(top).toContain("<b>Limit durumu</b>");
+    expect(top).toContain(`<b title="Limit durumu">Limit durumu</b>`);
   });
   it("her görünümün üst çubukta adı var", () => {
     for (const [view, label] of [["home", "Ana ekran"], ["settings", "Ayarlar"], ["routines", "Rutinler"]] as const) {
       syncStore({ view } as Partial<Store>);
-      expect(renderToStaticMarkup(createElement(TopBar)), view).toContain(`<b>${label}</b>`);
+      expect(renderToStaticMarkup(createElement(TopBar)), view).toContain(`<b title="${label}">${label}</b>`);
     }
   });
 });

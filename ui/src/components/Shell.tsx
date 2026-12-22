@@ -147,13 +147,13 @@ export function TopBar() {
       )}
       <span className="crumbs" data-tauri-drag-region>
         {/* Bulunulan sayfa üst çubukta da yazar: yan çubuk dar (yalnız ikon) olsa bile yer belli olur */}
-        {trail ? <><span>{parent}</span><span aria-hidden="true" className="crumb-sep">/</span><b>{trail}</b></> : <b>{parent}</b>}
+        {trail ? <><span>{parent}</span><span aria-hidden="true" className="crumb-sep">/</span><b title={trail}>{trail}</b></> : <b title={parent}>{parent}</b>}
       </span>
       <span className="topbar-spacer" data-tauri-drag-region />
       {lost && <span className="sr-only" role="status">{t("Bağlantı koptu", "Connection lost")}</span>}
       <LimitPill />
       <Button className="palette-trigger" onClick={() => set({ paletteOpen: true })} aria-label={t("Komut paletini aç", "Open command palette")}>
-        <span className="row"><Icon as={Search} size={15} /><span className="palette-trigger-text">{t("Ara ya da komut", "Search or run a command")}</span></span>
+        <span className="row"><Icon as={Search} size={15} /><span className="palette-trigger-text">{t("Ara ya da komut", "Search or run")}</span></span>
         {comboOf("palette") && <Kbd>{comboOf("palette")}</Kbd>}
       </Button>
     </header>

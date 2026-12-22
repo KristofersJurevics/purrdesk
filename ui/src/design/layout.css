@@ -108,7 +108,9 @@
 .side-stale { font-size: var(--fs-meta); color: var(--stale-text); white-space: nowrap; }
 .side-limit { display: grid; gap: var(--sp-2); width: 100%; padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4); background: transparent; border: 0; border-radius: var(--radius-control); color: var(--text-2); font-size: var(--fs-meta); text-align: left; }
 .side-limit:hover { background: var(--hover-wash); }
-.side-limit[data-stale] { opacity: 0.7; }
+/* Eski ölçüm: metin soluk ama okunur kalır (açık temada opaklık 3,96:1 veriyordu); çubuk ayrıca solar. */
+.side-limit[data-stale] { color: var(--stale-text); }
+.side-limit[data-stale] .side-bar i { opacity: 0.6; }
 .side-limit-line { display: grid; grid-template-columns: 2.4em minmax(0, 1fr) 3.6em; align-items: center; gap: var(--sp-2); }
 .side-limit-line .mono { text-align: right; }
 .side-bar { display: block; height: 6px; border-radius: var(--radius-pill); background: var(--meter-track); overflow: hidden; }
@@ -151,7 +153,7 @@
 }
 .crumbs { display: flex; align-items: center; gap: var(--sp-2); padding-left: var(--sp-1); color: var(--text-3); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
 .crumbs > span { flex: none; }
-.crumbs .crumb-sep { color: var(--line); }
+.crumbs .crumb-sep { color: var(--text-3); }
 .crumbs b { color: var(--text-strong); font-weight: var(--fw-semibold); overflow: hidden; text-overflow: ellipsis; }
 .topbar-spacer { flex: 1; }
 .topbar button, .topbar input, .topbar .limit-wrap { -webkit-app-region: no-drag; }

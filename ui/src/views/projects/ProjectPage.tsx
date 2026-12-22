@@ -18,6 +18,7 @@ import type { GitStatus, Handoff, Project, Terminal, VaultEditParams } from "../
 import { pickMounted } from "../../lib/keepAlive";
 import { projectNote } from "../../lib/obsidian";
 import { workerStale } from "../../lib/projects";
+import { revealTab, wheelTabs } from "../../lib/tabStrip";
 import { isAnyOverlayOpen, useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
 import { eventCombo, resolveShortcut } from "../../lib/shortcuts";
@@ -240,6 +241,13 @@ function ProjectTerminals({
     if (currentId) touchProjectTerm(currentId, validIds, KEEP_ALIVE);
   }, [currentId, validIds, touchProjectTerm]);
 
+  const stripRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const list = stripRef.current;
+    const box = list?.querySelector<HTMLElement>('.tab-wrap[data-active="true"]');
+    if (list && box) revealTab(list, box);
+  }, [currentId, terminals.length]);
+
   const closeProjectTerm = useCallback((t: Terminal) => {
     requestTerminalClose([t.id], { labels: new Map([[t.id, t.title || "Terminal"]]) });
   }, []);
@@ -306,7 +314,7 @@ function ProjectTerminals({
   return (
     <section className="proj-term" aria-label={t("Proje terminalleri", "Project terminals")}>
       <div className="proj-term-head">
-        <div className="tabs" role="tablist" aria-label={t("Proje terminal sekmeleri", "Project terminal tabs")}>
+        <div className="tabs" role="tablist" ref={stripRef} onWheel={wheelTabs} aria-label={t("Proje terminal sekmeleri", "Project terminal tabs")}>
           {terminals.map((t, ti) => {
             const dot = terminalAgentDot(t, agents);
             const fullTitle = (!t.hidden && t.title_full) ? t.title_full : t.title;

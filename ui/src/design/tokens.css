@@ -92,6 +92,7 @@
   --accent-glow: rgb(0 0 0 / 0);
   --on-accent: #0a0a0a;
   --danger: #b42318;
+  --on-danger: #ffffff;
   --danger-text: #ff8a8a;
   /* Kehribar dikkat: sıra sende / izin. Ekranın tek sıcak rengi. */
   --attn: #f2b450;
@@ -336,6 +337,7 @@
   --accent-glow: rgb(0 0 0 / 0);
   --on-accent: #ffffff;
   --danger: #b42318;
+  --on-danger: #ffffff;
   --danger-text: #b42318;
   --attn: #8a5a00;
   --on-attn: #ffffff;

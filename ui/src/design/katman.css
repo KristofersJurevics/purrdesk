@@ -58,6 +58,7 @@
 /* ---------- Kaydırma çubuğu: ince, katmanla uyumlu ---------- */
 
 /* Ayarlar sekmeleri: sekme çubuğu taşarsa yatay kayar (800 px), gövde sekmeden ayrık dikey ritimle akar. */
-.settings-pad .tabs { margin-bottom: var(--sp-4); }
+/* Dar pencerede son sekmeler ekran dışında kalıp fark edilmiyordu: alt satıra geçer. */
+.settings-pad .tabs { margin-bottom: var(--sp-4); flex-wrap: wrap; overflow-x: visible; }
 .settings-body { display: grid; gap: var(--sp-4); min-width: 0; }
 .settings-body .setting-copy { min-width: 0; }

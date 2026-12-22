@@ -8,6 +8,7 @@ import type { LucideIcon } from "lucide-react";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import type { Shape, Tone } from "../lib/format";
 import { workerParts } from "../lib/projects";
+import { revealTab, wheelTabs } from "../lib/tabStrip";
 import { t as L } from "../lib/dil";
 import "../design/worktree.css";
 
@@ -134,10 +135,16 @@ export function TabBar({ tabs, active, onSelect, onClose, onRename, onContextMen
     const frame = requestAnimationFrame(() => ink.setAttribute("data-ready", "true"));
     return () => { ro?.disconnect(); cancelAnimationFrame(frame); };
   }, [active, labelsKey, editing]);
+  // Seçim değişince (Ctrl+Tab, yeni sekme) şeridin dışında kalan sekme görünür yapılır; elle kaydırma sonra bozulmaz.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const tab = active ? list?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(active)}"]`) : null;
+    if (list && tab) revealTab(list, tab.closest<HTMLElement>(".tab-wrap") ?? tab);
+  }, [active, tabs.length]);
   // Yeni açılan sekme kısa bir girişle gelir (@starting-style); ilk çizimde var olan sekmeler oynamaz.
   useEffect(() => { listRef.current?.setAttribute("data-settled", "true"); }, []);
   return (
-    <div className="tabs" role="tablist" aria-label={label} ref={listRef}>
+    <div className="tabs" role="tablist" aria-label={label} ref={listRef} onWheel={wheelTabs}>
       <span className="tab-ink" ref={inkRef} aria-hidden="true" />
       {tabs.map((t, i) => {
         const tab = editing === t.id ? (
