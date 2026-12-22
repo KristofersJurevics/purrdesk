@@ -86,7 +86,7 @@ test("P27: son düzen kartı uyarı ve yaşı gösterir, tek tıkla geri yükler
   await card.getByRole("button", { name: "Son düzeni geri yükle (2 terminal)" }).click();
   await expect(page.getByRole("tab", { name: /Masa işi/ })).toBeVisible();
   await expect(page.locator(".pane")).toHaveCount(2); // kayıtlı bölme düzeni geri geldi
-  await expect(page.getByRole("banner")).toContainText("Açılamadı: Eski: klasör silinmiş");
+  await expect(page.locator(".bildirim-metin").filter({ hasText: "Açılamadı: Eski: klasör silinmiş" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Son düzeni geri yükle" })).toHaveCount(0);
   expect(calls.filter((c) => c.cmd === "restore.run")).toHaveLength(1);
   const saved = calls.filter((c) => c.cmd === "settings.set" && c.data.key === "terminal_layout").at(-1);

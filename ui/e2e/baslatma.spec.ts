@@ -57,7 +57,7 @@ test("P24: ana ekran ve sol çubuk aynı davranır; tek tık varsayılan hesap, 
   await page.setViewportSize({ width: 1280, height: 900 });
   const opens = await mockDaemon(page);
   await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/`);
-  const box = page.getByRole("region", { name: "Ajan başlat" });
+  const box = page.getByRole("region", { name: "Hızlı başlat ve kota" });
   const claude = box.getByRole("button", { name: /^Claude/ }).first();
   await expect(claude).toContainText("Okul");
   await expect(box.getByRole("combobox", { name: "Başlatma hedefi" })).toHaveValue("");
@@ -96,7 +96,7 @@ test("P24: ana ekran ve sol çubuk aynı davranır; tek tık varsayılan hesap, 
 
   // Codex: hesabın CODEX_HOME'u daemon'da; arayüz hesap kimliğini yollar
   await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/`);
-  await page.getByRole("region", { name: "Ajan başlat" }).getByRole("button", { name: /^Codex/ }).click();
+  await page.getByRole("region", { name: "Hızlı başlat ve kota" }).getByRole("button", { name: /^Codex/ }).click();
   await expect.poll(() => opens.length).toBe(3);
   expect(opens[2]).toEqual({ profile: "codex", project_id: null, account_id: "codex-ana" });
 });
@@ -105,7 +105,7 @@ test("P24: codex PATH'te yoksa Codex düğmesi pasif; dar ekranda başlatıcı t
   await mockDaemon(page, false);
   await page.setViewportSize({ width: 420, height: 900 });
   await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/`);
-  const box = page.getByRole("region", { name: "Ajan başlat" });
+  const box = page.getByRole("region", { name: "Hızlı başlat ve kota" });
   const codex = box.getByRole("button", { name: /^Codex/ });
   await expect(codex).toBeDisabled();
   await expect(codex).toHaveAttribute("title", /bulunamadı \(PATH\)/);

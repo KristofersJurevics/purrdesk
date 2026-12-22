@@ -8,7 +8,7 @@
 /* ---------- 1. Masa yüzeyi ---------- */
 .home-pad { position: relative; isolation: isolate; }
 .home-pad::before {
-  content: ""; position: absolute; inset: calc(var(--sp-5) * -1) calc(var(--sp-5) * -1) auto; height: 520px; z-index: -1;
+  content: ""; position: absolute; inset: calc(var(--sp-5) * -1) 0 auto; height: 520px; z-index: -1;
   pointer-events: none;
   background-image: radial-gradient(circle at center, var(--desk-dot) 1px, transparent 1.5px);
   background-size: var(--desk-step) var(--desk-step);

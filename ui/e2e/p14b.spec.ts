@@ -100,7 +100,7 @@ async function mockWithBrief(page: Page, dailyBrief: unknown) {
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-test("P14b: 1) dolu kart (3 haber, 4 piyasa, üretim saati) ve yalnız http(s) adres açma", async ({ page }) => {
+test("P14b: 1) günlük bakış verisi ana ekranda basılmaz; güvenli adres dahili tarayıcıda açılır, dışarı açılmaz", async ({ page }) => {
   await page.addInitScript(() => {
     (window as unknown as { __openedUrls: string[] }).__openedUrls = [];
     window.open = ((url?: string | URL) => {
@@ -112,33 +112,30 @@ test("P14b: 1) dolu kart (3 haber, 4 piyasa, üretim saati) ve yalnız http(s) a
   await mockWithBrief(page, FRESH_BRIEF);
   await open(page);
 
-  const card = page.getByRole("region", { name: "Günlük bakış" });
-  await expect(card).toBeVisible();
-  await expect(card).toHaveAttribute("data-stale", "false");
-  await expect(page.getByTestId("daily-brief-time")).toContainText("Üretim");
+  // v2/v3 (932516c, 0711f32): Günlük Bakış kartı ana ekrandan kalktı; veri DOM'a basılmaz.
+  await expect(page.getByRole("region", { name: "Proje kartları" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Günlük bakış" })).toHaveCount(0);
+  await expect(page.getByTestId("daily-brief-time")).toHaveCount(0);
   await expect(page.getByTestId("daily-brief-stale")).toHaveCount(0);
+  await expect(page.getByText("BIST 100")).toHaveCount(0);
+  await expect(page.getByText("Nöromorfik algılayıcılarda olay tabanlı yeni mimari tanıtıldı")).toHaveCount(0);
 
-  const markets = card.getByRole("list", { name: "Piyasalar" }).getByRole("listitem");
-  await expect(markets).toHaveCount(4);
-  await expect(markets.nth(0)).toContainText("BIST 100");
-  await expect(markets.nth(1)).toContainText("USD/TRY");
-  await expect(markets.nth(2)).toContainText("Gram Altın");
-  await expect(markets.nth(3)).toContainText("BTC/USD");
-
-  const headlines = card.getByRole("list", { name: "Haber başlıkları" }).getByRole("listitem");
-  await expect(headlines).toHaveCount(3);
-  await headlines.nth(0).click();
-
-  // P48: haber başlığı dahili tarayıcıda açılır (window.open / dış tarayıcı yok)
+  // Güvenli https adres dahili tarayıcıda açılır; window.open (dış tarayıcı) çağrılmaz.
+  const openedBrowser = await page.evaluate(async () => {
+    const p = "/src/app/actions/browserActions.ts";
+    const m = await import(/* @vite-ignore */ p);
+    return m.openBrowserUrl("https://sahtekisi.github.io/ahbar/1");
+  });
+  expect(openedBrowser).toBe(true);
   await expect(page).toHaveURL(/#\/terminaller/);
   await expect(page.getByRole("textbox", { name: "Adres çubuğu" })).toHaveValue("https://sahtekisi.github.io/ahbar/1");
   const opened = await page.evaluate(() => (window as unknown as { __openedUrls: string[] }).__openedUrls);
   expect(opened).toEqual([]);
 
-  await shot(page, "p14b-1-dolu");
+  await shot(page, "p14b-1-gunluk-veri-basilmaz");
 });
 
-test("P14b: 2) bayat kart soluk görünür ve bayat etiketi taşır", async ({ page }) => {
+test("P14b: 2) bayat günlük bakış verisi de ana ekranda kart/etiket açmaz", async ({ page }) => {
   const staleBrief = {
     ...FRESH_BRIEF,
     expires_at: "2020-01-01T00:00:00+03:00",
@@ -147,15 +144,14 @@ test("P14b: 2) bayat kart soluk görünür ve bayat etiketi taşır", async ({ p
   await mockWithBrief(page, staleBrief);
   await open(page);
 
+  // Kart v2/v3'te kaldırıldı: bayat veri ne kart ne "bayat" etiketi çizer; ana ekran özeti sağlam kalır.
   const card = page.getByRole("region", { name: "Günlük bakış" });
-  await expect(card).toBeVisible();
-  await expect(card).toHaveAttribute("data-stale", "true");
-  await expect(page.getByTestId("daily-brief-stale")).toHaveText("bayat");
+  await expect(card).toHaveCount(0);
+  await expect(page.getByTestId("daily-brief-stale")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Özet" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Proje kartları" })).toBeVisible();
 
-  const borderStyle = await card.locator(".daily-brief-box").evaluate((el) => getComputedStyle(el).borderTopStyle);
-  expect(borderStyle).toBe("dashed");
-
-  await shot(page, "p14b-2-bayat");
+  await shot(page, "p14b-2-bayat-veri-kart-yok");
 });
 
 test("P14b: 3) dosya yokken (daily_brief: null) kart görünmez", async ({ page }) => {
@@ -169,20 +165,14 @@ test("P14b: 3) dosya yokken (daily_brief: null) kart görünmez", async ({ page 
 });
 
 test("P14b: 4) tehlikeli şemalar (javascript:, file:, data:) ve HTML/XSS engellenir", async ({ page }) => {
-  await page.addInitScript(
-    ({ port, token }) => {
-      (window as unknown as { __xss: boolean; __invoked: unknown[] }).__xss = false;
-      (window as unknown as { __invoked: unknown[] }).__invoked = [];
-      (window as unknown as { __TAURI_INTERNALS__: { invoke: (cmd: string, args?: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__ = {
-        invoke: async (cmd: string, args?: unknown) => {
-          if (cmd === "daemon_info") return { port, token };
-          (window as unknown as { __invoked: unknown[] }).__invoked.push({ cmd, args });
-          return null;
-        },
-      };
-    },
-    { port: MOCK_PORT, token: MOCK_TOKEN },
-  );
+  await page.addInitScript(() => {
+    (window as unknown as { __xss: boolean }).__xss = false;
+    (window as unknown as { __openedUrls: string[] }).__openedUrls = [];
+    window.open = ((url?: string | URL) => {
+      (window as unknown as { __openedUrls: string[] }).__openedUrls.push(String(url ?? ""));
+      return null;
+    }) as typeof window.open;
+  });
 
   await mockWithBrief(page, {
     ...FRESH_BRIEF,
@@ -200,6 +190,12 @@ test("P14b: 4) tehlikeli şemalar (javascript:, file:, data:) ve HTML/XSS engell
         published_at: "2026-11-14T07:40:00+03:00",
       },
       {
+        title: "Veri şeması denemesi",
+        source: "Test",
+        url: "data:text/html,<script>window.__xss=true</script>",
+        published_at: "2026-11-14T07:45:00+03:00",
+      },
+      {
         title: "Geçerli güvenli haber",
         source: "Ahbar",
         url: "https://sahtekisi.github.io/ahbar/safe",
@@ -209,20 +205,36 @@ test("P14b: 4) tehlikeli şemalar (javascript:, file:, data:) ve HTML/XSS engell
   });
   await open(page);
 
-  const card = page.getByRole("region", { name: "Günlük bakış" });
-  const headlines = card.getByRole("list", { name: "Haber başlıkları" }).getByRole("button");
-  await expect(headlines.nth(0)).toBeDisabled();
-  await expect(headlines.nth(1)).toBeDisabled();
-  await expect(headlines.nth(2)).toBeEnabled();
+  // Günlük Bakış kartı kalktı (v2/v3): zararlı başlık/kaynak DOM'a hiç basılmaz, betik çalışmaz.
+  await expect(page.getByRole("region", { name: "Günlük bakış" })).toHaveCount(0);
+  expect(await page.locator('img[src="x"], #xss, .view script').count()).toBe(0);
+  const xss0 = await page.evaluate(() => (window as unknown as { __xss: boolean }).__xss);
+  expect(xss0).toBe(false);
 
-  await headlines.nth(2).click();
-  // P48: güvenli haber dahili tarayıcıda açılır; dış tarayıcı (open_url) çağrılmaz
+  // Ortak dahili bağlantı kapısı: tehlikeli şemalar reddedilir, hiçbiri açılmaz (ne dahili ne dış tarayıcı).
+  for (const bad of ["javascript:alert(1)", "file:///C:/Windows/win.ini", "data:text/html,<script>window.__xss=true</script>"]) {
+    const ok = await page.evaluate(async (u) => {
+      const p = "/src/app/actions/browserActions.ts";
+      const m = await import(/* @vite-ignore */ p);
+      return m.openBrowserUrl(u);
+    }, bad);
+    expect(ok, bad).toBe(false);
+  }
+  expect(await page.evaluate(() => (window as unknown as { __openedUrls: string[] }).__openedUrls)).toEqual([]);
+  expect(await page.locator(".browser-pane").count()).toBe(0);
+
+  // Geçerli https adres dahili tarayıcıda açılır; dış tarayıcı (window.open) çağrılmaz.
+  const ok = await page.evaluate(async () => {
+    const p = "/src/app/actions/browserActions.ts";
+    const m = await import(/* @vite-ignore */ p);
+    return m.openBrowserUrl("https://sahtekisi.github.io/ahbar/safe");
+  });
+  expect(ok).toBe(true);
   await expect(page).toHaveURL(/#\/terminaller/);
   await expect(page.getByRole("textbox", { name: "Adres çubuğu" })).toHaveValue("https://sahtekisi.github.io/ahbar/safe");
-  const invoked = (await page.evaluate(() => (window as unknown as { __invoked: Array<{ cmd: string }> }).__invoked));
-  expect(invoked.some((c) => c.cmd === "open_url")).toBe(false);
+  expect(await page.evaluate(() => (window as unknown as { __openedUrls: string[] }).__openedUrls)).toEqual([]);
 
   const xss = await page.evaluate(() => (window as unknown as { __xss: boolean }).__xss);
   expect(xss).toBe(false);
-  expect(await card.locator("img, script, b").count()).toBe(0);
+  expect(await page.locator(".browser-pane img, .browser-pane script, .browser-pane b").count()).toBe(0);
 });

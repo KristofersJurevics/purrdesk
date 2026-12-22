@@ -84,7 +84,6 @@ export function evaluateCloseTargets(
 }
 
 let current: CloseConfirmState | null = null;
-let submitting = false;
 const listeners = new Set<() => void>();
 
 function emit(): void {
@@ -127,7 +126,7 @@ export function requestTerminalClose(
   paneIds: readonly string[],
   opts?: RequestCloseOptions,
 ): CloseRequestOutcome {
-  if (current !== null || submitting) return "busy";
+  if (current !== null) return "busy";
   const s = useStore.getState();
   const { existingPaneIds, live } = evaluateCloseTargets(
     paneIds, s.terminals, s.agents, s.browserPages, opts?.labels,
@@ -195,27 +194,21 @@ export function reconcileCloseConfirm(
 
 /** Kullanıcı onayladı: gerekirse "Bir daha sorma" ayarını kaydeder ve hâlâ mevcut olan hedefleri kapatır. */
 export async function confirmCloseNow(dontAskAgain: boolean): Promise<void> {
-  if (current === null || submitting) return;
-  submitting = true;
+  if (current === null) return;
   const req = current;
   current = null;
   emit();
-  try {
-    if (dontAskAgain) {
-      setSetting(CONFIRM_CLOSE_KEY, false).catch((e) => notifyActionError(e, L("Ayar kaydedilemedi", "Couldn't save the setting")));
-    }
-    const s = useStore.getState();
-    const { existingPaneIds } = evaluateCloseTargets(req.paneIds, s.terminals, s.agents, s.browserPages, req.labels);
-    await Promise.allSettled(existingPaneIds.map((id) => closePane(id)));
-    req.onConfirmed?.();
-  } finally {
-    submitting = false;
+  if (dontAskAgain) {
+    setSetting(CONFIRM_CLOSE_KEY, false).catch((e) => notifyActionError(e, L("Ayar kaydedilemedi", "Couldn't save the setting")));
   }
+  const s = useStore.getState();
+  const { existingPaneIds } = evaluateCloseTargets(req.paneIds, s.terminals, s.agents, s.browserPages, req.labels);
+  await Promise.allSettled(existingPaneIds.map((id) => closePane(id)));
+  req.onConfirmed?.();
 }
 
 /** Testler için dahili durumu sıfırlar. */
 export function resetCloseGuardForTest(): void {
   current = null;
-  submitting = false;
   emit();
 }

@@ -156,7 +156,9 @@ test("P32: kayıt durdu uyarısı bir kez, terminal çalışmaya devam eder", as
   await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/terminaller`);
   await expect.poll(() => liveText(page)).toContain("istanbul yolu");
   m.push("termlog.state", { state: "failed", message: "terminal kaydı durdu: Disk dolu", dropped: 12 });
-  await expect(page.getByText(/Terminal kaydı durdu/)).toBeVisible();
+  await expect(page.locator(".bildirim-metin").filter({ hasText: "Terminal kaydı durdu" })).toHaveCount(1);
+  await expect(page.locator(".bildirim-metin").filter({ hasText: "Terminal kaydı durdu" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Terminal kaydı durdu" })).toHaveCount(1);
   await expect(page.locator(".xterm-box:not([hidden]) .xterm")).toBeVisible();
   await shot(page, "p32-5-kayit-durdu");
 });

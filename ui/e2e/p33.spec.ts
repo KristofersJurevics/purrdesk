@@ -49,8 +49,9 @@ test("P33: etiketler, bilinmiyor, Antigravity son hata ve havuz (olayla canlı g
   await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/`);
   const pill = page.getByRole("banner").getByRole("button", { name: /Limit durumu \(Ana\)/ });
   await expect(pill).toContainText("%31");
-  await expect(pill).toContainText("resmî");
-  await expect(pill).toContainText("tahmini");
+  await expect(pill).toHaveAttribute("aria-label", /5 saat %31 \(resmî\), hafta %0 \(tahmini\)/);
+  await expect(pill).not.toContainText("resmî");
+  await expect(pill).not.toContainText("tahmini");
   await pill.hover();
   const pop = page.getByRole("dialog", { name: "Hesap limitleri" });
   await expect(pop.getByRole("row", { name: /Deniz/ })).toContainText("ölçülen");

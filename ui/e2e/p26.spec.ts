@@ -67,12 +67,12 @@ async function mockDaemon(page: Page) {
 test("P26: terminal çubuğu tek satır, + Yeni menüsü Ctrl+Shift+T ile açılır, sekme kapatma geri alınır", async ({ page }) => {
   const calls = await mockDaemon(page);
   await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/`);
-  await page.getByRole("region", { name: "Ajan başlat" }).getByRole("button", { name: /^PowerShell/ }).click();
+  await page.getByRole("region", { name: "Hızlı başlat ve kota" }).getByRole("button", { name: /^PowerShell/ }).click();
   await expect(page.getByRole("tab", { name: /pwsh 1/ })).toBeVisible();
 
   const bar = page.locator(".term-bar");
   const box = await bar.boundingBox();
-  expect(box?.height ?? 999).toBeLessThanOrEqual(44); // eskiden ~270 px
+  expect(box?.height ?? 999).toBeLessThanOrEqual(46); // v5 tek satır yüksekliği (ince.css --term-bar min-height 46px; eskiden ~270 px)
   await expect(page.getByRole("button", { name: "Yan yana böl" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Alt alta böl" })).toBeVisible();
 

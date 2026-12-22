@@ -23,7 +23,8 @@ const SHARE_TTL_POLL_MS = 30_000;
 /** DOM'da herhangi bir üst katman (modal/açılır menü) açık mı? */
 export function detectDomOverlay(root: ParentNode | null = typeof document !== "undefined" ? document.body : null): boolean {
   if (!root) return false;
-  return root.querySelector(OVERLAY_SELECTOR) !== null;
+  // Kapanış kopyası (data-cikis) 120 ms solarken asıl katman kapanmış sayılır; kısayolları kilitlemez.
+  return Array.from(root.querySelectorAll(OVERLAY_SELECTOR)).some((el) => !el.closest("[data-cikis]"));
 }
 
 /** Relayout olayı geldiğinde mounted `<BrowserPane>` bileşenlerini bilgilendirir. */

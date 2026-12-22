@@ -124,7 +124,7 @@ async function advanceToAraclar(page: Page) {
 
   // Adım 3 (vault): klasör yaz + Klasörü denetle -> İleri etkinleşir
   await expect(dialog.getByRole("button", { name: "İleri" })).toBeDisabled();
-  await dialog.getByLabel("Vault yeri").fill("D:/YeniVault");
+  await dialog.getByRole("textbox", { name: "Vault yeri" }).fill("D:/YeniVault");
   await dialog.getByRole("button", { name: "Klasörü denetle" }).click();
   await expect(dialog.getByTestId("sihirbaz-vault-durum")).toContainText("Boş klasör");
   await expect(dialog.getByRole("button", { name: "İleri" })).toBeEnabled();

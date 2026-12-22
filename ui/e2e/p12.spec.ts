@@ -205,24 +205,27 @@ test("2 masaüstü bildirimi: yalnız odaksız, ayar açıkken, 60 sn sınırı 
   await expect(page.getByRole("heading", { name: "Ana ekran", level: 1 })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __sentNotices: unknown[] }).__sentNotices.length)).toBe(0);
 
-  // Odaksızken a1 -> permission (1 sessiz bildirim), hızlı tekrar 60sn nedeniyle bastırılır, a2 -> error (bildirim yok)
+  // Odaksızken a1 -> permission (1 sessiz bildirim), hızlı tekrar 60sn nedeniyle bastırılır, a2 -> error (hata bildirimi ajan başına bir kez)
   ws.push("agent.updated", { session_id: "a1", provider: "claude", state: "permission", attention: true, confidence: "certain", project_id: "p1", terminal_id: "t1", subagents: 0, error_reason: null, started_at: nowSec - 60, updated_at: nowSec });
   await expect.poll(() => page.evaluate(() => (window as unknown as { __sentNotices: { silent?: boolean }[] }).__sentNotices.length)).toBe(1);
   const firstNotice = await page.evaluate(() => (window as unknown as { __sentNotices: { silent?: boolean; body?: string }[] }).__sentNotices[0]);
   expect(firstNotice.silent).toBe(true);
-  expect(firstNotice.body).toBe("İzin bekliyor");
+  expect(firstNotice.body).toBe("Claude · a1 · İzin bekliyor");
 
   ws.push("agent.updated", { session_id: "a1", provider: "claude", state: "running", attention: false, confidence: "certain", project_id: "p1", terminal_id: "t1", subagents: 0, error_reason: null, started_at: nowSec - 60, updated_at: nowSec + 1 });
   ws.push("agent.updated", { session_id: "a1", provider: "claude", state: "your_turn", attention: true, confidence: "certain", project_id: "p1", terminal_id: "t1", subagents: 0, error_reason: null, started_at: nowSec - 60, updated_at: nowSec + 2 });
   ws.push("agent.updated", { session_id: "a2", provider: "claude", state: "error", attention: true, confidence: "certain", project_id: "p1", terminal_id: "t2", subagents: 0, error_reason: "hata", started_at: nowSec - 60, updated_at: nowSec + 2 });
   await page.waitForTimeout(100);
-  expect(await page.evaluate(() => (window as unknown as { __sentNotices: unknown[] }).__sentNotices.length)).toBe(1);
+  expect(await page.evaluate(() => (window as unknown as { __sentNotices: unknown[] }).__sentNotices.length)).toBe(2);
+  const errorNotice = await page.evaluate(() => (window as unknown as { __sentNotices: { silent?: boolean; body?: string }[] }).__sentNotices[1]);
+  expect(errorNotice.silent).toBe(true);
+  expect(errorNotice.body).toBe("Claude · a2 · Hata");
 
   // Pencere odaktayken bildirim çıkmaz
   await page.evaluate(() => (window as unknown as { __setFocus: (v: boolean) => void }).__setFocus(true));
   ws.push("agent.updated", { session_id: "a2", provider: "claude", state: "permission", attention: true, confidence: "certain", project_id: "p1", terminal_id: "t2", subagents: 0, error_reason: null, started_at: nowSec - 60, updated_at: nowSec + 3 });
   await page.waitForTimeout(100);
-  expect(await page.evaluate(() => (window as unknown as { __sentNotices: unknown[] }).__sentNotices.length)).toBe(1);
+  expect(await page.evaluate(() => (window as unknown as { __sentNotices: unknown[] }).__sentNotices.length)).toBe(2);
 
   // Ayardan bildirim kapatılınca odaksızken de çıkmaz
   await page.getByRole("navigation", { name: "Görünümler" }).getByRole("button", { name: "Ayarlar" }).click();
@@ -230,7 +233,7 @@ test("2 masaüstü bildirimi: yalnız odaksız, ayar açıkken, 60 sn sınırı 
   await page.evaluate(() => (window as unknown as { __setFocus: (v: boolean) => void }).__setFocus(false));
   ws.push("agent.updated", { session_id: "a2", provider: "claude", state: "your_turn", attention: true, confidence: "certain", project_id: "p1", terminal_id: "t2", subagents: 0, error_reason: null, started_at: nowSec - 60, updated_at: nowSec + 4 });
   await page.waitForTimeout(100);
-  expect(await page.evaluate(() => (window as unknown as { __sentNotices: unknown[] }).__sentNotices.length)).toBe(1);
+  expect(await page.evaluate(() => (window as unknown as { __sentNotices: unknown[] }).__sentNotices.length)).toBe(2);
 });
 
 test("3 üst çubuk limit göstergesi: yok/bozuk gizli, bayat soluk ve eski ölçüm", async ({ page }) => {
@@ -307,9 +310,11 @@ test("4 200 ajan 900/1920 taşmama, Şefler (bağlam şişiyor olabilir), Kökle
 
   await page.setViewportSize({ width: 900, height: 700 });
   await open(page);
-  // P26: bitmiş oturumlar katlı "Bitenler (N)" altında; ana listede yalnız canlılar
+  // P26 + v5: bitmiş oturumlar katlı "Bitenler (N)" altında; canlı liste en çok 50 satır gösterir, kalanı not düşer.
   const ended = agents.filter((a) => a.state === "ended").length;
-  await expect(page.getByRole("region", { name: "Ajan şeridi" }).getByRole("listitem")).toHaveCount(200 - ended);
+  const liveCount = agents.length - ended;
+  await expect(page.getByRole("region", { name: "Ajan şeridi" }).getByRole("listitem")).toHaveCount(Math.min(liveCount, 50));
+  await expect(page.getByRole("note")).toContainText(`${liveCount - 50} ajan daha gösterilmiyor`);
   await expect(page.getByRole("button", { name: `Bitenler (${ended})` })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await shot(page, "p12-1-ana-900");

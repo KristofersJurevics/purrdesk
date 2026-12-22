@@ -287,7 +287,8 @@ test("1) yan yana terminal ve sayfa bölmesi açılır, 5 sn Geri al çalışır
   await expect(page.locator(".pane-grid:not([hidden]) .pane")).toHaveCount(2);
 });
 
-test("2) günlük bakış ve notlar bağlantıları dahili tarayıcıda açılır", async ({ page }) => {
+test("2) dahili bağlantı açıcı: güvenli http(s) adresler dahili tarayıcıda açılır, yasaklı şemalar açılmaz", async ({ page }) => {
+  // v3: Günlük Bakış / Notlar görünümleri kalktı; terminal içi bağlantıların da kullandığı ortak openTerminalLink/openBrowserUrl sınanır.
   const sampleBrief = {
     generated_at: "2026-11-22T08:00:00+03:00",
     expires_at: "2099-01-01T00:00:00+03:00",
@@ -317,19 +318,30 @@ test("2) günlük bakış ve notlar bağlantıları dahili tarayıcıda açılı
       updated_at: Date.now(),
     },
   ];
-  await mockBrowserDaemon(page, { dailyBrief: sampleBrief, notes: sampleNotes });
+  const daemon = await mockBrowserDaemon(page, { dailyBrief: sampleBrief, notes: sampleNotes });
 
-  // Ana ekranda Günlük Bakış haberine tıkla -> #/terminaller altında sayfa bölmesi açılır
   await open(page, "#/");
-  await page.getByRole("button", { name: /Masa dahili tarayıcı sürümü/ }).click();
+  const safe = await page.evaluate(async () => {
+    const p = "/src/terminal/termPool.ts";
+    const m = await import(/* @vite-ignore */ p);
+    return await m.openTerminalLink("https://sahtekisi.github.io/ahbar/p48");
+  });
+  expect(safe).toBe(true);
   await expect(page).toHaveURL(/#\/terminaller/);
   await expect(page.getByRole("textbox", { name: "Adres çubuğu" })).toHaveValue("https://sahtekisi.github.io/ahbar/p48");
 
-  // Notlar sayfasına geç ve https:// linkine tıkla -> dahili tarayıcıda açılır
-  await page.getByRole("navigation").getByRole("button", { name: "Notlar" }).click();
-  await page.getByRole("button", { name: "https://v2.tauri.app/reference/" }).click();
+  const before = daemon.sent.length;
+  for (const bad of ["javascript:alert(1)", "file:///C:/Windows/win.ini", "data:text/html,<b>x</b>"]) {
+    const ok = await page.evaluate(async (u) => {
+      const p = "/src/app/actions/browserActions.ts";
+      const m = await import(/* @vite-ignore */ p);
+      return m.openBrowserUrl(u, { preferSplit: true });
+    }, bad);
+    expect(ok, bad).toBe(false);
+  }
   await expect(page).toHaveURL(/#\/terminaller/);
-  await expect(page.getByRole("textbox", { name: "Adres çubuğu" })).toHaveValue("https://v2.tauri.app/reference/");
+  await expect(page.getByRole("textbox", { name: "Adres çubuğu" })).toHaveValue("https://sahtekisi.github.io/ahbar/p48");
+  expect(daemon.sent.length).toBe(before);
 });
 
 test("3) Tauri kipinde modal açılınca webview gizlenir, yasaklı şemalar reddedilir, çökme/indirme olayları işlenir", async ({ page }) => {

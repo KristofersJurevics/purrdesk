@@ -253,8 +253,11 @@ test("1 ana ekran + proje alanı: 320px sütun sırası, satır içi terminal, w
   await expect(page.locator(".proj-term .xterm")).toBeVisible();
   await shot(page, "p10-2-proje-alani");
 
-  // Worktree terminal açma (proje çalışma alanında kalır)
+  // Worktree terminal açma: önce araç seçilir (5799491), seçilen araç worktree kimliğiyle açılır ve proje çalışma alanında kalır
   await aside.getByRole("button", { name: "paket/p10-ana için terminal aç" }).click();
+  const picker = aside.getByRole("group", { name: "paket/p10-ana içinde açılacak araç" });
+  await expect(picker).toBeVisible();
+  await picker.getByRole("button", { name: "Claude", exact: true }).click();
   await expect.poll(() => mock.terminalOpens.length).toBe(1);
   expect(mock.terminalOpens[0]).toEqual({ profile: "claude", project_id: "masa", worktree_id: "wt-p10" });
   await expect(page).toHaveURL(/#\/proje\/masa/);

@@ -248,7 +248,7 @@ test.describe("gerçek daemon: bölme ve düzen geri yükleme", () => {
   test("böl, her bölmede yaz, adlandır, sayfayı yenile: düzen döner; kapat", async ({ page }) => {
     test.setTimeout(150_000);
     await open(page, info.port, info.token, "#/");
-    await page.getByRole("region", { name: "Ajan başlat" }).getByRole("button", { name: /PowerShell/ }).click();
+    await page.getByRole("region", { name: "Hızlı başlat ve kota" }).getByRole("button", { name: /PowerShell/ }).click();
     await expect(panes(page)).toHaveCount(1);
     await expect.poll(async () => (await liveTerms(page)).length).toBe(1);
     // yan yana böl, sonra alt alta böl (3 bölme; yön sekme başına tek: son seçilen)

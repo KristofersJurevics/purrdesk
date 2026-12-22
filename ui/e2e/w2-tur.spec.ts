@@ -58,12 +58,12 @@ test("w2-tur: ilk açılışta animasyon oynar, sonra kurulum sihirbazı, sonra 
   await expect(page.getByTestId("tour-spot")).toBeVisible();
   await shot(page, "w2-tur-adim-1");
 
-  // İleri x3: Paneller sekmeleri (tembel yüklenen sayfada hedef)
+  // İleri x3: Limit sayfası (tembel yüklenen sayfada hedef)
   for (let i = 0; i < 3; i++) await card.getByRole("button", { name: "İleri" }).click();
-  await expect(card.getByRole("heading", { name: "Paneller: haber ve piyasa" })).toBeVisible();
+  await expect(card.getByRole("heading", { name: "Limit ve API bütçesi" })).toBeVisible();
   await expect(card).toHaveCSS("opacity", "1");
   await expect(page.getByTestId("tour-spot")).toBeVisible();
-  await expect(card).toContainText(/Adım 4\/[78]/);
+  await expect(card).toContainText(/Adım 4\/5/);
   await shot(page, "w2-tur-adim-4");
   await card.getByRole("button", { name: "Geri" }).click();
   await expect(card).toContainText("Yan panel");
@@ -140,8 +140,8 @@ test("w2-tur: tur sırasında yeniden boyutlanınca spot hedefi izler; hedefi ol
   const box = await card.boundingBox();
   expect(box && box.x >= 0 && box.x + box.width <= 900).toBe(true);
   expect(before).not.toBeNull();
-  // Worktree sayfası varsa 8, yoksa 7 adım; hiç takılmadan sona gidilir
-  await expect(card).toContainText(/Adım 2\/[78]/);
+  // v5 turu 5 adım (Ana ekran, Terminaller, Yan panel, Limit, Ayarlar)
+  await expect(card).toContainText(/Adım 2\/5/);
   await page.keyboard.press("Escape");
   await expect(card).toHaveCount(0);
 });

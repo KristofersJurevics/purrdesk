@@ -92,7 +92,7 @@ test("P23: hesap satırları — giriş rozeti, adlandır, varsayılan, iki adı
   await expect(codex.locator(".account-chip")).toHaveCount(0); // codex tek hesap
   await expect(ana.getByRole("button", { name: "Sil" })).toHaveCount(0); // Ana silinemez
   await expect(codex.getByRole("button", { name: "Giriş yap" })).toBeVisible();
-  await expect(box.getByRole("combobox", { name: "Araç" }).locator("option")).toHaveText(["Claude Code", "Codex"]);
+  await expect(box.getByRole("combobox", { name: "Araç" }).locator("option")).toHaveText(["Claude Code", "Antigravity", "Codex", "OpenCode"]);
   await expect.poll(() => mock.cmds.some((c) => c.cmd === "account.list")).toBe(true);
   await shot(page, "p23-1-hesaplar");
 

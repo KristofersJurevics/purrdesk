@@ -307,7 +307,7 @@ export function Home() {
                               <span key={w.text} className="worker-line" data-stale={workerStale(w, now)} title={w.text}>
                                 <Dot tone={workerStale(w, now) ? "gray" : "green"} />
                                 <WorkerText text={w.text} now={now} />
-                                {workerStale(w, now) && <span className="stale-tag">{t("eski (&gt;2sa)", "old (&gt;2h)")}</span>}
+                                {workerStale(w, now) && <span className="stale-tag">{t("eski (>2sa)", "old (>2h)")}</span>}
                               </span>
                             ))}
                             {p.workers.length > 3 && <span className="meta faint">+{p.workers.length - 3} {t("çalışan", "working")}</span>}

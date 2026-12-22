@@ -165,7 +165,8 @@ export class TermSocket {
   }
 
   private retry(): void {
-    this.setState(this.attempt === 0 && this.state === "connecting" ? "connecting" : "offline");
+    // Yetki reddi kullanıcıya görünür kalır (bloklayan hata); taze token ile yeniden bağlanınca "online" olur.
+    if (this.state !== "unauthorized") this.setState(this.attempt === 0 && this.state === "connecting" ? "connecting" : "offline");
     this.retryTimer = setTimeout(() => void this.connect(), jitteredDelay(this.attempt++));
   }
 

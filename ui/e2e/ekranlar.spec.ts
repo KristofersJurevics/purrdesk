@@ -4,8 +4,6 @@ import { MOCK_PORT, MOCK_TOKEN } from "../playwright.config";
 
 const SHOTS = process.env.MASA_SHOTS ?? "e2e/__screenshots__";
 const open = (page: Page, port = MOCK_PORT) => page.goto(`/?port=${port}&token=${MOCK_TOKEN}`);
-/** Paket D: panel kartları ana ekrandan Paneller sayfasına (#/paneller) taşındı. */
-const openPanels = (page: Page) => page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/paneller`);
 const settle = (page: Page) => page.evaluate(() => document.fonts.ready.then(() => undefined));
 const shot = async (page: Page, name: string) => {
   await settle(page);
@@ -27,25 +25,30 @@ async function fakeEmptyDaemon(page: Page, hello: object = { ok: true, data: { p
   });
 }
 
-test("1 ana sayfa özet satırı; panel ızgarası Paneller sayfasında (paket D)", async ({ page }) => {
+test("1 ana sayfa özeti; Paneller sayfası yok, panel ızgarası ana ekranda değil", async ({ page }) => {
   await open(page);
   await expect(page.getByRole("heading", { name: "Ana ekran", level: 1 })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Panellerden özet" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Özet" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Hızlı başlat ve kota" })).toContainText("Ajan başlat");
+  await expect(page.getByRole("region", { name: "Proje kartları" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Açık görevler" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Limit durumu paneli" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Paneller", exact: true })).toHaveCount(0);
   await shot(page, "1-ana-sayfa");
-  await page.getByRole("button", { name: "Paneller", exact: true }).first().click();
-  await expect(page.getByRole("heading", { name: "Paneller", level: 1 })).toBeVisible();
-  for (const t of ["Ajanlar ve terminaller", "Projeler", "Görev panosu", "Bugün", "Inbox ve notlar", "Otomasyon sağlığı", "Limit durumu"]) {
-    await expect(page.getByRole("button", { name: `${t} paneli` })).toBeVisible();
+  // v3: Paneller sayfası kalktı; eski adres ana ekrana düşer, panel kartı ızgarası yoktur.
+  await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/paneller`);
+  await expect(page.getByRole("heading", { name: "Ana ekran", level: 1 })).toBeVisible();
+  for (const t of ["Ajanlar ve terminaller", "Projeler", "Görev panosu", "Limit durumu"]) {
+    await expect(page.getByRole("button", { name: `${t} paneli` })).toHaveCount(0);
   }
-  await expect(page.getByText("Henüz bağlı değil").first()).toBeVisible();
-  await shot(page, "1b-paneller");
+  await expect(page.getByText("Henüz bağlı değil")).toHaveCount(0);
+  await shot(page, "1b-ana-sayfa-panel-yok");
 });
 
 test("2 ajan başlat alanı görünür; şef varsayılan, proje seçilebilir", async ({ page }) => {
   await open(page);
-  // P26: ana ekranda tek satır: hedef kutusu + dört düğme; sol çubukta tek "Yeni terminal"
-  const box = page.getByRole("region", { name: "Ajan başlat" });
+  // P26 + v5: ana ekranda tek satır: hedef kutusu + düğmeler; sol çubukta tek "Yeni terminal"
+  const box = page.getByRole("region", { name: "Hızlı başlat ve kota" });
   const target = box.getByRole("combobox", { name: "Başlatma hedefi" });
   await expect(target).toHaveValue("");
   await expect(box.getByRole("button", { name: /Claude/ })).toBeVisible();
@@ -63,15 +66,14 @@ test("Claude düğmesi terminal.open çağırır ve terminaller sayfasına geçe
   page.on("websocket", (ws) => { if (ws.url().endsWith("/ws/control")) ws.on("framesent", (f) => sent.push(JSON.parse(String(f.payload)))); });
   await page.reload();
   await expect(page.getByRole("heading", { name: "Ana ekran", level: 1 })).toBeVisible();
-  await page.getByRole("region", { name: "Ajan başlat" }).getByRole("button", { name: /Claude/ }).click();
+  await page.getByRole("region", { name: "Hızlı başlat ve kota" }).getByRole("button", { name: /Claude/ }).click();
   await expect(page.getByRole("region", { name: "Terminal alanı" })).toBeVisible();
   const call = sent.find((m) => m.cmd === "terminal.open");
   expect(call?.data).toEqual({ profile: "claude", project_id: null });
 });
 
 test("3 ajanlar ve terminaller sayfası", async ({ page }) => {
-  await openPanels(page);
-  await page.getByRole("button", { name: "Ajanlar ve terminaller paneli" }).click();
+  await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/terminaller`);
   await expect(page.getByRole("tablist", { name: "Açık terminaller" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Terminal alanı" })).toBeVisible();
   const area = await page.getByRole("region", { name: "Terminal alanı" }).boundingBox();
@@ -83,26 +85,23 @@ test("3 ajanlar ve terminaller sayfası", async ({ page }) => {
 for (const width of [900, 1920]) {
   test(`taşma yok: ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
-    await open(page);
-    const gez = ["Ana ekran", "Ajanlar ve terminaller paneli", "Projeler paneli", "Görev panosu paneli", "Limit durumu paneli"];
-    for (const ad of gez) {
-      if (ad !== "Ana ekran") {
-        if (!(await page.getByRole("heading", { name: "Paneller", level: 1 }).isVisible())) await openPanels(page);
-        await page.getByRole("button", { name: ad }).first().click();
-        await page.waitForTimeout(350);
-      }
+    const gez: [string, string][] = [
+      ["Ana ekran", "#/"], ["Terminaller", "#/terminaller"], ["Projeler", "#/projeler"],
+      ["Görev panosu", "#/panel/tasks"], ["Limit durumu", "#/panel/limit"],
+    ];
+    for (const [ad, hash] of gez) {
+      await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}${hash}`);
+      await expect(page.getByRole("banner")).toBeVisible();
+      await page.waitForTimeout(350);
       const tasma = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(tasma, ad).toBeLessThanOrEqual(0);
-      if (ad !== "Ana ekran") await page.getByRole("button", { name: "Geri" }).click();
-      await page.waitForTimeout(350);
     }
     await shot(page, `9-tasma-${width}`);
   });
 }
 
 test("4 projeler aktif / pasif ve sabitleme", async ({ page }) => {
-  await openPanels(page);
-  await page.getByRole("button", { name: "Projeler paneli" }).click();
+  await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/projeler`);
   const liste = page.getByRole("region", { name: "Proje listesi" });
   await expect(liste.getByRole("listitem")).toHaveCount(5);
   await expect(liste.getByRole("button", { name: "Tümünü gör (6)" })).toBeVisible();
@@ -118,8 +117,8 @@ test("4 projeler aktif / pasif ve sabitleme", async ({ page }) => {
 });
 
 test("5 proje sayfası ve geri dönüş", async ({ page }) => {
-  await openPanels(page);
-  await page.getByRole("button", { name: "Projeler paneli" }).click();
+  await open(page);
+  await page.getByRole("navigation").getByRole("button", { name: "Projeler", exact: true }).click();
   await page.getByRole("region", { name: "Proje listesi" }).getByRole("button", { name: /^Masa\b/ }).click();
   await page.getByRole("button", { name: "Masa projesini aç" }).click();
   await expect(page.getByRole("heading", { name: "Masa", level: 1 })).toBeVisible();
@@ -129,29 +128,35 @@ test("5 proje sayfası ve geri dönüş", async ({ page }) => {
   await page.getByRole("button", { name: "Geri" }).click();
   await expect(page.getByRole("heading", { name: "Projeler", level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "Geri" }).click();
-  await expect(page.getByRole("heading", { name: "Paneller", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ana ekran", level: 1 })).toBeVisible();
 });
 
-test("6 panel sayfası: klavye ile açılır, bağlı olmayan panel dürüsttür", async ({ page }) => {
-  await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/paneller`);
-  const card = page.getByRole("button", { name: "Bugün paneli" });
-  await card.focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "Bugün", level: 1 })).toBeVisible();
-  await expect(page.getByText("Henüz bağlı değil")).toBeVisible();
-  await shot(page, "6-panel-sayfasi");
+test("6 panel sayfası: paletle açılır, limit sayfası dürüsttür", async ({ page }) => {
+  await open(page);
+  await page.keyboard.press("Control+k");
+  const input = page.getByRole("combobox", { name: "Komut ara" });
+  await expect(input).toBeFocused();
+  await input.fill("Panel · Limit durumu");
+  await page.getByRole("dialog").getByRole("option", { name: /Panel · Limit durumu/ }).click();
+  await expect(page.getByRole("heading", { name: "Limit durumu", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("limit-birlesik-serit")).toBeVisible();
+  await shot(page, "6-limit-paneli");
   await page.keyboard.press("Alt+ArrowLeft");
-  await expect(page.getByRole("heading", { name: "Paneller", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ana ekran", level: 1 })).toBeVisible();
 });
 
 test("görev panosu ve limit sayfaları gerçek veriyi gösterir", async ({ page }) => {
-  await openPanels(page);
-  await page.getByRole("button", { name: "Görev panosu paneli" }).click();
+  await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/panel/tasks`);
   await expect(page.getByRole("heading", { name: "Görev panosu", level: 1 })).toBeVisible();
   await expect(page.getByText("P1 protokol")).toHaveCount(1); // geçiş animasyonu bitince eski sayfa kalkar
   await page.getByRole("button", { name: "Geri" }).click();
-  await page.getByRole("button", { name: "Limit durumu paneli" }).click();
-  await expect(page.getByText("Beş saatlik", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ana ekran", level: 1 })).toBeVisible();
+  await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/panel/limit`);
+  await expect(page.getByRole("heading", { name: "Limit durumu", level: 1 })).toBeVisible();
+  const five = page.getByTestId("kota-satir-claude-5h");
+  await expect(five).toContainText("5 saat");
+  await expect(five).toContainText("%42,5");
+  await expect(page.getByTestId("kota-satir-claude-7d")).toContainText("%61");
 });
 
 test("7 komut paleti açık", async ({ page }) => {
@@ -161,9 +166,10 @@ test("7 komut paleti açık", async ({ page }) => {
   const input = page.getByRole("combobox", { name: "Komut ara" });
   await expect(input).toBeFocused();
   await input.fill("yönetim");
-  await expect(page.getByRole("dialog").getByRole("option").first()).toContainText("Yönetim");
+  const cmd = page.getByRole("dialog").getByRole("option", { name: /Projeye git · Yönetim/ });
+  await expect(cmd).toBeVisible();
   await shot(page, "7-palet");
-  await page.keyboard.press("Enter");
+  await cmd.click();
   await expect(page.getByRole("heading", { name: "Yönetim", level: 1 })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
@@ -177,9 +183,11 @@ test("Ctrl+1 ilk projeye gider", async ({ page }) => {
 
 test("boş daemon: ana sayfa bozulmaz", async ({ page }) => {
   await fakeEmptyDaemon(page);
-  await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/paneller`);
-  await expect(page.getByRole("button", { name: "Projeler paneli" })).toContainText("Proje yok");
-  await expect(page.getByText("Veri paneli yok")).toBeVisible();
+  await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/`);
+  await expect(page.getByRole("heading", { name: "Ana ekran", level: 1 })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Proje kartları" })).toContainText("Henüz proje yok");
+  await expect(page.getByRole("region", { name: "Açık görevler" })).toContainText("Açık görev yok");
+  await expect(page.getByRole("button", { name: "Projeler paneli" })).toHaveCount(0);
 });
 
 test("8 daemon yoksa 'Daemon çalışmıyor' ekranı", async ({ page }) => {
@@ -241,7 +249,7 @@ async function tasmalar(page: Page): Promise<string[]> {
 }
 const MATRIS_SAYFALAR: [string, string][] = [
   ["ana", "#/"],
-  ["paneller", "#/paneller"],
+  ["projeler", "#/projeler"],
   ["limit", "#/panel/limit"],
   ["ayarlar", "#/ayarlar"],
   ["terminaller", "#/terminaller"],
@@ -251,9 +259,7 @@ for (const width of [800, 1280, 1920]) {
     test(`W2-F matris: ${width} px ${tema}`, async ({ page }) => {
       await page.addInitScript((t) => { try { localStorage.setItem("masa.theme", t === "acik" ? "light" : "dark"); } catch { /* yok */ } }, tema);
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/`);
-      await page.getByRole("button", { name: "Paneller", exact: true }).first().click();
-      await page.getByRole("button", { name: "Projeler paneli" }).click();
+      await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/projeler`);
       await page.getByRole("region", { name: "Proje listesi" }).getByRole("button", { name: /^Masa\b/ }).click();
       await page.getByRole("button", { name: "Masa projesini aç" }).click();
       await expect(page.getByRole("heading", { name: "Masa", level: 1 })).toBeVisible();

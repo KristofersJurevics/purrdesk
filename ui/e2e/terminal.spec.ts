@@ -269,7 +269,7 @@ test.describe("gerçek daemon", () => {
   test("PowerShell açılır, Türkçe echo, Ctrl+C, boyut, çıkış", async ({ page }) => {
     test.setTimeout(120_000);
     await open(page, info.port, info.token, "#/");
-    await page.getByRole("region", { name: "Ajan başlat" }).getByRole("button", { name: /PowerShell/ }).click();
+    await page.getByRole("region", { name: "Hızlı başlat ve kota" }).getByRole("button", { name: /PowerShell/ }).click();
     await expect(page.locator(".xterm-box:not([hidden]) .xterm")).toBeVisible();
     await expect.poll(() => screenText(page), { timeout: 30_000 }).toMatch(/PS .*>/);
     await focusTerm(page);

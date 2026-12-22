@@ -32,31 +32,31 @@ async function mockPanels(page: Page, panels: unknown[], dailyBrief: unknown = n
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-test("F3-1: gunluk-bakis paneli eski kartı doldurur, ikinci kart çıkmaz", async ({ page }) => {
+test("F3-1: gunluk-bakis verisi ana ekranda kart açmaz; ikinci kart çıkmaz", async ({ page }) => {
+  // v3 (0711f32) Paneller sayfası ve veri kartları kalktı; ana ekran odaklı özet (Proje kartları, Özet) kalır.
   await mockPanels(page, [panel("gunluk-bakis", { title: "Günlük bakış", data: BRIEF })], BRIEF);
   await open(page);
-  const card = page.getByRole("region", { name: "Günlük bakış" });
-  await expect(card).toBeVisible();
-  await expect(card.getByRole("list", { name: "Piyasalar" }).getByRole("listitem")).toHaveCount(4);
-  await expect(card.getByRole("list", { name: "Haber başlıkları" }).getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Ana ekran", level: 1 })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Özet" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Günlük bakış" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Veri panelleri" })).toHaveCount(0);
+  await expect(page.getByText("Panelden gelen haber")).toHaveCount(0);
+  await expect(page.getByText("Piyasa a")).toHaveCount(0);
 });
 
-test("F3-1: kayıtsız panel genel kart; bayatlık, bozuk ve boş panel yalnız kendi kartını etkiler; HTML basılmaz", async ({ page }) => {
+test("F3-1: kayıtlı genel panel verisi DOM'a basılmaz; bozuk/bayat veri sayfayı etkilemez; HTML/XSS basılmaz", async ({ page }) => {
   await mockPanels(page, [
     panel("taze", { data: { sicaklik: 21, ad: "<img src=x onerror=window.__xss=1>" } }),
     panel("bayat", { stale: true, last_error: "ağ yok", data: { x: 1 } }),
     panel("bozuk", { problem: "dosya okunamadı", data: null }),
     panel("bos", { generated_at: null, data: null }),
   ]);
-  await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/paneller`); // paket D: veri kartları Paneller sayfasında
-  const taze = page.getByTestId("data-panel-taze");
-  await expect(taze).toContainText("21");
-  await expect(taze).toHaveAttribute("data-stale", "false");
-  await expect(page.getByTestId("data-panel-bayat")).toHaveAttribute("data-stale", "true");
-  await expect(page.getByTestId("data-panel-bayat")).toContainText("Son deneme: ağ yok");
-  await expect(page.getByTestId("data-panel-bozuk")).toContainText("Panel okunamadı");
-  await expect(page.getByTestId("data-panel-bos")).toContainText("İlk veri bekleniyor");
-  expect(await taze.locator("img").count()).toBe(0);
+  await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/paneller`); // v3: eski adres ana ekrana düşer
+  await expect(page.getByRole("heading", { name: "Ana ekran", level: 1 })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Proje kartları" })).toBeVisible();
+  for (const id of ["taze", "bayat", "bozuk", "bos"]) await expect(page.getByTestId(`data-panel-${id}`)).toHaveCount(0);
+  await expect(page.getByText("21", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Son deneme: ağ yok")).toHaveCount(0);
+  await expect(page.locator('img[src="x"]')).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
 });
