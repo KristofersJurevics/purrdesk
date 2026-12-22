@@ -1089,6 +1089,27 @@ class WorktreePruneResult(M):
     still_locked: bool = False  # korunan bir kaydın geçici kilidi kaldırılamadı
 
 
+class WorktreeMergeParams(M):
+    """Dalı ana klasörün dalına birleştirir. `base`: kullanıcının onay ekranında gördüğü ana dal; değiştiyse reddedilir."""
+    project_id: Id
+    worktree_id: Id
+    base: Annotated[str, Field(min_length=1, max_length=1024)]
+
+
+WorktreeMergeReason = Literal[
+    "changed", "main_busy", "main_dirty", "dirty", "nothing", "conflict", "detached",
+    "timeout", "timeout_partial", "failed", "failed_partial",  # _partial: ana klasör başladığı hâle dönmedi
+]
+
+
+class WorktreeMergeResult(M):
+    state: Literal["done", "running", "refused"]  # running: aynı isteği yineleyerek sonucu al
+    reason: WorktreeMergeReason | None = None
+    detail: str | None = None  # git'in kendi hata satırı (gösterim için)
+    commits: Annotated[int, Field(ge=0)] = 0
+    files: list[str] = Field(default_factory=list)  # çakışan dosyalar
+
+
 # --- W2-W: worktree dal görünümü (salt okunur: ahead/behind, değişen dosyalar, diff) ---
 
 WorktreeScope = Literal["work", "branch"]  # work: çalışma klasörü (HEAD'e göre); branch: tabandan bu yana commit'ler
@@ -1330,6 +1351,7 @@ COMMANDS: dict[str, tuple[type[M], type[M]]] = {
     "worktree.branches": (WorktreeBranchesParams, WorktreeBranches),
     "worktree.create": (WorktreeCreateParams, WorktreeCreateResult),
     "worktree.prune": (WorktreePruneParams, WorktreePruneResult),
+    "worktree.merge": (WorktreeMergeParams, WorktreeMergeResult),
     "worktree.overview": (WorktreeOverviewParams, WorktreeOverview),
     "worktree.files": (WorktreeFilesParams, WorktreeFiles),
     "worktree.diff": (WorktreeDiffParams, WorktreeDiff),

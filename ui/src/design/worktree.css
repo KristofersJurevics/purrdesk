@@ -11,6 +11,8 @@
 .wtd-note { margin: 0; padding: var(--sp-3) var(--sp-5); color: var(--text-2); }
 .wtd-note.error-text { color: var(--danger-text); }
 .wtd-merge[data-conflict] { color: var(--text); }
+.wtd-act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-5) var(--sp-3); flex: none; }
+.wtd-act .meta { min-width: 0; overflow-wrap: anywhere; }
 .wtd-split { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); flex: 1 1 auto; min-height: 0; border-top: var(--hairline) solid var(--edge); }
 .wtd-side { display: flex; flex-direction: column; gap: var(--sp-2); min-height: 0; padding: var(--sp-3); border-right: var(--hairline) solid var(--edge); }
 .wtd-files { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }

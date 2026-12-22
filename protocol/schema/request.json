@@ -8411,6 +8411,66 @@
       "title": "WorktreeListRequest",
       "type": "object"
     },
+    "WorktreeMergeParams": {
+      "additionalProperties": false,
+      "description": "Dalı ana klasörün dalına birleştirir. `base`: kullanıcının onay ekranında gördüğü ana dal; değiştiyse reddedilir.",
+      "properties": {
+        "project_id": {
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        },
+        "worktree_id": {
+          "minLength": 1,
+          "title": "Worktree Id",
+          "type": "string"
+        },
+        "base": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Base",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "worktree_id",
+        "base"
+      ],
+      "title": "WorktreeMergeParams",
+      "type": "object"
+    },
+    "WorktreeMergeRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "worktree.merge",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/WorktreeMergeParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "WorktreeMergeRequest",
+      "type": "object"
+    },
     "WorktreeOverviewParams": {
       "additionalProperties": false,
       "properties": {
@@ -8711,6 +8771,7 @@
       "worktree.diff": "#/$defs/WorktreeDiffRequest",
       "worktree.files": "#/$defs/WorktreeFilesRequest",
       "worktree.list": "#/$defs/WorktreeListRequest",
+      "worktree.merge": "#/$defs/WorktreeMergeRequest",
       "worktree.overview": "#/$defs/WorktreeOverviewRequest",
       "worktree.prune": "#/$defs/WorktreePruneRequest",
       "worktree.remove": "#/$defs/WorktreeRemoveRequest"
@@ -8864,6 +8925,9 @@
     },
     {
       "$ref": "#/$defs/WorktreePruneRequest"
+    },
+    {
+      "$ref": "#/$defs/WorktreeMergeRequest"
     },
     {
       "$ref": "#/$defs/WorktreeOverviewRequest"

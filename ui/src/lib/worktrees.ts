@@ -2,7 +2,7 @@
 import { ago } from "./format";
 import { t } from "./dil";
 import { gitNedenText, worktreeEngelText } from "../metin/daemon";
-import type { LaunchTemplate, WorktreeCreateResult, WorktreeInfo, WorktreePruneResult, WorktreeRemoveResult, WorktreeViewItem } from "./protocol.gen";
+import type { LaunchTemplate, WorktreeCreateResult, WorktreeInfo, WorktreeMergeResult, WorktreePruneResult, WorktreeRemoveResult, WorktreeViewItem } from "./protocol.gen";
 import type { LaunchTarget } from "./store";
 
 /** Satır başlığı: dal adı ya da ayrık HEAD (kısa commit ile). */
@@ -136,4 +136,32 @@ export function mergePreview(i: Pick<WorktreeViewItem, "info" | "ahead" | "confl
     text: t(`${base} dalına birleşirse ${files.length} dosya çakışır:`, files.length === 1 ? `Merging into ${base} would conflict in 1 file:` : `Merging into ${base} would conflict in ${files.length} files:`),
     files,
   };
+}
+
+/** Birleştirme düğmesi: birleşecek commit var ve çakışma görünmüyorsa çıkar. Commit'lenmemiş değişiklik varsa kapalı ve nedeni yazılır. */
+export function mergeBlock(i: Pick<WorktreeViewItem, "info" | "ahead" | "conflicts">): { show: boolean; why: string } {
+  if (i.info.is_main || !i.info.branch || !i.ahead || (i.conflicts?.length ?? 0) > 0) return { show: false, why: "" };
+  if (i.info.changed !== 0) return { show: true, why: t("Önce bu worktree'deki değişiklikleri commit'le.", "Commit the changes in this worktree first.") };
+  return { show: true, why: "" };
+}
+
+/** Birleştirme reddinin açıklaması; git'in kendi satırı varsa sona eklenir. */
+export function mergeRefusal(r: WorktreeMergeResult, base: string): string {
+  const kept = t(` Ana klasör yarım kalmış olabilir; terminalde git status ile bak.`, " The main folder may be left half-way; check it with git status in a terminal.");
+  const text = (() => {
+    switch (r.reason) {
+      case "changed": return t("Ana klasör artık başka bir dalda. Yenile ve yeniden bak.", "The main folder is on another branch now. Refresh and check again.");
+      case "main_busy": return t("Ana klasörde yarım kalmış bir git işlemi var (birleştirme, rebase vb.). Önce onu bitir.", "The main folder has an unfinished git operation (merge, rebase and so on). Finish it first.");
+      case "main_dirty": return t("Ana klasörde commit'lenmemiş değişiklik var. Önce onları commit'le ya da geri al.", "The main folder has uncommitted changes. Commit or discard them first.");
+      case "dirty": return t("Bu worktree'de commit'lenmemiş değişiklik var. Önce commit'le.", "This worktree has uncommitted changes. Commit them first.");
+      case "nothing": return t(`Bu dalda ${base} dalına gelmeyen commit yok.`, `This branch has no commits missing from ${base}.`);
+      case "detached": return t("Bu worktree bir dalda değil (ayrık HEAD).", "This worktree is not on a branch (detached HEAD).");
+      case "conflict": return t(`Çakışma çıktı, hiçbir şey değişmedi: ${(r.files ?? []).join(", ")}`, `There are conflicts, nothing was changed: ${(r.files ?? []).join(", ")}`);
+      case "timeout": return t("Git 60 saniyede bitirmedi; birleştirme geri alındı.", "Git did not finish in 60 seconds; the merge was undone.");
+      case "timeout_partial": return t("Git 60 saniyede bitirmedi.", "Git did not finish in 60 seconds.") + kept;
+      case "failed_partial": return t("Birleştirilemedi.", "Could not merge.") + kept;
+      default: return t("Birleştirilemedi, hiçbir şey değişmedi.", "Could not merge, nothing was changed.");
+    }
+  })();
+  return r.detail ? `${text} (git: ${r.detail})` : text;
 }

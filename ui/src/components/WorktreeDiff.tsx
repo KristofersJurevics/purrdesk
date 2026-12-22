@@ -1,13 +1,13 @@
-// Worktree değişiklikleri: salt okunur dosya listesi + diff. Yol yalnız daemon'un listesinden gelir; diff metni HTML
+// Worktree değişiklikleri: dosya listesi + diff, istenirse ana dala birleştirme. Yol yalnız daemon'un listesinden gelir; diff metni HTML
 // olarak yorumlanmaz. Ekleme/silme yalnız renkle değil "+" / "-" işaretiyle de belli olur.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { worktreeDiff, worktreeFiles, worktreeOverview } from "../app/actions";
+import { mergeWorktree, worktreeDiff, worktreeFiles, worktreeOverview } from "../app/actions";
 import type { WorktreeScope } from "../app/actions";
 import { parseDiff } from "../lib/diff";
 import type { DiffRow } from "../lib/diff";
 import { t } from "../lib/dil";
 import type { WorktreeDiff as DiffData, WorktreeFile, WorktreeFiles, WorktreeInfo } from "../lib/protocol.gen";
-import { fileStatusText, mergePreview, wtTitle } from "../lib/worktrees";
+import { fileStatusText, mergeBlock, mergePreview, mergeRefusal, wtTitle } from "../lib/worktrees";
 import type { MergePreview } from "../lib/worktrees";
 import { Button, Dialog, Segmented } from "./ui";
 import "../design/worktree.css";
@@ -86,7 +86,47 @@ function DiffBody({ data }: { data: DiffData }) {
   );
 }
 
-export function WorktreeDiffDialog({ projectId, w, onClose }: { projectId: string; w: WorktreeInfo; onClose(): void }) {
+/** Ana dala birleştirme: önce onay satırı, sonra sonuç. Denetimleri daemon yineler; push yapılmaz, çakışırsa geri alınır. */
+function MergeAction({ projectId, w, base, ahead, why, onDone }: {
+  projectId: string; w: WorktreeInfo; base: string; ahead: number; why: string; onDone(commits: number): void;
+}) {
+  const [step, setStep] = useState<"idle" | "ask" | "busy">("idle");
+  const [error, setError] = useState("");
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const run = async () => {
+    setStep("busy");
+    setError("");
+    try {
+      const res = await mergeWorktree(projectId, w.id, base);
+      if (res.state === "done") { onDone(res.commits ?? ahead); return; }
+      if (alive.current) setError(mergeRefusal(res, base));
+    } catch (e) {
+      if (alive.current) setError((e as Error).message || t("Birleştirilemedi.", "Could not merge."));
+    }
+    if (alive.current) setStep("idle");
+  };
+  return (
+    <div className="wtd-act">
+      {step === "idle" ? (
+        <>
+          <Button disabled={Boolean(why)} onClick={() => { setError(""); setStep("ask"); }}>{t(`${base} dalına birleştir`, `Merge into ${base}`)}</Button>
+          {why && <span className="meta faint">{why}</span>}
+        </>
+      ) : (
+        <>
+          <span className="meta">{t(`${ahead} commit ana klasördeki ${base} dalına eklenir (git merge). Uzak depoya gönderilmez.`,
+            `${ahead === 1 ? "1 commit is" : `${ahead} commits are`} added to ${base} in the main folder (git merge). Nothing is pushed.`)}</span>
+          <Button variant="ghost" disabled={step === "busy"} onClick={() => setStep("idle")}>{t("Vazgeç", "Cancel")}</Button>
+          <Button variant="primary" disabled={step === "busy"} onClick={() => void run()}>{step === "busy" ? t("Birleştiriliyor", "Merging") : t("Birleştir", "Merge")}</Button>
+        </>
+      )}
+      {error && <span className="meta error-text" role="alert">{error}</span>}
+    </div>
+  );
+}
+
+export function WorktreeDiffDialog({ projectId, w, onClose, onMerged }: { projectId: string; w: WorktreeInfo; onClose(): void; onMerged?(): void }) {
   // Temiz ama commit'li worktree'de çalışma klasörü boş olurdu: doğrudan dalın değişiklikleriyle açılır.
   const [scope, setScope] = useState<WorktreeScope>(!w.is_main && w.changed === 0 ? "branch" : "work");
   const [round, setRound] = useState(0);
@@ -96,6 +136,8 @@ export function WorktreeDiffDialog({ projectId, w, onClose }: { projectId: strin
   const [loading, setLoading] = useState(true);
   const [base, setBase] = useState("");
   const [merge, setMerge] = useState<MergePreview | null>(null);
+  const [act, setAct] = useState<{ base: string; ahead: number; why: string } | null>(null);
+  const [merged, setMerged] = useState("");
   const pane = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(() => { setLoading(true); setRound((r) => r + 1); }, []);
@@ -128,6 +170,8 @@ export function WorktreeDiffDialog({ projectId, w, onClose }: { projectId: strin
         setBase(me.ahead == null || me.behind == null ? from
           : t(`${from} dalına göre ${me.ahead} önde, ${me.behind} geride`, `${me.ahead} ahead, ${me.behind} behind ${from}`));
         setMerge(mergePreview(me, from));
+        const block = mergeBlock(me);
+        setAct(o.base_branch && block.show ? { base: o.base_branch, ahead: me.ahead ?? 0, why: block.why } : null);
       })
       .catch(() => { /* yalnız ek bilgi: dosya listesi zaten kendi hatasını gösterir */ });
     return () => { off = true; };
@@ -168,6 +212,17 @@ export function WorktreeDiffDialog({ projectId, w, onClose }: { projectId: strin
           {merge.files.length > 0 && <span className="mono">{" "}{merge.files.slice(0, MERGE_SHOWN).join(", ")}{merge.files.length > MERGE_SHOWN ? " …" : ""}</span>}
         </p>
       )}
+      {act && (
+        <MergeAction key={act.base} projectId={projectId} w={w} base={act.base} ahead={act.ahead} why={act.why}
+          onDone={(n) => {
+            setMerged(t(`${n} commit ${act.base} dalına birleştirildi. Worktree artık gerekmiyorsa listeden silebilirsin.`,
+              `${n === 1 ? "1 commit" : `${n} commits`} merged into ${act.base}. If you no longer need this worktree, you can remove it from the list.`));
+            setAct(null);
+            onMerged?.();
+            refresh();
+          }} />
+      )}
+      {merged && <p className="meta wtd-note" role="status">{merged}</p>}
       {listError && <p className="meta error-text wtd-note" role="alert">{listError}</p>}
       {list.length === 0 ? (
         !listError && (

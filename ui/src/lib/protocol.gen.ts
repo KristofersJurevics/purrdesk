@@ -3267,6 +3267,27 @@ export interface WorktreeListRequest {
   data: WorktreeListParams;
 }
 
+export interface WorktreeMergeParams {
+  project_id: string;
+  worktree_id: string;
+  base: string;
+}
+
+export interface WorktreeMergeRequest {
+  v: 1;
+  id: string;
+  cmd: "worktree.merge";
+  data: WorktreeMergeParams;
+}
+
+export interface WorktreeMergeResult {
+  state: "done" | "running" | "refused";
+  reason?: "changed" | "main_busy" | "main_dirty" | "dirty" | "nothing" | "conflict" | "detached" | "timeout" | "timeout_partial" | "failed" | "failed_partial" | null;
+  detail?: string | null;
+  commits?: number;
+  files?: string[];
+}
+
 export interface WorktreeOverview {
   project_id: string;
   available: boolean;
@@ -3389,6 +3410,7 @@ export type ControlRequest =
   | WorktreeBranchesRequest
   | WorktreeCreateRequest
   | WorktreePruneRequest
+  | WorktreeMergeRequest
   | WorktreeOverviewRequest
   | WorktreeFilesRequest
   | WorktreeDiffRequest
@@ -3566,6 +3588,7 @@ export interface Commands {
   "worktree.branches": { params: WorktreeBranchesParams; result: WorktreeBranches };
   "worktree.create": { params: WorktreeCreateParams; result: WorktreeCreateResult };
   "worktree.prune": { params: WorktreePruneParams; result: WorktreePruneResult };
+  "worktree.merge": { params: WorktreeMergeParams; result: WorktreeMergeResult };
   "worktree.overview": { params: WorktreeOverviewParams; result: WorktreeOverview };
   "worktree.files": { params: WorktreeFilesParams; result: WorktreeFiles };
   "worktree.diff": { params: WorktreeDiffParams; result: WorktreeDiff };

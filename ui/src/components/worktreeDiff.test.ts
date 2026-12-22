@@ -5,10 +5,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorktreeInfo } from "../lib/protocol.gen";
 
-const m = vi.hoisted(() => ({ files: vi.fn(), diff: vi.fn(), overview: vi.fn() }));
+const m = vi.hoisted(() => ({ files: vi.fn(), diff: vi.fn(), overview: vi.fn(), merge: vi.fn() }));
 vi.mock("../app/actions", async (importOriginal) => ({
   ...await importOriginal<typeof import("../app/actions")>(),
-  worktreeFiles: m.files, worktreeDiff: m.diff, worktreeOverview: m.overview,
+  worktreeFiles: m.files, worktreeDiff: m.diff, worktreeOverview: m.overview, mergeWorktree: m.merge,
 }));
 
 import { WorktreeDiffDialog } from "./WorktreeDiff";
@@ -123,6 +123,36 @@ describe("WorktreeDiffDialog", () => {
     await waitFor(() => expect((screen.getByRole("button", { name: "Yenile" }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Yenile" }));
     await waitFor(() => expect(screen.getByRole("note").textContent).toBe("master dalına birleşirse 2 dosya çakışır: a.txt, b.txt"));
+  });
+
+  it("ana dala birleştirme onay ister, sonucu söyler; değişiklik varsa kapalı, çakışmada düğme yok", async () => {
+    const item = (over: object) => ({ project_id: "p1", available: true, base_branch: "master", items: [{ info: wt({ changed: 0 }), ahead: 2, behind: 1, conflicts: [], ...over }] });
+    m.overview.mockResolvedValue(item({}));
+    const onMerged = vi.fn();
+    render(createElement(WorktreeDiffDialog, { projectId: "p1", w: wt({ changed: 0 }), onClose: () => undefined, onMerged }));
+    fireEvent.click(await screen.findByText("master dalına birleştir"));
+    expect(m.merge).not.toHaveBeenCalled();
+    m.merge.mockResolvedValueOnce({ state: "refused", reason: "main_dirty" });
+    fireEvent.click(screen.getByText("Birleştir"));
+    expect((await screen.findByRole("alert")).textContent).toContain("Ana klasörde commit'lenmemiş değişiklik var");
+    expect(onMerged).not.toHaveBeenCalled();
+    m.merge.mockResolvedValueOnce({ state: "done", commits: 2 });
+    m.overview.mockResolvedValue(item({ ahead: 0 }));
+    fireEvent.click(screen.getByText("master dalına birleştir"));
+    fireEvent.click(screen.getByText("Birleştir"));
+    expect(await screen.findByText(/2 commit master dalına birleştirildi/)).toBeTruthy();
+    expect(m.merge).toHaveBeenLastCalledWith("p1", "w1", "master");
+    expect(onMerged).toHaveBeenCalledOnce();
+    await waitFor(() => expect(screen.queryByText("master dalına birleştir")).toBeNull());
+    cleanup();
+    m.overview.mockResolvedValue(item({ info: wt({ changed: 3 }) }));
+    show();
+    expect(((await screen.findByText("master dalına birleştir")).closest("button") as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+    m.overview.mockResolvedValue(item({ conflicts: ["a.txt"] }));
+    show();
+    await screen.findByText(/1 dosya çakışır/);
+    expect(screen.queryByText("master dalına birleştir")).toBeNull();
   });
 
   it("değişiklik yoksa boş durum, diff istenmez", async () => {

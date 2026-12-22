@@ -393,6 +393,14 @@
         "$ref": "#/$defs/WorktreePruneResult"
       }
     },
+    "worktree.merge": {
+      "params": {
+        "$ref": "#/$defs/WorktreeMergeParams"
+      },
+      "result": {
+        "$ref": "#/$defs/WorktreeMergeResult"
+      }
+    },
     "worktree.overview": {
       "params": {
         "$ref": "#/$defs/WorktreeOverviewParams"
@@ -19419,6 +19427,135 @@
         "data"
       ],
       "title": "WorktreeListRequest",
+      "type": "object"
+    },
+    "WorktreeMergeParams": {
+      "additionalProperties": false,
+      "description": "Dalı ana klasörün dalına birleştirir. `base`: kullanıcının onay ekranında gördüğü ana dal; değiştiyse reddedilir.",
+      "properties": {
+        "project_id": {
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        },
+        "worktree_id": {
+          "minLength": 1,
+          "title": "Worktree Id",
+          "type": "string"
+        },
+        "base": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Base",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "worktree_id",
+        "base"
+      ],
+      "title": "WorktreeMergeParams",
+      "type": "object"
+    },
+    "WorktreeMergeRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "worktree.merge",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/WorktreeMergeParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "WorktreeMergeRequest",
+      "type": "object"
+    },
+    "WorktreeMergeResult": {
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "enum": [
+            "done",
+            "running",
+            "refused"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "changed",
+                "main_busy",
+                "main_dirty",
+                "dirty",
+                "nothing",
+                "conflict",
+                "detached",
+                "timeout",
+                "timeout_partial",
+                "failed",
+                "failed_partial"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detail"
+        },
+        "commits": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Commits",
+          "type": "integer"
+        },
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Files",
+          "type": "array"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "title": "WorktreeMergeResult",
       "type": "object"
     },
     "WorktreeOverview": {

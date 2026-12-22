@@ -148,11 +148,11 @@ def _merge_env(main: str, scratch: str) -> dict[str, str] | None:
     return {**gs._ENV, "GIT_OBJECT_DIRECTORY": scratch, "GIT_ALTERNATE_OBJECT_DIRECTORIES": path}
 
 
-def _merge_conflicts(path: str, base: str, env: dict[str, str]) -> list[str] | None:
+def _merge_conflicts(path: str, base: str, env: dict[str, str], tip: str = "HEAD") -> list[str] | None:
     """Commit'lenmiş hâliyle dal tabana birleşirse çakışacak dosyalar. git 2.38 öncesi ya da hata: None."""
     try:
         code, data, clipped = run_capped(
-            _git_cmd(path, "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", base, "HEAD"),
+            _git_cmd(path, "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", base, tip),
             FILE_TIMEOUT_S, 1_000_000, env)
     except (GitError, OSError):
         return None

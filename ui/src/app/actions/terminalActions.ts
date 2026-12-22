@@ -1,6 +1,6 @@
 // Terminal yaşam döngüsü, sekme/bölme düzeni, mühürleme, şablon ve worktree eylemleri.
 import { client } from "../connection";
-import type { JsonValue, LaunchTemplate, Terminal, WorktreeCreateResult, WorktreeFilesParams } from "../../lib/protocol.gen";
+import type { JsonValue, LaunchTemplate, Terminal, WorktreeCreateResult, WorktreeMergeResult, WorktreeFilesParams } from "../../lib/protocol.gen";
 import { PROJECT_ACCOUNTS_KEY, profileTool, readProjectAccounts, rememberedAccountId, splitProfile } from "../../lib/accounts";
 import { setSetting } from "./sessionActions";
 import type { ControlError } from "../../lib/socket";
@@ -292,6 +292,17 @@ export async function createWorktree(projectId: string, branch: string, base: st
   const until = Date.now() + CREATE_GIVE_UP_MS;
   for (;;) {
     const res = await client.request("worktree.create", { project_id: projectId, branch, base, link_deps: linkDeps });
+    if (res.state !== "running") return res;
+    if (Date.now() > until) throw new Error(t("Hâlâ sürüyor. Birazdan listeyi yenile.", "Still running. Refresh the list in a moment."));
+    await new Promise((r) => setTimeout(r, CREATE_POLL_MS));
+  }
+}
+
+/** Worktree dalını ana klasörün dalına birleştirir. `base`: kullanıcının gördüğü ana dal. "running" ise aynı istek yinelenir. */
+export async function mergeWorktree(projectId: string, worktreeId: string, base: string): Promise<WorktreeMergeResult> {
+  const until = Date.now() + CREATE_GIVE_UP_MS;
+  for (;;) {
+    const res = await client.request("worktree.merge", { project_id: projectId, worktree_id: worktreeId, base });
     if (res.state !== "running") return res;
     if (Date.now() > until) throw new Error(t("Hâlâ sürüyor. Birazdan listeyi yenile.", "Still running. Refresh the list in a moment."));
     await new Promise((r) => setTimeout(r, CREATE_POLL_MS));
