@@ -397,7 +397,7 @@ test("4 ayarlar: safe_mode uyarısı, bildirim/hareket ayarları, çıkış onay
   await page.getByRole("radiogroup", { name: "Hareketi azalt" }).getByRole("radio", { name: "Azalt" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-reduce-motion", "true");
   await page.getByRole("tab", { name: "Genel" }).click();
-  await page.getByRole("radiogroup", { name: "Bildirimler" }).getByRole("radio", { name: "Kapalı" }).click();
+  await page.getByRole("switch", { name: "Bildirimler" }).click();
 
   await expect.poll(() => mock.settingsSets.some((s) => s.key === "reduce_motion" && s.value === true)).toBe(true);
   await expect.poll(() => mock.settingsSets.some((s) => s.key === "notifications" && s.value === false)).toBe(true);

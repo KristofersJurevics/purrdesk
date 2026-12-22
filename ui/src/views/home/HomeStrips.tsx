@@ -1,6 +1,6 @@
 // Ana ekran ajan şeridi (P26): her oturum TEK satır. Dikkat isteyen ajan listede üstte ve rozetli (ayrı kutuda
 // tekrar edilmez); bitmiş/kesilmiş oturumlar katlı "Bitenler (N)" altında, Temizle ile gizlenir. Boşken yer kaplamaz.
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronRight, MessageSquareText } from "lucide-react";
 import { useMemo, useState } from "react";
 import { openAgentTarget } from "../../app/actions";
 import { AccountBadge, NextAccountButton } from "../../components/AccountBadge";
@@ -22,6 +22,7 @@ import { activityText, lastActivityFor } from "./homeView";
 import { useStore } from "../../lib/store";
 import { ContextBadge } from "../../components/ContextBadge";
 import { useNow } from "../../lib/useNow";
+import { chatViewEnabled, openChatPanes } from "../../terminal/chatView";
 import { t, t as L } from "../../lib/dil";
 
 export interface StripRow {
@@ -94,6 +95,8 @@ function Row({ r, now, index = 0, activity }: { r: StripRow; now: number; index?
   const accounts = useStore((s) => s.accounts);
   const a = r.agent;
   const term = a?.terminal_id ? terminals.find((t) => t.id === a.terminal_id) : undefined;
+  const chatOn = useStore((s) => chatViewEnabled(s.settings));
+  const chatTerm = chatOn && r.attention && r.attention.state !== "permission" ? r.attention.terminal_id : null;
   const accountLabel = a ? accountLabelForAgent(a, terminals, accounts) : null;
   const ts = normalizeTsMs(r.attention?.since ?? a?.updated_at ?? 0);
   const open = () => openAgentTarget(a ?? r.attention ?? {});
@@ -131,10 +134,16 @@ function Row({ r, now, index = 0, activity }: { r: StripRow; now: number; index?
         <span className="meta mono agent-age">{ago(ts, now)}</span>
       </button>
       {a && <NextAccountButton terminal={term} agent={a} />}
-      {/* P25 §6: dikkat satırında tek birincil eylem (kehribar); satırın kendisi de aynı yere gider */}
+      {/* v5: ekranın tek dolu düğmesi odak kartında; satır eylemleri sessiz. Satırın kendisi de aynı yere gider. */}
+      {chatTerm && (
+        <button type="button" className="btn attn-chat" data-variant="ghost" onClick={() => { openChatPanes.add(chatTerm); open(); }}
+          aria-label={`${r.row.name}: ${t("sohbette aç", "open in chat")}`} title={t("Sohbette aç", "Open in chat")}>
+          <Icon as={MessageSquareText} size={15} />
+        </button>
+      )}
       {r.attention && (
-        <button type="button" className="btn attn-go" data-variant="primary" onClick={open}
-          aria-label={`${r.row.name}: terminale git`}>{t("Terminale git", "Go to terminal")}</button>
+        <button type="button" className="btn attn-go" data-variant="ghost" onClick={open}
+          aria-label={`${r.row.name}: ${t("terminale git", "go to terminal")}`}>{t("Terminale git", "Go to terminal")}<Icon as={ArrowRight} size={14} /></button>
       )}
     </div>
   );
@@ -166,8 +175,6 @@ export function HomeStrips({ activity }: { activity?: readonly ActivityItem[] } 
         <div className="strip-slot strip-stack" role="region" aria-label={t("Ajan şeridi", "Agent strip")} data-attn={attnCount > 0}>
           <div className="strip-head">
             <span className="row">
-              <Dot tone={attnCount > 0 ? live[0].row.tone : "green"} pulse={attnCount === 0}
-                shape={attnCount > 0 ? live[0].row.shape : undefined} />
               <h2 className="section-label">{TR.ana.ajanlar}</h2>
               <span className="meta">
                 {live.length} {t("etkin ajan", "active agents")}{attnCount > 0 ? ` · ${attnCount} ${t("senden bir şey bekliyor", "need something from you")}` : ""}

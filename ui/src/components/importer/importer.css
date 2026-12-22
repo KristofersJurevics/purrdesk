@@ -211,7 +211,7 @@
   padding: 3px var(--sp-2);
   border-radius: var(--radius-control);
   background: var(--raised);
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge-strong);
   color: var(--accent-text);
   font-family: var(--font-mono);
   font-size: var(--fs-meta);

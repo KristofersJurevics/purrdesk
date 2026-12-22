@@ -49,7 +49,7 @@
 .focus-card {
   display: flex; align-items: center; gap: var(--sp-4); flex-wrap: wrap; margin-top: var(--sp-4); padding: var(--sp-4) var(--sp-5);
   background: var(--raised); border: var(--hairline) solid color-mix(in srgb, var(--attn) 40%, transparent);
-  border-radius: var(--radius-card); box-shadow: var(--shadow-attn), var(--shadow-3);
+  border-radius: var(--radius-card);
   animation: focus-in var(--dur-card) var(--ease-spring) both;
 }
 .focus-card[data-tone="red"] { border-color: color-mix(in srgb, var(--danger-text) 45%, transparent); }
@@ -114,9 +114,8 @@
 .home-pad .strip-head > .row { gap: var(--sp-3); align-items: baseline; }
 .home-pad .agent-strip-list { gap: 0; max-height: none; overflow: visible; }
 .home-pad .agent-row { padding: var(--sp-3) var(--sp-2); }
-.home-pad .agent-row:not([data-attn]) { border-top: var(--hairline) solid var(--edge); border-radius: var(--radius-control); }
-.home-pad .agent-row:not([data-attn]):first-child,
-.home-pad .agent-row[data-attn] + .agent-row:not([data-attn]) { border-top: 0; }
+.home-pad .agent-row { border-top: var(--hairline) solid var(--edge); border-radius: 0; }
+.home-pad .agent-row:first-child { border-top: 0; }
 .home-pad .agent-row-main {
   display: grid; grid-template-columns: auto minmax(0, 0.9fr) minmax(0, 1.4fr) auto; align-items: center; column-gap: var(--sp-4);
 }
@@ -191,7 +190,7 @@
 .today-empty > span:last-child { display: grid; gap: var(--sp-1); }
 .today-empty strong { color: var(--text); font-weight: var(--fw-medium); }
 .today-empty-mark {
-  position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%; border: var(--hairline) dashed var(--line);
+  position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%; border: var(--hairline) dashed var(--edge-strong);
 }
 .today-empty-mark::after { content: ""; position: absolute; inset: 14px; border-radius: 50%; background: var(--accent-text); opacity: 0.7; }
 

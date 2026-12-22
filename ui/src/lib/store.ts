@@ -301,8 +301,17 @@ export interface Store extends ServerData, UiState {
   set(patch: Partial<UiState>): void;
 }
 
+/** Sıradaki geçişin yönü; yalnız geçiş anında <html data-yon> olur (erken yazılırsa eski sayfa girişini yeniden oynatır). */
+let yon: "ileri" | "geri" = "ileri";
+
 /** Sayfa geçişi: destekleyen WebView'da kısa çapraz geçiş, desteklemeyende doğrudan. */
-export function transition(fn: () => void): void {
+export function transition(apply: () => void): void {
+  const dir = yon;
+  yon = "ileri";
+  const fn = () => {
+    if (document.documentElement?.dataset) document.documentElement.dataset.yon = dir;
+    apply();
+  };
   const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
   const reduce = document.documentElement.dataset.reduceMotion === "true";
   if (doc.startViewTransition && !reduce) {
@@ -405,6 +414,7 @@ export const useStore = create<Store>((set) => ({
     else set(next);
   },
   back: () => {
+    yon = "geri";
     if (typeof window !== "undefined" && ((window.history.state as { i?: number } | null)?.i ?? 0) > 0) window.history.back();
     else useStore.getState().go("home");
   },

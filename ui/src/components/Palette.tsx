@@ -1,5 +1,10 @@
 // Komut paleti: bulanık komut araması + 0.6.0 #14 küresel arama (tur/oturum/şablon/dosya/alan).
 import { SlideMarker } from "./SlideMarker";
+import {
+  BookOpen, Bot, Clock, Compass, Eye, FileText, FolderKanban, Gauge, Globe, House, LayoutTemplate, ListChecks, MessageSquareText, NotebookPen,
+  PanelRight, Settings, SquareTerminal, Users,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { launchTemplate, openBrowserPage, openTerminal } from "../app/actions";
 import { client } from "../app/connection";
@@ -23,11 +28,46 @@ import { ARAMA_TABS, aramaCopy, type AramaTab } from "../metin/arama";
 import { sablonPaletHint, sablonProfilEngeli, sablonRolEtiket, sablonSefKlasoru } from "../metin/sablon";
 import { ProviderBadge, Snippet } from "./History";
 import { loadTemplates, templateAccountFor, useTemplateStore } from "./Templates";
-import { Dialog, Kbd } from "./ui";
+import { Dialog, Icon, Kbd } from "./ui";
 import { t, t as L } from "../lib/dil";
 
 const PALETTE_CAP = 50;
 interface Command { id: string; label: string; hint?: string; disabled?: string; res?: SearchGlobalResult; run(): void }
+
+/** Komut kimliğinden grup ve simge. Sorgu boşken liste bu gruplarla başlıklanır; yazınca sıra eşleşme puanınındır. */
+type GroupId = "git" | "baslat" | "sablon" | "eylem" | "proje" | "acik";
+const GROUPS: readonly { id: GroupId; title: string }[] = [
+  { id: "git", title: t("Git", "Go to") },
+  { id: "baslat", title: t("Başlat", "Start") },
+  { id: "sablon", title: t("Şablonlar", "Templates") },
+  { id: "eylem", title: t("Eylemler", "Actions") },
+  { id: "acik", title: t("Açık sekmeler", "Open tabs") },
+  { id: "proje", title: t("Projeler", "Projects") },
+];
+const ICONS: Record<string, LucideIcon> = {
+  "v.home": House, "v.terminals": SquareTerminal, "v.projects": FolderKanban, "v.chiefs": Users, "v.sohbet": MessageSquareText,
+  "v.routines": Clock, "v.settings": Settings, "panel.tasks": ListChecks, "panel.limit": Gauge, note: NotebookPen, handoff: FileText,
+  launch: Bot, "browser.open": Globe, "browser.incognito": Eye, "browser.history": BookOpen, aside: PanelRight,
+  "a.pwsh": SquareTerminal, "ap.pwsh": SquareTerminal,
+};
+export function commandGroup(id: string): GroupId {
+  const head = id.split(".")[0];
+  if (head === "v" || head === "panel") return "git";
+  if (head === "a" || head === "ap" || id === "launch") return "baslat";
+  if (head === "tp") return "sablon";
+  if (head === "p") return "proje";
+  if (head === "t" || head === "bp") return "acik";
+  return "eylem";
+}
+const GROUP_ICON: Record<GroupId, LucideIcon> = {
+  git: Compass, baslat: Bot, sablon: LayoutTemplate, eylem: Compass, proje: FolderKanban, acik: SquareTerminal,
+};
+const commandIcon = (id: string): LucideIcon => ICONS[id] ?? (id.startsWith("bp.") ? Globe : GROUP_ICON[commandGroup(id)]);
+/** Gruplar bir arada dursun diye kararlı sıralama (grup içi sıra korunur). */
+export function groupCommands<T extends { id: string }>(cmds: readonly T[]): T[] {
+  const rank = new Map(GROUPS.map((g, i) => [g.id, i]));
+  return [...cmds].sort((x, y) => (rank.get(commandGroup(x.id)) ?? 0) - (rank.get(commandGroup(y.id)) ?? 0));
+}
 
 /** Palet kapanınca hata göremeyeceğinden başarısız terminal açma üst çubukta bildirilir. */
 const launch = (profile: AgentProfile, target: LaunchTarget) => {
@@ -188,7 +228,8 @@ function PaletteBody() {
   const [index, setIndex] = useState(0);
   const listRef = useRef<HTMLDivElement | null>(null);
   const ran = useRef(false);
-  const filtered = useMemo(() => fuzzyFilter(commands, query, (c) => c.label), [commands, query]);
+  const filtered = useMemo(() => (query.trim() ? fuzzyFilter(commands, query, (c) => c.label) : groupCommands(commands)), [commands, query]);
+  const grouped = !query.trim();
   const showGlobal = globalSearchQueryOk(query);
   const executeResult = (r: SearchGlobalResult) => {
     const act = resultAction(r);
@@ -286,6 +327,9 @@ function PaletteBody() {
             {showGlobal && i === firstCommand && firstCommand > 0 && (
               <div className="palette-section meta faint" role="presentation">{copy.komutlar}</div>
             )}
+            {grouped && !c.res && (i === 0 || commandGroup(shown[i - 1].id) !== commandGroup(c.id)) && (
+              <div className="palette-section" role="presentation">{GROUPS.find((g) => g.id === commandGroup(c.id))?.title}</div>
+            )}
             {c.res ? (
               <div id={`pc-${c.id}`} role="option" tabIndex={-1} className="palette-item palette-hist"
                 aria-selected={i === active} onMouseMove={() => setIndex(i)} onClick={() => runCommand(c)}>
@@ -304,8 +348,9 @@ function PaletteBody() {
               <div id={`pc-${c.id}`} role="option" tabIndex={-1} className="palette-item"
                 aria-selected={i === active} aria-disabled={c.disabled ? true : undefined} title={c.disabled}
                 onMouseMove={() => setIndex(i)} onClick={() => runCommand(c)}>
-                <span>{c.label}</span>
-                {c.disabled && <span className="meta faint">{c.disabled}</span>}
+                <span className="palette-ico" aria-hidden="true"><Icon as={commandIcon(c.id)} size={16} /></span>
+                <span className="palette-label">{c.label}</span>
+                {c.disabled && <span className="meta faint palette-why">{c.disabled}</span>}
                 {c.hint && <Kbd>{c.hint}</Kbd>}
               </div>
             )}

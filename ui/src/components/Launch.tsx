@@ -371,7 +371,7 @@ export function NewMenu() {
 
   return (
     <div className="new-menu" ref={wrap}>
-      <button type="button" className="btn new-btn" data-variant="primary" aria-haspopup="dialog" aria-expanded={open}
+      <button type="button" className="btn new-btn" data-variant="default" aria-haspopup="dialog" aria-expanded={open}
         title={`${L("Yeni terminal", "New terminal")} (${comboOf("terminal.new")})`} onClick={() => (open ? close() : set({ launchOpen: true }))}>
         <Icon as={Plus} size={14} />{t("Yeni", "New")}<Icon as={ChevronDown} size={12} />
       </button>

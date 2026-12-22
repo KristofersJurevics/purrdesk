@@ -73,16 +73,16 @@
 }
 .side-badge[data-tone="attn"] { background: var(--attn); color: var(--on-attn); }
 
-/* + Yeni terminal: panelin tek dolgulu düğmesi (v3: düz ters mürekkep; degrade, iç ışık ve renkli gölge yok). */
+/* + Yeni terminal (v5): sessiz yükseltilmiş yüzey. Dolu ters mürekkep yalnız sayfanın kendi birincil eyleminde. */
 .side-btn.side-new {
-  height: var(--control-lg); margin-top: var(--sp-1); color: var(--on-accent); font-weight: var(--fw-semibold);
-  background: var(--accent); box-shadow: none;
+  height: var(--control-lg); margin-top: var(--sp-1); color: var(--text-strong); font-weight: var(--fw-semibold);
+  background: var(--raised); border: var(--hairline) solid var(--edge-strong); box-shadow: none;
   transition: background var(--dur-hover) var(--ease), scale var(--dur-hover) var(--ease-out);
 }
 .side-btn.side-new::before { display: none; }
-.side-btn.side-new:hover { color: var(--on-accent); background: var(--accent-hover); }
+.side-btn.side-new:hover { color: var(--text-strong); background: var(--hover); }
 .side-btn.side-new:active { scale: var(--press-scale); }
-.side-btn.side-new svg { color: var(--on-accent); }
+.side-btn.side-new svg { color: var(--text-strong); }
 .side-new-kbd { margin-left: auto; background: color-mix(in srgb, var(--on-accent) 16%, transparent); border-color: color-mix(in srgb, var(--on-accent) 24%, transparent); color: var(--on-accent); }
 
 /* Orta bölümler (W2-E): ajanlar, görevler, son projeler, limit, kısayollar. */
@@ -167,7 +167,7 @@
 
 .limit-pill {
   display: inline-flex; align-items: center; gap: var(--sp-2); height: 38px; padding: 0 var(--sp-3);
-  background: var(--hover-wash); border: var(--hairline) solid var(--line); border-radius: var(--radius-control);
+  background: var(--hover-wash); border: var(--hairline) solid var(--edge-strong); border-radius: var(--radius-control);
   color: var(--text); font-size: var(--fs-meta); white-space: nowrap; flex: none;
 }
 .limit-pill b { font-weight: var(--fw-medium); color: var(--text-strong); }
@@ -176,7 +176,7 @@
 .limit-pill[data-stale="true"] b { color: var(--text-2); }
 .limit-pill[data-empty="true"] { background: var(--stale-bg); color: var(--text-2); }
 .limit-stale { color: var(--attn-text); }
-.quota-cert { margin-left: var(--sp-1); padding: 0 var(--sp-1); border-radius: var(--radius-card); font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-2); border: 1px solid var(--line); }
+.quota-cert { margin-left: var(--sp-1); padding: 0 var(--sp-1); border-radius: var(--radius-card); font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-2); border: 1px solid var(--edge-strong); }
 .quota-cert[data-certainty="resmî"], .quota-cert[data-certainty="official"] { color: var(--ok-text); }
 .quota-extra { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); }
 .quota-unknown { font-weight: 500; font-style: italic; color: var(--text-2); }
@@ -196,7 +196,7 @@
 .chip { display: inline-flex; align-items: center; gap: var(--sp-2); }
 
 .palette { top: 12vh; }
-.palette-list { max-height: var(--list-max); overflow: auto; padding: var(--sp-1); border-top: var(--hairline) solid var(--line); }
+.palette-list { max-height: var(--list-max); overflow: auto; padding: var(--sp-1); border-top: var(--hairline) solid var(--edge); }
 .palette-item > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .palette-item { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); width: 100%; height: var(--row-h); padding: 0 var(--sp-3); border: 0; background: transparent; border-radius: var(--radius-control); text-align: left; color: var(--text-2); }
 .palette-item[aria-selected="true"] { color: var(--text-strong); }
@@ -222,11 +222,11 @@
 .limit-pop {
   position: absolute; top: calc(100% + var(--sp-1)); right: 0; z-index: 40; display: grid; gap: var(--sp-2);
   width: min(460px, calc(100vw - 32px)); padding: var(--sp-3);
-  background: var(--overlay); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-card); box-shadow: var(--shadow-overlay);
+  background: var(--overlay); border: var(--hairline) solid var(--edge-strong); border-radius: var(--radius-card); box-shadow: var(--shadow-overlay);
 }
 .limit-table { width: 100%; border-collapse: collapse; font-size: var(--fs-meta); }
 .limit-table th { text-align: left; font-weight: var(--fw-medium); color: var(--text-3); padding: 0 var(--sp-2) var(--sp-1) 0; }
-.limit-table td { padding: var(--sp-1) var(--sp-2) var(--sp-1) 0; border-top: var(--hairline) solid var(--line); vertical-align: top; }
+.limit-table td { padding: var(--sp-1) var(--sp-2) var(--sp-1) 0; border-top: var(--hairline) solid var(--edge); vertical-align: top; }
 .limit-table tr[data-main] .limit-acc { color: var(--text-strong); font-weight: var(--fw-medium); }
 .limit-table tr[data-stale] td { color: var(--stale-text); }
 .limit-acc, .limit-email { display: block; overflow-wrap: anywhere; }

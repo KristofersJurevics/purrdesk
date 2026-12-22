@@ -318,7 +318,7 @@ export function DiagnosticsSection({ lang }: { lang?: "tr" | "en" }) {
           <span>{copy.canli}</span>
         </label>
         <div className="row diag-filter-buttons">
-          <button type="submit" className="btn" data-variant="primary" disabled={yukleniyor}>{copy.uygula}</button>
+          <button type="submit" className="btn" data-variant="default" disabled={yukleniyor}>{copy.uygula}</button>
         </div>
       </form>
 

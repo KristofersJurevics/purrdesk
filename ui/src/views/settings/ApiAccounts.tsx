@@ -164,7 +164,7 @@ function ApiAddForm() {
           value={key} disabled={busy} onChange={(e) => setKey(e.target.value)} />
         <Input aria-label={t("Aylık bütçe (USD)", "Monthly budget (USD)")} inputMode="decimal" placeholder={t("Aylık bütçe USD (boş = uyarısız)", "Monthly budget USD (empty = no warning)")} value={budget}
           disabled={busy} onChange={(e) => setBudget(e.target.value)} />
-        <button type="submit" className="btn" data-variant="primary" disabled={busy || !key.trim()}>
+        <button type="submit" className="btn" data-variant="default" disabled={busy || !key.trim()}>
           {busy ? "Ekleniyor…" : t("Anahtarı ekle", "Add key")}
         </button>
       </div>

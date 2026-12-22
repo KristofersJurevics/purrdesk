@@ -1,12 +1,11 @@
 // Ana ekran (Tasarım v2 — Ajan Kontrol Merkezi):
-// 3 odaklı blok: (1) Senden Bekleyenler (HomeHero + NeedsYouSection) → (2) Etkin Ajanlar ve Projeler →
+// 3 odaklı blok: (1) Senden Bekleyen (HomeHero odak kartı) → (2) Etkin Ajanlar ve Projeler →
 // (3) Hızlı Başlat ve Kota Şeridi. Haber/Hava/Piyasa/DailyBrief/TodayIdeas/Notes burada bulunmaz.
 // Vault'tan gelen metin yalnız React metin düğümü olarak basılır; HTML yorumlanmaz.
 import { ChevronDown, ChevronRight, FolderKanban, Gauge, ListChecks, SquareTerminal, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { LaunchPanel } from "../../components/Launch";
-import { NeedsYouSection } from "../../components/NeedsYouSection";
 import { Dot, WorkerText, Icon } from "../../components/ui";
 import { describeAgentRow, isFinishedAgent, projectAgentDots, readTabNames } from "../../lib/agents";
 import { AGENT_LABEL, formatPct, isClosedTaskStatus, shortTitle } from "../../lib/format";
@@ -200,7 +199,7 @@ export function Home() {
 
   return (
     <div className="view-pad home-pad" data-testid="agent-control-center">
-      {/* Blok 1: Senden Bekleyenler (Odak + Onay Öncelikli Dikkat Kuyruğu) */}
+      {/* Blok 1: canlı cümle + odak kartı (sıradaki ilk bekleyen). Diğer bekleyenler ajan listesinin başında; ayrı kutu yok (v5). */}
       <div className="home-top">
         <HomeHero activity={activity} />
         <UsageRing />
@@ -208,7 +207,6 @@ export function Home() {
 
       <RestoreCard />
       <ComponentCrashBadge />
-      <NeedsYouSection activity={activity} />
 
       {/* Blok 2: Etkin Ajanlar ve Projeler */}
       <HomeStrips activity={activity} />
@@ -309,7 +307,7 @@ export function Home() {
                           <button
                             type="button"
                             className="btn"
-                            data-variant="primary"
+                            data-variant="default"
                             onClick={() => go("project", { projectId: p.id })}
                             aria-label={t(`${p.name} projesini aç`, `Open project ${p.name}`)}
                           >

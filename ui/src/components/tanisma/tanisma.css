@@ -194,7 +194,7 @@
   text-align: left;
   padding: var(--sp-2) var(--sp-3);
   border-radius: var(--radius-control);
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge-strong);
   background: var(--raised);
   color: var(--text);
   font-size: var(--fs-small);

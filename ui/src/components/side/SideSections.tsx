@@ -1,6 +1,6 @@
 // W2-E madde 3: yan panelin orta bölümü. Veri store'da hazır (yeni daemon komutu yok); bölümler daraltılabilir.
 // Dar pencerede (≤960 px) yalnız ikonlu kısayollar kalır (.side-sec gizlenir). Metinler yalnız React metin düğümü.
-import { ChevronRight } from "lucide-react";
+import { BellRing, ChevronRight, ListChecks } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { agentDisplayName, isFinishedAgent, readTabNames, sortAgents } from "../../lib/agents";
@@ -38,7 +38,7 @@ function SideSection({ id, title, children }: { id: string; title: string; child
   return (
     <section className="side-sec" aria-label={title}>
       <button type="button" className="side-sec-head" aria-expanded={!closed} onClick={toggle}>
-        <span className="side-sec-chev" aria-hidden="true"><Icon as={ChevronRight} size={14} /></span>{title}
+        {title}<span className="side-sec-chev" aria-hidden="true"><Icon as={ChevronRight} size={13} /></span>
       </button>
       {/* v3: içerik kapanınca sökülmez; ızgara satırı 0fr ↔ 1fr kayar (pürüzsüz açılır/kapanır), kapalıyken odaklanamaz. */}
       <div className="side-sec-fold" data-open={!closed} inert={closed || undefined}>
@@ -48,10 +48,11 @@ function SideSection({ id, title, children }: { id: string; title: string; child
   );
 }
 
-function SideRow({ title, onClick, lead, children }: { title: string; onClick(): void; lead?: ReactNode; children: ReactNode }) {
+/** Satır: solda sabit simge yuvası (gezinme simgeleriyle aynı eksen), ortada ad, sağda isteğe bağlı sayı. */
+function SideRow({ title, onClick, lead, end, children }: { title: string; onClick(): void; lead?: ReactNode; end?: ReactNode; children: ReactNode }) {
   return (
     <button type="button" className="side-row" title={title} onClick={onClick}>
-      {lead}<span className="side-row-text">{children}</span>
+      <span className="side-lead">{lead}</span><span className="side-row-text">{children}</span>{end}
     </button>
   );
 }
@@ -115,12 +116,15 @@ export function TaskSummaryContent({
   const taskTitle = t(`${openCount} açık görev${oldCount > 0 ? ` · ${oldCount} eski` : ""} · Şefler sayfasını aç`, `${openCount} open task${openCount === 1 ? "" : "s"}${oldCount > 0 ? ` · ${oldCount} old` : ""} · open the Chiefs page`);
   return (
     <>
-      <SideRow title={taskTitle} onClick={onOpenTasks}>
-        <span className="side-count" data-zero={openCount === 0}>{openCount}</span> {t("açık görev", "open tasks")}
+      <SideRow title={taskTitle} onClick={onOpenTasks} lead={<Icon as={ListChecks} size={15} />}
+        end={<span className="side-count" data-zero={openCount === 0}>{openCount}</span>}>
+        {t("Açık görev", "Open tasks")}
         {oldCount > 0 && <span className="side-stale meta faint"> · {oldCount} {t("eski", "old")}</span>}
       </SideRow>
-      <SideRow title={t(`${attentionCount} oturum dikkat bekliyor · Ajanlar sayfasını aç`, `${attentionCount} session${attentionCount === 1 ? "" : "s"} need attention · open the Agents page`)} onClick={onOpenAttention}>
-        <span className="side-count" data-zero={attentionCount === 0} data-warn={attentionCount > 0}>{attentionCount}</span> {t("dikkat bekliyor", "need attention")}
+      <SideRow title={t(`${attentionCount} oturum dikkat bekliyor · Ajanlar sayfasını aç`, `${attentionCount} session${attentionCount === 1 ? "" : "s"} need attention · open the Agents page`)} onClick={onOpenAttention}
+        lead={<Icon as={BellRing} size={15} />}
+        end={<span className="side-count" data-zero={attentionCount === 0} data-warn={attentionCount > 0}>{attentionCount}</span>}>
+        {t("Dikkat bekliyor", "Need attention")}
       </SideRow>
     </>
   );

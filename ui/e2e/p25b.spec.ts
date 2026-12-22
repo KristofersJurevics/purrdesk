@@ -98,29 +98,13 @@ test("P25b dikkat görünümü: kehribar satır, 18 px başlık, mor 'Terminale 
   await expect(rows.nth(1)).not.toHaveAttribute("data-attn", /.+/);
   const go = attn.getByRole("button", { name: /terminale git/ });
   await expect(go).toBeVisible();
-  const style = await attn.evaluate((el) => {
-    const name = el.querySelector(".agent-name") as HTMLElement;
-    const btn = el.querySelector(".attn-go") as HTMLElement;
-    const probe = document.createElement("span");
-    probe.style.borderTopColor = "color-mix(in srgb, var(--attn) 40%, transparent)";
-    document.body.appendChild(probe);
-    const expectedBorder = getComputedStyle(probe).borderTopColor;
-    probe.remove();
-    const cs = getComputedStyle(el);
-    return {
-      size: getComputedStyle(name).fontSize,
-      btnBg: getComputedStyle(btn).backgroundImage,
-      borderWidth: cs.borderTopWidth,
-      border: cs.borderTopColor,
-      expectedBorder,
-    };
-  });
-  expect(style.size).toBe("20px");
-  expect(style.btnBg).toMatch(/linear-gradient\(.*rgb\(116, 86, 230\)/); // v0.3 --accent -> --accent-deep
-  expect(style.borderWidth).toBe("1px");
-  expect(style.border).toBe(style.expectedBorder); // kehribar token (--attn %40)
-  // v0.3 ana başlık 36 px (--fs-page-home)
-  await expect(page.getByRole("heading", { name: "Ana ekran", level: 1 })).toHaveCSS("font-size", "36px");
+  // v5: ekranın tek dolu (kehribar) düğmesi odak kartında; listedeki dikkat satırının eylemi sessiz.
+  const focus = page.getByRole("group", { name: /.+/ }).filter({ has: page.locator('.btn[data-variant="attn"]') });
+  await expect(focus.locator('.btn[data-variant="attn"]')).toHaveCount(1);
+  await expect(attn.locator(".attn-go")).toHaveAttribute("data-variant", "ghost");
+  await expect(attn.locator(".attn-kind")).toBeVisible();
+  // Ana başlık 44 px (--fs-page-home)
+  await expect(page.getByRole("heading", { name: "Ana ekran", level: 1 })).toHaveCSS("font-size", "44px");
   await shot(page, "p25b-1-ana-dikkat");
 
   await go.click();

@@ -31,6 +31,9 @@ const VIEW_LABEL: Record<ViewId, string> = {
   project: t("Projeler", "Projects"), panel: t("Ana ekran", "Home"), panels: t("Ana ekran", "Home"), settings: t("Ayarlar", "Settings"),
 };
 
+/** Kendi büyük başlığı olan sayfalar: üst çubuktaki ad yalnız o başlık kayıp gidince belirir (aynı söz iki kez yazmaz). */
+const HAS_H1: ReadonlySet<ViewId> = new Set<ViewId>(["home", "projects", "chiefs", "sohbet", "routines", "settings"]);
+
 /** Marka: orijinal logo (koyu temada beyaz, açık temada siyah sürüm; yeniden çizim yok) + "Masa". */
 export function BrandMark({ size = 28 }: { size?: number }) {
   return (
@@ -134,7 +137,7 @@ export function TopBar() {
   const trail = view === "project" ? project?.name : view === "panel" ? panelById(panelId)?.title : undefined;
   const parent = view === "project" ? VIEW_LABEL.projects : view === "panel" ? VIEW_LABEL.home : VIEW_LABEL[view];
   return (
-    <header className="topbar" data-tauri-drag-region>
+    <header className="topbar" data-title={!trail && HAS_H1.has(view) ? "scroll" : undefined} data-tauri-drag-region>
       <button type="button" className="icon-btn topbar-side" onClick={toggleHidden} aria-pressed={!sideHidden}
         aria-label={sideHidden ? TR.kabuk.paneliGoster : TR.kabuk.paneliGizle} title={`${sideHidden ? TR.kabuk.paneliGoster : TR.kabuk.paneliGizle} (Ctrl+B)`}>
         <Icon as={PanelLeft} size={17} />

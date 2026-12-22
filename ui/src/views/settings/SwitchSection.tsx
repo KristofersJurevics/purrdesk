@@ -1,7 +1,7 @@
 // Ayarlar > Otomatik hesap geçişi (P26): limit dolunca sıradaki hesaba geçiş, eşik ve hesap başı tavan.
 import { useState } from "react";
 import { setAccountSwitch } from "../../app/actions";
-import { Input, Segmented } from "../../components/ui";
+import { Input, Switch } from "../../components/ui";
 import { useStore } from "../../lib/store";
 import { t } from "../../lib/dil";
 
@@ -44,8 +44,7 @@ export function SwitchSection() {
             {t("Açıkken: eşiği aşan hesapla başlatma sıradaki uygun hesaba gider; çalışan terminalde limit iletisi görülünce onay beklemeden yeni hesapta sürdürülür (konuşma taşınır, olmazsa devir mesajıyla). Dolu, girişsiz ya da aynı zincirde denenmiş hesaba geçilmez; uygun hesap yoksa yalnız bildirim.", "When on: a launch with an account over the threshold goes to the next suitable account; when a running terminal shows a limit message, work continues on a new account without asking (the conversation moves over, or a handoff message is used). Full, signed-out or already-tried accounts are skipped; if none fits, you only get a notification.")}
           </span>
         </div>
-        <Segmented label={t("Otomatik geçiş", "Automatic switch")} value={auto ? "acik" : "kapali"}
-          options={[{ id: "acik", label: t("Açık", "On") }, { id: "kapali", label: t("Kapalı", "Off") }]} onChange={(v) => setAuto(v === "acik")} />
+        <Switch label={t("Otomatik geçiş", "Automatic switch")} checked={auto} onChange={(v) => setAuto(v)} />
       </div>
       <div className="setting-row">
         <div className="setting-copy">
@@ -70,7 +69,7 @@ export function SwitchSection() {
         ))}
       </ul>
       <div className="row">
-        <button type="button" className="btn" data-variant="primary" disabled={busy || !ok} onClick={() => void save()}>
+        <button type="button" className="btn" data-variant="default" disabled={busy || !ok} onClick={() => void save()}>
           {busy ? t("Kaydediliyor…", "Saving…") : t("Kaydet", "Save")}
         </button>
         {!ok && <span className="meta error-text">{t("Yüzdeler 1-100 arası tam sayı olmalı.", "Percentages must be whole numbers from 1 to 100.")}</span>}

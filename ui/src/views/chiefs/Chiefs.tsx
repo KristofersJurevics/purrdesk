@@ -1,6 +1,7 @@
 // Şefler görünümü: Yönetim kartındaki aktif şefler, açık şef terminallerinin süresi (>2 sa uyarısı) ve tam görev panosu.
 import { useMemo } from "react";
 import { LaunchPanel } from "../../components/Launch";
+import { ListChecks, Users } from "lucide-react";
 import { Dot, WorkerText, EmptyState } from "../../components/ui";
 import { TaskBoard, splitTasks } from "../../components/TaskBoard";
 import { normalizeTsMs, openThresholdMs } from "./chiefTime";
@@ -59,7 +60,7 @@ export function Chiefs() {
             <span className="meta faint">{chiefTerminals.length}</span>
           </div>
           {chiefTerminals.length === 0 ? (
-            <EmptyState title={L("Açık şef terminali yok", "No open chief terminals")} hint={L("Yukarıdan şef olarak terminal açabilirsin.", "You can open a terminal as chief from above.")} />
+            <EmptyState icon={Users} title={L("Açık şef terminali yok", "No open chief terminals")} hint={L("Yukarıdan şef olarak terminal açabilirsin.", "You can open a terminal as chief from above.")} />
           ) : (
             <ul className="chief-list">
               {chiefTerminals.map((t) => {
@@ -94,7 +95,7 @@ export function Chiefs() {
             <span className="meta faint">{chiefProject?.workers.length ?? 0}</span>
           </div>
           {!chiefProject || chiefProject.workers.length === 0 ? (
-            <EmptyState
+            <EmptyState icon={ListChecks}
               title={L("Kayıtlı şef satırı yok", "No chief lines saved")}
               hint={chiefProject ? L("Yönetim kartında aktif çalışan görünmüyor.", "No active worker on the management card.") : L("Yönetim kartı bulunamadı.", "Management card not found.")}
             />

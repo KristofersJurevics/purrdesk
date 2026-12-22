@@ -72,6 +72,11 @@ function syncNativeWindow(theme: Theme): void {
     void tauri.invoke("plugin:window|set_theme", { label: "main", value: theme }).catch(() => undefined);
     const bg = hexToRgba(getComputedStyle(document.documentElement).getPropertyValue("--bg"));
     if (bg) void tauri.invoke("plugin:window|set_background_color", { label: "main", value: bg }).catch(() => undefined);
+    // Yerel başlık çubuğu çerçeveyle aynı renge boyanır (Windows 11; eski sürümde kabuk sessizce geçer).
+    const css = getComputedStyle(document.documentElement);
+    const zemin = hexToRgba(css.getPropertyValue("--shell-frame"));
+    const metin = hexToRgba(css.getPropertyValue("--text-strong"));
+    if (zemin && metin) void tauri.invoke("baslik_rengi", { zemin: zemin.slice(0, 3), metin: metin.slice(0, 3) }).catch(() => undefined);
   } catch {
     nativeTheme = null; // sonraki çağrı yeniden dener
   }

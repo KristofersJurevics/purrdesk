@@ -1,5 +1,6 @@
 // Temel bileşenler: düğme, girdi, kart, durum noktası, sekme çubuğu, iletişim kutusu, boş durum, klavye ipucu.
 // Hazır kütüphane yok (K3); biçimler design/components.css'te, yalnız token kullanır.
+import { soldur } from "../lib/cikis";
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
@@ -328,7 +329,15 @@ export function Dialog({ open, onClose, title, hideTitle = false, className = ""
   });
   useIsoLayoutEffect(() => {
     if (!open) return;
-    return registerDialogToken(token, () => ref.current);
+    const el = ref.current;
+    const perde = el?.previousElementSibling ?? null;
+    const unregister = registerDialogToken(token, () => ref.current);
+    return () => {
+      unregister();
+      const host = getDialogPortalTarget();
+      soldur(perde, host);
+      soldur(el, host, 0.985);
+    };
   }, [open, token]);
   useEffect(() => {
     if (!open) return;
@@ -362,11 +371,14 @@ export function Dialog({ open, onClose, title, hideTitle = false, className = ""
   return portalTarget ? createPortal(content, portalTarget) : content;
 }
 
-export function EmptyState({ title, hint }: { title: string; hint?: string }) {
+/** Boş durum: tek kalıp. `icon` verilirse ortalanmış büyük biçim; `action` en fazla bir düğme. */
+export function EmptyState({ title, hint, icon, action }: { title: string; hint?: string; icon?: LucideIcon; action?: ReactNode }) {
   return (
-    <div className="empty">
+    <div className="empty" data-size={icon ? "lg" : undefined}>
+      {icon && <span className="empty-ico" aria-hidden="true"><Icon as={icon} size={22} /></span>}
       <strong>{title}</strong>
-      {hint}
+      {hint && <span className="empty-hint">{hint}</span>}
+      {action}
     </div>
   );
 }
@@ -378,6 +390,15 @@ export function Kbd({ children }: { children: ReactNode }) {
 /** Tek ikon ailesi (lucide), tek çizgi kalınlığı. */
 export function Icon({ as: C, size = 16 }: { as: LucideIcon; size?: number }) {
   return <C size={size} strokeWidth={1.5} aria-hidden="true" />;
+}
+
+/** Açık/kapalı ayarı: tek anahtar (role=switch). Sıra ve anlam her yerde aynı: sağ = açık. */
+export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange(v: boolean): void; label: string; disabled?: boolean }) {
+  return (
+    <button type="button" role="switch" className="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)}>
+      <i aria-hidden="true" />
+    </button>
+  );
 }
 
 /** Üç seçenekli denetim gibi küçük radyo grubu. */

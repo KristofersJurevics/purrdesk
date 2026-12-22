@@ -1,5 +1,6 @@
 //! Masa kabuğu (plan §4.1, §4.2, K1, K6): pencere, tepsi, tek örnek, daemon'u bulma/başlatma.
 //! İş mantığı yok. Token yalnız `daemon_info` yanıtında geçer; günlüğe/konsola yazılmaz.
+mod baslik;
 mod browser;
 mod daemon;
 mod debounce;
@@ -140,6 +141,7 @@ pub fn run() {
             quit_app,
             cancel_quit_all,
             send_notification,
+            baslik::baslik_rengi,
             updater::updater_check,
             updater::updater_install,
             kasa::kasa_onay,

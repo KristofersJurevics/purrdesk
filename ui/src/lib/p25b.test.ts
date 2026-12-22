@@ -62,10 +62,12 @@ describe("P25b hareket CSS", () => {
     expect(css).toMatch(/:root\[data-reduce-motion="true"\]::view-transition-group\(\*\)/);
   });
 
-  it("dikkat satırı: 18 px başlık, vurgulu eğri, kehribar kenar; kademe en fazla 6", () => {
-    expect(css).toMatch(/\.agent-row\[data-attn\] \.agent-name \{\s*font-size: var\(--fs-title\)/);
+  it("dikkat: tek yüksek sesli yer odak kartı (kehribar kenar), satırlar vurgulu eğriyle gelir; kademe en fazla 6", () => {
     expect(css).toMatch(/animation: attn-in var\(--dur-emphasis\) var\(--ease-emph\) both/);
-    expect(css).toMatch(/color-mix\(in srgb, var\(--attn\) 40%, transparent\)/);
+    const home = readFileSync(new URL("../views/home/home.css", import.meta.url), "utf8");
+    expect(home).toMatch(/\.focus-card \{[^}]*color-mix\(in srgb, var\(--attn\) 40%, transparent\)/);
+    // v5: listedeki dikkat satırı kendi zeminini ve kenarını almaz (aynı ajan iki kez bağırmaz).
+    expect(css).not.toMatch(/\.agent-row\[data-attn\] \{[^}]*(background|border):/);
     for (const m of css.matchAll(/animation-delay:([^;]+);/g)) expect(m[1]).toMatch(/min\(/);
   });
 

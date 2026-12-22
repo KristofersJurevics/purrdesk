@@ -5,7 +5,7 @@ body { background: var(--bg); color: var(--text); font-family: var(--font-ui); f
 .galeri h1 { font-size: var(--fs-page-home); line-height: var(--lh-page-home); font-weight: var(--fw-semibold); margin: 0; color: var(--text-strong); }
 .galeri h2 { font-size: var(--fs-card); line-height: var(--lh-card); font-weight: var(--fw-medium); margin: 0 0 var(--sp-3); color: var(--text); }
 .galeri-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: var(--grid-gap); }
-.galeri-card { background: var(--surface); border: var(--hairline) solid var(--line); border-radius: var(--radius-card); padding: var(--card-pad); min-inline-size: 0; }
+.galeri-card { background: var(--surface); border: var(--hairline) solid var(--edge-strong); border-radius: var(--radius-card); padding: var(--card-pad); min-inline-size: 0; }
 .galeri-card h3 { font-size: var(--fs-meta); line-height: var(--lh-meta); font-weight: var(--fw-medium); color: var(--text-2); margin: 0 0 var(--sp-2); }
 .galeri-row { display: flex; align-items: center; gap: var(--sp-3); }
 .galeri-row .chart { inline-size: 120px; }

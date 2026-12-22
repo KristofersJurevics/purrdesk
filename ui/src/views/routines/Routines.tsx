@@ -2,7 +2,7 @@
 // Tüm metinler React metin düğümü olarak basılır (HTML yorumlanmaz); çıktı özeti daemon tarafında maskelenir.
 import { ComponentCard } from "../panels/ComponentCard";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { History, Pencil, Play, Plus, Power, Trash2 } from "lucide-react";
+import { Clock, History, Pencil, Play, Plus, Power, Trash2 } from "lucide-react";
 import { client } from "../../app/connection";
 import { setSetting } from "../../app/actions";
 import { Button, Dot, EmptyState, Icon } from "../../components/ui";
@@ -397,7 +397,7 @@ export function Routines() {
       {!loaded && routines.length === 0 ? (
         <p className="meta faint" role="status">{copy.yukleniyor}</p>
       ) : routines.length === 0 ? (
-        <EmptyState title={copy.bosBaslik} hint={copy.bosIpucu} />
+        <EmptyState icon={Clock} title={copy.bosBaslik} hint={copy.bosIpucu} />
       ) : (
         <ul className="routine-list" aria-label={copy.baslik}>
           {routines.map((r) => {
@@ -420,7 +420,7 @@ export function Routines() {
                       aria-label={`${r.enabled ? copy.kapa : copy.ac}: ${r.name}`} title={r.enabled ? copy.kapa : copy.ac}>
                       <Icon as={Power} size={14} />{r.enabled ? copy.etkin : copy.pasif}
                     </Button>
-                    <Button variant="primary" disabled={busy || r.running || killSwitch} onClick={() => void runNow(r)}
+                    <Button variant="default" disabled={busy || r.running || killSwitch} onClick={() => void runNow(r)}
                       aria-label={`${copy.simdiCalistir}: ${r.name}`} title={r.running ? copy.calisiyor : copy.simdiCalistir}>
                       <Icon as={Play} size={14} />{r.running ? copy.calisiyor : copy.simdiCalistir}
                     </Button>

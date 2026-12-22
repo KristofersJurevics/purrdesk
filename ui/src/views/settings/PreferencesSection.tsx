@@ -1,7 +1,7 @@
 // Ayarlar > Tercihler: tema, bildirimler, hareketi azaltma, otomatik geri yükleme ve eşik geçişi.
 import { useState } from "react";
 import { openImporter, openTanisma, setSetting } from "../../app/actions";
-import { Button, Segmented } from "../../components/ui";
+import { Button, Segmented, Switch } from "../../components/ui";
 import { readLocalTanismaStatus, resolveTanismaStatus } from "../../onboarding/logic";
 import { requestIntroReplay, requestTourStart } from "../../onboarding/controller";
 import { RESTORE_AUTO_KEY, SWITCH_RUNNING_KEY } from "../../lib/p27";
@@ -101,9 +101,7 @@ export function PreferencesSection({ part = "genel" }: { part?: "genel" | "gorun
             <span className="launch-name">{TR.ayarlar.cam}</span>
             <span className="meta">{TR.ayarlar.camAciklama}</span>
           </div>
-          <Segmented label={TR.ayarlar.cam} value={settings[GLASS_KEY] === false ? "kapali" : "acik"}
-            options={[{ id: "acik", label: t("Açık", "On") }, { id: "kapali", label: t("Kapalı", "Off") }]}
-            onChange={(v) => updateBool(GLASS_KEY, v === "acik")} />
+          <Switch label={TR.ayarlar.cam} checked={settings[GLASS_KEY] !== false} onChange={(v) => updateBool(GLASS_KEY, v)} />
         </div>
       </section>
       ) : (
@@ -114,45 +112,35 @@ export function PreferencesSection({ part = "genel" }: { part?: "genel" | "gorun
             <span className="launch-name">{t("Bildirimler", "Notifications")}</span>
             <span className="meta">{t("İzin veya sıra sende bekleyen ajanlar için pencere odakta değilken sessiz masaüstü bildirimi gönder.", "Send a quiet desktop notification for agents waiting on you while the window is not focused.")}</span>
           </div>
-          <Segmented label={t("Bildirimler", "Notifications")} value={notifications ? "acik" : "kapali"}
-            options={[{ id: "acik", label: t("Açık", "On") }, { id: "kapali", label: t("Kapalı", "Off") }]}
-            onChange={(v) => updateBool("notifications", v === "acik")} />
+          <Switch label={t("Bildirimler", "Notifications")} checked={notifications} onChange={(v) => updateBool("notifications", v)} />
         </div>
         <div className="setting-row">
           <div className="setting-copy">
             <span className="launch-name">{t("Açılışta otomatik geri yükle", "Restore automatically at startup")}</span>
             <span className="meta">{t("Purrdesk açılınca son terminal düzenini sormadan geri yükler (Claude oturumları kaldığı konuşmadan).", "When Purrdesk opens, the last terminal layout is restored without asking (Claude sessions resume their conversation).")}</span>
           </div>
-          <Segmented label={t("Açılışta otomatik geri yükle", "Restore automatically at startup")} value={settings[RESTORE_AUTO_KEY] === true ? "acik" : "kapali"}
-            options={[{ id: "kapali", label: t("Kapalı", "Off") }, { id: "acik", label: t("Açık", "On") }]}
-            onChange={(v) => updateBool(RESTORE_AUTO_KEY, v === "acik")} />
+          <Switch label={t("Açılışta otomatik geri yükle", "Restore automatically at startup")} checked={settings[RESTORE_AUTO_KEY] === true} onChange={(v) => updateBool(RESTORE_AUTO_KEY, v)} />
         </div>
         <div className="setting-row">
           <div className="setting-copy">
             <span className="launch-name">{t("Kullanım eşiği aşılınca çalışan terminali de geçir", "Move running terminals too when the usage threshold is passed")}</span>
             <span className="meta">{t("Hesap eşiği aşınca çalışan Claude terminali sıradaki hesaba taşınır; yalnız ajan boştayken (sıra sende), iş ortasında kesilmez.", "When an account passes its threshold, the running Claude terminal moves to the next account; only while the agent is idle, never mid-task.")}</span>
           </div>
-          <Segmented label={t("Çalışan terminali de geçir", "Move running terminals too")} value={settings[SWITCH_RUNNING_KEY] === true ? "acik" : "kapali"}
-            options={[{ id: "kapali", label: t("Kapalı", "Off") }, { id: "acik", label: t("Açık", "On") }]}
-            onChange={(v) => updateBool(SWITCH_RUNNING_KEY, v === "acik")} />
+          <Switch label={t("Çalışan terminali de geçir", "Move running terminals too")} checked={settings[SWITCH_RUNNING_KEY] === true} onChange={(v) => updateBool(SWITCH_RUNNING_KEY, v)} />
         </div>
         <div className="setting-row">
           <div className="setting-copy">
             <span className="launch-name">{TR.terminal.kapatOnayAyar}</span>
             <span className="meta">{TR.terminal.kapatOnayAyarAciklama}</span>
           </div>
-          <Segmented label={TR.terminal.kapatOnayAyar} value={isConfirmCloseEnabled(settings) ? "acik" : "kapali"}
-            options={[{ id: "acik", label: TR.terminal.ayarAcik }, { id: "kapali", label: TR.terminal.ayarKapali }]}
-            onChange={(v) => updateBool(CONFIRM_CLOSE_KEY, v === "acik")} />
+          <Switch label={TR.terminal.kapatOnayAyar} checked={isConfirmCloseEnabled(settings)} onChange={(v) => updateBool(CONFIRM_CLOSE_KEY, v)} />
         </div>
         <div className="setting-row" data-testid="ayarlar-sohbet-gorunumu">
           <div className="setting-copy">
             <span className="launch-name">{t("Sohbet görünümü (deneysel)", "Chat view (experimental)")}</span>
             <span className="meta">{t("Açınca her terminal bölmesinde bir sohbet düğmesi çıkar: Claude ya da Codex oturumu, Claude Desktop gibi baloncuklarla gösterilir ve istem oradan yazılır. Eski terminal görünümü değişmez, tek tıkla geri dönülür. Kısayol: Ctrl+Shift+M; \"/\" komut önerir, boş kutuda ↑ önceki istemi getirir, Ctrl+F sohbette arar.", "Adds a chat button to each terminal pane: a Claude or Codex session is shown as bubbles, like Claude Desktop, and you can type the prompt there. The classic terminal view stays as it is, one click away. Shortcut: Ctrl+Shift+M; \"/\" suggests commands and ↑ in an empty box recalls the last prompt; Ctrl+F searches the chat.")}</span>
           </div>
-          <Segmented label={t("Sohbet görünümü (deneysel)", "Chat view (experimental)")} value={chatViewEnabled(settings) ? "acik" : "kapali"}
-            options={[{ id: "kapali", label: t("Kapalı", "Off") }, { id: "acik", label: t("Açık", "On") }]}
-            onChange={(v) => updateBool(CHAT_VIEW_KEY, v === "acik")} />
+          <Switch label={t("Sohbet görünümü (deneysel)", "Chat view (experimental)")} checked={chatViewEnabled(settings)} onChange={(v) => updateBool(CHAT_VIEW_KEY, v)} />
         </div>
         <div className="setting-row" data-testid="ayarlar-tanisma" role="group" aria-labelledby="ayarlar-tanisma-baslik">
           <div className="setting-copy">
@@ -161,7 +149,7 @@ export function PreferencesSection({ part = "genel" }: { part?: "genel" | "gorun
             <span className="meta faint" data-testid="ayarlar-tanisma-durum" role="status">{TR.tanisma.durum[currentTanismaStatus]}</span>
           </div>
           <div className="row">
-            <Button variant="primary" data-testid="ayarlar-tanisma-surdur" onClick={() => openTanisma({ intent: "resume" })}>{TR.tanisma.ayarlarSurdur}</Button>
+            <Button data-testid="ayarlar-tanisma-surdur" onClick={() => openTanisma({ intent: "resume" })}>{TR.tanisma.ayarlarSurdur}</Button>
             <Button data-testid="ayarlar-tanisma-bastan" onClick={() => openTanisma({ intent: "restart" })}>{TR.tanisma.ayarlarBastan}</Button>
             {currentTanismaStatus !== "baslamadi" && (
               <Button data-testid="ayarlar-tanisma-gozden" onClick={() => openTanisma({ intent: "review" })}>{TR.tanisma.ayarlarGozdenGecir}</Button>

@@ -199,7 +199,7 @@ export function AccountsSection() {
           </select>
           <Input aria-label={t("Hesap adı", "Account name")} placeholder={t("Ad (ör. Okul)", "Name (e.g. School)")} maxLength={40} value={newLabel} disabled={adding}
             onChange={(e) => setNewLabel(e.target.value)} />
-          <button type="submit" className="btn" data-variant="primary" disabled={adding}>
+          <button type="submit" className="btn" data-variant="default" disabled={adding}>
             {adding ? "Ekleniyor…" : t("Ekle ve giriş yap", "Add and sign in")}
           </button>
         </div>

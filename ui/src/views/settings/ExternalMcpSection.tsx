@@ -217,7 +217,7 @@ export function ExternalMcpSection() {
               onChange={(e) => setEnabled(e.target.checked)} />
             <span>{t.disMcpEtkin}</span>
           </label>
-          <Button variant="primary" type="submit" disabled={busy || !name.trim()}>{t.disMcpEkle}</Button>
+          <Button variant="default" type="submit" disabled={busy || !name.trim()}>{t.disMcpEkle}</Button>
         </div>
       </form>
 

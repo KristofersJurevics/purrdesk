@@ -141,8 +141,8 @@ test("P27: Ayarlar'da otomatik geri yükleme ve çalışan terminali geçirme an
   const { calls } = await mockDaemon(page);
   await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/`);
   await page.getByRole("navigation").getByRole("button", { name: "Ayarlar" }).click();
-  await page.getByRole("radiogroup", { name: "Açılışta otomatik geri yükle" }).getByRole("radio", { name: "Açık" }).click();
-  await page.getByRole("radiogroup", { name: "Çalışan terminali de geçir" }).getByRole("radio", { name: "Açık" }).click();
+  await page.getByRole("switch", { name: "Açılışta otomatik geri yükle" }).click();
+  await page.getByRole("switch", { name: "Çalışan terminali de geçir" }).click();
   await expect.poll(() => calls.filter((c) => c.cmd === "settings.set").map((c) => [c.data.key, c.data.value]))
     .toEqual(expect.arrayContaining([["restore_auto", true], ["account_switch_running", true]]));
 });

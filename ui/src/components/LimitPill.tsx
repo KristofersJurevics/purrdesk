@@ -49,6 +49,16 @@ export function AccountLimitTable({ list, mainId, now }: { list: readonly Accoun
   );
 }
 
+/** Üst çubuktaki ince çubuk: dolgu yalnız eşikte renk alır (≥70 kehribar, ≥90 kırmızı). */
+function PillMeter({ pct }: { pct: number | null }) {
+  const v = pct == null ? 0 : Math.max(0, Math.min(100, pct));
+  return (
+    <span className="pill-meter" data-level={v >= 90 ? "high" : v >= 70 ? "mid" : "low"} aria-hidden="true">
+      <i style={{ transform: `scaleX(${v / 100})` }} />
+    </span>
+  );
+}
+
 export function LimitPill() {
   useYerelKullanim();
   const copy = kotaCopy();
@@ -103,11 +113,13 @@ export function LimitPill() {
         onClick={() => setOpen(!open)}
         aria-label={`${t("Limit durumu", "Limit status")}${who ? ` (${who})` : ""}: ${t("5 saat", "5 hours")} ${cells.five.text}${cells.five.label ? ` (${cells.five.label})` : ""}, ${t("hafta", "week")} ${cells.week.text}${cells.week.label ? ` (${cells.week.label})` : ""}, ${t("ölçüm", "measured")} ${time}${stale ? t(", eski ölçüm", ", old measurement") : ""}. ${t("Tüm hesaplar için tıkla", "Click for all accounts")}`}>
         {who && <span className="meta">{who}</span>}
-        <span>5s <QuotaValue cell={cells.five} /></span>
-        <span className="meta faint">·</span>
-        <span>{t("Hft", "Wk")} <QuotaValue cell={cells.week} /></span>
-        <span className="meta mono">{time}</span>
-        {stale && <span className="limit-stale">{t("eski ölçüm", "old measurement")}</span>}
+        <span className="pill-cell"><span className="faint">{t("5s", "5h")}</span><PillMeter pct={sum.fivePct} /><QuotaValue cell={cells.five} bare /></span>
+        <span className="pill-cell"><span className="faint">{t("Hft", "Wk")}</span><PillMeter pct={sum.weekPct} /><QuotaValue cell={cells.week} bare /></span>
+        {stale && (
+          <span className="limit-stale" title={`${t("eski ölçüm", "old measurement")} · ${time}`}>
+            <span className="sr-only">{t("eski ölçüm", "old measurement")}</span>
+          </span>
+        )}
         {local && (
           <span className="meta limit-local" data-testid="limit-yerel-ozet" title={copy.yerelAciklama}>
             {local.costText ? `${copy.toplamMaliyet(local.costText)} (${copy.kesinlik.estimated})` : copy.maliyetBilinmiyor}
@@ -116,6 +128,7 @@ export function LimitPill() {
       </button>
       {open && (
         <div className="limit-pop" role="dialog" aria-label={t("Hesap limitleri", "Account limits")}>
+          <span className="meta limit-when">{t("Ölçüm", "Measured")} {time}{stale ? ` · ${t("eski ölçüm", "old measurement")}` : ""}</span>
           <KotaSeridi />
           {list.length === 0 ? (
             <span className="meta">{t(`Hesap başına veri yok; yalnız tek ölçüm var (5s ${formatPct(sum.fivePct)}, Hft ${formatPct(sum.weekPct)}).`, `No per-account data; only one measurement (5h ${formatPct(sum.fivePct)}, week ${formatPct(sum.weekPct)}).`)}</span>

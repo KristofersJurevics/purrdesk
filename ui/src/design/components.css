@@ -48,7 +48,7 @@
 .btn {
   position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2);
   height: var(--control-h); padding: 0 var(--sp-3); background: var(--surface); color: var(--text);
-  border: var(--hairline) solid var(--line); border-radius: var(--radius-control);
+  border: var(--hairline) solid var(--edge-strong); border-radius: var(--radius-control);
 }
 .btn { font-weight: var(--fw-medium); transition: scale var(--dur-hover) var(--ease-out), border-color var(--dur-hover) var(--ease), box-shadow var(--dur-hover) var(--ease); }
 .btn:hover:not(:disabled) { border-color: var(--line-strong); }
@@ -98,7 +98,7 @@ button.card { transition: translate var(--dur-hover) var(--ease-out), box-shadow
 button.card:hover { border-color: var(--line-strong); translate: 0 -2px; box-shadow: var(--shadow-2); }
 .card-title { font-size: var(--fs-card); line-height: var(--lh-card); font-weight: var(--fw-semibold); margin: 0; color: var(--text-strong); }
 
-.tabs { position: relative; display: flex; align-items: center; gap: var(--sp-2); border-bottom: var(--hairline) solid var(--line); padding: var(--sp-1) var(--sp-2); overflow-x: auto; }
+.tabs { position: relative; display: flex; align-items: center; gap: var(--sp-2); border-bottom: var(--hairline) solid var(--edge); padding: var(--sp-1) var(--sp-2); overflow-x: auto; }
 /* P25 §4: tek kayan alt çizgi (TabBar ölçer, yalnız transform). Ölçülünce sekme başına sabit çizgi gizlenir. */
 .tab-ink {
   position: absolute; top: 0; left: 0; width: 1px; height: var(--stroke-accent); background: var(--accent-text);
@@ -116,7 +116,7 @@ button.card:hover { border-color: var(--line-strong); translate: 0 -2px; box-sha
 .tab[aria-selected="true"]::after { transform: scaleX(1); }
 .tab-wrap {
   position: relative; display: inline-flex; align-items: center; flex-shrink: 0;
-  background: var(--surface); border: var(--hairline) solid var(--line); border-radius: var(--radius-control);
+  background: var(--surface); border: var(--hairline) solid var(--edge-strong); border-radius: var(--radius-control);
   overflow: hidden; transition: border-color var(--dur-hover) var(--ease), background var(--dur-hover) var(--ease);
 }
 .tab-wrap::after {
@@ -142,7 +142,7 @@ button.card:hover { border-color: var(--line-strong); translate: 0 -2px; box-sha
 .tab-wrap:hover .tab-close, .tab-wrap[data-active="true"] .tab-close, .tab-close:focus-visible { opacity: 1; }
 .tab-close:hover { background: var(--raised); color: var(--text); }
 
-.seg { display: inline-flex; padding: 2px; gap: 2px; background: var(--bg); border: var(--hairline) solid var(--line); border-radius: var(--radius-control); }
+.seg { display: inline-flex; padding: 2px; gap: 2px; background: var(--bg); border: var(--hairline) solid var(--edge-strong); border-radius: var(--radius-control); }
 .seg button {
   position: relative; isolation: isolate; height: calc(var(--control-h) - 6px); padding: 0 var(--sp-3); border: 0; background: transparent;
   color: var(--text-2); border-radius: calc(var(--radius-control) - 2px); font-size: var(--fs-meta);
@@ -160,7 +160,7 @@ button.card:hover { border-color: var(--line-strong); translate: 0 -2px; box-sha
   position: fixed; z-index: 91; top: 8vh; left: 50%;
   max-height: calc(100dvh - 8vh - var(--sp-4)); display: flex; flex-direction: column; transform: translateX(-50%);
   width: min(var(--dialog-w), calc(100vw - var(--sp-6))); background: var(--overlay);
-  border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-overlay); box-shadow: var(--shadow-overlay);
+  border: var(--hairline) solid var(--edge-strong); border-radius: var(--radius-overlay); box-shadow: var(--shadow-overlay);
   animation: dialog-in var(--dur-window) var(--ease);
 }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
@@ -183,7 +183,7 @@ button.card:hover { border-color: var(--line-strong); translate: 0 -2px; box-sha
 .dialog-head { padding: var(--sp-5) var(--sp-5) var(--sp-2); flex: none; }
 /* F1: gövde kayar, eylem çubuğu (İleri/Bitir) her yükseklikte altta görünür kalır. */
 .dialog-body { padding: var(--sp-2) var(--sp-5) var(--sp-5); color: var(--text-2); flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); padding: var(--sp-3) var(--sp-5) var(--sp-5); flex: none; border-top: var(--hairline) solid var(--line); }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); padding: var(--sp-3) var(--sp-5) var(--sp-5); flex: none; border-top: var(--hairline) solid var(--edge); }
 /* Sihirbaz/diyalog kökü: gövde ile eylem çubuğunu taşıyan ara sarmalayıcı da esner. */
 .dialog-root { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
 
@@ -192,13 +192,13 @@ button.card:hover { border-color: var(--line-strong); translate: 0 -2px; box-sha
 .error-text { color: var(--danger-text); }
 
 .kbd {
-  display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border: var(--hairline) solid var(--line);
+  display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border: var(--hairline) solid var(--edge-strong);
   border-radius: var(--sp-1); font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-2); background: var(--bg);
 }
 
 .account-badge {
   display: inline-flex; align-items: center; height: 22px; padding: 0 var(--sp-2);
-  border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-control);
+  border: var(--hairline) solid var(--edge-strong); border-radius: var(--radius-control);
   background: var(--raised); color: var(--text-2); font-size: var(--fs-meta); line-height: var(--lh-meta);
   white-space: nowrap; flex: none;
 }

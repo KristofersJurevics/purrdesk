@@ -2,7 +2,7 @@
 // sağda konuşma okuyucu (araç çağrıları katlanabilir, kod blokları, sayfalı mesajlar), silme ve dışa aktarma.
 // Tüm içerik React metin düğümü olarak basılır; HTML yorumlanmaz.
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Download, Play, RefreshCw, Search, Settings2, Trash2 } from "lucide-react";
+import { MessageSquareText, Download, Play, RefreshCw, Search, Settings2, Trash2 } from "lucide-react";
 import { client } from "../../app/connection";
 import { continueHistory, setSetting } from "../../app/actions";
 import { Button, Dialog, EmptyState, Icon, Input } from "../../components/ui";
@@ -163,7 +163,7 @@ export function DeleteConfirm({ open, title, copy, busy, error, onCancel, onConf
 }
 
 export function SohbetEmpty({ title, hint }: { title: string; hint?: string }) {
-  return <EmptyState title={title} hint={hint} />;
+  return <EmptyState icon={MessageSquareText} title={title} hint={hint} />;
 }
 
 export function Sohbet() {

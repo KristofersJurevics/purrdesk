@@ -5,7 +5,7 @@
   gap: var(--sp-1);
   padding: var(--sp-1) var(--sp-2) 0;
   background: var(--bg-side);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--edge);
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: thin;
@@ -19,7 +19,7 @@
   min-width: 84px;
   flex: 0 1 180px;
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge-strong);
   border-bottom: none;
   border-radius: var(--r-sm) var(--r-sm) 0 0;
   color: var(--text-2);

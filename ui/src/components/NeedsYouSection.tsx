@@ -150,7 +150,7 @@ export function NeedsYouSection({
                 <button
                   type="button"
                   className="btn"
-                  data-variant={isApproval ? "attn" : "primary"}
+                  data-variant={isApproval ? "attn" : "default"}
                   onClick={() => openTarget(att)}
                   aria-label={`${row.name}: ${t("terminale git", "go to terminal")}`}
                 >

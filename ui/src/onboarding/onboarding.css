@@ -79,7 +79,7 @@
 }
 .tour-card {
   position: absolute; width: min(340px, calc(100vw - 16px)); box-sizing: border-box; display: grid; gap: var(--sp-2);
-  padding: var(--sp-4); background: var(--overlay); color: var(--text); border: var(--hairline) solid var(--line-strong);
+  padding: var(--sp-4); background: var(--overlay); color: var(--text); border: var(--hairline) solid var(--edge-strong);
   border-radius: var(--radius-card); box-shadow: 0 12px 40px color-mix(in srgb, var(--bg) 80%, transparent);
   animation: fade-in var(--dur-window) var(--ease-out);
 }
@@ -101,7 +101,7 @@
 .tanisma-nudge {
   position: fixed; right: var(--sp-4); bottom: var(--sp-4); z-index: 40; width: min(400px, calc(100vw - 2 * var(--sp-4))); box-sizing: border-box;
   display: grid; gap: var(--sp-2); padding: var(--sp-4); background: var(--overlay); color: var(--text);
-  border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-card);
+  border: var(--hairline) solid var(--edge-strong); border-radius: var(--radius-card);
   box-shadow: 0 12px 40px color-mix(in srgb, var(--bg) 80%, transparent); animation: fade-in var(--dur-window) var(--ease-out);
 }
 .tanisma-nudge-title { color: var(--text-strong); font-weight: var(--fw-semibold); }

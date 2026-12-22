@@ -85,7 +85,7 @@ export function BrowserSection() {
               if (error) setError("");
             }}
           />
-          <button type="submit" className="btn" data-variant="primary" disabled={busy || !homepageDraft.trim()}>
+          <button type="submit" className="btn" data-variant="default" disabled={busy || !homepageDraft.trim()}>
             {TR.tarayici.anaSayfaKaydet}
           </button>
           {currentHomepage !== DEFAULT_BROWSER_HOMEPAGE && (

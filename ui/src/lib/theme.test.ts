@@ -68,7 +68,12 @@ describe("tema seçimi", () => {
       return cmd.endsWith("set_theme") ? Promise.reject(new Error("izin yok")) : Promise.resolve(null);
     };
     Object.assign(d.window, { __TAURI_INTERNALS__: { invoke } });
-    vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => (d.root.dataset.theme === "light" ? " #f5f5f5" : "#070707") }));
+    vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: (ad: string) => {
+      const acik = d.root.dataset.theme === "light";
+      if (ad === "--shell-frame") return acik ? "#ebebeb" : "#000000";
+      if (ad === "--text-strong") return acik ? "#000000" : "#ffffff";
+      return acik ? " #f5f5f5" : "#070707";
+    } }));
     d.root.dataset.theme = "light"; // tema.js
     applyTheme("light");
     applyTheme("light"); // ikinci kez çağrı yok
@@ -77,8 +82,10 @@ describe("tema seçimi", () => {
     expect(calls).toEqual([
       ["plugin:window|set_theme", { label: "main", value: "light" }],
       ["plugin:window|set_background_color", { label: "main", value: [245, 245, 245, 255] }],
+      ["baslik_rengi", { zemin: [235, 235, 235], metin: [0, 0, 0] }],
       ["plugin:window|set_theme", { label: "main", value: "dark" }],
       ["plugin:window|set_background_color", { label: "main", value: [7, 7, 7, 255] }],
+      ["baslik_rengi", { zemin: [0, 0, 0], metin: [255, 255, 255] }],
     ]);
     expect(hexToRgba("var(--x)")).toBeNull();
   });

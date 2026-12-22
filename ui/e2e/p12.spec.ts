@@ -226,7 +226,7 @@ test("2 masaüstü bildirimi: yalnız odaksız, ayar açıkken, 60 sn sınırı 
 
   // Ayardan bildirim kapatılınca odaksızken de çıkmaz
   await page.getByRole("navigation", { name: "Görünümler" }).getByRole("button", { name: "Ayarlar" }).click();
-  await page.getByRole("radiogroup", { name: "Bildirimler" }).getByRole("radio", { name: "Kapalı" }).click();
+  await page.getByRole("switch", { name: "Bildirimler" }).click();
   await page.evaluate(() => (window as unknown as { __setFocus: (v: boolean) => void }).__setFocus(false));
   ws.push("agent.updated", { session_id: "a2", provider: "claude", state: "your_turn", attention: true, confidence: "certain", project_id: "p1", terminal_id: "t2", subagents: 0, error_reason: null, started_at: nowSec - 60, updated_at: nowSec + 4 });
   await page.waitForTimeout(100);
