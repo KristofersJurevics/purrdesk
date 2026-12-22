@@ -384,6 +384,37 @@ def test_sihirbaz_restart_yanit_tamamlanmadan_tetiklenmez(tmp_path):
     assert st.config is not None and st.config.restart_needed is False
 
 
+# --- Bulgu 13: eski migration yedeği silinemezse daemon güvenli kipe düşmez ---
+
+def test_migration_yedek_temizligi_oserror_guvenli_kipe_dusurmez(tmp_path, monkeypatch):
+    mig = tmp_path / "mig"
+    mig.mkdir()
+    (mig / "0001_a.sql").write_text("CREATE TABLE a (id INTEGER);", encoding="utf-8")
+    db_file = tmp_path / "masa.db"
+    backups = tmp_path / "backups"
+    Database(db_file, mig, backups).close()
+    backups.mkdir(exist_ok=True)
+    for i in range(7):
+        (backups / f"masa.db.v1.{i}.bak").write_text("eski", encoding="utf-8")
+    (mig / "0002_b.sql").write_text("CREATE TABLE b (id INTEGER);", encoding="utf-8")
+    real_unlink = Path.unlink
+
+    def fake_unlink(self, *args, **kwargs):
+        if self.name == "masa.db.v1.0.bak":
+            raise PermissionError("dosya başka süreçte açık")
+        return real_unlink(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", fake_unlink)
+    db = Database(db_file, mig, backups)
+    try:
+        assert db.safe_mode is None, db.safe_mode
+        with sqlite3.connect(db_file) as c:
+            assert c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='b'").fetchone()
+    finally:
+        db.close()
+    assert (backups / "masa.db.v1.0.bak").exists()
+
+
 # --- Bulgu 6: snapshot yanıtı, hazırlanırken yayınlanan olaylardan önce teslim edilir ---
 
 def test_snapshot_yaniti_hesap_sirasinda_yayinlanan_olaydan_once_gider():

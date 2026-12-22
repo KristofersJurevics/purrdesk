@@ -54,7 +54,10 @@ def _backup(conn: sqlite3.Connection, backup_dir: Path, version: int) -> Path:
         out.close()
     ours = [p for p in backup_dir.iterdir() if p.is_file() and _BACKUP.match(p.name)]
     for old in sorted(ours, key=lambda p: p.stat().st_mtime)[:-KEEP_BACKUPS]:
-        old.unlink(missing_ok=True)
+        try:
+            old.unlink(missing_ok=True)
+        except OSError as e:  # eski yedek silinemezse migration yine de uygulanır
+            LOG.warning("eski migration yedeği silinemedi (%s)", type(e).__name__)
     return dest
 
 
@@ -83,7 +86,11 @@ def migrate(conn: sqlite3.Connection, directory: Path, backup_dir: Path | None) 
     if not pending:
         return newest
     if applied and backup_dir is not None:
-        LOG.info("migration öncesi yedek: %s", _backup(conn, backup_dir, max(applied)).name)
+        try:
+            backup = _backup(conn, backup_dir, max(applied))
+        except (OSError, sqlite3.Error) as e:
+            raise MigrationError(f"migration öncesi yedek alınamadı: {type(e).__name__}") from e
+        LOG.info("migration öncesi yedek: %s", backup.name)
     for version, name, sql, sha in pending:
         stamp = f"INSERT INTO schema_migrations VALUES ({version}, '{name}', '{sha}', {int(time.time() * 1000)});"
         try:
