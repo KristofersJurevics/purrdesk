@@ -19,6 +19,7 @@ import psutil
 from .. import paths, protocol as p
 from ..ws_control import ControlHub
 from ..account_info import read_context
+from ..project_dirs import project_matcher
 from . import claude, state
 
 LOG = logging.getLogger("masa.agents")
@@ -142,6 +143,7 @@ class _Entry:
     attention_since: int | None = None
     confidence: p.Confidence = "external"
     project_id: str | None = None
+    unmatched_cwd: str | None = None  # projesi bulunamayan son klasör: her olayda yeniden aranmaz
     terminal_id: str | None = None
     launch_id: str | None = None
     subagents: int = 0
@@ -225,6 +227,9 @@ class AgentRegistry:
                 matches = [(k, f) for k, f in roots.items() if paths.under(cwd, f)]
                 if matches:
                     e.project_id = max(matches, key=lambda x: len(str(x[1])))[0]
+                elif e.project_id is None and cwd != e.unmatched_cwd:  # projenin klasör dışındaki worktree'si
+                    e.unmatched_cwd = cwd
+                    e.project_id = project_matcher(lambda: roots)(cwd)
 
     def apply(self, ev: p.AgentEvent, *, terminal_id: str | None = None, launch_id: str | None = None,
               project_id: str | None = None, cwd: str | None = None) -> p.Agent | None:

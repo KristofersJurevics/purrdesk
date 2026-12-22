@@ -96,3 +96,13 @@ def test_surdurme_worktree_klasorunu_bulur(kod):
     assert bul(str(kod.ana / ".claude" / "worktrees" / "ic")) not in (None, *ids.values())
     shutil.rmtree(kod.dal)
     assert bul(str(kod.dal)) is None
+
+
+def test_dis_ajan_worktreede_projesini_bulur(kod, tmp_path):
+    from test_p28 import _reg
+
+    reg = _reg([1_000])
+    reg.project_roots = lambda: {"alfa": kod.ana}
+    reg.apply_polled("codex", "a", "running", cwd=str(kod.dal))
+    reg.apply_polled("codex", "b", "running", cwd=str(tmp_path))
+    assert {a.session_id: a.project_id for a in reg.list()} == {"a": "alfa", "b": None}
