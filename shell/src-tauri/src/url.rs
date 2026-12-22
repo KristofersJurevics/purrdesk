@@ -86,10 +86,7 @@ fn is_blocked_host(host: &str) -> bool {
     // Oktal/onaltılık/tek tam sayı IPv4 gösterimlerini (0x7f000001, 2130706433, 127.1 vb.) engelle:
     // gerçek bir alan adının son etiketi tümüyle rakam ya da 0x önekli olamaz.
     let last = bare.rsplit('.').next().unwrap_or("");
-    if !last.is_empty() && (last.chars().all(|c| c.is_ascii_digit()) || last.starts_with("0x")) {
-        return true;
-    }
-    false
+    !last.is_empty() && (last.chars().all(|c| c.is_ascii_digit()) || last.starts_with("0x"))
 }
 
 /// Yalnız genel ağdaki http:// ve https:// şemalarını kabul eder; javascript:, file:, data:,

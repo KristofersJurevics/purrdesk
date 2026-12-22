@@ -59,7 +59,9 @@ jobs:
         run: |
           $tag = $env:GITHUB_REF_NAME
           .\.venv\Scripts\python.exe tools/surum.py --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           .\.venv\Scripts\python.exe tools/yayin_hazirla.py --kontrol-manifest --ref HEAD --tag $tag
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $m = Get-Content tools/yayin-manifest.json -Raw | ConvertFrom-Json
           "version=$($m.version)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "channel=$($m.channel)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
@@ -81,13 +83,15 @@ jobs:
           $env:PYTHONPATH = "$PWD\daemon\src"
           .\.venv\Scripts\python.exe -m pytest tools/tests/test_gelistirme_bagimliliklari.py tools/tests/test_yayin_hazirla.py tools/tests/test_iz_kapisi.py tools/tests/test_cikti_kodlama.py tools/tests/test_release_node_surumu.py daemon/tests/test_protocol_contract.py -q
 
+      # Adım yalnız son komutun çıkış koduna bakar; her komut ayrı denetlenmezse kırık bir test sessizce geçer.
       - name: UI typecheck, lint and unit tests
         working-directory: ui
+        shell: pwsh
         run: |
-          npm run tsc
-          npm run lint
-          npm test
-          npm run build
+          foreach ($betik in "tsc", "lint", "test", "build") {
+            npm run $betik
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
       # Gerçek NSIS şablonu ve kancaları yer tutucu bir exe ile derlenir (kurulum çalıştırılmaz). Tauri CLI bu sırada
       # doğrulanmış makensis'i önbelleğe indirir; sonraki kanca testleri onu kullanır.
@@ -184,8 +188,10 @@ jobs:
 
       - name: Install and build UI
         working-directory: ui
+        shell: pwsh
         run: |
           npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run build
 
       - name: Prepare embedded Python runtime, U2 manifest and NSIS hooks
