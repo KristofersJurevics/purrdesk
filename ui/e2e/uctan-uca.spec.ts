@@ -388,5 +388,6 @@ test("inceleme notu ajana tek istem olarak gider; yeniden açılınca bölmeler 
   await expect(page.locator(".xterm-box:not([hidden])")).toHaveCount(2, { timeout: 30_000 });
   await page.goto("about:blank");
   await open(page, "#/terminaller");
+  await page.getByRole("tab").last().click({ timeout: 30_000 }); // açılışta ilk sekme seçilidir
   await expect(page.locator(".xterm-box:not([hidden])")).toHaveCount(2, { timeout: 30_000 });
 });
