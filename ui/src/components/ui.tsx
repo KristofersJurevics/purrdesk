@@ -127,6 +127,8 @@ export function TabBar({ tabs, active, onSelect, onClose, onRename, onContextMen
     place();
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(place) : null;
     ro?.observe(list);
+    // Liste boyutu değişmeden sekmeler genişleyebilir (geç yüklenen yazı tipi, yazı boyutu, rozet): her sekme izlenir.
+    for (const tab of list.querySelectorAll(".tab")) ro?.observe(tab.closest(".tab-wrap") ?? tab);
     const frame = requestAnimationFrame(() => ink.setAttribute("data-ready", "true"));
     return () => { ro?.disconnect(); cancelAnimationFrame(frame); };
   }, [active, labelsKey, editing]);

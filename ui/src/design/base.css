@@ -16,7 +16,13 @@ button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 ::selection { background: var(--accent); color: var(--on-accent); }
-* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+/* Tek kaydırma çubuğu: ince, oksuz. Standart scrollbar-width/color verilen öğede Chromium aşağıdakileri yok sayıp
+   Windows'un oklu çubuğunu çizer; onlar yalnız ::-webkit-scrollbar'ı bilmeyen tarayıcıya kalır. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-button { display: none; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--line-strong); border: 3px solid transparent; background-clip: padding-box; border-radius: var(--radius-pill); }
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; } }
 
 .meta { font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-2); }
 .faint { color: var(--text-3); }

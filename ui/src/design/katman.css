@@ -56,8 +56,6 @@
 .dot[data-tone="green"] { box-shadow: 0 0 0 3px color-mix(in srgb, var(--dot-green) 18%, transparent); }
 
 /* ---------- Kaydırma çubuğu: ince, katmanla uyumlu ---------- */
-.view::-webkit-scrollbar { width: 10px; }
-.view::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--line) 60%, transparent); border-radius: var(--radius-pill); border: 3px solid transparent; background-clip: padding-box; }
 
 /* Ayarlar sekmeleri: sekme çubuğu taşarsa yatay kayar (800 px), gövde sekmeden ayrık dikey ritimle akar. */
 .settings-pad .tabs { margin-bottom: var(--sp-4); }
