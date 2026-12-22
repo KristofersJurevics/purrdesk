@@ -64,6 +64,8 @@ class LayoutKeeper:
                 continue
             hidden = bool(getattr(t, "hidden", False))  # P30: gizli oturumun başlığı (prompt olabilir) yazılmaz
             profile = "claude" if t.profile in ("claude-surdur", "claude-ilk") and "claude" in profiles else t.profile
+            if profile == "codex-surdur" and "codex" in profiles:
+                profile = "codex"
             started_at = getattr(t, "started_at", None)
             items.append({"key": t.id, "profile": profile, "project_id": t.project_id, "worktree_id": t.worktree_id,
                           "account_id": t.account_id, "account_label": t.account_label,

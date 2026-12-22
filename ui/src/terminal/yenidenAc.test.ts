@@ -31,11 +31,11 @@ it("aynı bölmede, aynı ayarlarla yeniden açar; sekme adı ve sırası kalır
   expect(request).toHaveBeenCalledWith("terminal.close", { id: "x", force: false });
 });
 
-it("sürdürme en son oturumun kimliğiyle; gizli ya da Claude olmayan terminalde sunulmaz", async () => {
+it("sürdürme en son oturumun kimliğiyle; gizli terminalde ve kabukta sunulmaz", async () => {
   expect(resumableSession("x")).toBe("son");
   await reopenTerminal("x", true);
   expect(request).toHaveBeenCalledWith("history.continue", { id: "son" });
-  useStore.setState({ terminals: [term("x", { hidden: true }), term("y", { profile: "codex" })] });
+  useStore.setState({ terminals: [term("x", { hidden: true }), term("y", { profile: "pwsh" })] });
   expect(resumableSession("x")).toBeNull();
   expect(resumableSession("y")).toBeNull();
 });

@@ -33,7 +33,7 @@ const EN: Record<string, string> = {
   "ayar değeri NaN/Infinity içeremez": "a setting value cannot contain NaN/Infinity",
   "veritabanı güvenli kipte, ayar kaydedilmedi": "the database is in safe mode; the setting was not saved",
   "oturum yok": "session not found",
-  "yalnız Claude oturumları buradan sürdürülebilir": "only Claude sessions can be resumed from here",
+  "yalnız Claude ve Codex oturumları buradan sürdürülebilir": "only Claude and Codex sessions can be resumed from here",
   "oturumun hesabı artık yok": "the session's account no longer exists",
   "bu oturum açık bir terminalde sürüyor": "this session is running in an open terminal",
   "proje bulunamadı (gizli ya da silinmiş)": "project not found (hidden or deleted)",

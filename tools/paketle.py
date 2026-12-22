@@ -126,6 +126,12 @@ command = "pwsh"
 args = ["-NoLogo", "-NoExit", "-Command", "codex"]
 requires = "codex"
 
+# Geçmiş Codex oturumunu sürdürür. Kimlik daemon'da doğrulanmış UUID'dir (codex çoğu kurulumda .cmd shim'idir).
+[profiles.codex-surdur]
+command = "pwsh"
+args = ["-NoLogo", "-NoExit", "-Command", "if ($env:MASA_RESUME_ID) { codex resume $env:MASA_RESUME_ID } else { codex }"]
+requires = "codex"
+
 [profiles.codex-giris]
 command = "pwsh"
 args = ["-NoLogo", "-NoExit", "-Command", "codex login"]

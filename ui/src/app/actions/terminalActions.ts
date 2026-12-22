@@ -209,10 +209,10 @@ export async function closeTerminal(id: string): Promise<void> {
 }
 
 const restarting = new Set<string>();
-/** Çıkmış terminalde sürdürülebilecek Claude oturumu; yoksa null (gizli oturum arşivde olmadığı için sürdürülemez). */
+/** Çıkmış terminalde sürdürülebilecek Claude ya da Codex oturumu; yoksa null (gizli oturum arşivde olmadığı için sürdürülemez). */
 export function resumableSession(id: string, s: Pick<ReturnType<typeof useStore.getState>, "terminals" | "agents"> = useStore.getState()): string | null {
   const term = s.terminals.find((t) => t.id === id);
-  if (!term || term.hidden || profileTool(term.profile) !== "claude") return null;
+  if (!term || term.hidden || !["claude", "codex"].includes(profileTool(term.profile) ?? "")) return null;
   const mine = s.agents.filter((a) => a.terminal_id === id).sort((a, b) => (b.updated_at ?? 0) - (a.updated_at ?? 0))[0];
   return mine?.session_id ?? null;
 }

@@ -110,7 +110,7 @@ function HistoryDetail({ sid, targetSeq }: { sid: string; targetSeq: number | nu
       : <div className="skeleton" aria-busy="true" aria-label={t("Oturum yükleniyor", "Loading session")}><i /><i /><i /></div>;
   }
   const s = detail.session;
-  const canContinue = s.provider === "claude";
+  const canContinue = s.provider === "claude" || s.provider === "codex";
   return (
     <div className="hist-detail">
       <div className="hist-detail-head">

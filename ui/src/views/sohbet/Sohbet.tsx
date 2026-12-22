@@ -605,14 +605,14 @@ export function Sohbet() {
                   </span>
                 </div>
                 <div className="sohbet-reader-actions">
-                  {detail.session.provider === "claude" && !detail.session.deleted && (
-                    // Claude oturumu doğru hesapta `claude --resume` ile yeni bir terminalde sürer (Geçmiş'teki ile aynı yol).
+                  {(detail.session.provider === "claude" || detail.session.provider === "codex") && !detail.session.deleted && (
+                    // Oturum doğru hesapta `claude --resume` ya da `codex resume` ile yeni bir terminalde sürer (Geçmiş'teki ile aynı yol).
                     <Button variant="default" disabled={resumeBusy}
-                      title={t("Bu oturumu yeni bir terminalde claude --resume ile sürdürür", "Resumes this session in a new terminal with claude --resume")}
+                      title={t("Bu oturumu aynı hesapla yeni bir terminalde sürdürür", "Resumes this session in a new terminal with the same account")}
                       onClick={() => {
                         setResumeBusy(true);
                         setDetailError("");
-                        void continueHistory(detail.session.id.replace(/^claude:/, ""))
+                        void continueHistory(detail.session.id.replace(/^(claude|codex):/, ""))
                           .catch((e: Error) => setDetailError(e.message || t("Oturum sürdürülemedi", "Could not resume the session")))
                           .finally(() => setResumeBusy(false));
                       }}>

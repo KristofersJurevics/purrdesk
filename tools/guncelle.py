@@ -508,6 +508,7 @@ BILINEN_SABLON_SHA256: dict[str, frozenset[str]] = {
         "0d2fe79da072064fdbce7517501e5886f016d5ee3a0776a690573369253cdaf1",  # 0.5.0 rol profilleri (plan/uygula/incele, [[templates]])
         "d2161489a1970c8ff3e1b25970c0c6a2ffbb1155fe4c925cbb4776a3e86bcb1f",  # 0.7.0-A sadeleştirme ([daily_brief] ve [notes] kaldırıldı)
         "1d7e3a57f0f3907930cb92feb1a926d30b220cf2085dae260b64ef6223c87744",  # 0.7.0 iki dilli başlatma şablonları (label_en, prompt_en)
+        "807690b8813d47a9dc07f91077da832037d57e29f9ab48933f53bc23e07f087b",  # 0.7.1 codex-surdur profili
     }),
 }
 

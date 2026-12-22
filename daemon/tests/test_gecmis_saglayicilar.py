@@ -381,8 +381,17 @@ def test_kokler_service_worker_uctan_uca(db, tmp_path):
     assert {"claude", "codex", "opencode"} <= {r.provider for r in roots}
 
     handlers: dict = {}
+    opened: list = []
+
     class _Terms:
         terminals: dict = {}
+
+        async def _cwd(self, _project, _wt):
+            return proj
+
+        async def open_restored(self, item, sid):
+            opened.append((item, sid))
+            return "TERM"
 
     app = SimpleNamespace(
         state=SimpleNamespace(config=cfg, db=db, terminals=_Terms(),
@@ -397,8 +406,12 @@ def test_kokler_service_worker_uctan_uca(db, tmp_path):
         assert ("claude", claude_sid) in got and ("codex", CXID) in got and ("opencode", "ses_1") in got
         codex_only = asyncio.run(handlers["history.sessions"](p.HistorySessionsParams(project="alfa", provider="codex")))
         assert [s.id for s in codex_only.sessions] == [CXID]
+        # Codex: hesabın sessions klasöründeki oturum kimliğiyle sürer; OpenCode buradan sürdürülemez.
+        assert asyncio.run(handlers["history.continue"](p.HistoryContinueParams(id=CXID))) == "TERM"
+        item, sid = opened[0]
+        assert (item.profile, item.account_id, item.project_id, item.resume, sid) == ("codex", "codex-2", "alfa", True, CXID)
         with pytest.raises(ControlError) as exc:
-            asyncio.run(handlers["history.continue"](p.HistoryContinueParams(id=CXID)))
+            asyncio.run(handlers["history.continue"](p.HistoryContinueParams(id="ses_1")))
         assert exc.value.code == "bad_request"
     finally:
         asyncio.run(svc.stop())
@@ -766,3 +779,18 @@ def test_codex_mutlak_unicode_ozel_dosya_yolu_sizmaz(db, tmp_path):
         assert store.search(p.HistorySearchParams(query="gizlirapor")).hits == []
     finally:
         store.close()
+
+
+def test_codex_yalniz_kendi_sessions_klasorunden_ve_uuid_ile_surer(tmp_path):
+    from masa_daemon.history.service import codex_resumable
+
+    ev = tmp_path / ".codex"
+    ic = ev / "sessions" / "2026" / f"rollout-{CXID}.jsonl"
+    arsiv = ev / "archived_sessions" / f"rollout-{CXID}.jsonl"
+    for f in (ic, arsiv):
+        f.parent.mkdir(parents=True)
+        f.write_text("{}", "utf-8")
+    assert codex_resumable(ev, ic, CXID)
+    assert not codex_resumable(ev, arsiv, CXID)  # codex resume arşivi görmez
+    assert not codex_resumable(tmp_path / "baska", ic, CXID)
+    assert not codex_resumable(ev, ic, "a & calc.exe")  # .cmd shim'inden komut geçemez

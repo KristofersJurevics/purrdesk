@@ -31,6 +31,7 @@ from .ingest import Indexer, Root, _claude_encode, fold, is_private, is_private_
 from .ozet import SummaryTurn, ozet_cikar
 
 LOG = logging.getLogger("masa.history")
+_UUID_RE = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.IGNORECASE)
 SCAN_INTERVAL_S = 60.0
 FIRST_DELAY_S = 3.0
 MAX_TERMS = 12
@@ -997,8 +998,19 @@ def resume_target(config_dir: Path, transcript: Path, cwd: Path, sid: str) -> bo
         return False
 
 
+def codex_resumable(codex_dir: Path, transcript: Path, sid: str) -> bool:
+    """`codex resume <kimlik>` oturumu hesabın sessions klasöründe arar; arşivlenen ya da başka hesaptaki oturum açılmaz.
+    Kimlik komut satırına gider (.cmd shim'i olabilir): yalnız UUID kabul edilir."""
+    if not _UUID_RE.fullmatch(sid):
+        return False
+    try:
+        return transcript.is_file() and transcript.resolve().is_relative_to((codex_dir / "sessions").resolve())
+    except OSError:
+        return False
+
+
 def setup_history(app: Any, home: Path | None = None) -> HistoryService | None:
-    from ..account_info import claude_config_dir
+    from ..account_info import claude_config_dir, codex_home
     from ..ws_control import ControlError
 
     st = app.state
@@ -1091,8 +1103,9 @@ def setup_history(app: Any, home: Path | None = None) -> HistoryService | None:
         r = await asyncio.to_thread(svc.store.row, params.id)
         if r is None:
             raise ControlError("not_found", "oturum yok")
-        if r[1] != "claude":
-            raise ControlError("bad_request", "yalnız Claude oturumları buradan sürdürülebilir")
+        provider = r[1]
+        if provider not in ("claude", "codex"):
+            raise ControlError("bad_request", "yalnız Claude ve Codex oturumları buradan sürdürülebilir")
         sid, project, account, transcript = r[0], r[3], r[2], Path(r[9])
         accounts = {a.id: a for a in getattr(cfg, "accounts", ())}
         acc = accounts.get(account) if account else None
@@ -1104,11 +1117,14 @@ def setup_history(app: Any, home: Path | None = None) -> HistoryService | None:
         if project is not None and project not in st.vault.folders():
             raise ControlError("not_found", "proje bulunamadı (gizli ya da silinmiş)")
         cwd = await terminals._cwd(project, None)
-        ok = await asyncio.to_thread(resume_target, claude_config_dir(acc, home), transcript, cwd, sid)
+        if provider == "codex":
+            ok = await asyncio.to_thread(codex_resumable, codex_home(acc, home), transcript, sid)
+        else:
+            ok = await asyncio.to_thread(resume_target, claude_config_dir(acc, home), transcript, cwd, sid)
         if not ok:
             raise ControlError("not_found", "oturum dosyası bulunamadı")
         title = (r[4] or "geçmiş")[:60]
-        item = p.RestoreItem(key=sid, profile="claude", project_id=project, worktree_id=None,
+        item = p.RestoreItem(key=sid, profile=provider, project_id=project, worktree_id=None,
                              account_id=acc.id if acc else None, account_label=acc.label if acc else None,
                              title=f"↺ {title}", cwd=str(cwd), resume=True)
         return await terminals.open_restored(item, sid)

@@ -237,7 +237,7 @@ export function usageAge(usage: AccountUsage | null | undefined, now: number): s
  */
 export function splitProfile(profile: string, profiles: readonly ProfileSummary[]): string {
   const want = profile === "claude-plan-surdur" ? "claude-plan-ilk"
-    : ["claude-surdur", "claude-devam", "claude-ilk"].includes(profile) ? "claude" : profile;
+    : ["claude-surdur", "claude-devam", "claude-ilk"].includes(profile) ? "claude" : profile === "codex-surdur" ? "codex" : profile;
   return profiles.length === 0 || profiles.some((p) => p.name === want) ? want : profile;
 }
 

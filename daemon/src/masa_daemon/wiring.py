@@ -124,6 +124,7 @@ _PROFILE_LABELS = {
     "agy-plan-ilk": "Antigravity (plan)",
     "codex": "Codex",
     "codex-giris": "Codex (giriş)",
+    "codex-surdur": "Codex (sürdür)",
     "opencode": "OpenCode",
     "opencode-ilk": "OpenCode (ilk mesaj)",
     "opencode-giris": "OpenCode (giriş)",

@@ -631,8 +631,14 @@ class TerminalManager:
         (oturum o hesabın dizininde)."""
         profile_name = item.profile
         extra: dict[str, str] = {}
+        codex = item.profile == "codex"
         item_plan = profiles.plan_mode(self.cfg.profiles.get(item.profile) or {}) or item.profile.startswith("claude-plan")
-        if resume_sid:
+        if resume_sid and codex:
+            if "codex-surdur" not in self.cfg.profiles:
+                raise ControlError("forbidden_profile", "sürdürme profili yok")
+            profile_name = "codex-surdur"
+            extra["MASA_RESUME_ID"] = resume_sid
+        elif resume_sid:
             if item_plan:
                 # 0.5.0: plan modu geri yüklemede sürdürme profiliyle korunur; claude-surdur'a yükselmez
                 rp = "claude-plan-surdur" if "claude-plan-surdur" in self.cfg.profiles else (
