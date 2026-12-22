@@ -1029,9 +1029,17 @@ def setup_history(app: Any, home: Path | None = None) -> HistoryService | None:
 
     terminals.on_close = on_close
 
+    def _log_bg_future(fut: Any) -> None:
+        if fut.cancelled():
+            return
+        exc = fut.exception()
+        if exc is not None:
+            LOG.warning("gizli oturum gizleme başarısız (%s)", type(exc).__name__)
+
     def hide(sid: str) -> None:  # P30: gizli terminale bağlanan oturum (olay döngüsünü tutmasın diye iş parçacığında)
         try:
-            asyncio.get_running_loop().run_in_executor(None, svc.store.hide, sid)
+            fut = asyncio.get_running_loop().run_in_executor(None, svc.store.hide, sid)
+            fut.add_done_callback(_log_bg_future)
         except RuntimeError:
             svc.store.hide(sid)
 
@@ -1039,7 +1047,8 @@ def setup_history(app: Any, home: Path | None = None) -> HistoryService | None:
 
     def hide_window(cwd: str, since_ms: int) -> None:  # P30 denetim: sonradan gizlenen terminalin penceresi
         try:
-            asyncio.get_running_loop().run_in_executor(None, svc.store.hide_window, cwd, since_ms)
+            fut = asyncio.get_running_loop().run_in_executor(None, svc.store.hide_window, cwd, since_ms)
+            fut.add_done_callback(_log_bg_future)
         except RuntimeError:
             svc.store.hide_window(cwd, since_ms)
 

@@ -716,6 +716,7 @@ class TerminalManager:
         """Hâlâ açık görünen çalıştırmaları kapatır (daemon kapanışı); çıkış kodu bilinmiyorsa None kalır."""
         for term in list(self.terminals.values()):
             self._close_run(term)
+            self._close_window(term.id)
         # Ani kapanışta arka planda süren kapatma işleri varsa Job'u hemen kapat.
         for session in list(self._closing_sessions):
             session.job.close()
