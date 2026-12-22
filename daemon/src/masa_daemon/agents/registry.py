@@ -155,7 +155,8 @@ class _Entry:
     provider: p.Provider = "claude"
     last_hook_at: int = 0
     idle_since: int | None = None
-    permission_owner: str | None = None  # izni isteyen alt ajan kimliği; None = ana ajan
+    permission_owner: str | None = None  # izni isteyen alt ajan kimliği; None = bilinmiyor
+    permission_later: set[str] = field(default_factory=set)  # izin beklenirken doğan alt ajanlar: isteyen olamazlar
 
     def model(self) -> p.Agent:
         return p.Agent(
@@ -241,8 +242,9 @@ class AgentRegistry:
                 self._closed.remove(sid)
         cur = e.state if e is not None else "unknown"
         state_detail = ev.detail
-        if ev.kind in ("tool.end", "tool.error"):
-            state_detail = {**ev.detail, "_permission_owner": e.permission_owner if e is not None else None}
+        if ev.kind in ("tool.end", "tool.error") and e is not None:
+            state_detail = {**ev.detail, "_permission_owner": e.permission_owner,
+                            "_permission_later": ev.detail.get("agent_id") in e.permission_later}
         new_state, att_delta = state.step(cur, ev.kind, state_detail)
         continued = (e is not None and ev.kind == "tool.start" and not ev.detail.get("agent_id")
                      and cur in ("your_turn", "error") and ev.ts - e.updated_at >= CONTINUE_AFTER_MS)
@@ -295,6 +297,8 @@ class AgentRegistry:
                 if len(e.subagent_ids) >= MAX_SUBAGENT_IDS:
                     e.subagent_ids.pop()  # sınır: SubagentStop gelmeyen kimlikler sınırsız birikmesin
                 e.subagent_ids.add(aid)
+                if e.state == "permission" and len(e.permission_later) < MAX_SUBAGENT_IDS:
+                    e.permission_later.add(aid)
             e.subagents += 1
         elif ev.kind == "subagent.end":
             if isinstance(aid := ev.detail.get("agent_id"), str):
@@ -307,6 +311,7 @@ class AgentRegistry:
             e.permission_owner = aid if isinstance(aid, str) and aid else None
         elif new_state != "permission":
             e.permission_owner = None
+            e.permission_later.clear()
         if new_state != prev_state:
             # Yalnız durum geçişi (sağlayıcı, önce→sonra, olay türü); prompt/araç içeriği yok.
             LOG.debug("ajan durumu: %s %s→%s (%s)", ev.provider, prev_state, new_state, ev.kind,

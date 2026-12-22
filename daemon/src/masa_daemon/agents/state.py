@@ -32,11 +32,11 @@ def _next(s: p.AgentState, kind: p.AgentEventKind, d: dict) -> p.AgentState:
             return "tool" if not sub and s in ("starting", "running", "tool", "permission", "unknown") else s
         case "tool.end" | "tool.error":
             if s == "permission":
-                # İzni isteyen ajanın (yoksa ana ajanın) araç olayı çözer; başka alt ajanın olayı dikkati silmez.
-                if sub and "_permission_owner" in d:
-                    owner = d.get("_permission_owner")
-                    if owner is None or owner != d.get("agent_id"):
-                        return s
+                # Sahibi bilinen izni yalnız sahibi ya da ana ajan çözer. Sahibi bilinmiyorsa (izin olayında agent_id
+                # yok) alt ajan da çözer; yalnız izinden sonra doğan alt ajan (`_permission_later`) isteyen olamaz.
+                owner = d.get("_permission_owner")
+                if sub and (d.get("_permission_later") or (owner is not None and owner != d.get("agent_id"))):
+                    return s
                 return "running"
             return "running" if not sub and s in ("tool", "starting", "unknown") else s
         case "permission.request":
