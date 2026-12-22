@@ -48,6 +48,8 @@
         ],
         "displayLanguageSelector": true,
         "installerIcon": "icons/icon.ico",
+        "sidebarImage": "windows/setup-yan.bmp",
+        "headerImage": "windows/setup-ust.bmp",
         "compression": "lzma"
       }
     }
