@@ -602,6 +602,7 @@
 
 /* P27: oturum geri yükleme kartı, bağlam rozeti, mühür denetimleri */
 .restore-card { background: var(--accent-soft); border: var(--hairline) solid var(--edge-strong); border-radius: var(--radius-card); padding: var(--sp-3) var(--sp-4); display: grid; gap: var(--sp-2); min-width: 0; }
+.whats-new-list { display: grid; gap: var(--sp-2); margin: 0; padding-left: var(--sp-4); }
 .term-page > .restore-card { border-radius: 0; border-width: 0 0 var(--hairline) 0; }
 .restore-main { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; min-width: 0; }
 .restore-copy { display: grid; gap: 2px; flex: 1 1 240px; min-width: 0; }

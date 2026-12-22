@@ -37,6 +37,7 @@ import { useHomeActivity } from "./TodayTimeline";
 import { TR } from "../../metin/tr";
 import "./home.css";
 import { RestoreCard } from "../../components/RestoreCard";
+import { WhatsNewCard } from "../../components/WhatsNew";
 import { TaskBoard, splitTasks } from "../../components/TaskBoard";
 import { t, t as L } from "../../lib/dil";
 
@@ -170,6 +171,7 @@ export function PanelCard({ def, index, wide, onOpen }: { def: PanelDef; index: 
 }
 
 const MemoRestoreCard = memo(RestoreCard);
+const MemoWhatsNew = memo(WhatsNewCard);
 const MemoCrashBadge = memo(ComponentCrashBadge);
 
 /** Etkinlik aboneliği yalnız bu bölümlerde: olay akışı proje kartları, görev panosu ve alt şeritleri yeniden çizmez. */
@@ -182,6 +184,7 @@ const HomeActivityLive = memo(function HomeActivityLive() {
         <UsageRing />
       </div>
       <MemoRestoreCard />
+      <MemoWhatsNew />
       <MemoCrashBadge />
       <HomeStrips activity={activity} />
     </>

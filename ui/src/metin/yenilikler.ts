@@ -1,0 +1,40 @@
+// Uygulama içi "Yenilikler": sürüm başına kısa maddeler (ayrıntı CHANGELOG.md'de). En yeni sürüm üstte.
+export interface ReleaseNote { version: string; items: { tr: string; en: string }[] }
+
+export const RELEASE_NOTES: readonly ReleaseNote[] = [
+  {
+    version: "0.7.2",
+    items: [
+      { tr: "Değişiklikler penceresi terminalin altındaki çubuktan açılır: dosyaları gör, commit'le, ana dala birleştir ya da ana daldaki yenilikleri al.",
+        en: "The Changes window opens from the bar under a terminal: see the files, commit, merge into the main branch or bring in what is new there." },
+      { tr: "Diff'te satır numarasına tıkla, not yaz; notların hepsi tek istemle ajana gider.",
+        en: "Click a line number in a diff and write a note; all notes go to the agent as one prompt." },
+      { tr: "Dosyayı terminale ya da sohbet kutusuna sürükle: yolu yazılır. Ekran görüntüsünü Ctrl+V ile Claude'a ekle.",
+        en: "Drag a file onto a terminal or the chat box to write its path. Add a screenshot to Claude with Ctrl+V." },
+      { tr: "Biten terminali yerinde yeniden aç ya da oturumu sürdür. Codex oturumları da geçmişten ve yeniden başlatınca sürer.",
+        en: "Reopen a finished terminal in place or resume its session. Codex sessions also continue from the history and after a restart." },
+      { tr: "Sohbet kutusunda \"/\" yazınca kendi komutların ve skill'lerin de önerilir.",
+        en: "Typing \"/\" in the chat box also suggests your own commands and skills." },
+    ],
+  },
+  {
+    version: "0.7.1",
+    items: [
+      { tr: "Worktree: birleştirmeden önce çakışma önizlemesi, uygulama içinden birleştirme, node_modules ve .venv bağlama.",
+        en: "Worktrees: conflict preview before merging, merging inside the app, linking node_modules and .venv." },
+      { tr: "Bütün kısayollar Ayarlar > Kısayollar'dan değişir; Purrdesk'i her yerden öne getiren isteğe bağlı kısayol var.",
+        en: "Every shortcut can be changed in Settings > Shortcuts; an optional global shortcut brings Purrdesk to the front." },
+      { tr: "Rutinlerde saat ve gün seçimi: cron bilmek gerekmez.", en: "Pick a time and days for routines: no cron needed." },
+      { tr: "Yol alanlarında Gözat düğmesi.", en: "Browse buttons for path fields." },
+    ],
+  },
+  {
+    version: "0.7.0",
+    items: [
+      { tr: "Yenilenen siyah beyaz tasarım ve kurulum adımları.", en: "A refreshed black-and-white design and first-run setup." },
+      { tr: "Sohbet görünümünde istem kuyruğu: ajan çalışırken sıradakini yaz.", en: "Prompt queue in the chat view: write the next prompt while the agent works." },
+      { tr: "Worktree'yi uygulamadan oluştur, içinde ajan aç, değişiklikleri gör.", en: "Create a worktree in the app, open an agent in it and see its changes." },
+      { tr: "Proje başına varsayılan hesap.", en: "A default account per project." },
+    ],
+  },
+];
