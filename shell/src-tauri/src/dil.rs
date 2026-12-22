@@ -53,11 +53,6 @@ pub(crate) fn kabuk_dili(caller: Webview, lang: String) -> Result<(), String> {
 }
 
 #[cfg(test)]
-pub(crate) fn set_english_for_test(v: bool) {
-    ENGLISH.store(v, Ordering::Relaxed);
-}
-
-#[cfg(test)]
 mod tests {
     use super::*;
 
