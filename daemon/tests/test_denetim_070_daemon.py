@@ -479,6 +479,42 @@ def test_exited_terminal_siniri_en_eski_cikani_siler(monkeypatch):
     assert "A" in mgr.terminals and "B" not in mgr.terminals
 
 
+# --- Bulgu 11: TermLog.close zaman aşımında ikinci yazıcı başlatılmaz ---
+
+def test_termlog_close_zaman_asiminda_ikinci_yazici_baslatmaz(tmp_path):
+    from masa_daemon.terminal.recorder import TermLog
+
+    log = TermLog(tmp_path / "log", flush_s=0.0)
+    gate = threading.Event()
+    orig_flush = log._flush_term
+
+    def blocked_flush(t):
+        gate.wait(3.0)
+        return orig_flush(t)
+
+    log._flush_term = blocked_flush  # type: ignore[method-assign]
+    log.feed("t1", b"veri")
+    deadline = time.monotonic() + 2.0
+    while log._thread is None and time.monotonic() < deadline:
+        time.sleep(0.01)
+    old = log._thread
+    assert old is not None and old.is_alive()
+    time.sleep(0.05)
+    try:
+        log.close(timeout=0.02)
+        assert log._thread is old  # zaman aşımında referans temizlenmez
+        q_before = log._q.qsize()
+        log.feed("t2", b"yeni")
+        assert log._thread is old
+        assert log._q.qsize() == q_before
+        assert not any(t is not old and t.name == "termlog" and t.is_alive() for t in threading.enumerate())
+    finally:
+        gate.set()
+        old.join(2.0)
+    log.close(timeout=1.0)
+    assert log._thread is None
+
+
 # --- Bulgu 6: snapshot yanıtı, hazırlanırken yayınlanan olaylardan önce teslim edilir ---
 
 def test_snapshot_yaniti_hesap_sirasinda_yayinlanan_olaydan_once_gider():
