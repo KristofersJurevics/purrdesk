@@ -93,7 +93,7 @@ export function phaseText(p: SetupProgress | undefined): string | null {
 
 /** Kur düğmesi etiketi: önceki deneme başarısızsa "Tekrar dene". */
 export function installLabel(status: SetupStatus | null, targets: SetupTarget[]): string {
-  return targets.some((t) => isFailure(lastFor(status, t))) ? "Tekrar dene" : "Kur";
+  return targets.some((x) => isFailure(lastFor(status, x))) ? t("Tekrar dene", "Try again") : t("Kur", "Install");
 }
 
 /** RPC yanıtı (install/cancel) olaylardan daha eski olabilir: araç listesi yanıttan, busy ve son ilerleme olaylardan gelir. */

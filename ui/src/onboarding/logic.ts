@@ -57,8 +57,10 @@ export function decideFirstRun(settings: Record<string, unknown>, local: { intro
  * karar verilmez, bir sonraki bağlantıda (loaded) değerlendirilir.
  */
 export type IntroPlan = FirstRun | "wait";
-export function introPlan(s: { loaded: boolean; settings: Record<string, unknown>; localIntro: boolean }): IntroPlan {
+export function introPlan(s: { loaded: boolean; settings: Record<string, unknown>; localIntro: boolean; candidate?: boolean }): IntroPlan {
   if (!s.loaded) return "wait";
+  // Tanıtım başlayıp bitmeden kapatıldı (aday yazıldı, "görüldü" yazılmadı): arada ui_state oluşsa da yeniden oynar.
+  if (s.candidate && !s.localIntro && s.settings[INTRO_KEY] !== true) return "intro";
   return decideFirstRun(s.settings, { intro: s.localIntro });
 }
 
@@ -253,6 +255,11 @@ export function decideTanismaFlow(input: TanismaFlowInput): TanismaFlow {
     return "gentle_invite";
   }
   return "none";
+}
+
+/** Davet/devam kartı ekrandayken tur beklemeli; "Şimdi değil" sonrası başlayabilir. */
+export function tanismaNudgeWaiting(flow: TanismaFlow, nudgeHidden: boolean): boolean {
+  return (flow === "resume_banner" || flow === "gentle_invite") && !nudgeHidden;
 }
 
 /** Çoklu pencere / çift açılış koruması: kısa süreli lider kilidi (varsayılan 15 sn). */
