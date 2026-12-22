@@ -207,7 +207,7 @@ function pageDisplayName(page: TabPageMeta | undefined): string {
   if (title) return title;
   const host = hostFromUrl(page.url);
   if (host) return clampName(host);
-  return page.incognito ? L("Kayıtsız sekme", "Private tab") : L("Tarayıcı", "Browser");
+  return page.incognito ? L("Kayıtsız sekme", "Incognito tab") : L("Tarayıcı", "Browser");
 }
 
 export interface TabTermMeta {

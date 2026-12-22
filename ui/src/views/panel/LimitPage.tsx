@@ -77,7 +77,7 @@ export function LimitPage() {
       {sum.source === "accounts" && file.visible && (
         <span className="meta faint" data-testid="limit-file-line">
           {t("Vault ölçümü (limit.json): 5s", "Vault measurement (limit.json): 5h")} {formatPct(file.fiveHourPct)}, {t("hafta", "week")} {formatPct(file.weeklyPct)}, {t("saat", "at")} {file.timeText}
-          {file.stale ? t(" · eski", " · old") : ""}
+          {file.stale ? t(" · eski", " · stale") : ""}
         </span>
       )}
     </>
