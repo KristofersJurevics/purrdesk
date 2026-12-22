@@ -69,18 +69,58 @@ class Client:
         self.queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue(QUEUE_MAX)
         self.overflowed = False
         self.read_only = False  # P31: 'oku' token'ıyla bağlandı
+        self._holding_snapshot = False
+        self._held_events: list[dict[str, Any]] = []
 
     def push(self, msg: dict[str, Any]) -> None:
         if self.overflowed:
             return
+        if self._holding_snapshot:
+            # Snapshot yanıtı kuyruğa girmeden yayınlanan olayları tamponla: yanıt önce gitsin.
+            if len(self._held_events) >= QUEUE_MAX:
+                self._overflow_locked()
+                return
+            self._held_events.append(msg)
+            return
+        self._enqueue(msg)
+
+    def _enqueue(self, msg: dict[str, Any]) -> None:
         try:
             self.queue.put_nowait(msg)
         except asyncio.QueueFull:
-            # Yavaş istemci: kuyruğu boşaltıp kapat; yeniden bağlanıp yeni snapshot alır.
-            self.overflowed = True
-            while not self.queue.empty():
-                self.queue.get_nowait()
-            self.queue.put_nowait(None)
+            self._overflow_locked()
+
+    def _overflow_locked(self) -> None:
+        # Yavaş istemci: kuyruğu boşaltıp kapat; yeniden bağlanıp yeni snapshot alır.
+        self.overflowed = True
+        self._held_events.clear()
+        while not self.queue.empty():
+            self.queue.get_nowait()
+        self.queue.put_nowait(None)
+
+    def begin_snapshot(self) -> None:
+        self._holding_snapshot = True
+        self._held_events.clear()
+
+    def finish_snapshot(self, resp: dict[str, Any]) -> None:
+        """Snapshot yanıtını önce kuyruğa koyar, ardından tamponlanan olayları sırayla boşaltır."""
+        self._holding_snapshot = False
+        held, self._held_events = self._held_events, []
+        if self.overflowed:
+            return
+        self._enqueue(resp)
+        for msg in held:
+            if self.overflowed:
+                break
+            self._enqueue(msg)
+
+    def abort_snapshot(self) -> None:
+        self._holding_snapshot = False
+        held, self._held_events = self._held_events, []
+        for msg in held:
+            if self.overflowed:
+                break
+            self._enqueue(msg)
 
 
 class ControlHub:
@@ -437,14 +477,25 @@ class ControlHub:
                         category="auth", diag_name="read_only", ok=False, error_class="unauthorized"))
                     client.push(_err(req.id, "unauthorized", "salt-okuma token'ı: bu komut yasak"))
                     continue
-                resp = await self._dispatch(req)
-                if client.read_only and resp.get("ok"):
-                    data = self.redact_result(req.cmd, resp.get("data"))
-                    if req.cmd == "history.session" and isinstance(data, dict) and data.get("session") is None:
-                        resp = _err(req.id, "not_found", "oturum yok")
-                    else:
-                        resp = {**resp, "data": data}
-                client.push(resp)
+                is_snapshot = req.cmd == "snapshot"
+                if is_snapshot:
+                    client.begin_snapshot()
+                try:
+                    resp = await self._dispatch(req)
+                    if client.read_only and resp.get("ok"):
+                        data = self.redact_result(req.cmd, resp.get("data"))
+                        if req.cmd == "history.session" and isinstance(data, dict) and data.get("session") is None:
+                            resp = _err(req.id, "not_found", "oturum yok")
+                        else:
+                            resp = {**resp, "data": data}
+                except BaseException:
+                    if is_snapshot:
+                        client.abort_snapshot()
+                    raise
+                if is_snapshot:
+                    client.finish_snapshot(resp)
+                else:
+                    client.push(resp)
         except WebSocketDisconnect:
             pass
         finally:

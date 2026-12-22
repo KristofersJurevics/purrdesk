@@ -284,3 +284,77 @@ def test_oturum_ozeti_yazma_kilidini_hesap_boyunca_tutmaz(tmp_path, monkeypatch)
         db.close()
     assert wrote, f"özet hesabı sırasında yazma kilidi tutuluyor: {err}"
     assert not th.is_alive() and out.get("res") is not None and out["res"].goal
+
+
+# --- Bulgu 6: snapshot yanıtı, hazırlanırken yayınlanan olaylardan önce teslim edilir ---
+
+def test_snapshot_yaniti_hesap_sirasinda_yayinlanan_olaydan_once_gider():
+    import asyncio
+    from collections import deque
+
+    from starlette.websockets import WebSocketDisconnect
+
+    from masa_daemon.ws_control import ControlHub
+
+    class _FakeWS:
+        def __init__(self, messages):
+            self.headers = {"host": "127.0.0.1:8770"}
+            self._messages = deque(messages)
+            self.sent: list[dict] = []
+
+        async def accept(self):
+            pass
+
+        async def receive(self):
+            if not self._messages:
+                await asyncio.Event().wait()
+            item = self._messages.popleft()
+            if isinstance(item, Exception):
+                raise item
+            return item
+
+        async def receive_text(self):
+            item = await self.receive()
+            if item["type"] == "websocket.disconnect":
+                raise WebSocketDisconnect(item.get("code", 1000))
+            return item["text"]
+
+        async def send_json(self, msg):
+            self.sent.append(msg)
+
+        async def close(self, code=1000):
+            pass
+
+    async def _run():
+        hub = ControlHub("tok", frozenset({"127.0.0.1:8770"}), "v")
+        started = asyncio.Event()
+        release = asyncio.Event()
+
+        async def provider():
+            started.set()
+            await release.wait()
+            return {}
+
+        hub.register_snapshot("settings", provider)
+        hello = json.dumps({"v": 1, "id": "h", "cmd": "hello",
+                            "data": {"token": "tok", "protocol_version": 1}})
+        snap = json.dumps({"v": 1, "id": "s", "cmd": "snapshot", "data": {}})
+        ws = _FakeWS([{"type": "websocket.receive", "text": hello},
+                      {"type": "websocket.receive", "text": snap}])
+        task = asyncio.create_task(hub.serve(ws))
+        try:
+            await asyncio.wait_for(started.wait(), 2.0)
+            hub.publish("limit.updated", p.Limit(five_hour_pct=1.0, weekly_pct=2.0, measured_at=1, stale=False))
+            release.set()
+            deadline = time.monotonic() + 2.0
+            while len(ws.sent) < 3 and time.monotonic() < deadline:
+                await asyncio.sleep(0.01)
+            assert len(ws.sent) >= 3, ws.sent
+            assert ws.sent[0].get("id") == "h"
+            assert ws.sent[1].get("id") == "s" and ws.sent[1].get("ok") is True, ws.sent
+            assert ws.sent[2].get("event") == "limit.updated", ws.sent
+        finally:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+    asyncio.run(_run())
