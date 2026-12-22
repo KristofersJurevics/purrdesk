@@ -4,7 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalSto
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, InputHTMLAttributes, KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import type { Shape, Tone } from "../lib/format";
 import { workerParts } from "../lib/projects";
 import { t as L } from "../lib/dil";
@@ -380,14 +380,27 @@ export function Icon({ as: C, size = 16 }: { as: LucideIcon; size?: number }) {
   return <C size={size} strokeWidth={1.5} aria-hidden="true" />;
 }
 
+/** Radyo grubunda ok tuşları seçimi komşu seçeneğe taşır. */
+export function radioGroupKeyDown(e: ReactKeyboardEvent<HTMLElement>): void {
+  const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+  if (!step) return;
+  const radios = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]:not(:disabled)'));
+  const at = radios.indexOf(e.target as HTMLElement);
+  if (at < 0) return;
+  e.preventDefault();
+  const next = radios[(at + step + radios.length) % radios.length];
+  next.focus();
+  next.click();
+}
+
 /** Üç seçenekli denetim gibi küçük radyo grubu. */
 export function Segmented<T extends string>({ value, options, onChange, label }: {
   value: T; options: { id: T; label: string }[]; onChange(v: T): void; label: string;
 }) {
   return (
-    <div className="seg" role="radiogroup" aria-label={label}>
+    <div className="seg" role="radiogroup" aria-label={label} onKeyDown={radioGroupKeyDown}>
       {options.map((o) => (
-        <button key={o.id} type="button" role="radio" aria-checked={o.id === value} onClick={() => onChange(o.id)}>{o.label}</button>
+        <button key={o.id} type="button" role="radio" aria-checked={o.id === value} tabIndex={o.id === value ? 0 : -1} onClick={() => onChange(o.id)}>{o.label}</button>
       ))}
     </div>
   );

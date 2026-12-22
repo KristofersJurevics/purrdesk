@@ -1,5 +1,7 @@
 // v0.4 P5: Tanışma reddedilirken nötr, kısa ve dürüst bilgi uyarısı (baskı yok; kapatıp devam edilebilir).
 import { closeTanismaDismissWarning, confirmDismissTanisma } from "../../app/actions/tanismaActions";
+import { notifyActionError } from "../../app/actions/errorNotice";
+import { t } from "../../lib/dil";
 import { useStore } from "../../lib/store";
 import { tanismaCopy } from "../../metin/en";
 import { Button, Dialog } from "../ui";
@@ -18,7 +20,14 @@ export function DismissWarningContent({ lang }: { lang: TanismaLang }) {
       </div>
       <div className="dialog-actions">
         <Button variant="primary" onClick={closeTanismaDismissWarning}>{copy.uyariDon}</Button>
-        <Button variant="ghost" onClick={() => void confirmDismissTanisma()}>{copy.uyariKapat}</Button>
+        <Button
+          variant="ghost"
+          onClick={() => void confirmDismissTanisma().then((r) => {
+            if (!r.ok) notifyActionError(new Error(r.error ?? ""), t("Tanışma durumu güncellenemedi", "Couldn't update the intro status"));
+          })}
+        >
+          {copy.uyariKapat}
+        </Button>
       </div>
     </>
   );
