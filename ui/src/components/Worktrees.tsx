@@ -8,6 +8,7 @@ import { useStore } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import { removeHint, wtFlags, wtMeta, wtTitle } from "../lib/worktrees";
 import { Button, Dialog } from "./ui";
+import { WorktreeCreateDialog } from "./WorktreeCreate";
 import { WorktreeDiffDialog } from "./WorktreeDiff";
 import { t, t as L } from "../lib/dil";
 
@@ -77,6 +78,7 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
   const [busyOpen, setBusyOpen] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState<WorktreeInfo | null>(null);
+  const [creating, setCreating] = useState(false);
   const [diffOf, setDiffOf] = useState<WorktreeInfo | null>(null);
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState("");
@@ -135,7 +137,10 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
     <div className="stack wt-section" aria-label={t("Worktree'ler", "Worktrees")} role="group">
       <div className="wt-bar">
         <span className="section-label">{t("Worktree'ler", "Worktrees")} ({items.length}{truncated ? "+" : ""})</span>
-        <button type="button" className="btn" data-variant="ghost" onClick={reload} aria-label={t("Worktree listesini yenile", "Refresh the worktree list")}>{t("Yenile", "Refresh")}</button>
+        <span className="wt-actions">
+          <Button variant="ghost" onClick={reload} aria-label={t("Worktree listesini yenile", "Refresh the worktree list")}>{t("Yenile", "Refresh")}</Button>
+          <Button onClick={() => setCreating(true)}>{t("Yeni worktree", "New worktree")}</Button>
+        </span>
       </div>
       <ul className="wt-list wt-rich">
         {items.map((w) => {
@@ -180,6 +185,14 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
       {truncated && <span className="meta faint">{t("Liste kesildi: ilk 100 worktree gösteriliyor.", "List cut: showing the first 100 worktrees.")}</span>}
       {notice && <span className="meta wt-notice" role="status">{notice}</span>}
       {error && <span className="meta error-text" role="alert">{error}</span>}
+      {creating && (
+        <WorktreeCreateDialog projectId={projectId} onClose={() => { setCreating(false); reload(); }}
+          onCreated={(branch) => {
+            setCreating(false);
+            setNotice(t(`${branch} için worktree hazır`, `The worktree for ${branch} is ready`));
+            reload();
+          }} />
+      )}
       {diffOf && <WorktreeDiffDialog projectId={projectId} w={diffOf} onClose={() => setDiffOf(null)} />}
       {confirm && (
         <ConfirmRemove w={confirm} busy={removing} error={removeError}

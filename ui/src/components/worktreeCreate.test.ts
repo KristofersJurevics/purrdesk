@@ -1,0 +1,82 @@
+// @vitest-environment jsdom
+// Yeni worktree formu: istek içeriği, uzun iş, ret metni, çift gönderme, kopma.
+import { createElement } from "react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { client } from "../app/connection";
+import { CREATE_POLL_MS } from "../app/actions/terminalActions";
+import type { WorktreeCreateResult } from "../lib/protocol.gen";
+import { createRefusal } from "../lib/worktrees";
+import { WorktreeCreateDialog } from "./WorktreeCreate";
+
+const onCreated = vi.fn();
+const onClose = vi.fn();
+let answers: (WorktreeCreateResult | Error)[] = [];
+const sent = () => vi.mocked(client.request).mock.calls.filter((c) => c[0] === "worktree.create").map((c) => c[1]);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.spyOn(client, "request").mockImplementation((async (cmd: string) => {
+    if (cmd === "worktree.branches") return { project_id: "p", branches: ["master", "gelistirme"], default: "master", truncated: false };
+    const a = answers.shift()!;
+    if (a instanceof Error) throw a;
+    return a;
+  }) as never);
+});
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); onCreated.mockReset(); onClose.mockReset(); });
+
+const flush = (ms = 0) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+const open = async () => {
+  render(createElement(WorktreeCreateDialog, { projectId: "p", onClose, onCreated }));
+  await flush();
+};
+const type = (v: string) => fireEvent.change(screen.getByLabelText("Yeni dalın adı"), { target: { value: v } });
+const go = () => fireEvent.click(screen.getByRole("button", { name: "Oluştur" }));
+
+describe("WorktreeCreateDialog", () => {
+  it("yalnız proje, dal ve taban yollar; ad boşken gönderilemez", async () => {
+    answers = [{ state: "done", worktree_id: "w9", path: "C:\\x" }];
+    await open();
+    expect((screen.getByRole("button", { name: "Oluştur" }) as HTMLButtonElement).disabled).toBe(true);
+    type("  özellik/arama ");
+    fireEvent.change(screen.getByLabelText("Şu daldan başla"), { target: { value: "gelistirme" } });
+    go();
+    await flush();
+    expect(sent()).toEqual([{ project_id: "p", branch: "özellik/arama", base: "gelistirme" }]);
+    expect(onCreated).toHaveBeenCalledWith("özellik/arama", "w9");
+  });
+
+  it("uzun süren işi aynı istekle izler, bu sırada ikinci kez gönderilemez", async () => {
+    answers = [{ state: "running" }, { state: "running" }, { state: "done", worktree_id: "w1" }];
+    await open();
+    type("a");
+    go();
+    await flush();
+    expect(screen.getByRole("status").textContent).toContain("Oluşturuluyor");
+    fireEvent.submit(document.querySelector("form")!);
+    await flush(CREATE_POLL_MS * 2 + 10);
+    expect(sent()).toHaveLength(3);
+    expect(new Set(sent().map((x) => JSON.stringify(x))).size).toBe(1);
+    expect(onCreated).toHaveBeenCalledTimes(1);
+  });
+
+  it("ret nedeni okunur yazılır, form açık kalır ve düzeltilip yeniden denenir", async () => {
+    answers = [{ state: "refused", reason: "exists" }, new Error("Bağlantı yok"), { state: "done", worktree_id: "w1" }];
+    await open();
+    type("var");
+    go();
+    await flush();
+    expect(screen.getByRole("alert").textContent).toContain("zaten var");
+    go();
+    await flush();
+    expect(screen.getByRole("alert").textContent).toBe("Bağlantı yok");
+    go();
+    await flush();
+    expect(onCreated).toHaveBeenCalledTimes(1);
+  });
+
+  it("yarım kalan işte silinmediği söylenir, git satırı eklenir", () => {
+    expect(createRefusal({ state: "refused", reason: "timeout_partial" })).toContain("silinmedi");
+    expect(createRefusal({ state: "refused", reason: "failed", detail: "fatal: disk" })).toBe("Worktree oluşturulamadı. (git: fatal: disk)");
+  });
+});

@@ -760,7 +760,7 @@ class TerminalManager:
         if self.locked_paths:
             probe = os.path.normcase(str(resolved))
             if any(probe == lk or probe.startswith(lk.rstrip("\\/") + os.sep) for lk in self.locked_paths):
-                raise ControlError("busy", "worktree siliniyor")
+                raise ControlError("busy", "worktree hazırlanıyor ya da siliniyor")
         return resolved
 
     def _resolve_account(self, params: p.TerminalOpenParams, profile: dict) -> AccountConfig | None:

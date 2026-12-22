@@ -40,3 +40,6 @@
   .wtd-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(120px, 35%) minmax(0, 1fr); }
   .wtd-side { border-right: 0; border-bottom: var(--hairline) solid var(--edge); }
 }
+
+/* Yeni worktree formu */
+.wtc-field { display: grid; gap: var(--sp-1); color: var(--text-2); }

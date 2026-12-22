@@ -1,0 +1,12 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "811",
+    "cmd": "worktree.branches",
+    "data": {
+      "project_id": "projeler-masa",
+      "path": "C:\\baska"
+    }
+  }
+}

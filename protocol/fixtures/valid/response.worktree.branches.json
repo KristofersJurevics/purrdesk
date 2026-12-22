@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "id": "811",
+  "ok": true,
+  "data": {
+    "project_id": "projeler-masa",
+    "branches": [
+      "master",
+      "özellik/arama"
+    ],
+    "default": "master",
+    "truncated": false
+  }
+}

@@ -1,6 +1,6 @@
 // Terminal yaşam döngüsü, sekme/bölme düzeni, mühürleme, şablon ve worktree eylemleri.
 import { client } from "../connection";
-import type { JsonValue, LaunchTemplate, Terminal, WorktreeFilesParams } from "../../lib/protocol.gen";
+import type { JsonValue, LaunchTemplate, Terminal, WorktreeCreateResult, WorktreeFilesParams } from "../../lib/protocol.gen";
 import { splitProfile } from "../../lib/accounts";
 import type { ControlError } from "../../lib/socket";
 import { useStore } from "../../lib/store";
@@ -261,6 +261,26 @@ export async function continueHistory(sessionId: string): Promise<Terminal> {
 /** P34: worktree listesi (yalnız bu projenin; yol yollanmaz). */
 export function listWorktrees(projectId: string) {
   return client.request("worktree.list", { project_id: projectId });
+}
+
+/** Yeni worktree'nin çıkabileceği yerel dallar. */
+export function worktreeBranches(projectId: string) {
+  return client.request("worktree.branches", { project_id: projectId });
+}
+
+export const CREATE_POLL_MS = 800;
+/** Daemon'daki git sınırından (60 sn) uzun: normalde son sözü daemon söyler. */
+export const CREATE_GIVE_UP_MS = 90_000;
+
+/** Worktree oluşturur. Yol yollanmaz. Uzun sürerse daemon "running" döner; aynı istek yinelenerek sonuç alınır. */
+export async function createWorktree(projectId: string, branch: string, base: string | null): Promise<WorktreeCreateResult> {
+  const until = Date.now() + CREATE_GIVE_UP_MS;
+  for (;;) {
+    const res = await client.request("worktree.create", { project_id: projectId, branch, base });
+    if (res.state !== "running") return res;
+    if (Date.now() > until) throw new Error(t("Hâlâ sürüyor. Birazdan listeyi yenile.", "Still running. Refresh the list in a moment."));
+    await new Promise((r) => setTimeout(r, CREATE_POLL_MS));
+  }
 }
 
 /** work: çalışma klasörü (HEAD'e göre); branch: ana daldan ayrıldığından beri commit'lenenler. */

@@ -1,21 +1,29 @@
-"""P34: `worktree.list` ve `worktree.remove` komutları. Okuma/silme mantığı `git/worktrees.py`'de.
+"""P34: `worktree.list`, `worktree.remove`, `worktree.branches`, `worktree.create`. Okuma/silme mantığı
+`git/worktrees.py`'de, oluşturma `git/worktree_create.py`'de.
 
 Kurallar: yalnız görünür projenin (vault.folders) ve kod kökü içindeki klasörün worktree'leri; istemci yol yollamaz,
-kimlik git listesinden bulunur; silme komutu okuma token'ına açık değildir (auth.READ_COMMANDS'ta yok).
+kimlik git listesinden bulunur; hiçbiri okuma token'ına açık değildir (auth.READ_COMMANDS'ta yok).
+Oluşturma uzun sürebilir ama kontrol soketi komutları sırayla işler: iş arka planda koşar, komut kısa bekleyip
+"running" döner, aynı istek yinelenince sonuç alınır (bağlantı kopup geri gelse de).
 """
 
 import asyncio
 import logging
 import os
+import time
 from pathlib import Path
 from typing import Any
 
 from . import paths, protocol as p
+from .git import worktree_create as wc
 from .git import worktrees as wt
 from .git.status import GitError
 from .ws_control import ControlError
 
 LOG = logging.getLogger("masa.worktree")
+CREATE_WAIT_S = 2.0  # ilk istekte sonuç için beklenen süre
+POLL_WAIT_S = 0.2  # yinelenen istekte (soket başka komutları bekletmesin)
+JOB_KEEP_S = 120.0  # alınmamış sonuç bu kadar saklanır
 
 
 class WorktreeService:
@@ -24,6 +32,8 @@ class WorktreeService:
         self._sem = asyncio.Semaphore(2)  # aynı anda en çok iki proje taranır
         self._inflight: dict[str, asyncio.Task] = {}
         self._remove_lock = asyncio.Lock()
+        # (proje, dal, taban) -> (iş, bitiş anı); yalnız sonucu henüz alınmamış oluşturmalar
+        self._creates: dict[tuple[str, str, str | None], tuple[asyncio.Task[p.WorktreeCreateResult], list[float]]] = {}
 
     def _root(self, project_id: str) -> Path:
         root = self.roots().get(project_id)
@@ -66,8 +76,68 @@ class WorktreeService:
         self._attach(col, root)
         return p.WorktreeList(project_id=params.project_id, available=True, items=col.items, truncated=col.truncated)
 
+    def _not_creating(self) -> None:
+        """Oluşturma kilidi 60 sn tutabilir; soketi o kadar bekletmek yerine hemen söyle."""
+        if any(not t.done() for t, _ in self._creates.values()):
+            raise ControlError("busy", "Yeni worktree hazırlanıyor, bitince tekrar dene")
+
+    async def branches(self, params: p.WorktreeBranchesParams) -> p.WorktreeBranches:
+        root = str(self._root(params.project_id))
+        try:
+            names = await asyncio.to_thread(wc.local_branches, root)
+            raws = await asyncio.to_thread(wc.raw_list, root)
+        except GitError as e:
+            LOG.warning("dal listesi okunamadı (%s)", type(e).__name__)
+            raise ControlError("internal", "git okunamadı") from None
+        return p.WorktreeBranches(project_id=params.project_id, branches=names[:wc.MAX_BRANCHES],
+                                  default=raws[0].branch if raws else None, truncated=len(names) > wc.MAX_BRANCHES)
+
+    async def create(self, params: p.WorktreeCreateParams) -> p.WorktreeCreateResult:
+        root = self._root(params.project_id)
+        now = time.monotonic()
+        for k in [k for k, (t, end) in self._creates.items() if t.done() and end and now - end[0] > JOB_KEEP_S]:
+            del self._creates[k]
+        key = (params.project_id, params.branch, params.base)
+        job = self._creates.get(key)
+        wait = POLL_WAIT_S
+        if job is None:
+            self._not_creating()
+            if self._remove_lock.locked():
+                raise ControlError("busy", "Başka bir worktree işlemi sürüyor, bitince tekrar dene")
+            wait = CREATE_WAIT_S
+            job = (asyncio.create_task(self._create(root, params)), [])
+            job[0].add_done_callback(lambda _t, end=job[1]: end.append(time.monotonic()))
+            self._creates[key] = job
+        done, _ = await asyncio.wait({job[0]}, timeout=wait)
+        if not done:
+            return p.WorktreeCreateResult(state="running")
+        self._creates.pop(key, None)
+        return job[0].result()
+
+    async def _create(self, root: Path, params: p.WorktreeCreateParams) -> p.WorktreeCreateResult:
+        loop, locks = asyncio.get_running_loop(), self.terminals.locked_paths
+        held: list[str] = []
+
+        def hold(dest: Path) -> None:  # hazırlanırken içinde terminal açılamaz (git yarım işi geri alabilir)
+            held.append(paths.real_path(dest))
+            loop.call_soon_threadsafe(locks.add, held[0])
+
+        async with self._remove_lock:
+            try:
+                wid, path = await asyncio.to_thread(wc.create_worktree, str(root), self.cfg.code_root,
+                                                    params.project_id, params.branch, params.base, hold)
+            except wc.Refused as e:
+                LOG.info("worktree oluşturulmadı (%s)", e.reason)
+                return p.WorktreeCreateResult(state="refused", reason=e.reason, detail=e.detail)
+            finally:
+                for lock in held:
+                    locks.discard(lock)
+        LOG.info("worktree oluşturuldu")
+        return p.WorktreeCreateResult(state="done", worktree_id=wid, path=path)
+
     async def remove(self, params: p.WorktreeRemoveParams) -> p.WorktreeRemoveResult:
         root = self._root(params.project_id)
+        self._not_creating()
         async with self._remove_lock:  # tek silme; denetim ile silme arasında başka silme araya girmez
             col = await self._collect(root)
             target = next((i for i in col.items if i.id == params.worktree_id), None) if col else None
@@ -106,4 +176,6 @@ def setup_worktrees(app: Any) -> WorktreeService:
     st.worktrees = svc
     st.hub.register("worktree.list", svc.list)
     st.hub.register("worktree.remove", svc.remove)
+    st.hub.register("worktree.branches", svc.branches)
+    st.hub.register("worktree.create", svc.create)
     return svc
