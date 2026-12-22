@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "id": "814",
+  "cmd": "worktree.merge",
+  "data": {
+    "project_id": "projeler-masa",
+    "worktree_id": "a1b2c3d4e5f6",
+    "base": ""
+  }
+}
