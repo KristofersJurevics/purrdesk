@@ -331,3 +331,65 @@ def test_kaldir_uzun_yol_tampon_yetmezse_orijinali_dondurur(monkeypatch):
     monkeypatch.setattr(ctypes, "windll", _W(), raising=False)
     yol = "C:\\" + "a" * 1500
     assert kaldir._uzun(yol) == yol
+
+
+# ---------------------------------------------------------------- yeniden üretilen .pyc kullanıcı değişikliği değildir
+PYC = "runtime/python/Lib/__pycache__/os.cpython-314.pyc"
+ESKI_YEDEK = f"runtime/python/Lib/__pycache__/re.cpython-314.pyc.kullanici_{ETIKET}_1.yedek"
+KULLANICI = {f"tools/arac.py.kullanici_{ETIKET}.yedek": "gerçek yedek", "tools/__pycache__/notum.txt": "k",
+             f"tools/__pycache__/notum.txt.kullanici_{ETIKET}.yedek": "k2"}
+
+
+def _pyc_kurulumu(tmp_path: Path) -> Path:
+    """Manifestinde .pyc olan eski sürüm: Python dosyayı yeniden üretmiş, önceki güncelleme yedeğini bırakmış."""
+    hedef = _kurulum(tmp_path, {"tools/arac.py": "v1", "runtime/python/Lib/os.py": "os", PYC: "paketteki"})
+    _yaz(hedef, PYC, "yeniden üretildi")
+    _yaz(hedef, ESKI_YEDEK, "eski yedek")
+    _yaz(hedef, "tools/arac.py", "kullanıcı düzenledi")
+    for rel, veri in KULLANICI.items():
+        _yaz(hedef, rel, veri)
+    return hedef
+
+
+def _pyc_denetle(hedef: Path) -> None:
+    pyc = [p.name for p in hedef.rglob("*") if ".pyc" in p.name]
+    assert pyc == []
+    for rel, veri in KULLANICI.items():
+        assert (hedef / rel).read_text(encoding="utf-8") == veri
+    yedekler = [p for p in (hedef / "tools").glob("arac.py.kullanici_*.yedek") if ETIKET not in p.name]
+    assert [p.read_text(encoding="utf-8") for p in yedekler] == ["kullanıcı düzenledi"]
+
+
+YENI = {"tools/arac.py": "v2", "runtime/python/Lib/os.py": "os2"}
+
+
+@pytest.mark.parametrize("yarida", [False, True], ids=["tek", "yarida_kesilen_hazirla"])
+def test_pyc_nsis_guncellemesinde_yedeklenmez_ve_temizlenir(tmp_path: Path, yarida: bool):
+    hedef = _pyc_kurulumu(tmp_path)
+    assert [k["yol"] for k in guncelle.hazirla(hedef, hedef_surum="0.2.0").kullanici_yedekleri] == ["tools/arac.py"]
+    if yarida:
+        _yaz(hedef, PYC, "bir daha üretildi")
+        assert guncelle.hazirla(hedef, hedef_surum="0.2.0").kullanici_yedekleri == []
+    _paket(tmp_path / "yeni", "0.2.0", YENI)
+    for rel in (*YENI, mf.MANIFEST_DOSYASI):  # NSIS'in dosya çıkarması
+        _yaz(hedef, rel, (tmp_path / "yeni" / rel).read_bytes())
+    sonuc = guncelle.yerinde_tamamla(hedef, surum="0.2.0")
+    assert sonuc.kullanici_yedekleri == [] and PYC in sonuc.silinen
+    _pyc_denetle(hedef)
+
+
+def test_pyc_paketle_guncellemede_yedeklenmez_ve_temizlenir(tmp_path: Path):
+    hedef = _pyc_kurulumu(tmp_path)
+    _paket(tmp_path / "yeni", "0.2.0", YENI)
+    sonuc = guncelle.guncelle(hedef, tmp_path / "yeni", zorla=True, ek_bos_alan=0)
+    assert [k["yol"] for k in sonuc.kullanici_yedekleri] == ["tools/arac.py"]
+    _pyc_denetle(hedef)
+
+
+def test_kaldirma_pyc_yedegini_siler_kullanici_yedegini_birakir(tmp_path: Path, sahte_ev):
+    hedef = _pyc_kurulumu(tmp_path)
+    assert kaldir.TUREV_YEDEK_RE.pattern == gs.TUREV_YEDEK_RE.pattern
+    kaldir.main(["--hedef", str(hedef), "--sessiz"])
+    assert not (hedef / "runtime").exists()
+    for rel, veri in KULLANICI.items():
+        assert (hedef / rel).read_text(encoding="utf-8") == veri

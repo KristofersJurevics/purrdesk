@@ -440,14 +440,24 @@ def dosya_sil_guvenli(yol: Path, *, etiket: str, yeniden_baslat: list[str], eski
 
 
 TUREV_UZANTILAR = frozenset({".pyc", ".pyo"})
+# Eski sürümler yeniden üretilmiş .pyc'yi kullanıcı değişikliği sanıp `x.pyc.kullanici_<etiket>.yedek` bırakıyordu
+TUREV_YEDEK_RE = re.compile(r"\.py[co]\.kullanici_" + ETIKET_DESENI + r"(?:_\d+)?\.yedek$", re.IGNORECASE)
+
+
+def turev_mi(yol: str | Path) -> bool:
+    """Python'un kendiliğinden ürettiği önbellek (`__pycache__/*.pyc|.pyo`): kullanıcı değişikliği sayılmaz, yedeklenmez."""
+    p = Path(yol)
+    return p.parent.name.casefold() == "__pycache__" and p.suffix.casefold() in TUREV_UZANTILAR
 
 
 def pyc_temizle(pycache: Path) -> int:
-    """__pycache__ içindeki yalnız *.pyc/*.pyo dosyalarını siler (başka dosyaya dokunmaz); silinen sayısı."""
+    """__pycache__ içindeki yalnız *.pyc/*.pyo dosyalarını ve bunların eski yedeklerini siler; silinen sayısı."""
     n = 0
     with contextlib.suppress(OSError):
         for e in os.scandir(pycache):
-            if e.is_file(follow_symlinks=False) and os.path.splitext(e.name)[1].casefold() in TUREV_UZANTILAR:
+            if e.is_file(follow_symlinks=False) and (
+                os.path.splitext(e.name)[1].casefold() in TUREV_UZANTILAR or TUREV_YEDEK_RE.search(e.name)
+            ):
                 salt_okunur_kaldir(Path(e.path))
                 with contextlib.suppress(OSError):
                     os.unlink(e.path)

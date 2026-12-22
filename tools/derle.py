@@ -184,6 +184,9 @@ def kurulum_kaynagi_hazirla(
               file=sys.stderr)
     ek_dizinler: dict[str, Path] = {}
     if (kaynak / "runtime" / "python").is_dir():
+        # Hazır .pyc paketlenmez: Python kurulumda yeniden üretir, manifest özeti tutmaz, güncelleme bunu değişiklik sanır
+        for onbellek in list((kaynak / "runtime" / "python").rglob("__pycache__")):
+            shutil.rmtree(onbellek)
         ek_dizinler["runtime/python"] = kaynak / "runtime" / "python"
     if (kaynak / "wheels").is_dir():
         ek_dizinler["wheels"] = kaynak / "wheels"
