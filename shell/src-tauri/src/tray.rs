@@ -5,12 +5,42 @@ use std::time::{Duration, Instant};
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{App, Emitter};
+use tauri::{App, Emitter, Wry};
 
+use crate::daemon::log_hata;
+use crate::dil;
+use crate::updater::stop_verified_daemon;
 use crate::window_state::{main_window, save_state, show_main};
 
 /// Bekleyen "Çık ve terminalleri kapat" isteğinin iptal bayrağı (en fazla bir tane).
 static PENDING_QUIT: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
+
+/// Dil değişince metni güncellenecek menü öğeleri (`labels` sırasıyla).
+static ITEMS: Mutex<Vec<MenuItem<Wry>>> = Mutex::new(Vec::new());
+
+fn labels(english: bool) -> [&'static str; 3] {
+    [
+        dil::pick(english, "Göster", "Show"),
+        dil::pick(english, "Çık", "Quit"),
+        dil::pick(english, "Çık ve terminalleri kapat", "Quit and close terminals"),
+    ]
+}
+
+/// Tepsi menüsünü kabuğun geçerli diline çeker (tepsi yoksa bir şey yapmaz).
+pub(crate) fn refresh_labels() {
+    let items = ITEMS.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    for (item, text) in items.iter().zip(labels(dil::is_english())) {
+        let _ = item.set_text(text);
+    }
+}
+
+/// Arayüz yanıt vermedi: menü adının sözü tutulur. Daemon ölünce Job Object'i terminallerini de kapatır.
+fn force_quit(stop_daemon: impl FnOnce() -> bool, exit: impl FnOnce()) {
+    if !stop_daemon() {
+        log_hata("çık ve terminalleri kapat: arayüz yanıt vermedi, durdurulacak doğrulanmış daemon bulunamadı");
+    }
+    exit();
+}
 
 /// Yeni çıkış isteği başlatır; öncekini (varsa) iptal eder ve bu istek için yeni iptal bayrağı döner.
 pub(crate) fn begin_quit() -> Arc<AtomicBool> {
@@ -52,14 +82,10 @@ pub(crate) fn wait_then_exit(cancel: &AtomicBool, wait: Duration, exit: impl FnO
 
 pub(crate) fn setup_tray(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     let item = |id, text| MenuItem::with_id(app, id, text, true, None::<&str>);
-    let menu = Menu::with_items(
-        app,
-        &[
-            &item("show", "Göster")?,
-            &item("quit", "Çık")?,
-            &item("quit_all", "Çık ve terminalleri kapat")?,
-        ],
-    )?;
+    let [show, quit, quit_all] = labels(dil::is_english());
+    let (show, quit, quit_all) = (item("show", show)?, item("quit", quit)?, item("quit_all", quit_all)?);
+    let menu = Menu::with_items(app, &[&show, &quit, &quit_all])?;
+    *ITEMS.lock().unwrap_or_else(|e| e.into_inner()) = vec![show, quit, quit_all];
     TrayIconBuilder::new()
         .icon(app.default_window_icon().ok_or("simge yok")?.clone())
         .tooltip("Purrdesk")
@@ -79,11 +105,13 @@ pub(crate) fn setup_tray(app: &App) -> Result<(), Box<dyn std::error::Error>> {
                 // Bayrağı emit'ten önce kur: arayüz anında `cancel_quit_all` dönerse kurulu bayrağı güvenle iptal eder.
                 let cancel = begin_quit();
                 let _ = app.emit_to("main", "masa://quit-and-close-terminals", ());
-                // Arayüz yanıt vermezse (daemon yok, sayfa yüklenmemiş) 5 sn sonra yine çık.
+                // Arayüz yanıt vermezse (daemon yok, sayfa yüklenmemiş) 5 sn sonra daemon'u durdurup yine çık.
                 // Arayüz `cancel_quit_all` çağırırsa (kullanıcı onayı reddetti) çıkış yapılmaz.
                 let app = app.clone();
                 std::thread::spawn(move || {
-                    wait_then_exit(&cancel, Duration::from_secs(5), || app.exit(0));
+                    wait_then_exit(&cancel, Duration::from_secs(5), || {
+                        force_quit(|| stop_verified_daemon("çık ve terminalleri kapat"), || app.exit(0));
+                    });
                 });
             }
             _ => {}
@@ -105,6 +133,27 @@ pub(crate) fn setup_tray(app: &App) -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn menu_metinleri_dile_uyar() {
+        assert_eq!(labels(false), ["Göster", "Çık", "Çık ve terminalleri kapat"]);
+        assert_eq!(labels(true), ["Show", "Quit", "Quit and close terminals"]);
+    }
+
+    #[test]
+    fn zaman_asiminda_once_daemon_durur_sonra_cikilir() {
+        for durdu in [true, false] {
+            let sira = Mutex::new(Vec::new());
+            force_quit(
+                || {
+                    sira.lock().unwrap().push("daemon");
+                    durdu
+                },
+                || sira.lock().unwrap().push("cikis"),
+            );
+            assert_eq!(*sira.lock().unwrap(), ["daemon", "cikis"]);
+        }
+    }
 
     #[test]
     fn iptal_edilmezse_cikis_calisir() {

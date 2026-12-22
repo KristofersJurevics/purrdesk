@@ -10,8 +10,9 @@ import { createRoot } from "react-dom/client";
 import { App } from "./app/App";
 import { startSpotlight } from "./lib/spotlight";
 import { applyDocumentLang } from "./lib/dil";
+import { syncShellLang } from "./lib/daemon";
 
-applyDocumentLang();
+void syncShellLang(applyDocumentLang());
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
