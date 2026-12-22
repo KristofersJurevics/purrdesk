@@ -14,6 +14,7 @@ import {
 import type { RoutineAction, RoutineSchedule } from "../../lib/routines";
 import type { RoutinesCopy } from "../../metin/routines";
 import { routinesCopy } from "../../metin/routines";
+import { routineHataText } from "../../metin/daemon";
 import { useStore } from "../../lib/store";
 
 const POLL_MS = 2500;
@@ -232,7 +233,7 @@ export function RunHistory({ runs, copy }: { runs: readonly RoutineRun[]; copy: 
               {typeof run.duration_ms === "number" && <span className="meta faint">· {copy.sureMs(run.duration_ms)}</span>}
               {typeof run.exit_code === "number" && run.exit_code !== 0 && <span className="meta faint">· {copy.cikisKodu(run.exit_code)}</span>}
             </div>
-            {run.error && <p className="meta error-text routine-run-error">{copy.hata}: {run.error}</p>}
+            {run.error && <p className="meta error-text routine-run-error">{copy.hata}: {routineHataText(run.error, copy.dil === "en" ? "en" : "tr")}</p>}
             {run.output_summary && (
               <div className="routine-output-wrap">
                 <span className="meta faint">{copy.cikti}</span>
@@ -450,7 +451,7 @@ export function Routines() {
                   <span>· {copy.sonCalisma}: {r.last_run_at ? `${new Date(r.last_run_at).toLocaleString(copy.dil === "en" ? "en-GB" : "tr-TR")} (${runStatusLabel(r.last_status, copy)})` : copy.hicCalismadi}</span>
                   {(r.failure_count ?? 0) > 0 && <span className="error-text">· {copy.hata}: {r.failure_count}</span>}
                 </div>
-                {r.last_error && <p className="meta error-text routine-last-error">{copy.hata}: {r.last_error}</p>}
+                {r.last_error && <p className="meta error-text routine-last-error">{copy.hata}: {routineHataText(r.last_error, copy.dil === "en" ? "en" : "tr")}</p>}
                 {open && (
                   <div className="routine-history">
                     <div className="row">

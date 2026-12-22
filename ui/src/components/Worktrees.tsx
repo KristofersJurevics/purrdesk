@@ -8,6 +8,7 @@ import type { GitStatus, WorktreeInfo, WorktreeList, WorktreePruneResult } from 
 import { useStore } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import { keptText, prunable, removeHint, wtFlags, wtMeta, wtTitle } from "../lib/worktrees";
+import { worktreeEngelText } from "../metin/daemon";
 import { AGENTS, LaunchButton, useLauncher } from "./Launch";
 import { Button, Dialog } from "./ui";
 import { WorktreeCreateDialog } from "./WorktreeCreate";
@@ -226,7 +227,7 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
                   </button>
                 ))}
               </span>
-              {!w.is_main && !w.removable && w.blocked_reason && <span className="meta faint wt-why">{w.blocked_reason}</span>}
+              {!w.is_main && !w.removable && w.blocked_reason && <span className="meta faint wt-why">{worktreeEngelText(w.blocked_reason)}</span>}
             </li>
           );
         })}

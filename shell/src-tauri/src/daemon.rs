@@ -11,6 +11,8 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
+use crate::dil;
+
 const DETACHED_PROCESS: u32 = 0x0000_0008;
 const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
 const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
@@ -101,10 +103,16 @@ pub(crate) fn parse_port(raw: Option<&toml::Value>) -> Result<Option<u16>, Strin
         None | Some(toml::Value::Integer(0)) => Ok(None),
         Some(toml::Value::Integer(v)) => u16::try_from(*v)
             .map(Some)
-            .map_err(|_| format!("masa.toml daemon.port geçersiz: {v} (1-65535 ya da otomatik için 0 olmalı)")),
+            .map_err(|_| format!(
+                "{}: {v} ({})",
+                dil::pick(dil::is_english(), "masa.toml daemon.port geçersiz", "invalid masa.toml daemon.port"),
+                dil::pick(dil::is_english(), "1-65535 ya da otomatik için 0 olmalı", "must be 1-65535, or 0 for automatic"),
+            )),
         Some(other) => Err(format!(
-            "masa.toml daemon.port tamsayı olmalı (1-65535), gelen tür: {}",
-            other.type_str()
+            "{} (1-65535), {}: {}",
+            dil::pick(dil::is_english(), "masa.toml daemon.port tamsayı olmalı", "masa.toml daemon.port must be an integer"),
+            dil::pick(dil::is_english(), "gelen tür", "got type"),
+            other.type_str(),
         )),
     }
 }
@@ -619,8 +627,14 @@ fn daemon_komutu(e: &Env) -> Command {
 fn spawn_daemon(e: &Env) -> Result<Child, StartError> {
     if !e.python.is_file() {
         return Err(StartError::plain(format!(
-            "Python ortamı bulunamadı: {}. Purrdesk kurulumunu yeniden çalıştır (onarım) ya da MASA_PYTHONW ile yolu belirt.",
-            e.python.display()
+            "{}: {}. {}",
+            dil::pick(dil::is_english(), "Python ortamı bulunamadı", "Python environment not found"),
+            e.python.display(),
+            dil::pick(
+                dil::is_english(),
+                "Purrdesk kurulumunu yeniden çalıştır (onarım) ya da MASA_PYTHONW ile yolu belirt.",
+                "Re-run the Purrdesk installer (repair) or set the path with MASA_PYTHONW.",
+            ),
         )));
     }
     let base = DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP;
@@ -647,23 +661,43 @@ fn spawn_daemon(e: &Env) -> Result<Child, StartError> {
             Err(err) => last = err.to_string(),
         }
     }
-    Err(StartError::with_log(format!("Daemon başlatılamadı: {last}"), e))
+    Err(StartError::with_log(format!(
+        "{}: {last}",
+        dil::pick(dil::is_english(), "Daemon başlatılamadı", "Could not start the daemon")
+    ), e))
 }
 
 /// Erken çıkan daemon için okunur neden; stderr kuyruğundaki bilinen izlere bakar.
 fn exit_reason(code: Option<i32>, tail: &[String]) -> String {
     let has = |s: &str| tail.iter().any(|l| l.contains(s));
-    let code = code.map_or("bilinmiyor".to_string(), |c| c.to_string());
+    let en = dil::is_english();
+    let code = code.map_or(dil::pick(en, "bilinmiyor", "unknown").to_string(), |c| c.to_string());
     if code == "3" {
-        "Eski bir Purrdesk süreci hâlâ çalışıyor (önceki sürümün daemon'u). Görev Yöneticisi'nden Purrdesk'e ait python süreçlerini kapatıp Purrdesk'i yeniden aç.".to_string()
+        dil::pick(
+            en,
+            "Eski bir Purrdesk süreci hâlâ çalışıyor (önceki sürümün daemon'u). Görev Yöneticisi'nden Purrdesk'e ait python süreçlerini kapatıp Purrdesk'i yeniden aç.",
+            "An old Purrdesk process is still running (a previous version's daemon). Close Purrdesk's python processes in Task Manager, then open Purrdesk again.",
+        ).to_string()
     } else if code == "2" {
-        "Daemon için boş port bulunamadı: denenen portların hepsi başka programlarda. masa.local.toml içinde [daemon] port ile boş bir port verip yeniden dene.".to_string()
+        dil::pick(
+            en,
+            "Daemon için boş port bulunamadı: denenen portların hepsi başka programlarda. masa.local.toml içinde [daemon] port ile boş bir port verip yeniden dene.",
+            "No free port found for the daemon: every port tried is in use by another program. Set a free port under [daemon] port in masa.local.toml and try again.",
+        ).to_string()
     } else if has("ModuleNotFoundError") || has("ImportError") {
-        format!("Daemon açılamadı: Python paketi eksik ya da .venv bozuk (Purrdesk kurulumunu yeniden çalıştır: onarım). Çıkış kodu {code}.")
+        format!("{}: {code}.", dil::pick(
+            en,
+            "Daemon açılamadı: Python paketi eksik ya da .venv bozuk (Purrdesk kurulumunu yeniden çalıştır: onarım). Çıkış kodu",
+            "Could not start the daemon: a Python package is missing or .venv is broken (re-run the Purrdesk installer: repair). Exit code",
+        ))
     } else if has("TOMLDecodeError") {
-        format!("Daemon açılamadı: ayar dosyası (masa.toml / masa.local.toml) okunamadı. Çıkış kodu {code}.")
+        format!("{}: {code}.", dil::pick(
+            en,
+            "Daemon açılamadı: ayar dosyası (masa.toml / masa.local.toml) okunamadı. Çıkış kodu",
+            "Could not start the daemon: the config file (masa.toml / masa.local.toml) could not be read. Exit code",
+        ))
     } else {
-        format!("Daemon açılırken kapandı (çıkış kodu {code}).")
+        format!("{} ({code}).", dil::pick(en, "Daemon açılırken kapandı (çıkış kodu", "The daemon closed while starting (exit code"))
     }
 }
 
@@ -718,7 +752,16 @@ fn ensure_with(e: &Env, child: &mut Option<Child>, limit: Duration) -> Result<Da
         }
         std::thread::sleep(Duration::from_millis(150));
     }
-    let msg = format!("Daemon {} sn içinde hazır olmadı. Tekrar deneyebilirsin; sürerse günlüğe bak.", limit.as_secs());
+    let msg = format!(
+        "{} {} {}",
+        dil::pick(dil::is_english(), "Daemon", "The daemon was not ready within"),
+        limit.as_secs(),
+        dil::pick(
+            dil::is_english(),
+            "sn içinde hazır olmadı. Tekrar deneyebilirsin; sürerse günlüğe bak.",
+            "s. Try again; if it keeps happening, check the log.",
+        ),
+    );
     log_hata(&msg);
     Err(StartError::with_log(msg, e))
 }
