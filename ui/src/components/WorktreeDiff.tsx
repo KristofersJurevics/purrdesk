@@ -192,8 +192,8 @@ function CommitAction({ projectId, w, files, onDone, onStale }: {
   );
 }
 
-export function WorktreeDiffDialog({ projectId, w, onClose, onMerged, onRemove }: {
-  projectId: string; w: WorktreeInfo; onClose(): void; onMerged?(): void; onRemove?(): void;
+export function WorktreeDiffDialog({ projectId, w, terminalId, onClose, onMerged, onRemove }: {
+  projectId: string; w: WorktreeInfo; terminalId?: string; onClose(): void; onMerged?(): void; onRemove?(): void;
 }) {
   // Temiz ama commit'li worktree'de çalışma klasörü boş olurdu: doğrudan dalın değişiklikleriyle açılır.
   const [scope, setScope] = useState<WorktreeScope>(!w.is_main && w.changed === 0 ? "branch" : "work");
@@ -330,7 +330,7 @@ export function WorktreeDiffDialog({ projectId, w, onClose, onMerged, onRemove }
             refresh();
           }} />
       )}
-      <ReviewNotes w={w} target={noteOn} notes={notes} onTarget={setNoteOn}
+      <ReviewNotes w={w} terminalId={terminalId} target={noteOn} notes={notes} onTarget={setNoteOn}
         onNotes={(n) => { writeNotes(w.path, n); setNotes(n); }} />
       {merged && (
         <div className="wtd-act">

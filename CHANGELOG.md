@@ -20,6 +20,7 @@ Changes, notes and commits from inside a terminal, finished sessions that go on 
 - Terminals: Shift+Enter starts a new line in an agent's prompt instead of sending it half-written.
 - Terminals: resuming a session that ran in a worktree could open it in the vault folder when Windows writes the project's path in two ways (short names, junctions) or the session had just ended. It now opens where it ran.
 - Terminals: keys pressed while a new terminal or pane is still opening are no longer lost.
+- Review notes: notes written from a terminal's changes window go to the agent in that terminal. With several agents in the folder they could go to another one.
 - Limits: after continuing on another account, the new terminal no longer shows "limit reached" because of the old message in the resumed conversation (with automatic switching on, this could move through all accounts). The offer to continue also goes away once the work goes on elsewhere.
 - Terminals: "Seal and close" on a session that was just opened, or whose turn you interrupted, no longer waits five minutes and gives up.
 - Terminals: switching tabs with the keyboard skips a tab that is being closed.

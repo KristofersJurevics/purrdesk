@@ -357,3 +357,36 @@ test("Codex: durum dökümden okunur, oturum geçmişten sürer", async ({ page 
   await page.keyboard.type("ikinci codex istemi\r");
   await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("YANIT 'ikinci codex istemi'");
 });
+
+test("inceleme notu ajana tek istem olarak gider; yeniden açılınca bölmeler yerinde kalır", async ({ page }) => {
+  test.setTimeout(150_000);
+  await open(page, "#/proje/alfa");
+  await page.getByRole("button", { name: "main için terminal aç" }).click({ timeout: 30_000 });
+  await page.getByRole("group", { name: "main içinde açılacak araç" }).getByRole("button", { name: /Claude/ }).first().click();
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("HAZIR");
+  const sid = /HAZIR ([0-9a-f-]{36})/.exec(await screenText(page))![1];
+  writeFileSync(join(repo, "okuma.txt"), "bir\nIKI BUCUK\nüç\n");
+  await page.evaluate(() => { location.hash = "#/terminaller"; });
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain(sid);
+  await page.getByRole("button", { name: "Değişiklikler", exact: true }).click();
+  const dlg = page.getByRole("dialog");
+  await dlg.getByRole("option", { name: /okuma\.txt/ }).click({ timeout: 30_000 });
+  await dlg.locator('.wtd-line[data-kind="add"] .wtd-no').nth(1).click();
+  await dlg.getByRole("textbox", { name: "Ajana not" }).fill("bunu geri al; şöyle yaz");
+  await dlg.getByRole("button", { name: "Not ekle" }).click();
+  await dlg.getByRole("group", { name: "İnceleme notları" }).getByRole("button", { name: /gönder/i }).click();
+  await expect(dlg.getByText(/Notlar ajana gönderildi|notlar sıraya alındı/)).toBeVisible({ timeout: 30_000 });
+  await dlg.getByRole("button", { name: "Kapat", exact: true }).click();
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("YANIT");
+  const rows = readFileSync(join(root, "ev", ".claude", "projects", realpathSync.native(repo).replace(/[^A-Za-z0-9]/g, "-"), `${sid}.jsonl`), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  const prompts = rows.filter((r) => r.type === "user").map((r) => r.message.content as string);
+  expect(prompts).toHaveLength(1);
+  expect(prompts[0]).toContain("okuma.txt");
+  expect(prompts[0]).toContain("bunu geri al; şöyle yaz");
+
+  await page.getByRole("button", { name: "Yan yana böl" }).click();
+  await expect(page.locator(".xterm-box:not([hidden])")).toHaveCount(2, { timeout: 30_000 });
+  await page.goto("about:blank");
+  await open(page, "#/terminaller");
+  await expect(page.locator(".xterm-box:not([hidden])")).toHaveCount(2, { timeout: 30_000 });
+});

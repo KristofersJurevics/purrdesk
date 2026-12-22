@@ -84,6 +84,9 @@ it("ajan seçimi: yalnız bu klasördeki süren oturum, en son hareket eden", ()
   const terms = [term("t1"), term("t2"), term("t3", { worktree_id: "baska" }), term("t4", { status: "exited" }), term("t5", { worktree_id: null })];
   const agents = [agent("t1"), agent("t2", { updated_at: 5 }), agent("t3", { updated_at: 9 }), agent("t4", { updated_at: 9 }), agent("t5", { updated_at: 7 })];
   expect(agentIn(w, terms, agents)?.terminal_id).toBe("t2");
+  // Pencere bir terminalden açıldıysa notlar oradaki ajana gider; orada süren ajan yoksa ötekine
+  expect(agentIn(w, terms, agents, "t1")?.terminal_id).toBe("t1");
+  expect(agentIn(w, terms, agents, "t4")?.terminal_id).toBe("t2");
   expect(agentIn({ id: "ana", is_main: true, terminals: ["t5"] }, terms, agents)?.terminal_id).toBe("t5");
   expect(agentIn(w, terms, [agent("t1", { state: "ended" })])).toBeNull();
 });

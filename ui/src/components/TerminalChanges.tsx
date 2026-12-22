@@ -39,7 +39,7 @@ export function TerminalChanges({ term }: { term: Terminal }) {
         {t("Değişiklikler", "Changes")}
       </Button>
       {error?.term === term.id && <span className="error-text" role="alert">{error.text}</span>}
-      {open?.term === term.id && <WorktreeDiffDialog projectId={pid} w={open.w} onClose={() => setOpen(null)} />}
+      {open?.term === term.id && <WorktreeDiffDialog projectId={pid} w={open.w} terminalId={term.id} onClose={() => setOpen(null)} />}
     </>
   );
 }

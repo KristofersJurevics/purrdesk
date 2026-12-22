@@ -12,19 +12,21 @@ import { enqueuePrompt, noteDirectSend } from "../terminal/promptQueue";
 import { sendPromptToTerminal } from "../terminal/termPool";
 import { Button, Icon } from "./ui";
 
-/** Notların gideceği ajan: bu klasörde açık, oturumu süren terminallerden en son hareket eden. */
-export function agentIn(w: Pick<WorktreeInfo, "id" | "is_main" | "terminals">, terminals: readonly Terminal[], agents: readonly Agent[]): Agent | null {
+/** Notların gideceği ajan: pencere bir terminalden açıldıysa oradaki ajan (`prefer`); yoksa bu klasörde açık, oturumu
+ *  süren terminallerden en son hareket eden. */
+export function agentIn(w: Pick<WorktreeInfo, "id" | "is_main" | "terminals">, terminals: readonly Terminal[], agents: readonly Agent[], prefer?: string): Agent | null {
   let best: Agent | null = null;
   for (const term of terminals) {
     if (term.status !== "running" || !(w.terminals.includes(term.id) || (!w.is_main && term.worktree_id === w.id))) continue;
     const a = agentForTerminal(agents, term.id);
+    if (a && composerState(a) !== "ended" && term.id === prefer) return a;
     if (a && composerState(a) !== "ended" && (!best || a.updated_at > best.updated_at)) best = a;
   }
   return best;
 }
 
-export function ReviewNotes({ w, target, notes, onTarget, onNotes }: {
-  w: WorktreeInfo; target: NoteTarget | null; notes: ReviewNote[]; onTarget(t: NoteTarget | null): void; onNotes(n: ReviewNote[]): void;
+export function ReviewNotes({ w, terminalId, target, notes, onTarget, onNotes }: {
+  w: WorktreeInfo; terminalId?: string; target: NoteTarget | null; notes: ReviewNote[]; onTarget(t: NoteTarget | null): void; onNotes(n: ReviewNote[]): void;
 }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -32,7 +34,7 @@ export function ReviewNotes({ w, target, notes, onTarget, onNotes }: {
   const terminals = useStore((s) => s.terminals);
   const agents = useStore((s) => s.agents);
   const chatOn = useStore((s) => chatViewEnabled(s.settings));
-  const agent = agentIn(w, terminals, agents);
+  const agent = agentIn(w, terminals, agents, terminalId);
   const say = (msg: string, bad = false) => setStatus({ text: msg, bad });
   const add = (e: React.FormEvent) => {
     e.preventDefault();
