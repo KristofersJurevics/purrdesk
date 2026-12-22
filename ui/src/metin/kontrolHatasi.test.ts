@@ -4,7 +4,7 @@ import { controlErrorText } from "./daemon";
 describe("kodlu daemon hataları TR/EN", () => {
   const kodlar: [string, Record<string, string> | null][] = [
     ["worktree_creating", null], ["worktree_busy", null],
-    ["worktree_remove_blocked", { why: "kilitli" }], ["worktree_locked", null],
+    ["worktree_remove_blocked", { why: "Kilitli: x" }], ["worktree_locked", null],
   ];
 
   it("bilinen her kodun iki dilde metni var; parametreler yerine oturur", () => {
@@ -14,7 +14,7 @@ describe("kodlu daemon hataları TR/EN", () => {
       expect(tr).not.toBe("yedek");
       expect(en).not.toBe("yedek");
       expect(en).not.toBe(tr);
-      expect(en).not.toMatch(/kilitli|tekrar|siliniyor/);
+      expect(en).not.toMatch(/Kilitli|tekrar|siliniyor/);
     }
   });
 

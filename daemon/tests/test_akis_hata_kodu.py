@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -60,6 +61,6 @@ def test_silinemeyen_worktree_nedeniyle_birlikte_kodlanir(tmp_path: Path):
 
 def test_kilitli_worktree_icinde_terminal_kodlu_reddedilir(tmp_path: Path):
     mgr = TerminalManager(config.load_config(tmp_path, 8770), ControlHub("t", {"127.0.0.1:8770"}, "0.1.0"))
-    mgr.cfg.chef_cwd = str(tmp_path)
+    mgr.cfg = replace(mgr.cfg, chef_dir=tmp_path)
     mgr.locked_paths.add(os.path.normcase(str(tmp_path.resolve())))
     assert _code(mgr._cwd(None, None)) == ("worktree_locked", None)
