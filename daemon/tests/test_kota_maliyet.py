@@ -144,7 +144,8 @@ def test_uclu_kaynaktan_token_maliyet_yuzde_ve_kesinlik(home: Path, tmp_path: Pa
     c5 = k[("claude", "5h")]
     assert (c5.tokens_in, c5.tokens_out) == (330, 50)  # req1: input 100 + cache 200 + 30; ikinci satır sayılmadı
     assert c5.certainty == "measured" and c5.cost_certainty == "estimated"
-    assert c5.cost_usd == pytest.approx((330 * 2.0 + 50 * 10.0) / 1_000_000)
+    # önbellekten okunan 200 token onda bire, yazılan 30 token 1,25 katına fiyatlanır
+    assert c5.cost_usd == pytest.approx(((100 + 200 * 0.1 + 30 * 1.25) * 2.0 + 50 * 10.0) / 1_000_000)
     assert c5.measured_at == NOW - H
     # 8 saat önceki istek 5 saatlik pencerede yok, haftalık ve 30 günde var
     assert k[("claude", "7d")].tokens_in == 340 and k[("claude", "7d")].tokens_out == 55
@@ -627,3 +628,20 @@ def test_yarim_yazilmis_satir_sonraki_taramada_bir_kez_sayilir(tmp_path):
     os.utime(f, (time.time() + 5, time.time() + 5))
     c._scan_jsonl(f, st, now, now - 30 * 86400000)
     assert len(st.events) == 1 and st.pending == b""
+
+
+def test_onbellekten_okunan_giris_tam_fiyattan_sayilmaz():
+    """Codex: önbellek girişin içindedir (ayrıca eklenmez); son tur alanı yoksa birikimli toplamın farkı alınır."""
+    def olay(ts, **info):
+        return json.dumps({"type": "event_msg", "timestamp": iso(ts), "payload": {"type": "token_count", "info": info}})
+
+    par = local_usage.CodexParser()
+    ev = par.line(olay(NOW - 3000, last_token_usage={"input_tokens": 1000, "cached_input_tokens": 900, "output_tokens": 5},
+                       total_token_usage={"input_tokens": 1000, "cached_input_tokens": 900, "output_tokens": 5}))
+    assert (ev.tokens_in, ev.billed_in) == (1000, pytest.approx(100 + 90))
+    ev = par.line(olay(NOW - 2000, total_token_usage={"input_tokens": 3000, "cached_input_tokens": 2700, "output_tokens": 9}))
+    assert (ev.tokens_in, ev.billed_in) == (2000, pytest.approx(200 + 180))
+    ev = par.line(olay(NOW - 1000, last_token_usage={"input_tokens": 10, "cached_input_tokens": 99, "output_tokens": 1}))
+    assert ev.billed_in == pytest.approx(1)  # tutarsız kayıt eksiye düşmez
+    oc = local_usage.parse_opencode_data(oc_data(NOW, tin=10, cache_read=90, cache_write=10), NOW)
+    assert (oc.tokens_in, oc.billed_in) == (110, pytest.approx(10 + 9 + 12.5))

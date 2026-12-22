@@ -43,6 +43,10 @@ MAX_FIELD = 10 ** 12
 WINDOWS: tuple[tuple[str, int], ...] = (("5h", 5 * HOUR_MS), ("7d", 7 * DAY_MS), ("30d", 30 * DAY_MS))
 PROVIDERS: tuple[str, ...] = ("claude", "codex", "opencode")
 PRICE_PROVIDER = {"claude": "anthropic", "codex": "openai"}
+# Önbellekten okunan giriş ~onda birine, önbelleğe yazılan ~1,25 katına fiyatlanır (sohbet/adapters.py ile aynı).
+# Ajan oturumunda girişin çoğu önbellekten gelir: hepsini tam fiyattan saymak tahmini birkaç kat şişirir.
+CACHE_READ_RATE = 0.1
+CACHE_WRITE_RATE = 1.25
 
 
 def _count(value: Any) -> int:
@@ -107,6 +111,11 @@ class UsageEvent:
     model_provider: str = ""
     cost_override: float | None = None
     dedupe_key: str = ""
+    billed_in: float | None = None  # fiyatlanan giriş (önbellek ağırlıklı); None = tokens_in
+
+
+def _billed(plain: int, read: int, written: int = 0) -> float:
+    return plain + read * CACHE_READ_RATE + written * CACHE_WRITE_RATE
 
 
 def parse_claude_line(line: str, vault_name: str = "") -> UsageEvent | None:
@@ -131,8 +140,9 @@ def parse_claude_line(line: str, vault_name: str = "") -> UsageEvent | None:
     cwd = obj.get("cwd")
     if isinstance(cwd, str) and cwd and is_private_cwd(cwd, vault_name):
         return None
-    tin = (_count(usage.get("input_tokens")) + _count(usage.get("cache_creation_input_tokens"))
-           + _count(usage.get("cache_read_input_tokens")))
+    plain, written, read = (_count(usage.get(k)) for k in
+                            ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+    tin = plain + written + read
     tout = _count(usage.get("output_tokens"))
     if tin == 0 and tout == 0:
         return None
@@ -140,7 +150,8 @@ def parse_claude_line(line: str, vault_name: str = "") -> UsageEvent | None:
     rid = obj.get("requestId") if isinstance(obj.get("requestId"), str) else ""
     mid = msg.get("id") if isinstance(msg.get("id"), str) else ""
     key = rid or mid or (obj.get("uuid") if isinstance(obj.get("uuid"), str) else "")
-    return UsageEvent(ts, "claude", tin, tout, model[:120], "anthropic", dedupe_key=key[:200])
+    return UsageEvent(ts, "claude", tin, tout, model[:120], "anthropic", dedupe_key=key[:200],
+                      billed_in=_billed(plain, read, written))
 
 
 class CodexParser:
@@ -151,6 +162,7 @@ class CodexParser:
         self.vault_name = vault_name
         self.model = ""
         self.last_total: tuple[int, int] | None = None
+        self.last_cached = 0
         self.last_info: str | None = None
         self.private = False
 
@@ -195,15 +207,18 @@ class CodexParser:
         self.last_info = imza
         if tekrar:
             return None
+        total_cached = _count(total.get("cached_input_tokens")) if total else 0
         if last is not None:
             tin, tout = _count(last.get("input_tokens")), _count(last.get("output_tokens"))
+            cached = _count(last.get("cached_input_tokens"))
         else:
             if now_total is None:
                 return None
             prev = self.last_total or (0, 0)
             tin, tout = max(0, now_total[0] - prev[0]), max(0, now_total[1] - prev[1])
+            cached = max(0, total_cached - self.last_cached)
         if now_total is not None:
-            self.last_total = now_total
+            self.last_total, self.last_cached = now_total, total_cached
         if tin == 0 and tout == 0:
             return None
         ts = iso_ms(obj.get("timestamp")) or iso_ms(payload.get("timestamp"))
@@ -212,7 +227,9 @@ class CodexParser:
         # Çatallanan (fork) oturum, üst oturumun geçmişini özgün zaman damgalarıyla yeni dosyaya kopyalar; aynı
         # olay iki dosyada sayılmasın diye zaman + birikimli toplam + tur tokenlarından dosyalar arası anahtar.
         key = f"{ts}:{now_total or ''}:{tin}:{tout}"
-        return UsageEvent(ts, "codex", tin, tout, self.model, "openai", dedupe_key=key)
+        cached = min(cached, tin)  # OpenAI'de önbellek okuması girişin içindedir
+        return UsageEvent(ts, "codex", tin, tout, self.model, "openai", dedupe_key=key,
+                          billed_in=_billed(tin - cached, cached))
 
 
 def parse_opencode_data(data: Any, time_created: Any) -> UsageEvent | None:
@@ -223,7 +240,8 @@ def parse_opencode_data(data: Any, time_created: Any) -> UsageEvent | None:
     if not isinstance(tok, dict):
         return None
     cache = tok.get("cache") if isinstance(tok.get("cache"), dict) else {}
-    tin = _count(tok.get("input")) + _count(cache.get("read")) + _count(cache.get("write"))
+    plain, read, written = _count(tok.get("input")), _count(cache.get("read")), _count(cache.get("write"))
+    tin = plain + read + written
     tout = _count(tok.get("output"))
     if tin == 0 and tout == 0:
         return None
@@ -234,7 +252,8 @@ def parse_opencode_data(data: Any, time_created: Any) -> UsageEvent | None:
     model = data.get("model") if isinstance(data.get("model"), dict) else {}
     mid = model.get("id") if isinstance(model.get("id"), str) else ""
     prov = model.get("providerID") if isinstance(model.get("providerID"), str) else ""
-    return UsageEvent(ts, "opencode", tin, tout, mid[:120], prov[:80], _money(data.get("cost")))
+    return UsageEvent(ts, "opencode", tin, tout, mid[:120], prov[:80], _money(data.get("cost")),
+                      billed_in=_billed(plain, read, written))
 
 
 def _opencode_db_gate(path: Path, vault_name: str) -> tuple[bool, bool]:
@@ -326,7 +345,7 @@ def _clean_price_map(root: Path | None) -> dict[str, dict[str, tuple[float, floa
 
 
 def estimate_cost(prices: dict[str, dict[str, tuple[float, float]]], model: str, hint: str,
-                  tokens_in: int, tokens_out: int) -> float | None:
+                  tokens_in: float, tokens_out: int) -> float | None:
     """Fiyat tablosundan tahmin (USD). Model bulunamazsa None; uydurulmaz."""
     if not model or not prices:
         return None
@@ -545,7 +564,7 @@ class LocalUsageCollector:
         priced: list[tuple[UsageEvent, float | None]] = []
         for ev in events:
             est = estimate_cost(prices, ev.model, ev.model_provider or PRICE_PROVIDER.get(ev.provider, ""),
-                                ev.tokens_in, ev.tokens_out)
+                                ev.tokens_in if ev.billed_in is None else ev.billed_in, ev.tokens_out)
             if est is None:
                 est = ev.cost_override
             priced.append((ev, est))
