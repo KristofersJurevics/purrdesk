@@ -250,7 +250,8 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
           }} />
       )}
       {pruning && <PruneDialog projectId={projectId} items={pruning} onClose={() => { setPruning(null); reload(); }} />}
-      {diffOf && <WorktreeDiffDialog projectId={projectId} w={diffOf} onClose={() => setDiffOf(null)} onMerged={reload} />}
+      {diffOf && <WorktreeDiffDialog projectId={projectId} w={diffOf} onClose={() => setDiffOf(null)} onMerged={reload}
+        onRemove={() => { setDiffOf(null); setRemoveError(""); setConfirm(items.find((x) => x.id === diffOf.id) ?? diffOf); }} />}
       {confirm && (
         <ConfirmRemove w={confirm} busy={removing} error={removeError}
           onCancel={() => setConfirm(null)} onConfirm={() => void doRemove()} />

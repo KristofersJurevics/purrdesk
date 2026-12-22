@@ -192,7 +192,9 @@ function CommitAction({ projectId, w, files, onDone, onStale }: {
   );
 }
 
-export function WorktreeDiffDialog({ projectId, w, onClose, onMerged }: { projectId: string; w: WorktreeInfo; onClose(): void; onMerged?(): void }) {
+export function WorktreeDiffDialog({ projectId, w, onClose, onMerged, onRemove }: {
+  projectId: string; w: WorktreeInfo; onClose(): void; onMerged?(): void; onRemove?(): void;
+}) {
   // Temiz ama commit'li worktree'de çalışma klasörü boş olurdu: doğrudan dalın değişiklikleriyle açılır.
   const [scope, setScope] = useState<WorktreeScope>(!w.is_main && w.changed === 0 ? "branch" : "work");
   const [round, setRound] = useState(0);
@@ -205,6 +207,7 @@ export function WorktreeDiffDialog({ projectId, w, onClose, onMerged }: { projec
   const [act, setAct] = useState<{ base: string; ahead: number; why: string } | null>(null);
   const [pull, setPull] = useState<{ base: string; behind: number; why: string } | null>(null);
   const [merged, setMerged] = useState("");
+  const [finished, setFinished] = useState(false); // dal ana dala geçti: worktree silinebilir
   const [baseBranch, setBaseBranch] = useState("");
   const [copied, setCopied] = useState("");
   const [noteOn, setNoteOn] = useState<NoteTarget | null>(null);
@@ -304,6 +307,7 @@ export function WorktreeDiffDialog({ projectId, w, onClose, onMerged }: { projec
             setMerged(t(`${n} commit ${act.base} dalına birleştirildi. Worktree artık gerekmiyorsa listeden silebilirsin.`,
               `${n === 1 ? "1 commit" : `${n} commits`} merged into ${act.base}. If you no longer need this worktree, you can remove it from the list.`));
             setAct(null);
+            setFinished(true);
             onMerged?.();
             refresh();
           }} />
@@ -320,6 +324,7 @@ export function WorktreeDiffDialog({ projectId, w, onClose, onMerged }: { projec
       {files?.scope === "work" && scope === "work" && list.length > 0 && w.branch && !files.data?.truncated && (
         <CommitAction projectId={projectId} w={w} files={list} onStale={refresh}
           onDone={(n) => {
+            setFinished(false);
             setMerged(t(`${n} dosya ${w.branch} dalına commit'lendi. Uzak depoya gönderilmedi.`, `${n === 1 ? "1 file" : `${n} files`} committed to ${w.branch}. Nothing was pushed.`));
             onMerged?.();
             refresh();
@@ -327,7 +332,12 @@ export function WorktreeDiffDialog({ projectId, w, onClose, onMerged }: { projec
       )}
       <ReviewNotes w={w} target={noteOn} notes={notes} onTarget={setNoteOn}
         onNotes={(n) => { writeNotes(w.path, n); setNotes(n); }} />
-      {merged && <p className="meta wtd-note" role="status">{merged}</p>}
+      {merged && (
+        <div className="wtd-act">
+          <span className="meta" role="status">{merged}</span>
+          {finished && onRemove && list.length === 0 && <Button onClick={onRemove}>{t("Worktree'yi sil", "Remove worktree")}</Button>}
+        </div>
+      )}
       {listError && <p className="meta error-text wtd-note" role="alert">{listError}</p>}
       {list.length === 0 ? (
         !listError && (

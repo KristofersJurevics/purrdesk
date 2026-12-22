@@ -129,7 +129,8 @@ describe("WorktreeDiffDialog", () => {
     const item = (over: object) => ({ project_id: "p1", available: true, base_branch: "master", items: [{ info: wt({ changed: 0 }), ahead: 2, behind: 1, conflicts: [], ...over }] });
     m.overview.mockResolvedValue(item({}));
     const onMerged = vi.fn();
-    render(createElement(WorktreeDiffDialog, { projectId: "p1", w: wt({ changed: 0 }), onClose: () => undefined, onMerged }));
+    const onRemove = vi.fn();
+    render(createElement(WorktreeDiffDialog, { projectId: "p1", w: wt({ changed: 0 }), onClose: () => undefined, onMerged, onRemove }));
     fireEvent.click(await screen.findByText("master dalına birleştir"));
     expect(m.merge).not.toHaveBeenCalled();
     m.merge.mockResolvedValueOnce({ state: "refused", reason: "main_dirty" });
@@ -141,6 +142,12 @@ describe("WorktreeDiffDialog", () => {
     fireEvent.click(screen.getByText("master dalına birleştir"));
     fireEvent.click(screen.getByText("Birleştir"));
     expect(await screen.findByText(/2 commit master dalına birleştirildi/)).toBeTruthy();
+    expect(screen.queryByText("Worktree'yi sil")).toBeNull(); // hâlâ listelenen dosya var
+    m.files.mockResolvedValue({ project_id: "p1", worktree_id: "w1", scope: "branch", files: [], truncated: false });
+    await waitFor(() => expect((screen.getByRole("button", { name: "Yenile" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Yenile" }));
+    fireEvent.click(await screen.findByText("Worktree'yi sil"));
+    expect(onRemove).toHaveBeenCalledOnce();
     expect(m.merge).toHaveBeenLastCalledWith("p1", "w1", "master", "into_base");
     expect(onMerged).toHaveBeenCalledOnce();
     await waitFor(() => expect(screen.queryByText("master dalına birleştir")).toBeNull());
