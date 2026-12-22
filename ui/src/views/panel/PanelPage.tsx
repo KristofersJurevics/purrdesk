@@ -1,6 +1,5 @@
 // Durum sayfası: görev panosu ve limit (ana ekrandan açılır). v3: Bugün/Vault inbox panelleri ve iskelet kalktı.
 import { useState } from "react";
-import { Icon } from "../../components/ui";
 import { VaultWriteDialog } from "../../components/VaultWriteDialog";
 import { TR } from "../../metin/tr";
 import type { VaultEditParams } from "../../lib/protocol.gen";
@@ -8,7 +7,7 @@ import { panelById } from "../../lib/panels";
 import { useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
 import { splitTasks, TaskBoard } from "../../components/TaskBoard";
-import { PANEL_ICON, openTasks } from "../home/Home";
+import { openTasks } from "../home/Home";
 import { LimitPage } from "./LimitPage";
 import { Routines } from "../routines/Routines";
 import { t, t as L } from "../../lib/dil";
@@ -61,7 +60,6 @@ export function PanelPage() {
           <h1 className="page-title">{def.title}</h1>
           <p className="meta">{def.caption}</p>
         </div>
-        <Icon as={PANEL_ICON[def.id]} size={20} />
       </div>
       {def.id === "tasks" ? <Tasks /> : def.id === "limit" ? <LimitPage /> : null}
     </div>

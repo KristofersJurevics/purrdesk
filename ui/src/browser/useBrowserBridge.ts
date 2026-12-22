@@ -17,7 +17,7 @@ import {
   BROWSER_EVENT_SHORTCUT, BROWSER_EVENT_SHUTDOWN, BROWSER_EVENT_STATE,
 } from "./ipc";
 
-const OVERLAY_SELECTOR = ".overlay, [role='dialog'], [role='menu'], .limit-pop, .new-pop, .launch-menu";
+const OVERLAY_SELECTOR = ".overlay, [role='dialog'], [role='menu'], .limit-pop, .new-pop, .launch-menu, .bildirimler[data-acik]";
 const SHARE_TTL_POLL_MS = 30_000;
 
 /** DOM'da herhangi bir üst katman (modal/açılır menü) açık mı? */

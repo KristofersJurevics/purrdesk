@@ -301,6 +301,7 @@ export const TR_METIN = {
     kipHizli: (n: number) => `Hızlı Başlangıç (${n} soru)`,
     kipTam: (n: number) => `Tam Tanışma (${n} soru)`,
     gizlilikBaslik: "Tamamen yerel ve korumalı",
+    gizlilikAyrinti: "Ayrıntı",
     gizlilikAciklama: "Cevapların yalnızca bu bilgisayardaki yerel vault klasörüne yazılır. Özet profil varsayılan olarak E3 (allow_external_ai: false), Kategori 8 hassas cevapları ise yalnızca ozel/tanisma-cevaplari.md (E4) içine kaydedilir.",
     e4Rozet: "İsteğe bağlı · E4 Özel",
     e3Aciklama: "Bu cevap profil notuna (E3) yazılır; dış yapay zekâya gönderilmez.",

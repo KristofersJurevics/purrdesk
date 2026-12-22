@@ -9,6 +9,7 @@ export interface TanismaCopy {
   readonly kipHizli: (n: number) => string;
   readonly kipTam: (n: number) => string;
   readonly gizlilikBaslik: string;
+  readonly gizlilikAyrinti: string;
   readonly gizlilikAciklama: string;
   readonly e4Rozet: string;
   readonly e4Aciklama: string;
@@ -102,6 +103,7 @@ export const EN: { readonly tanisma: TanismaCopy } = {
     kipHizli: (n: number) => `Quick Start (${n} questions)`,
     kipTam: (n: number) => `Full Onboarding (${n} questions)`,
     gizlilikBaslik: "100% local and protected",
+    gizlilikAyrinti: "Details",
     gizlilikAciklama: "Your answers stay strictly in your local vault folder. The summary profile defaults to E3 (allow_external_ai: false), and optional Category 8 sensitive answers go only to ozel/tanisma-cevaplari.md (E4).",
     e4Rozet: "Optional · E4 Private",
     e3Aciklama: "This answer is written to your profile note (E3); it is not sent to external AI.",

@@ -142,6 +142,9 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
   }, [status?.config, initialLang, restored]);
 
   const idx = stepIndex(draft.step);
+  // Adım geçişinin yönü (geri giderken içerik soldan gelir).
+  const [gecis, setGecis] = useState<{ idx: number; yon: "ileri" | "geri" }>({ idx, yon: "ileri" });
+  if (gecis.idx !== idx) setGecis({ idx, yon: idx > gecis.idx ? "ileri" : "geri" });
   const kc = kurulumCopy(draft.lang);
   const notice = vaultModeNotice(draft.inspection, draft.useSubfolder, draft.lang);
   const canNext = canAdvanceWizard(draft) && !checkingVault && !submitting;
@@ -276,7 +279,7 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
 
   return (
     <div ref={rootRef} className="dialog-root" data-testid="kurulum-sihirbazi">
-      <div className="dialog-body stack" onKeyDown={handleEnter}>
+      <div className="dialog-body stack" data-adim-yon={gecis.yon} onKeyDown={handleEnter}>
         <div className="wizard-steps" role="list" aria-label={kc.adimlarAria}>
           {WIZARD_STEPS.map((s, i) => (
             <span
@@ -284,13 +287,16 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
               role="listitem"
               className="wizard-step"
               data-state={i === idx ? "active" : i < idx ? "done" : "todo"}
+              aria-current={i === idx ? "step" : undefined}
+              aria-label={`${i + 1}. ${kc.adimlar[s.id]}`}
+              title={kc.adimlar[s.id]}
             >
-              {i + 1}. {kc.adimlar[s.id]}
+              {i === idx ? `${i + 1}. ${kc.adimlar[s.id]}` : i + 1}
             </span>
           ))}
         </div>
 
-        <span className="meta faint">{kc.adimSatiri(idx + 1, WIZARD_STEPS.length, kc.adimlar[draft.step])}</span>
+        <span className="sr-only" role="status">{kc.adimSatiri(idx + 1, WIZARD_STEPS.length, kc.adimlar[draft.step])}</span>
         {!finished && (
           <p className="meta wizard-neden" data-testid="sihirbaz-neden">
             <strong>{kc.neden}</strong> {nedenText}

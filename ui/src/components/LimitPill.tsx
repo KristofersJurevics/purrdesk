@@ -13,7 +13,7 @@ import { TR } from "../metin/tr";
 import type { AccountSummary } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
 import { useNow } from "../lib/useNow";
-import { t } from "../lib/dil";
+import { t, uiLang } from "../lib/dil";
 
 export { accountsWithUsage };
 
@@ -37,7 +37,7 @@ export function AccountLimitTable({ list, mainId, now }: { list: readonly Accoun
                   {a.usage.five_hour_resets_at != null && <span className="meta faint"> · {clockText(a.usage.five_hour_resets_at, now)}</span>}</td>
                 <td><QuotaValue cell={usageCells(a.usage).week} />
                   {a.usage.weekly_resets_at != null && <span className="meta faint"> · {clockText(a.usage.weekly_resets_at, now)}</span>}</td>
-                <td className="meta">{usageAge(a.usage, now)}{a.usage.stale ? " · eski" : ""}</td>
+                <td className="meta">{usageAge(a.usage, now)}{a.usage.stale ? t(" · eski", " · old") : ""}</td>
               </>
             ) : (
               <td colSpan={3} className="meta faint">{t("veri yok", "no data")}{a.tool !== "claude" ? t(" (bu araç kullanım bildirmiyor)", " (this tool does not report usage)") : ""}</td>
@@ -61,7 +61,7 @@ function PillMeter({ pct }: { pct: number | null }) {
 
 export function LimitPill() {
   useYerelKullanim();
-  const copy = kotaCopy();
+  const copy = kotaCopy(uiLang());
   const accounts = useStore((s) => s.accounts);
   const selected = useStore((s) => s.selectedAccounts);
   const limit = useStore((s) => s.limit);

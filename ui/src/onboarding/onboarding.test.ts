@@ -51,10 +51,10 @@ describe("ilk açılış kararı", () => {
 });
 
 describe("açılış zamanlaması ve bırakma", () => {
-  it("normal 2-3 sn, azaltılmış harekette tek kare ve kısa solma", () => {
+  it("normal en çok 1,6 sn (işaret + sözcük animasyonu bitmeden kapanmaz), azaltılmış harekette tek kare ve kısa solma", () => {
     const n = introTiming(false);
-    expect(n.holdAt + n.fadeMs).toBeGreaterThanOrEqual(2000);
-    expect(n.holdAt + n.fadeMs).toBeLessThanOrEqual(3000);
+    expect(n.holdAt + n.fadeMs).toBeGreaterThanOrEqual(1100);
+    expect(n.holdAt + n.fadeMs).toBeLessThanOrEqual(1600);
     const r = introTiming(true);
     expect(r.holdAt + r.fadeMs).toBeLessThan(1500);
     expect(r.fadeMs).toBeLessThanOrEqual(300);

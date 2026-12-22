@@ -11,6 +11,7 @@ import { SetupDialog } from "../components/SetupDialog";
 import { Palette } from "../components/Palette";
 import { LaunchDialog } from "../components/Launch";
 import { QuitDialog } from "../components/QuitDialog";
+import { Bildirimler } from "../components/Bildirimler";
 import { Sidebar, TopBar } from "../components/Shell";
 import { useSideMode } from "../components/side/sideMode";
 import { Button, Dialog, EmptyState } from "../components/ui";
@@ -247,6 +248,7 @@ export function App() {
       <AutoRestoreWatcher />
       <FirstRunSetupWatcher />
       <Onboarding />
+      <Bildirimler />
       <ViewBoundary resetKey={view} compact="side" label={t("Yan çubuk", "Sidebar")}><Sidebar /></ViewBoundary>
       <div className="main">
         <ViewBoundary resetKey={view} compact="topbar" label={t("Üst çubuk", "Top bar")}><TopBar /></ViewBoundary>

@@ -191,7 +191,7 @@ export function HomeStrips({ activity }: { activity?: readonly ActivityItem[] } 
           <div className="row">
             <button type="button" className="btn" data-variant="ghost" aria-expanded={showFinished}
               onClick={() => setShowFinished((v) => !v)}>
-              <Icon as={showFinished ? ChevronDown : ChevronRight} size={14} />Bitenler ({finished.length})
+              <Icon as={showFinished ? ChevronDown : ChevronRight} size={14} />{t(`Bitenler (${finished.length})`, `Finished (${finished.length})`)}
             </button>
             <button type="button" className="btn" data-variant="ghost" title={t("Biten ve kesilen oturumları listeden kaldır", "Remove finished and stopped sessions from the list")}
               onClick={() => {

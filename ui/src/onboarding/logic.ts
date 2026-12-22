@@ -75,9 +75,9 @@ export function tourDue(settings: Record<string, unknown>, local: { tour: boolea
 export const isSkipKey = (key: string): boolean => key === "Escape" || key === " " || key === "Spacebar" || key === "Enter";
 
 export interface IntroTiming { holdAt: number; fadeMs: number }
-/** Animasyon süresi 2-3 sn (toplam ≈ holdAt + fadeMs); azaltılmış harekette tek kare + kısa solma. */
+/** Açılış en çok 1,6 sn (toplam = holdAt + fadeMs); azaltılmış harekette tek kare + kısa solma. */
 export function introTiming(reduced: boolean): IntroTiming {
-  return reduced ? { holdAt: 900, fadeMs: 250 } : { holdAt: 2400, fadeMs: 450 };
+  return reduced ? { holdAt: 900, fadeMs: 250 } : { holdAt: 1250, fadeMs: 300 };
 }
 
 /**

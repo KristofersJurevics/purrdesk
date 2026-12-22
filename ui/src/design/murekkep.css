@@ -12,8 +12,8 @@
   pointer-events: none;
   background-image: radial-gradient(circle at center, var(--desk-dot) 1px, transparent 1.5px);
   background-size: var(--desk-step) var(--desk-step);
-  -webkit-mask-image: linear-gradient(180deg, var(--mask-solid) 0%, transparent 100%);
-  mask-image: linear-gradient(180deg, var(--mask-solid) 0%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, var(--mask-solid) 22%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, var(--mask-solid) 22%, transparent 100%);
 }
 /* Kahraman kartı yüzeyin üstünde düz kâğıt gibi durur: kendi içinde de ızgara sağ üstte söner. */
 .home-hero::before {

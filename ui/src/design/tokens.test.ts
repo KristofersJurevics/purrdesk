@@ -119,6 +119,7 @@ describe("v3 Mürekkep palet", () => {
     const g = hue(hex("ok-text"));
     expect(g.g).toBeGreaterThan(g.r);
     expect(contrast(hex("on-attn"), hex("attn"))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(hex("on-attn-fill"), hex("attn-fill"))).toBeGreaterThanOrEqual(4.5);
   });
 
   it("cam yalnız token'da ve kapatılabilir; desteklenmezse opak karşılık", () => {
@@ -207,6 +208,7 @@ describe("açık tema (paket A)", () => {
   });
 
   it("dolgulu düğme yazısı 4.5:1", () => {
+    expect(contrast(light("on-attn-fill"), light("attn-fill"))).toBeGreaterThanOrEqual(4.5);
     for (const f of ["accent", "accent-hover", "danger"]) expect(contrast(light("on-accent"), light(f)), f).toBeGreaterThanOrEqual(4.5);
   });
 

@@ -152,7 +152,7 @@ function QuestionInput({
       <textarea
         className="input tanisma-textarea"
         aria-label={question.soru}
-        placeholder={question.ipucu || copy.yanitYer}
+        placeholder={copy.yanitYer}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
@@ -162,7 +162,7 @@ function QuestionInput({
   return (
     <Input
       aria-label={question.soru}
-      placeholder={question.ipucu || copy.yanitYer}
+      placeholder={copy.yanitYer}
       value={value}
       onChange={(e) => onChange(e.target.value)}
     />
@@ -416,14 +416,15 @@ export function TanismaWizard({ data, onChangeLang, onSaveDraft, onFinish, onClo
           />
         </div>
 
-        <div className="tanisma-privacy" data-testid="tanisma-gizlilik">
-          <span className="tanisma-privacy-head">
+        <details className="tanisma-privacy" data-testid="tanisma-gizlilik">
+          <summary className="tanisma-privacy-head">
             <Icon as={ShieldCheck} size={15} />
-            {copy.gizlilikBaslik}
-          </span>
+            <span>{copy.gizlilikBaslik}</span>
+            <span className="tanisma-ayrinti">{copy.gizlilikAyrinti}</span>
+          </summary>
           <span className="meta">{copy.gizlilikAciklama}</span>
           <span className="meta faint" data-testid="tanisma-terim-e3e4">{copy.terimE3E4}</span>
-        </div>
+        </details>
 
         {data.state.status === "tamamlandi" && data.state.vault_ready && !data.state.vault_synced && stage !== "done" && (
           <div className="tanisma-e4-note" role="note" data-testid="tanisma-aktarilmadi">

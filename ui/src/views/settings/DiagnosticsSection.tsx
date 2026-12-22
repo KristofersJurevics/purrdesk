@@ -7,6 +7,7 @@ import type { DiagEvent, DiagQueryParams, DiagQueryResult, DiagStats } from "../
 import { TR_TANILAMA, tanilamaCopy } from "../../metin/tanilama";
 import type { TanilamaCopy } from "../../metin/tanilama";
 import { t as L } from "../../lib/dil";
+import { formatPct } from "../../lib/format";
 
 export interface TanilamaFiltresi {
   source: "events" | "shell";
@@ -75,7 +76,7 @@ export function ozetKartlari(st: DiagStats | null, copy: ReturnType<typeof tanil
   return [
     { id: "acilis", etiket: copy.acilis, deger: formatSure(st.startup_ms ?? 0) },
     { id: "bellek", etiket: copy.bellek, deger: `${(st.memory_mb ?? 0).toFixed(1)} MB` },
-    { id: "cpu", etiket: copy.cpu, deger: `%${(st.cpu_pct ?? 0).toFixed(1)}` },
+    { id: "cpu", etiket: copy.cpu, deger: formatPct(Number((st.cpu_pct ?? 0).toFixed(1))) },
     { id: "db", etiket: copy.dbBoyutu, deger: formatBayt(st.db_bytes ?? 0) },
     { id: "log", etiket: copy.gunlukBoyutu, deger: formatBayt(st.logs_bytes ?? 0) },
     { id: "toplam", etiket: copy.toplamOlay, deger: String(st.total ?? 0) },

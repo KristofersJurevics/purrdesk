@@ -276,12 +276,18 @@
 }
 
 /* v5 "ince baskı": kutu içinde kutu yok; soru doğrudan diyalog yüzeyinde, uyarılar yan çizgisiz, alt çubuk hizalı. */
-.tanisma-privacy { border: 0; background: var(--hover-wash); padding: var(--sp-3) var(--sp-4); }
+.tanisma-privacy { display: block; border: 0; background: transparent; padding: 0; }
+.tanisma-privacy[open] > .meta { display: block; margin-top: var(--sp-2); max-width: 68ch; }
+.tanisma-privacy-head { list-style: none; cursor: pointer; font-size: var(--fs-small); font-weight: var(--fw-regular); color: var(--text-3); }
+.tanisma-privacy-head::-webkit-details-marker { display: none; }
+.tanisma-ayrinti { color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
+.tanisma-privacy-head:hover .tanisma-ayrinti { color: var(--text-strong); }
 .tanisma-e4-note { border: 0; background: transparent; padding: 0; color: var(--text-3); }
 .tanisma-card, .tanisma-card[data-sensitive="true"] { padding: var(--sp-4) 0 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .tanisma-card[data-testid] { animation: view-in var(--dur-view) var(--ease-out) both; }
-.tanisma-question { font-size: var(--fs-title); line-height: var(--lh-title); text-wrap: balance; }
-.tanisma-badge { border-color: transparent; background: var(--hover-wash); font-weight: var(--fw-medium); color: var(--text-2); }
+.tanisma-question { font-size: var(--fs-page); line-height: 1.2; letter-spacing: var(--tracking-display); text-wrap: balance; }
+.tanisma-badges { gap: var(--sp-3); }
+.tanisma-badge { padding: 0; border: 0; background: transparent; font-weight: var(--fw-regular); color: var(--text-3); }
 .tanisma-badge-e4 { color: var(--rose); }
 .tanisma-progress-track { height: 3px; }
 .tanisma-cat-pill { border-color: transparent; background: transparent; border-radius: var(--radius-pill); padding: 4px var(--sp-3); }

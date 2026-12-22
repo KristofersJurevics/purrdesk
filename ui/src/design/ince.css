@@ -9,8 +9,13 @@
   timeline-scope: --sayfa;
 }
 .view { background: transparent; border: 0; border-radius: 0 0 var(--shell-card-radius) var(--shell-card-radius); scroll-timeline: --sayfa block; }
-.topbar { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 0 var(--sp-3) 0 var(--sp-2); }
+.topbar { position: relative; isolation: isolate; background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 0 var(--sp-3) 0 var(--sp-2); }
 /* Ayraç yalnız içerik altına kayınca görünür; kaydırma yoksa çizgi de yok. */
+.topbar::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; background: var(--raised); opacity: 0; pointer-events: none;
+  border-radius: var(--shell-card-radius) var(--shell-card-radius) 0 0;
+  animation: kaydi linear both; animation-timeline: --sayfa; animation-range: 0px 24px;
+}
 .topbar::after {
   content: ""; position: absolute; inset: auto 0 0; height: var(--hairline); background: var(--edge); opacity: 0; pointer-events: none;
   animation: kaydi linear both; animation-timeline: --sayfa; animation-range: 0px 24px;
@@ -122,7 +127,7 @@
 .switch[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
 .switch[aria-checked="true"] > i { transform: translateX(16px); background: var(--on-accent); }
 .switch:disabled { opacity: 0.45; cursor: not-allowed; }
-.setting-row { padding: var(--sp-4) 0; gap: var(--sp-5); }
+.setting-row { padding: var(--sp-3) 0; gap: var(--sp-5); }
 .setting-copy { max-width: 68ch; }
 
 /* ---------- Komut paleti ---------- */
@@ -192,7 +197,6 @@
 .tour-card, .tanisma-nudge { animation: view-in var(--dur-yay) var(--ease-yay) both; }
 
 /* ---------- İlk açılış ve tanışma ---------- */
-.brand-mark[data-animated="true"] .brand-letter { animation-timing-function: var(--ease-yay); }
 .tour-spot { outline-width: 1px; }
 .tour-card, .tanisma-nudge { border-radius: var(--radius-overlay); padding: var(--sp-5); box-shadow: var(--shadow-overlay); }
 
@@ -218,13 +222,14 @@
 .sohbet-head-actions { flex: none; flex-wrap: nowrap; }
 
 /* ---------- Kurulum sihirbazı: adımlar ince ilerleme çizgisi, uyarılar yan çizgisiz sakin yüzey ---------- */
-.wizard-steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.setup-dialog { --dialog-w: 680px; }
+.wizard-steps { display: flex; gap: var(--sp-2); margin-bottom: var(--sp-2); }
 .wizard-step, .wizard-step[data-state] {
-  padding: var(--sp-2) 0 0; border-radius: 0; background: transparent; border-top: 2px solid var(--meter-track);
+  flex: 1 1 0; min-width: 0; padding: var(--sp-2) 0 0; border-radius: 0; background: transparent; border-top: 2px solid var(--meter-track);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: border-color var(--dur-view) var(--ease), color var(--dur-view) var(--ease);
 }
 .wizard-step[data-state="done"] { border-top-color: var(--text-3); }
-.wizard-step[data-state="active"] { border-top-color: var(--text-strong); }
+.wizard-step[data-state="active"] { flex: 0 1 auto; min-width: 34%; border-top-color: var(--text-strong); }
 .wizard-notice, .wizard-notice[class] { border: 0; border-radius: var(--radius-control); padding: var(--sp-3); background: var(--hover-wash); }
 .wizard-notice-ok .launch-name { color: var(--ok-text); }
 .wizard-notice-warn .launch-name { color: var(--attn-text); }
@@ -232,9 +237,59 @@
 .wizard-profile-card { border-radius: var(--radius-card); padding: var(--sp-4); background: transparent; }
 .wizard-profile-card.is-selected { outline-width: 1px; outline-offset: -1px; background: var(--hover-wash); }
 /* Adım değişince içerik kısa solup gelir (React anahtarı değil, öğe değişir: yalnız yeni adım). */
-.setup-dialog [data-testid^="sihirbaz-adim-"] { animation: view-in var(--dur-view) var(--ease-out) both; }
+@keyframes adim-kay { from { opacity: 0; translate: var(--adim-x) 0; } to { opacity: 1; translate: 0 0; } }
+.setup-dialog [data-testid^="sihirbaz-adim-"] { --adim-x: calc(var(--enter-shift) * 2); animation: adim-kay var(--dur-card) var(--ease-glide) both; }
+.setup-dialog [data-adim-yon="geri"] [data-testid^="sihirbaz-adim-"] { --adim-x: calc(var(--enter-shift) * -2); }
 @media (max-width: 640px) { .wizard-profiles { grid-template-columns: minmax(0, 1fr); } }
 
 /* Açık temada seçili dilim zeminden ayrışsın: koyu yuva, beyaz dilim. */
 :root[data-theme="light"] .seg { background: var(--meter-track); }
 :root[data-theme="light"] .seg button[aria-checked="true"], :root[data-theme="light"] .seg button[aria-checked="true"]::before { background: var(--overlay); }
+
+/* ---------- Kesinlik etiketi: hap değil, sessiz metin ---------- */
+.quota-cert, .quota-cert[data-certainty] { margin: 0; padding: 0; border: 0; color: var(--text-3); font-size: inherit; }
+
+/* ---------- Yerel seçim kutusu: ortak ok; destekleyen WebView2'de açılır liste de temaya uyar ---------- */
+.select, select.input {
+  appearance: none; background-image: var(--select-ok); background-repeat: no-repeat; background-position: right var(--sp-3) center;
+  background-size: 12px 12px; padding-right: calc(var(--sp-3) * 2 + 12px); text-overflow: ellipsis; cursor: pointer;
+}
+.select option, select.input option { background-color: var(--overlay); color: var(--text); }
+@supports (appearance: base-select) {
+  .select, select.input, .select::picker(select), select.input::picker(select) { appearance: base-select; }
+  .select, select.input { align-items: center; white-space: nowrap; overflow: hidden; }
+  .select::picker-icon, select.input::picker-icon { display: none; }
+  .select::picker(select), select.input::picker(select) {
+    margin-block: var(--sp-1); padding: var(--sp-1); max-height: 320px; background: var(--overlay); color: var(--text);
+    border: var(--hairline) solid var(--edge-strong); border-radius: var(--radius-card); box-shadow: var(--shadow-overlay);
+  }
+  .select option, select.input option {
+    min-height: 32px; padding: 0 var(--sp-3); border-radius: var(--radius-control); background-color: transparent; font-size: var(--fs-small);
+  }
+  .select option:is(:hover, :focus-visible), select.input option:is(:hover, :focus-visible) { background-color: var(--hover-wash); outline: none; }
+  .select option:checked, select.input option:checked { color: var(--text-strong); font-weight: var(--fw-medium); }
+  .select option::checkmark, select.input option::checkmark { order: 1; margin-left: auto; color: var(--text-2); }
+}
+
+/* ---------- Bildirim yığını: üst çubuğun üstünde en çok üç kart; üstüne gelince açılır ---------- */
+.bildirimler {
+  position: fixed; z-index: 130; top: calc(var(--sp-2) + 4px); left: 50%; translate: -50% 0; width: min(460px, calc(100vw - var(--sp-6)));
+  margin: 0; padding: 0; list-style: none; display: grid;
+}
+.bildirim {
+  position: relative; z-index: calc(3 - var(--sira)); display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; box-sizing: border-box;
+  padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-4); background: var(--overlay); border-color: var(--edge-strong);
+  scale: calc(1 - var(--sira) * 0.04); animation: bildirim-in var(--dur-yay) var(--ease-yay) backwards;
+  transition: margin-top var(--dur-card) var(--ease-glide), scale var(--dur-card) var(--ease-glide), opacity var(--dur-view) var(--ease);
+}
+.bildirim + .bildirim { margin-top: -36px; }
+.bildirimler:not([data-acik]) .bildirim + .bildirim > * { opacity: 0; }
+.bildirimler[data-acik] .bildirim { scale: 1; }
+.bildirimler[data-acik] .bildirim + .bildirim { margin-top: var(--sp-2); }
+.bildirim[data-gidiyor] { opacity: 0; scale: 0.97; pointer-events: none; }
+.bildirim-metin {
+  flex: 1; min-width: 0; color: var(--text); font-size: var(--fs-small); line-height: var(--lh-meta); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.bildirimler[data-acik] .bildirim-metin { -webkit-line-clamp: 8; }
+@keyframes bildirim-in { from { opacity: 0; translate: 0 calc(var(--enter-shift) * -1.5); } to { opacity: 1; translate: 0 0; } }

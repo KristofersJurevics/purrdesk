@@ -100,7 +100,7 @@ function Summary({ id }: { id: PanelId }) {
       const recent = recentProjects(s.projects, now);
       return (
         <>
-          <div className="panel-stat">{act.length}<small>aktif · {s.projects.length - act.length} pasif</small></div>
+          <div className="panel-stat">{act.length}<small>{t(`aktif · ${s.projects.length - act.length} pasif`, `active · ${s.projects.length - act.length} inactive`)}</small></div>
           <div className="panel-list">
             {recent.slice(0, 3).map((p) => {
               const short = formatShortDate(p.updated, now);
@@ -139,7 +139,7 @@ function Summary({ id }: { id: PanelId }) {
           <div className="panel-stat"><QuotaValue cell={sum.five} /><small>{L("5 saat", "5 hours")}{sum.who ? ` · ${sum.who}` : ""}{sum.stale ? L(" · eski", " · old") : ""}</small></div>
           <div className="panel-list">
             <Meter value={sum.fivePct} />
-            <span className="meta">Hafta {sum.week.text}</span>
+            <span className="meta">{t("Hafta", "Week")} {sum.week.text}</span>
             <Meter value={sum.weekPct} />
           </div>
         </>
@@ -270,7 +270,7 @@ export function Home() {
                         <dl className="proj-detail-kv meta">
                           <div className="proj-detail-pair">
                             <dt>{t("Durum", "Status")}</dt>
-                            <dd>{p.status || t("Belirtilmemiş", "Not specified")}{bucket === "pasif" ? " (Pasif)" : ""}</dd>
+                            <dd>{p.status || t("Belirtilmemiş", "Not specified")}{bucket === "pasif" ? t(" (Pasif)", " (Inactive)") : ""}</dd>
                           </div>
                           {p.phase && (
                             <div className="proj-detail-pair">

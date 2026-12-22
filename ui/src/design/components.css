@@ -59,8 +59,8 @@
 }
 .btn[data-variant="primary"]:hover:not(:disabled) { border-color: transparent; background: var(--accent-hover); }
 /* Kehribar eylem (izin/sıra sende): yalnız dikkat anında tek düğme. */
-.btn[data-variant="attn"] { background: var(--attn); border-color: var(--attn); color: var(--on-attn); font-weight: var(--fw-semibold); }
-.btn[data-variant="attn"]::before { background: var(--attn); }
+.btn[data-variant="attn"] { background: var(--attn-fill); border-color: var(--attn-fill); color: var(--on-attn-fill); font-weight: var(--fw-semibold); }
+.btn[data-variant="attn"]::before { background: var(--attn-fill); }
 .btn[data-variant="primary"]::before { background: var(--accent-hover); }
 .btn[data-variant="ghost"] { background: transparent; border-color: transparent; color: var(--text-2); }
 .btn[data-variant="ghost"]:hover { color: var(--text); }

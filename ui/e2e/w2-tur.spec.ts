@@ -119,7 +119,7 @@ test("w2-tur: azaltılmış harekette tek kare + kısa solma; tıklama atlar", a
   const intro = page.getByTestId("intro");
   await expect(intro).toBeVisible();
   await expect(intro).toHaveAttribute("data-reduced", "true");
-  const anim = await intro.locator(".brand-letter").first().evaluate((el) => getComputedStyle(el).animationName);
+  const anim = await intro.locator(".acilis-kedi").evaluate((el) => getComputedStyle(el).animationName);
   expect(anim).toBe("none");
   await expect(intro).toBeHidden({ timeout: 2500 });
 });

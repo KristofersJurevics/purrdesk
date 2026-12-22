@@ -203,7 +203,7 @@ test("P25b sekme kapatma geri alınırken sayfa değişirse süreç kapanır; ge
   await expect.poll(() => calls.filter((c) => c.cmd === "terminal.close").map((c) => c.data.id)).toEqual(["t2"]);
 
   // dönüşte kapanan sekme yok, diğerleri yerinde; geri alınan süreç hiç kapatılmadı
-  await page.getByRole("navigation").getByRole("button", { name: "Ajanlar ve terminaller" }).click();
+  await page.getByRole("navigation").getByRole("button", { name: /^Terminaller/ }).click();
   await expect(page.getByRole("tab", { name: /Kalacak/ })).toBeVisible();
   await expect(page.getByRole("tab", { name: /Geri gelecek/ })).toBeVisible();
   await expect(page.getByRole("tab", { name: /Gidecek/ })).toHaveCount(0);

@@ -845,33 +845,42 @@ button.wt-term:hover { color: var(--text); border-color: var(--line-strong); }
 .city-item:disabled { cursor: progress; opacity: 0.7; }
 .city-name { color: var(--text-strong); }
 
-.limit-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); max-width: 880px; }
-/* 0.5.0 Fırsat #4: birleşik kota + maliyet şeridi (LimitPage, LimitPill, BudgetStrip ortak) */
+.limit-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); }
+/* Birleşik kota + maliyet (LimitPage, LimitPill, BudgetStrip ortak): sağlayıcı başına blok, bloklar arası tek ince çizgi. */
 .kota-serit-wrap { display: grid; gap: var(--sp-2); min-width: 0; }
-.kota-serit { display: flex; flex-wrap: wrap; gap: var(--sp-2); min-width: 0; }
-.kota-serit-satir {
-  display: grid; gap: 2px; min-width: 0; flex: 1 1 210px; padding: var(--sp-2) var(--sp-3);
-  border: var(--hairline) solid var(--edge-strong); border-radius: var(--radius-control); background: var(--surface);
-}
-.kota-serit-ust { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); min-width: 0; }
-.kota-serit-provider { color: var(--text-strong); font-weight: var(--fw-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kota-serit-deger { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1); font-size: var(--fs-meta); line-height: var(--lh-meta); min-width: 0; }
-.kota-serit-deger b { font-weight: var(--fw-semibold); }
-.kota-serit-kaynak, .kota-serit-token, .kota-serit-not { overflow-wrap: anywhere; }
-.kota-serit-bos { padding: var(--sp-2) var(--sp-3); border: var(--hairline) dashed var(--edge-strong); border-radius: var(--radius-control); }
+.kota-serit { display: grid; min-width: 0; }
+.kota-grup { display: grid; gap: var(--sp-1); padding: var(--sp-2) 0; min-width: 0; }
+.kota-grup + .kota-grup { border-top: var(--hairline) solid var(--edge); }
+.kota-grup-bas { display: grid; align-content: start; gap: 2px; min-width: 0; }
+.kota-grup-govde { display: grid; gap: var(--sp-1); min-width: 0; }
+.kota-serit-provider { margin: 0; color: var(--text-strong); font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+.kota-serit-satir { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--sp-3); min-width: 0; }
+.kota-pencere { min-width: 56px; }
+.kota-pencere:empty { display: none; }
+.kota-deger { min-width: 52px; }
+.kota-deger b { font-weight: var(--fw-semibold); color: var(--text-strong); }
+.kota-deger .quota-unknown { font-weight: var(--fw-regular); color: var(--text-3); }
+.kota-cubuk { flex: 0 1 160px; min-width: 48px; height: 4px; border-radius: var(--radius-pill); background: var(--meter-track); overflow: hidden; }
+.kota-cubuk > i { display: block; height: 100%; border-radius: inherit; background: var(--text-2); transform-origin: 0 50%; transition: transform var(--dur-card) var(--ease-glide); }
+.kota-cubuk[data-level="mid"] > i { background: var(--attn); }
+.kota-cubuk[data-level="high"] > i { background: var(--dot-red); }
+.kota-ayrinti { display: flex; flex-wrap: wrap; column-gap: var(--sp-3); min-width: 0; }
+.kota-maliyet { color: var(--text); }
+.kota-serit-kaynak, .kota-serit-not { overflow-wrap: anywhere; }
+/* Tam sayfa: sol sütunda ad, sağda değerler. */
+.kota-serit-wrap[data-sayfa] .kota-grup { gap: var(--sp-2) var(--sp-5); padding: var(--sp-5) 0; }
+.kota-serit-wrap[data-sayfa] .kota-grup:first-child { padding-top: 0; }
+.kota-serit-wrap[data-sayfa] .kota-grup-govde { gap: var(--sp-2); }
+.kota-serit-wrap[data-sayfa] .kota-cubuk { flex-basis: 260px; }
+@media (min-width: 900px) { .kota-serit-wrap[data-sayfa] .kota-grup { grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); } }
 .budget-strip-wrap { display: grid; gap: var(--sp-2); min-width: 0; }
 .kota-seridi-kart { display: grid; gap: var(--sp-1); min-width: 0; padding: var(--sp-2) var(--sp-3); border: var(--hairline) solid var(--edge-strong); border-radius: var(--radius-card); background: var(--raised); }
 .limit-local { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.limit-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5); }
-.limit-figures[data-stale="true"] .limit-figure-value { color: var(--text-2); }
-@media (max-width: 640px) { .limit-figures { grid-template-columns: 1fr; } }
-.limit-figure { display: grid; gap: var(--sp-2); min-width: 0; }
-.limit-figure-value { display: flex; align-items: baseline; gap: var(--sp-2); font-size: var(--fs-stat); line-height: var(--lh-stat); color: var(--text-strong); }
-.limit-figure-value b { font-weight: var(--fw-semibold); }
-.limit-figure-value .quota-cert { font-size: var(--fs-meta); line-height: var(--lh-meta); }
 .limit-table-box { padding-top: var(--sp-3); overflow-x: auto; }
-.limit-kv { gap: var(--sp-2); }
-.limit-kv-row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-3); min-width: 0; }
+.limit-kv, .limit-api { display: grid; gap: var(--sp-2); min-width: 0; }
+.limit-kv-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-3); min-width: 0; }
+.limit-kv-row > .meta:first-child { min-width: 180px; }
+.limit-page .quota-unknown { font-style: normal; font-weight: var(--fw-regular); font-size: var(--fs-meta); color: var(--text-3); }
 .limit-note { margin: 0; max-width: 72ch; }
 .limit-details { font-size: var(--fs-meta); color: var(--text-3); }
 .limit-details summary { cursor: pointer; user-select: none; }

@@ -19,7 +19,7 @@ import { t } from "../lib/dil";
 
 const NAV: { id: ViewId; label: string; icon: LucideIcon }[] = [
   { id: "home", label: t("Ana ekran", "Home"), icon: House },
-  { id: "terminals", label: t("Ajanlar ve terminaller", "Agents and terminals"), icon: SquareTerminal },
+  { id: "terminals", label: t("Terminaller", "Terminals"), icon: SquareTerminal },
   { id: "projects", label: t("Projeler", "Projects"), icon: FolderKanban },
   { id: "chiefs", label: t("Şefler", "Chiefs"), icon: Users },
   { id: "sohbet", label: t("Sohbet Geçmişi", "Chat history"), icon: MessageSquareText },
@@ -28,6 +28,7 @@ const NAV: { id: ViewId; label: string; icon: LucideIcon }[] = [
 
 const VIEW_LABEL: Record<ViewId, string> = {
   ...Object.fromEntries(NAV.map((n) => [n.id, n.label])) as Record<ViewId, string>,
+  terminals: t("Ajanlar ve terminaller", "Agents and terminals"),
   project: t("Projeler", "Projects"), panel: t("Ana ekran", "Home"), panels: t("Ana ekran", "Home"), settings: t("Ayarlar", "Settings"),
 };
 
@@ -130,7 +131,6 @@ export function TopBar() {
   const project = useStore((s) => s.projects.find((p) => p.id === s.projectId));
   const set = useStore((s) => s.set);
   const back = useStore((s) => s.back);
-  const notice = useStore((s) => s.notice);
   const sideHidden = useSideMode((s) => s.mode === "hidden");
   const toggleHidden = useSideMode((s) => s.toggleHidden);
   const lost = everOnline && conn !== "online";
@@ -150,10 +150,6 @@ export function TopBar() {
         {trail ? <><span>{parent}</span><span aria-hidden="true" className="crumb-sep">/</span><b>{trail}</b></> : <b>{parent}</b>}
       </span>
       <span className="topbar-spacer" data-tauri-drag-region />
-      {notice && (
-        <button type="button" className="btn" data-variant="ghost" role="alert" title={t("Kapatmak için tıkla", "Click to close")}
-          onClick={() => set({ notice: "" })}><span className="error-text">{notice}</span></button>
-      )}
       {lost && <span className="sr-only" role="status">{t("Bağlantı koptu", "Connection lost")}</span>}
       <LimitPill />
       <Button className="palette-trigger" onClick={() => set({ paletteOpen: true })} aria-label={t("Komut paletini aç", "Open command palette")}>

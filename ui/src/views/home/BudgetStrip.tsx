@@ -5,7 +5,7 @@ import { KotaSeridi } from "../../components/KotaSeridi";
 import { alertText, budgetAlerts, newAlerts } from "../../lib/apiAccounts";
 import { kotaCopy } from "../../metin/kota";
 import { useStore } from "../../lib/store";
-import { t } from "../../lib/dil";
+import { t, uiLang } from "../../lib/dil";
 
 export function BudgetStrip() {
   const accounts = useStore((s) => s.accounts);
@@ -14,7 +14,7 @@ export function BudgetStrip() {
   const alerts = budgetAlerts(accounts);
   const hasLocal = (quota?.local_usage?.length ?? 0) > 0;
   if (alerts.length === 0 && !hasLocal) return null;
-  const copy = kotaCopy();
+  const copy = kotaCopy(uiLang());
   return (
     <div className="budget-strip-wrap" data-testid="butce-ve-kota-serit">
       {alerts.length > 0 && (

@@ -23,13 +23,12 @@ import { comboOf } from "../lib/shortcuts";
 import { useStore } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import type { LaunchTarget } from "../lib/store";
-import { kasaLang } from "../metin/kasa";
 import { ARAMA_TABS, aramaCopy, type AramaTab } from "../metin/arama";
 import { sablonPaletHint, sablonProfilEngeli, sablonRolEtiket, sablonSefKlasoru } from "../metin/sablon";
 import { ProviderBadge, Snippet } from "./History";
 import { loadTemplates, templateAccountFor, useTemplateStore } from "./Templates";
 import { Dialog, Icon, Kbd } from "./ui";
-import { t, t as L } from "../lib/dil";
+import { t, t as L, uiLang } from "../lib/dil";
 
 const PALETTE_CAP = 50;
 interface Command { id: string; label: string; hint?: string; disabled?: string; res?: SearchGlobalResult; run(): void }
@@ -95,7 +94,7 @@ function useCommands(): Command[] {
   return useMemo(() => {
     const activeProject = projects.find((p) => p.id === projectId) ?? projects[0];
     const ocDisabled = profileUnavailable(profiles, "opencode") ?? undefined;
-    const lang = kasaLang();
+    const lang = uiLang();
     const launchTpl = (tpl: (typeof templateItems)[number], target: LaunchTarget, accountId: string | null) => {
       void launchTemplate(tpl, target, { accountId }).catch((e: Error) =>
         useStore.getState().set({ notice: e.message || t("Şablon açılamadı", "Could not open template") }));
@@ -156,11 +155,11 @@ function useCommands(): Command[] {
         run: () => set({ paletteOpen: false, asideOpen: !asideOpen }) },
     ];
     projects.forEach((p, i) =>
-      cmds.push({ id: `p.${p.id}`, label: `Projeye git · ${p.name}`, hint: i < 9 ? `Ctrl+${i + 1}` : undefined,
+      cmds.push({ id: `p.${p.id}`, label: `${t("Projeye git", "Go to project")} · ${p.name}`, hint: i < 9 ? `Ctrl+${i + 1}` : undefined,
         run: () => go("project", { projectId: p.id }) }));
-    terminals.forEach((t) =>
-      cmds.push({ id: `t.${t.id}`, label: `Terminale git · ${t.title}`,
-        run: () => go("terminals", { terminalId: t.id, projectId: t.project_id ?? undefined }) }));
+    terminals.forEach((term) =>
+      cmds.push({ id: `t.${term.id}`, label: `${t("Terminale git", "Go to terminal")} · ${term.title}`,
+        run: () => go("terminals", { terminalId: term.id, projectId: term.project_id ?? undefined }) }));
     browserPages.forEach((p) =>
       cmds.push({
         id: `bp.${p.id}`,
@@ -220,7 +219,7 @@ function useGlobalHits(query: string, tab: AramaTab): {
 }
 
 function PaletteBody() {
-  const copy = useMemo(() => aramaCopy(), []);
+  const copy = useMemo(() => aramaCopy(uiLang()), []);
   const commands = useCommands();
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<AramaTab>("all");

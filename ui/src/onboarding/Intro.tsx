@@ -8,11 +8,6 @@ import { t, t as L } from "../lib/dil";
 
 type Phase = "play" | "hold" | "out";
 
-const PARTICLES = [
-  { x: -34, y: 6, d: 0.2, s: 3 }, { x: -22, y: 14, d: 0.5, s: 2 }, { x: -10, y: 4, d: 0.9, s: 2 }, { x: 4, y: 12, d: 0.35, s: 3 },
-  { x: 14, y: 2, d: 0.75, s: 2 }, { x: 24, y: 10, d: 0.15, s: 2 }, { x: 34, y: 5, d: 0.6, s: 3 }, { x: -2, y: 16, d: 1.1, s: 2 },
-];
-
 export function Intro({ reduced, ready, onDone }: { reduced: boolean; ready: boolean; onDone(): void }) {
   const timing = introTiming(reduced);
   const [phase, setPhase] = useState<Phase>("play");
@@ -73,14 +68,8 @@ export function Intro({ reduced, ready, onDone }: { reduced: boolean; ready: boo
       onClick={() => setPhase("out")}>
       <p className="sr-only" role="status">{waiting ? L("Purrdesk başlatılıyor.", "Purrdesk is starting.") : L("Purrdesk açılıyor.", "Purrdesk is opening.")} {L("Atlamak için Esc, boşluk ya da Enter tuşuna bas.", "Press Esc, Space or Enter to skip.")}</p>
       <div className="intro-glow" aria-hidden="true" />
-      <div className="intro-particles" aria-hidden="true">
-        {PARTICLES.map((p, i) => (
-          <i key={i} style={{ ["--x" as string]: `${p.x}vmin`, ["--y" as string]: `${p.y}vmin`, ["--d" as string]: `${p.d}s`, ["--s" as string]: `${p.s}px` }} />
-        ))}
-      </div>
       <div className="intro-center">
         <BrandMark animated={!reduced} />
-        <span className="intro-line" aria-hidden="true" />
         <p className="intro-note" data-show={waiting} aria-hidden={!waiting}>{t("Purrdesk başlatılıyor…", "Starting Purrdesk…")}</p>
       </div>
       <p className="intro-skip" aria-hidden="true">{t("Atlamak için tıkla ya da Esc", "Click or press Esc to skip")}</p>

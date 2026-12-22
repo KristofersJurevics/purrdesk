@@ -46,8 +46,8 @@ function FocusCard({ activity, now }: { activity: readonly ActivityItem[]; now: 
       <div className="focus-actions">
         {more > 0 && <span className="meta faint focus-more">{TR.ana.digerBekleyen(more)} · <Kbd>{comboOf("attention")}</Kbd></span>}
         <button type="button" className="btn" data-variant="attn" onClick={() => openAgentTarget(top)}
-          aria-label={`${row.name}: terminale git`}>
-          Terminale git<Icon as={ArrowRight} size={15} />
+          aria-label={L(`${row.name}: terminale git`, `${row.name}: go to terminal`)}>
+          {L("Terminale git", "Go to terminal")}<Icon as={ArrowRight} size={15} />
         </button>
       </div>
     </div>

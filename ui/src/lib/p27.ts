@@ -1,6 +1,7 @@
 // P27: oturum geri yükleme, bağlam göstergesi, mühürleme ve çalışan terminalin eşikte geçişi için saf yardımcılar.
 import type { AccountSummary, AccountSwitch, Agent, RestoreOffer, Terminal } from "./protocol.gen";
 import { isAccountFull } from "./accounts";
+import { formatPct } from "./format";
 import { parseLayout } from "../terminal/layout";
 import type { Layout } from "../terminal/layout";
 import { t } from "./dil";
@@ -17,11 +18,11 @@ export function contextLevel(pct: number | null | undefined): ContextLevel | nul
   return pct >= 85 ? "high" : pct >= 70 ? "warn" : "ok";
 }
 
-/** "%72" ya da pencere bilinmiyorsa "~%72". */
+/** "%72" (EN "72%") ya da pencere bilinmiyorsa "~%72". */
 export function contextText(agent: Pick<Agent, "context_pct" | "context_approx"> | null | undefined): string | null {
   const pct = agent?.context_pct;
   if (pct == null || !Number.isFinite(pct)) return null;
-  return `${agent?.context_approx ? "~" : ""}%${Math.round(pct)}`;
+  return `${agent?.context_approx ? "~" : ""}${formatPct(Math.round(pct))}`;
 }
 
 /** Açılabilecek (sorunsuz) terminal sayısı. */
