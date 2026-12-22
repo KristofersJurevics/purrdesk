@@ -1,7 +1,7 @@
 // P34: worktree satırı metinleri ve şablon süzgeci. Saf işlevler; HTML üretmez (metinler düz metin düğümü olarak basılır).
 import { ago } from "./format";
 import { t } from "./dil";
-import type { LaunchTemplate, WorktreeCreateResult, WorktreeInfo } from "./protocol.gen";
+import type { LaunchTemplate, WorktreeCreateResult, WorktreeInfo, WorktreePruneResult } from "./protocol.gen";
 import type { LaunchTarget } from "./store";
 
 /** Satır başlığı: dal adı ya da ayrık HEAD (kısa commit ile). */
@@ -72,6 +72,24 @@ export function createRefusal(r: WorktreeCreateResult): string {
     }
   })();
   return r.detail ? `${text} (git: ${r.detail})` : text;
+}
+
+/** Temizliğe aday: klasörü diskte olmayan, kilitsiz ve terminalsiz kayıt. Son kararı daemon verir. */
+export function prunable(items: readonly WorktreeInfo[]): WorktreeInfo[] {
+  return items.filter((w) => !w.is_main && w.missing && !w.locked && w.terminals.length === 0);
+}
+
+/** Onaylandığı hâlde korunan kaydın nedeni. */
+export function keptText(reason: WorktreePruneResult["kept"][number]["reason"]): string {
+  switch (reason) {
+    case "locked": return t("kilitli", "locked");
+    case "present": return t("klasörün silindiği kesin değil (çıkarılabilir ya da ağ sürücüsünde olabilir)", "the folder may still exist (it may be on a removable or network drive)");
+    case "terminal": return t("içinde çalışan terminal var", "a terminal is running in it");
+    case "submodule": return t("alt modül deposu içeriyor", "it contains a submodule repository");
+    case "unreachable": return t("hiçbir dalda olmayan commit var; önce o commit'e dal ver", "it has a commit that is on no branch; create a branch for it first");
+    case "staged": return t("hazırlanmış ama commit'lenmemiş değişiklik var", "it has staged changes that were never committed");
+    default: return t("durumu okunamadı", "its state could not be read");
+  }
 }
 
 /** Dosya durum harfinin (M A D T U ?) açıklaması. */

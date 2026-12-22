@@ -3263,6 +3263,30 @@ export interface WorktreeOverviewRequest {
   data: WorktreeOverviewParams;
 }
 
+export interface WorktreePruneKept {
+  worktree_id: string;
+  branch?: string | null;
+  reason: "locked" | "present" | "terminal" | "submodule" | "unreachable" | "staged" | "unknown";
+}
+
+export interface WorktreePruneParams {
+  project_id: string;
+  worktree_ids: string[];
+}
+
+export interface WorktreePruneRequest {
+  v: 1;
+  id: string;
+  cmd: "worktree.prune";
+  data: WorktreePruneParams;
+}
+
+export interface WorktreePruneResult {
+  removed: number;
+  kept: WorktreePruneKept[];
+  still_locked?: boolean;
+}
+
 export interface WorktreeRemoveParams {
   project_id: string;
   worktree_id: string;
@@ -3337,6 +3361,7 @@ export type ControlRequest =
   | WorktreeRemoveRequest
   | WorktreeBranchesRequest
   | WorktreeCreateRequest
+  | WorktreePruneRequest
   | WorktreeOverviewRequest
   | WorktreeFilesRequest
   | WorktreeDiffRequest
@@ -3513,6 +3538,7 @@ export interface Commands {
   "worktree.remove": { params: WorktreeRemoveParams; result: WorktreeRemoveResult };
   "worktree.branches": { params: WorktreeBranchesParams; result: WorktreeBranches };
   "worktree.create": { params: WorktreeCreateParams; result: WorktreeCreateResult };
+  "worktree.prune": { params: WorktreePruneParams; result: WorktreePruneResult };
   "worktree.overview": { params: WorktreeOverviewParams; result: WorktreeOverview };
   "worktree.files": { params: WorktreeFilesParams; result: WorktreeFiles };
   "worktree.diff": { params: WorktreeDiffParams; result: WorktreeDiff };

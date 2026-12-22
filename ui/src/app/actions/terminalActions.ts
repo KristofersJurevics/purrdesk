@@ -305,6 +305,11 @@ export function removeWorktree(projectId: string, worktreeId: string) {
   return client.request("worktree.remove", { project_id: projectId, worktree_id: worktreeId });
 }
 
+/** Klasörü diskte olmayan, onaylanan kayıtları temizler. Daemon yeniden denetler; klasör ve dal silinmez. */
+export function pruneWorktrees(projectId: string, worktreeIds: string[]) {
+  return client.request("worktree.prune", { project_id: projectId, worktree_ids: worktreeIds });
+}
+
 /** P34: başlatma şablonuyla terminal aç (klasör ve ilk mesaj daemon'da çözülür; arayüz yol yollamaz). */
 export async function launchTemplate(
   tpl: LaunchTemplate,

@@ -1,0 +1,12 @@
+{
+  "expect": "too_short",
+  "message": {
+    "v": 1,
+    "id": "813",
+    "cmd": "worktree.prune",
+    "data": {
+      "project_id": "projeler-masa",
+      "worktree_ids": []
+    }
+  }
+}

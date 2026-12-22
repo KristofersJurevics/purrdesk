@@ -1052,6 +1052,24 @@ class WorktreeCreateResult(M):
     detail: str | None = None  # git'in kendi hata satırı (gösterim için)
 
 
+class WorktreePruneParams(M):
+    project_id: Id
+    worktree_ids: Annotated[list[Id], Field(min_length=1, max_length=100)]  # kullanıcının onayladığı eksik kayıtlar
+
+
+class WorktreePruneKept(M):
+    """Onaylanan ama korunan kayıt. present: klasör duruyor ya da silindiği kesin değil (çıkarılabilir/ağ sürücüsü)."""
+    worktree_id: Id
+    branch: str | None = None
+    reason: Literal["locked", "present", "terminal", "submodule", "unreachable", "staged", "unknown"]
+
+
+class WorktreePruneResult(M):
+    removed: Annotated[int, Field(ge=0)]
+    kept: list[WorktreePruneKept]
+    still_locked: bool = False  # korunan bir kaydın geçici kilidi kaldırılamadı
+
+
 # --- W2-W: worktree dal görünümü (salt okunur: ahead/behind, değişen dosyalar, diff) ---
 
 WorktreeScope = Literal["work", "branch"]  # work: çalışma klasörü (HEAD'e göre); branch: tabandan bu yana commit'ler
@@ -1288,6 +1306,7 @@ COMMANDS: dict[str, tuple[type[M], type[M]]] = {
     "worktree.remove": (WorktreeRemoveParams, WorktreeRemoveResult),
     "worktree.branches": (WorktreeBranchesParams, WorktreeBranches),
     "worktree.create": (WorktreeCreateParams, WorktreeCreateResult),
+    "worktree.prune": (WorktreePruneParams, WorktreePruneResult),
     "worktree.overview": (WorktreeOverviewParams, WorktreeOverview),
     "worktree.files": (WorktreeFilesParams, WorktreeFiles),
     "worktree.diff": (WorktreeDiffParams, WorktreeDiff),

@@ -1,5 +1,5 @@
-"""P34: `worktree.list`, `worktree.remove`, `worktree.branches`, `worktree.create`. Okuma/silme mantığı
-`git/worktrees.py`'de, oluşturma `git/worktree_create.py`'de.
+"""P34: `worktree.list`, `worktree.remove`, `worktree.branches`, `worktree.create`, `worktree.prune`. Okuma/silme mantığı
+`git/worktrees.py`'de, oluşturma `git/worktree_create.py`'de, eksik kayıt temizliği `git/worktree_prune.py`'de.
 
 Kurallar: yalnız görünür projenin (vault.folders) ve kod kökü içindeki klasörün worktree'leri; istemci yol yollamaz,
 kimlik git listesinden bulunur; hiçbiri okuma token'ına açık değildir (auth.READ_COMMANDS'ta yok).
@@ -10,12 +10,14 @@ Oluşturma uzun sürebilir ama kontrol soketi komutları sırayla işler: iş ar
 import asyncio
 import logging
 import os
+import subprocess
 import time
 from pathlib import Path
 from typing import Any
 
 from . import paths, protocol as p
 from .git import worktree_create as wc
+from .git import worktree_prune as wp
 from .git import worktrees as wt
 from .git.status import GitError
 from .ws_control import ControlError
@@ -169,6 +171,27 @@ class WorktreeService:
             finally:
                 self.terminals.locked_paths.discard(lock)
 
+    async def prune(self, params: p.WorktreePruneParams) -> p.WorktreePruneResult:
+        """Yalnız klasörü diskte olmayan ve onaylanan kayıtlar; hiçbir klasör ya da dal silinmez."""
+        root = self._root(params.project_id)
+        self._not_creating()
+        async with self._remove_lock:
+            live = [(t.worktree_id, str(t.cwd)) for t in self.terminals.terminals.values() if not t.session.exited]
+
+            def in_use(wid: str, path: str) -> bool:
+                return any(w == wid or wt.is_inside(cwd, path) for w, cwd in live)
+
+            try:
+                out = await asyncio.to_thread(wp.prune_missing, str(root), set(params.worktree_ids), in_use)
+            except (GitError, OSError, subprocess.TimeoutExpired) as e:
+                LOG.warning("worktree kayıtları temizlenemedi: %s", type(e).__name__)
+                raise ControlError("busy", f"Temizlenemedi: {e}"[:300] if isinstance(e, GitError)
+                                   else "Temizlenemedi: git okunamadı") from None
+        LOG.info("eksik worktree kaydı temizlendi: %d, korunan %d", out.removed, len(out.kept))
+        return p.WorktreePruneResult(
+            removed=out.removed, still_locked=out.still_locked,
+            kept=[p.WorktreePruneKept(worktree_id=k.id, branch=k.branch, reason=k.reason) for k in out.kept])
+
 
 def setup_worktrees(app: Any) -> WorktreeService:
     st = app.state
@@ -178,4 +201,5 @@ def setup_worktrees(app: Any) -> WorktreeService:
     st.hub.register("worktree.remove", svc.remove)
     st.hub.register("worktree.branches", svc.branches)
     st.hub.register("worktree.create", svc.create)
+    st.hub.register("worktree.prune", svc.prune)
     return svc

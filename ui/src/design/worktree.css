@@ -57,3 +57,8 @@
 .tab-branch { display: inline-flex; align-items: center; gap: var(--sp-1); flex: none; margin-left: var(--sp-2); color: var(--text-3); font-size: var(--fs-2xs); }
 .tab-branch-text { max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [aria-selected="true"] > .tab-branch { color: var(--text-2); }
+
+/* Eksik kayıt temizliği */
+.wt-prune { justify-self: start; align-self: flex-start; }
+.wtp-list { display: grid; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; max-height: 40vh; overflow-y: auto; }
+.wtp-list li { display: grid; min-width: 0; overflow-wrap: anywhere; }

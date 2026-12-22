@@ -30,7 +30,7 @@ const term = (id: string, over: Record<string, unknown> = {}) => ({
   started_at: now, last_activity_at: now, account_id: null, account_label: null, worktree_id: null, limit_reached: false, ...over,
 });
 
-async function mock(page: Page, terminals: unknown[] = []) {
+async function mock(page: Page, terminals: unknown[] = [], list: unknown[] = items) {
   await page.routeWebSocket(/\/ws\/control$/, (ws) => {
     ws.onMessage((raw) => {
       const req = JSON.parse(String(raw));
@@ -44,7 +44,8 @@ async function mock(page: Page, terminals: unknown[] = []) {
         case "project.get": return reply({ project: { id: "masa", name: "Masa", workers: [] }, handoff: {}, decisions: [],
           git: { branch: "master", detached: false, ahead: 0, behind: 0, changed: 0, worktrees: [{ id: "oturum-yenileme", path: "C:\\wt", branch: "özellik/oturum-yenileme-uzun-dal" }] } });
         case "worktree.branches": return reply({ project_id: "masa", branches: ["master", "gelistirme"], default: "master" });
-        case "worktree.list": return reply({ project_id: "masa", available: true, items, truncated: false });
+        case "worktree.list": return reply({ project_id: "masa", available: true, items: list, truncated: false });
+        case "worktree.prune": return reply({ removed: 1, kept: [{ worktree_id: "eski-2", branch: "eski-2", reason: "unreachable" }] });
         case "worktree.overview": return reply({ project_id: "masa", available: true, base_branch: "master", items: [{ info: items[1], ahead: 2, behind: 1 }] });
         case "worktree.files": return reply({ project_id: "masa", worktree_id: req.data.worktree_id, scope: req.data.scope, files, truncated: false });
         case "worktree.diff": return reply({ path: req.data.path, scope: req.data.scope, diff, truncated: false, binary: req.data.path.endsWith(".png") });
@@ -109,4 +110,16 @@ test("aynı projenin iki sekmesi dal rozetiyle ayrılır", async ({ page }) => {
   await expect(badge).toHaveCount(1);
   await expect(badge).toContainText("özellik/oturum-yenileme-uzun-dal");
   await shot(page, "agac-sekme");
+});
+
+test("eksik kayıtlar onayla temizlenir, korunanın nedeni görünür", async ({ page }) => {
+  const gone = { missing: true, prunable: true, changed: null };
+  await mock(page, [], [items[0], wt("eski-1", gone), wt("eski-2", gone)]);
+  await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/proje/masa`);
+  await page.getByRole("button", { name: "Eksik kayıtları temizle (2)" }).click();
+  const dialog = page.getByRole("dialog");
+  await shot(page, "agac-temizle");
+  await dialog.getByRole("button", { name: "Kayıtları temizle" }).click();
+  await expect(dialog.getByRole("status")).toHaveText("1 kayıt temizlendi.");
+  await expect(dialog.getByRole("listitem")).toContainText("hiçbir dalda olmayan commit");
 });

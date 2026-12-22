@@ -8448,6 +8448,63 @@
       "title": "WorktreeOverviewRequest",
       "type": "object"
     },
+    "WorktreePruneParams": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        },
+        "worktree_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Worktree Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "project_id",
+        "worktree_ids"
+      ],
+      "title": "WorktreePruneParams",
+      "type": "object"
+    },
+    "WorktreePruneRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "worktree.prune",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/WorktreePruneParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "WorktreePruneRequest",
+      "type": "object"
+    },
     "WorktreeRemoveParams": {
       "additionalProperties": false,
       "properties": {
@@ -8641,6 +8698,7 @@
       "worktree.files": "#/$defs/WorktreeFilesRequest",
       "worktree.list": "#/$defs/WorktreeListRequest",
       "worktree.overview": "#/$defs/WorktreeOverviewRequest",
+      "worktree.prune": "#/$defs/WorktreePruneRequest",
       "worktree.remove": "#/$defs/WorktreeRemoveRequest"
     },
     "propertyName": "cmd"
@@ -8789,6 +8847,9 @@
     },
     {
       "$ref": "#/$defs/WorktreeCreateRequest"
+    },
+    {
+      "$ref": "#/$defs/WorktreePruneRequest"
     },
     {
       "$ref": "#/$defs/WorktreeOverviewRequest"
