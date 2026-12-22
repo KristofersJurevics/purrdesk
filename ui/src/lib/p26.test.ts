@@ -9,12 +9,14 @@ import { accountLabelForTerminal, isAccountFull, limitFor, nextAccountForTermina
 import { isClosedTaskStatus, shortTitle, taskProjectName } from "./format";
 
 const calls: Array<{ method: string; params: Record<string, unknown> }> = [];
+let continueImpl: ((params: Record<string, unknown>) => Promise<unknown>) | null = null;
 
 vi.mock("../app/connection", () => ({
   client: {
     request: vi.fn((method: string, params: Record<string, unknown>) => {
       calls.push({ method, params });
       if (method === "terminal.continue") {
+        if (continueImpl) return continueImpl(params);
         const acc = String(params.account_id);
         return Promise.resolve({
           id: `cont-${acc}`, launch_id: "l", project_id: null, profile: "claude-surdur", title: "Claude", cwd: "C:/",
@@ -59,6 +61,7 @@ const syncStore = (patch: Partial<Store>) => {
 
 beforeEach(() => {
   calls.length = 0;
+  continueImpl = null;
   actions.resetAutoSwitchState();
   vi.stubGlobal("window", {
     location: { hash: "#/" },
@@ -139,6 +142,32 @@ describe("otomatik geçiş: eşik, tavan, giriş, döngü", () => {
     syncStore({ accounts: [ACC[0]] });
     expect(await actions.autoSwitchTerminal("t1")).toBeNull();
     expect(calls.some((c) => c.method === "terminal.continue")).toBe(false);
+  });
+
+  it("terminal.continue hata verince terminal işaretlenmez; sonraki denemede geçiş yapılır", async () => {
+    continueImpl = () => Promise.reject(new Error("geçici hata"));
+    expect(await actions.autoSwitchTerminal("t1")).toBeNull();
+    continueImpl = null;
+    const opened = await actions.autoSwitchTerminal("t1");
+    expect(opened?.account_id).toBe("b");
+    expect(calls.filter((c) => c.method === "terminal.continue")).toHaveLength(2);
+  });
+
+  it("aynı terminal için eşzamanlı iki istek tek terminal.continue gönderir, ikisi de aynı terminali alır", async () => {
+    let release: (t: Terminal) => void = () => undefined;
+    continueImpl = (params) => new Promise((resolve) => {
+      const acc = String(params.account_id);
+      release = (t) => resolve(t);
+      void acc;
+    });
+    const p1 = actions.autoSwitchTerminal("t1");
+    const p2 = actions.autoSwitchTerminal("t1");
+    await Promise.resolve();
+    expect(calls.filter((c) => c.method === "terminal.continue")).toHaveLength(1);
+    release(mkTerminal({ id: "cont-b", account_id: "b", account_label: "Deniz", limit_reached: false }));
+    const [a, b] = await Promise.all([p1, p2]);
+    expect(a).toBe(b);
+    expect(a?.account_id).toBe("b");
   });
 });
 
