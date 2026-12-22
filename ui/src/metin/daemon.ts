@@ -1,5 +1,6 @@
 // Daemon'dan gelen bilinen hata/neden metinleri (TR) için EN karşılıkları; bilinmeyen metin olduğu gibi kalır.
 import { uiLang, type Lang } from "../lib/dil";
+import { daemonHataEn } from "./daemonHata";
 
 const KASA_EN: Record<string, string> = {
   "sayfa adresi geçersiz": "invalid page address",
@@ -110,6 +111,23 @@ export function worktreeEngelText(raw: string, lang: Lang = uiLang()): string {
   return raw;
 }
 
+const GIT_EN: Array<[RegExp, string]> = [
+  [/^git yürütücüsü kapatıldı$/, "the git runner is closed"],
+  [/^git zaman aşımı$/, "git timed out"],
+  [/^git çalıştırılamadı: (.*)$/, "git could not be run: $1"],
+  [/^git çıkış kodu (-?\d+)$/, "git exit code $1"],
+  [/^git okunamadı$/, "git could not be read"],
+  [/^tanınmayan bir kayıt var, temizlik yapılmadı$/, "there is an unrecognised record, nothing was cleaned up"],
+  [/^kayıtlar bu sırada değişti, temizlik yapılmadı$/, "the records changed meanwhile, nothing was cleaned up"],
+  [/^Git'in yok saydığı dosyalar silinirdi \((\d+)\): (.*)\. Önce taşı ya da sil\.$/, "files ignored by Git would be deleted ($1): $2. Move or delete them first."],
+  [/^bağlantı ayrılamadı: (.*)$/, "a link could not be detached: $1"],
+];
+
+/** Git işlemi nedeni; git'in kendi (İngilizce) iletisi olduğu gibi kalır. */
+export function gitNedenText(raw: string, lang: Lang = uiLang()): string {
+  return lang === "en" ? mapPatterns(GIT_EN, raw) : raw;
+}
+
 const AGY_EN: Array<[RegExp, string]> = [
   [/^günlük klasörü yok \((.*)\): Antigravity CLI kurulu\/çalışmış değil ya da erişilemiyor$/,
     "log folder missing ($1): Antigravity CLI is not installed, has not run, or cannot be accessed"],
@@ -182,6 +200,12 @@ export function controlErrorText(code: string | null, params: Record<string, str
     case "worktree_busy": return s("Başka bir worktree işlemi sürüyor, bitince tekrar dene", "Another worktree operation is running; try again when it is done");
     case "worktree_locked": return s("Worktree hazırlanıyor ya da siliniyor", "The worktree is being prepared or deleted");
     case "worktree_remove_blocked": return `${s("Silinemez", "Can't be deleted")}: ${worktreeEngelText(params?.why ?? "", lang)}`;
-    default: return raw;
+    case "worktree_missing": return s("Bu worktree artık yok", "This worktree no longer exists");
+    case "project_missing": return s("Proje bulunamadı", "Project not found");
+    case "project_outside_code_root": return s("Proje klasörü kod kökünün dışında", "The project folder is outside the code root");
+    case "git_unreadable": return s("Git okunamadı", "Git could not be read");
+    case "worktree_remove_failed": return `${s("Silinemedi", "Could not remove")}: ${gitNedenText(params?.why ?? "", lang)}`;
+    case "worktree_prune_failed": return `${s("Temizlenemedi", "Could not clean up")}: ${gitNedenText(params?.why ?? "", lang)}`;
+    default: return lang === "en" && raw ? (kasaPatterns(raw) ?? KASA_EN[raw] ?? daemonHataEn(raw) ?? raw) : raw;
   }
 }

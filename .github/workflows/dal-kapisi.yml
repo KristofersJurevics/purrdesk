@@ -163,6 +163,20 @@ jobs:
         working-directory: ui
         run: npm ci
 
+      # Gerçek NSIS şablonu ve kancaları yer tutucu bir exe ile derlenir (kurulum çalıştırılmaz). Tauri CLI bu sırada
+      # doğrulanmış makensis'i önbelleğe indirir; sonraki kanca testleri onu kullanır.
+      - name: Compile NSIS installer template with a placeholder executable
+        if: matrix.bolum == 'tools'
+        working-directory: shell/src-tauri
+        shell: pwsh
+        run: |
+          $env:CARGO_TARGET_DIR = Join-Path $env:RUNNER_TEMP "nsis-sablon"
+          New-Item -ItemType Directory -Force -Path "$env:CARGO_TARGET_DIR/release" | Out-Null
+          Copy-Item "$env:WINDIR/System32/where.exe" "$env:CARGO_TARGET_DIR/release/masa.exe"
+          '{"bundle":{"createUpdaterArtifacts":false}}' | Out-File -FilePath "$env:RUNNER_TEMP/sablon.json" -Encoding utf8NoBOM
+          ../../ui/node_modules/.bin/tauri.cmd bundle --bundles nsis --ci --config "$env:RUNNER_TEMP/sablon.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Run tests
         working-directory: ${{ matrix.klasor }}
         shell: pwsh
