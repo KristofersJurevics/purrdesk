@@ -23,9 +23,53 @@ export function formatInterval(seconds: number, copy: RoutinesCopy): string {
   return copy.saniye(seconds);
 }
 
+/** "Belirli saatte" zamanlaması: günler 1 = Pazartesi … 7 = Pazar; daemon'a cron ifadesi olarak gider. */
+export interface DayTime { time: string; days: number[] }
+export const ALL_DAYS: readonly number[] = [1, 2, 3, 4, 5, 6, 7];
+
+/** `M S * * günler` biçimindeki cron ifadesi; daha karmaşıksa null (gelişmiş cron olarak düzenlenir). */
+export function cronToDayTime(cron: string | null | undefined): DayTime | null {
+  const m = /^(\d{1,2}) (\d{1,2}) \* \* (\*|[0-7](?:[,-][0-7])*)$/.exec((cron ?? "").trim().replace(/\s+/g, " "));
+  if (!m || Number(m[1]) > 59 || Number(m[2]) > 23) return null;
+  const time = `${m[2].padStart(2, "0")}:${m[1].padStart(2, "0")}`;
+  if (m[3] === "*") return { time, days: [...ALL_DAYS] };
+  const days = new Set<number>();
+  for (const part of m[3].split(",")) {
+    const [a, b = a, ...rest] = part.split("-").map(Number);
+    if (rest.length > 0 || a > b) return null;
+    for (let d = a; d <= b; d++) days.add(d === 0 ? 7 : d);
+  }
+  return { time, days: [...days].sort((x, y) => x - y) };
+}
+
+/** Saat ya da gün eksikse null. */
+export function dayTimeToCron({ time, days }: DayTime): string | null {
+  const m = /^(\d{2}):(\d{2})/.exec(time);
+  if (!m || days.length === 0) return null;
+  const list = ALL_DAYS.filter((d) => days.includes(d));
+  return `${Number(m[2])} ${Number(m[1])} * * ${list.length === 7 ? "*" : list.map((d) => d % 7).join(",")}`;
+}
+
+export function dayTimeLabel({ time, days }: DayTime, copy: RoutinesCopy): string {
+  const key = days.join("");
+  const which = key === "1234567" ? copy.herGun : key === "12345" ? copy.haftaIci : key === "67" ? copy.haftaSonu
+    : days.map((d) => copy.gunler[d - 1]).join(", ");
+  return `${which} ${time}`;
+}
+
+export type IntervalUnit = 1 | 60 | 3600 | 86400;
+/** Saniyeyi tam bölünen en büyük birime çevirir (3600 → 1 saat). */
+export function splitInterval(seconds: number): { value: number; unit: IntervalUnit } {
+  const unit = ([86400, 3600, 60] as const).find((u) => seconds > 0 && seconds % u === 0) ?? 1;
+  return { value: seconds / unit, unit };
+}
+
 export function scheduleLabel(r: Pick<Routine, "schedule" | "interval_s" | "cron" | "run_at">, copy: RoutinesCopy): string {
   if (r.schedule === "interval") return `${copy.aralik} · ${formatInterval(r.interval_s ?? 0, copy)}`;
-  if (r.schedule === "cron") return `${copy.cron} · ${r.cron ?? ""}`;
+  if (r.schedule === "cron") {
+    const at = cronToDayTime(r.cron);
+    return at ? dayTimeLabel(at, copy) : `${copy.cron} · ${r.cron ?? ""}`;
+  }
   return r.run_at ? `${copy.tek} · ${formatWhenShort(r.run_at, copy)}` : copy.tek;
 }
 

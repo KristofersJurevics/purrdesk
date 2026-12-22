@@ -1,0 +1,73 @@
+// @vitest-environment jsdom
+// Rutin formu: cron bilmeden "her gün / seçili günler şu saatte"; aralık birimi; düzenlemede aynı biçim geri gelir.
+import { createElement } from "react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+const m = vi.hoisted(() => ({ request: vi.fn() }));
+vi.mock("../../app/connection", () => ({ client: { request: m.request } }));
+vi.mock("../../app/actions", () => ({ setSetting: vi.fn(() => Promise.resolve()) }));
+vi.mock("../panels/ComponentCard", () => ({ ComponentCard: () => null }));
+const { Routines } = await import("./Routines");
+
+const saved = () => m.request.mock.calls.filter((c) => c[0] === "routines.create" || c[0] === "routines.update").map((c) => c[1]);
+const flush = () => act(async () => { await vi.advanceTimersByTimeAsync(10); });
+let list: unknown[] = [];
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  list = [];
+  m.request.mockReset().mockImplementation(async (cmd: string) => (cmd === "routines.list" ? { routines: list, kill_switch: false } : {}));
+});
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+const set = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const save = async () => { fireEvent.click(screen.getByRole("button", { name: "Kaydet" })); await flush(); };
+
+it("varsayılan belirli saattir; gün kapatınca cron günleri yazılır, gün kalmazsa söylenir", async () => {
+  render(createElement(Routines));
+  await flush();
+  fireEvent.click(screen.getByRole("button", { name: "Yeni rutin" }));
+  set("Ad", "Rapor");
+  set("Komut", "python");
+  set("Saat (yerel)", "18:05");
+  for (const d of ["Cmt", "Paz"]) fireEvent.click(screen.getByRole("button", { name: d }));
+  await save();
+  expect(saved()[0]).toMatchObject({ schedule: "cron", cron: "5 18 * * 1,2,3,4,5", interval_s: null, run_at: null });
+
+  fireEvent.click(screen.getByRole("button", { name: "Yeni rutin" }));
+  set("Ad", "Boş gün");
+  set("Komut", "python");
+  for (const d of ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]) fireEvent.click(screen.getByRole("button", { name: d }));
+  await save();
+  expect(screen.getByRole("alert").textContent).toBe("Saati ve en az bir günü seç");
+  expect(saved()).toHaveLength(1);
+});
+
+it("aralık birimi saniyeye çevrilir; boş komut ne olduğu belli bir iletiyle reddedilir", async () => {
+  render(createElement(Routines));
+  await flush();
+  fireEvent.click(screen.getByRole("button", { name: "Yeni rutin" }));
+  set("Ad", "Yoklama");
+  set("Zamanlama", "interval");
+  expect((screen.getByLabelText("Ne sıklıkla") as HTMLInputElement).value).toBe("1");
+  set("Ne sıklıkla", "15");
+  set("Birim", "60");
+  await save();
+  expect(screen.getByRole("alert").textContent).toBe("Komut boş olamaz");
+  set("Komut", "git");
+  await save();
+  expect(saved()[0]).toMatchObject({ schedule: "interval", interval_s: 900, cron: null });
+});
+
+it("düzenlemede basit cron belirli saat, karmaşık cron gelişmiş olarak açılır", async () => {
+  const r = { id: "r1", name: "A", description: "", schedule: "cron", interval_s: null, cron: "0 9 * * 1-5", run_at: null, action: "command", command: "git", args: [], profile: null, prompt: null, cwd: null, timeout_s: 60, enabled: true, failure_count: 0, max_failures: 3, next_run_at: null, last_run_at: null, last_status: null, last_error: null, running: false, created_at: 1, updated_at: 2 };
+  list = [r, { ...r, id: "r2", name: "B", cron: "*/10 8-18 * * *", updated_at: 1 }];
+  render(createElement(Routines));
+  await flush();
+  expect(screen.getByText("Hafta içi 09:00")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Düzenle: A" }));
+  expect((screen.getByLabelText("Zamanlama") as HTMLSelectElement).value).toBe("daily");
+  expect(screen.getByRole("button", { name: "Cmt" }).getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(screen.getByRole("button", { name: "Düzenle: B" }));
+  expect((screen.getByLabelText("Zamanlama") as HTMLSelectElement).value).toBe("cron");
+});

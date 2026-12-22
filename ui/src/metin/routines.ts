@@ -18,7 +18,18 @@ export interface RoutinesCopy {
   readonly aralik: string;
   readonly cron: string;
   readonly tek: string;
-  readonly aralikSaniye: string;
+  readonly saatte: string;
+  readonly saatEtiket: string;
+  readonly gunEtiket: string;
+  readonly gunler: readonly string[];
+  readonly herGun: string;
+  readonly haftaIci: string;
+  readonly haftaSonu: string;
+  readonly aralikDeger: string;
+  readonly aralikBirim: string;
+  readonly birimler: { readonly 1: string; readonly 60: string; readonly 3600: string; readonly 86400: string };
+  readonly bosOlamaz: (alan: string) => string;
+  readonly gecSaat: string;
   readonly cronIfade: string;
   readonly cronIpucu: string;
   readonly tekZaman: string;
@@ -91,7 +102,7 @@ export interface RoutinesCopy {
 
 export const ROUTINES_TR: RoutinesCopy = {
   baslik: "Rutinler",
-  altBaslik: "Belirli aralıklarla, cron ifadesiyle ya da tek seferlik çalışan ajan ve komut rutinleri.",
+  altBaslik: "Belirli saatte, düzenli aralıkla ya da bir kez çalışan ajan ve komut rutinleri.",
   yeni: "Yeni rutin",
   duzenle: "Düzenle",
   kaydet: "Kaydet",
@@ -104,9 +115,20 @@ export const ROUTINES_TR: RoutinesCopy = {
   aciklamaYer: "Kısa açıklama (isteğe bağlı)",
   zamanlama: "Zamanlama",
   aralik: "Aralık",
-  cron: "Cron",
+  cron: "Cron (gelişmiş)",
   tek: "Tek seferlik",
-  aralikSaniye: "Aralık (saniye)",
+  saatte: "Belirli saatte",
+  saatEtiket: "Saat (yerel)",
+  gunEtiket: "Günler",
+  gunler: ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"],
+  herGun: "Her gün",
+  haftaIci: "Hafta içi",
+  haftaSonu: "Hafta sonu",
+  aralikDeger: "Ne sıklıkla",
+  aralikBirim: "Birim",
+  birimler: { 1: "saniyede bir", 60: "dakikada bir", 3600: "saatte bir", 86400: "günde bir" },
+  bosOlamaz: (alan) => `${alan} boş olamaz`,
+  gecSaat: "Saati ve en az bir günü seç",
   cronIfade: "Cron ifadesi (5 alan)",
   cronIpucu: "Örn. 0 9 * * 1-5 — hafta içi 09:00",
   tekZaman: "Çalışma zamanı (yerel saat)",
@@ -179,7 +201,7 @@ export const ROUTINES_TR: RoutinesCopy = {
 
 export const ROUTINES_EN: RoutinesCopy = {
   baslik: "Routines",
-  altBaslik: "Agent and command routines that run on intervals, cron expressions, or once.",
+  altBaslik: "Agent and command routines that run at a set time, on an interval, or once.",
   yeni: "New routine",
   duzenle: "Edit",
   kaydet: "Save",
@@ -192,9 +214,20 @@ export const ROUTINES_EN: RoutinesCopy = {
   aciklamaYer: "Short description (optional)",
   zamanlama: "Schedule",
   aralik: "Interval",
-  cron: "Cron",
+  cron: "Cron (advanced)",
   tek: "One-shot",
-  aralikSaniye: "Interval (seconds)",
+  saatte: "At a set time",
+  saatEtiket: "Time (local)",
+  gunEtiket: "Days",
+  gunler: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+  herGun: "Every day",
+  haftaIci: "Weekdays",
+  haftaSonu: "Weekends",
+  aralikDeger: "Every",
+  aralikBirim: "Unit",
+  birimler: { 1: "seconds", 60: "minutes", 3600: "hours", 86400: "days" },
+  bosOlamaz: (alan) => `${alan} can't be empty`,
+  gecSaat: "Pick a time and at least one day",
   cronIfade: "Cron expression (5 fields)",
   cronIpucu: "e.g. 0 9 * * 1-5 — weekdays at 09:00",
   tekZaman: "Run at (local time)",

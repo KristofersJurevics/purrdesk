@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import {
-  actionLabel, formatArgs, fromDatetimeLocal, parseArgs, runStatusLabel, scheduleLabel, sortRoutines, statusTone,
+  actionLabel, cronToDayTime, dayTimeToCron, formatArgs, fromDatetimeLocal, parseArgs, runStatusLabel, scheduleLabel, sortRoutines, splitInterval, statusTone,
   summarizeOutput, toDatetimeLocal,
 } from "../../lib/routines";
 import type { Routine, RoutineRun } from "../../lib/protocol.gen";
@@ -35,11 +35,23 @@ describe("rutin yardımcıları", () => {
 
   it("zamanlama/aksiyon etiketleri TR ve EN metinleri kullanır", () => {
     expect(scheduleLabel(routine(), ROUTINES_TR)).toContain("Aralık");
-    expect(scheduleLabel(routine({ schedule: "cron", cron: "0 9 * * *", interval_s: null }), ROUTINES_EN)).toContain("0 9 * * *");
+    expect(scheduleLabel(routine({ schedule: "cron", cron: "0 9 1 * *", interval_s: null }), ROUTINES_EN)).toContain("0 9 1 * *");
+    expect(scheduleLabel(routine({ schedule: "cron", cron: "5 9 * * 1-5", interval_s: null }), ROUTINES_TR)).toBe("Hafta içi 09:05");
+    expect(scheduleLabel(routine({ schedule: "cron", cron: "0 21 * * 0,3", interval_s: null }), ROUTINES_EN)).toBe("Wed, Sun 21:00");
     expect(actionLabel(routine(), ROUTINES_TR)).toBe("Komut · python -V");
     expect(actionLabel(routine({ action: "agent", profile: "claude-ilk", command: null, args: [] }), ROUTINES_EN)).toBe("Agent · claude-ilk");
     expect(runStatusLabel("timeout", ROUTINES_TR)).toBe("Zaman aşımı");
     expect(runStatusLabel(null, ROUTINES_EN)).toBe("Never run");
+  });
+
+  it("belirli saat ↔ cron dönüşümü; karmaşık ifade cron olarak kalır; aralık en büyük birime bölünür", () => {
+    expect(cronToDayTime("30 8 * * *")).toEqual({ time: "08:30", days: [1, 2, 3, 4, 5, 6, 7] });
+    expect(cronToDayTime(" 0  9 * * 5-7 ")).toEqual({ time: "09:00", days: [5, 6, 7] });
+    for (const c of ["*/5 * * * *", "0 9 1 * *", "0 9 * 1 *", "0 24 * * *", "60 1 * * *", "0 9 * * 5-1", "0 9 * * 1-3-5", "0 9 * * */2", "", null]) expect(cronToDayTime(c), String(c)).toBeNull();
+    for (const c of ["30 8 * * *", "0 21 * * 1,3,0", "5 0 * * 6"]) expect(dayTimeToCron(cronToDayTime(c)!)).toBe(c);
+    expect(dayTimeToCron({ time: "", days: [1] })).toBeNull();
+    expect(dayTimeToCron({ time: "09:00", days: [] })).toBeNull();
+    expect([90, 60, 7200, 172800].map((s) => Object.values(splitInterval(s)))).toEqual([[90, 1], [1, 60], [2, 3600], [2, 86400]]);
   });
 
   it("durum tonu çalışan/başarılı/hata/pasif ayrımı yapar", () => {

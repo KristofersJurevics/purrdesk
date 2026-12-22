@@ -8,10 +8,10 @@ import { setSetting } from "../../app/actions";
 import { Button, Dot, EmptyState, Icon } from "../../components/ui";
 import type { Routine, RoutineCreateParams, RoutineRun, RoutineUpdateParams } from "../../lib/protocol.gen";
 import {
-  actionLabel, formatArgs, fromDatetimeLocal, parseArgs, runStatusLabel, scheduleLabel, sortRoutines, statusTone,
-  toDatetimeLocal,
+  actionLabel, ALL_DAYS, cronToDayTime, dayTimeToCron, formatArgs, fromDatetimeLocal, parseArgs, runStatusLabel, scheduleLabel,
+  sortRoutines, splitInterval, statusTone, toDatetimeLocal,
 } from "../../lib/routines";
-import type { RoutineAction, RoutineSchedule } from "../../lib/routines";
+import type { IntervalUnit, RoutineAction, RoutineSchedule } from "../../lib/routines";
 import type { RoutinesCopy } from "../../metin/routines";
 import { routinesCopy } from "../../metin/routines";
 import { routineHataText } from "../../metin/daemon";
@@ -28,6 +28,9 @@ function numOr(value: string, fallback: number): number {
   return Number.isFinite(n) && Number.isInteger(n) ? n : fallback;
 }
 
+/** "daily" arayüzde ayrı seçenek; daemon'a cron ifadesi olarak gider. */
+type FormSchedule = RoutineSchedule | "daily";
+
 interface FormProps {
   initial: Routine | null;
   profiles: readonly string[];
@@ -39,8 +42,13 @@ interface FormProps {
 function RoutineForm({ initial, profiles, copy, onCancel, onDone }: FormProps) {
   const [name, setName] = useState(initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
-  const [schedule, setSchedule] = useState<RoutineSchedule>(initial?.schedule ?? "interval");
-  const [intervalS, setIntervalS] = useState(String(initial?.interval_s ?? 3600));
+  const firstDaily = initial?.schedule === "cron" ? cronToDayTime(initial.cron) : null;
+  const [schedule, setSchedule] = useState<FormSchedule>(!initial || firstDaily ? "daily" : initial.schedule);
+  const [time, setTime] = useState(firstDaily?.time ?? "09:00");
+  const [days, setDays] = useState<readonly number[]>(firstDaily?.days ?? ALL_DAYS);
+  const firstInterval = splitInterval(initial?.interval_s ?? 3600);
+  const [every, setEvery] = useState(String(firstInterval.value));
+  const [unit, setUnit] = useState<IntervalUnit>(firstInterval.unit);
   const [cron, setCron] = useState(initial?.cron ?? "0 9 * * *");
   const [runAt, setRunAt] = useState(toDatetimeLocal(initial?.run_at ?? initial?.next_run_at ?? null));
   const [action, setAction] = useState<RoutineAction>(initial?.action ?? "command");
@@ -60,24 +68,28 @@ function RoutineForm({ initial, profiles, copy, onCancel, onDone }: FormProps) {
     setErr("");
     const inRange = (v: string, lo: number, hi: number) => { const n = numOr(v, NaN); return n >= lo && n <= hi; };
     if (!name.trim()) { setErr(copy.gecBos); return; }
-    if (schedule === "interval" && !inRange(intervalS, 1, 31_536_000)) { setErr(copy.gecAralik); return; }
+    const intervalS = numOr(every, NaN) * unit;
+    if (schedule === "interval" && !(intervalS >= 1 && intervalS <= 31_536_000)) { setErr(copy.gecAralik); return; }
+    const dailyCron = schedule === "daily" ? dayTimeToCron({ time, days: [...days] }) : null;
+    if (schedule === "daily" && !dailyCron) { setErr(copy.gecSaat); return; }
     if (schedule === "once") {
       const at = fromDatetimeLocal(runAt);
       if (at === null) { setErr(copy.gecZaman); return; }
       // Açık bir rutinde geçmiş saat sessizce "hiç çalışmayan" rutin üretirdi; kapalı rutin eski saatiyle kaydedilebilir.
       if (enabled && at <= Date.now()) { setErr(copy.gecGecmis); return; }
     }
-    if (schedule === "cron" && !cron.trim()) { setErr(copy.cronIfade); return; }
-    if (action === "command" && !command.trim()) { setErr(copy.komutAdi); return; }
-    if (action === "agent" && (!profile.trim() || !prompt.trim())) { setErr(`${copy.profil} / ${copy.istem}`); return; }
+    if (schedule === "cron" && !cron.trim()) { setErr(copy.bosOlamaz(copy.cronIfade)); return; }
+    if (action === "command" && !command.trim()) { setErr(copy.bosOlamaz(copy.komutAdi)); return; }
+    if (action === "agent" && !profile.trim()) { setErr(copy.bosOlamaz(copy.profil)); return; }
+    if (action === "agent" && !prompt.trim()) { setErr(copy.bosOlamaz(copy.istem)); return; }
     if (!inRange(timeoutS, 1, 86_400)) { setErr(copy.gecZamanAsimi); return; }
     if (!inRange(maxFailures, 1, 20)) { setErr(copy.gecHata); return; }
     const base = {
       name: name.trim(),
       description: description.trim(),
-      schedule,
-      interval_s: schedule === "interval" ? numOr(intervalS, 3600) : null,
-      cron: schedule === "cron" ? cron.trim() : null,
+      schedule: schedule === "daily" ? "cron" as const : schedule,
+      interval_s: schedule === "interval" ? intervalS : null,
+      cron: schedule === "cron" ? cron.trim() : dailyCron,
       run_at: schedule === "once" ? fromDatetimeLocal(runAt) : null,
       action,
       command: action === "command" ? command.trim() : null,
@@ -123,18 +135,40 @@ function RoutineForm({ initial, profiles, copy, onCancel, onDone }: FormProps) {
         <label className="routine-field">
           <span className="meta">{copy.zamanlama}</span>
           <select className="select" aria-label={copy.zamanlama} value={schedule}
-            onChange={(e) => setSchedule(e.target.value as RoutineSchedule)}>
+            onChange={(e) => setSchedule(e.target.value as FormSchedule)}>
+            <option value="daily">{copy.saatte}</option>
             <option value="interval">{copy.aralik}</option>
-            <option value="cron">{copy.cron}</option>
             <option value="once">{copy.tek}</option>
+            <option value="cron">{copy.cron}</option>
           </select>
         </label>
+        {schedule === "daily" && (
+          <>
+            <label className="routine-field">
+              <span className="meta">{copy.saatEtiket}</span>
+              <input className="input" aria-label={copy.saatEtiket} type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+            </label>
+            <div className="routine-field routine-field-wide" role="group" aria-label={copy.gunEtiket}>
+              <span className="meta">{copy.gunEtiket}</span>
+              <div className="routine-days">
+                {ALL_DAYS.map((d) => (
+                  <button key={d} type="button" className="btn" aria-pressed={days.includes(d)}
+                    onClick={() => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d])}>{copy.gunler[d - 1]}</button>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
         {schedule === "interval" && (
-          <label className="routine-field">
-            <span className="meta">{copy.aralikSaniye}</span>
-            <input className="input" aria-label={copy.aralikSaniye} type="number" min={1} value={intervalS}
-              onChange={(e) => setIntervalS(e.target.value)} />
-          </label>
+          <div className="routine-field">
+            <span className="meta">{copy.aralikDeger}</span>
+            <div className="routine-every">
+              <input className="input" aria-label={copy.aralikDeger} type="number" min={1} value={every} onChange={(e) => setEvery(e.target.value)} />
+              <select className="select" aria-label={copy.aralikBirim} value={unit} onChange={(e) => setUnit(Number(e.target.value) as IntervalUnit)}>
+                {([60, 3600, 86400, 1] as const).map((u) => <option key={u} value={u}>{copy.birimler[u]}</option>)}
+              </select>
+            </div>
+          </div>
         )}
         {schedule === "cron" && (
           <label className="routine-field">

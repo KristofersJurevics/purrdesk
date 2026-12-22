@@ -1180,6 +1180,9 @@ button.wt-term:hover { color: var(--text); border-color: var(--line-strong); }
 .routine-field { display: grid; gap: var(--sp-1); min-width: 0; }
 .routine-field-wide { grid-column: 1 / -1; }
 .routine-textarea { height: auto; min-height: 76px; padding: var(--sp-2) var(--sp-3); resize: vertical; font: inherit; }
+.routine-days { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.routine-days .btn[aria-pressed="true"] { background: var(--text-strong); color: var(--bg); border-color: var(--text-strong); }
+.routine-every { display: grid; grid-template-columns: minmax(72px, 1fr) 2fr; gap: var(--sp-2); }
 .routine-check { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--text-2); }
 .routine-form-actions { justify-content: flex-end; }
 .routine-list { display: grid; gap: var(--sp-3); list-style: none; padding: 0; margin: 0; min-width: 0; }
