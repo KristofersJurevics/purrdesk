@@ -4,7 +4,7 @@ import type { ErrorCode } from "../lib/protocol.gen";
 import { jitteredDelay, STABLE_MS } from "../lib/socket";
 import type { DaemonInfo } from "../lib/socket";
 
-/** connecting: ilk bağlanış · online: çıktı akıyor · offline: kopuk, yeniden deneniyor · son üçü kalıcı. */
+/** connecting: ilk bağlanış · online: çıktı akıyor · offline: kopuk, yeniden deneniyor · yalnız exited/not_found kalıcı. */
 export type TermState = "connecting" | "online" | "offline" | "exited" | "unauthorized" | "not_found" | "failed";
 
 export interface TermHandlers {
@@ -15,7 +15,7 @@ export interface TermHandlers {
   onExit(code: number | null): void;
 }
 
-const FINAL: ReadonlySet<TermState> = new Set(["exited", "unauthorized", "not_found", "failed"]);
+const FINAL: ReadonlySet<TermState> = new Set(["exited", "not_found"]);
 const encoder = new TextEncoder();
 
 /** onBinary dizgesi: her karakter bir bayt (xterm sözleşmesi). */
@@ -144,8 +144,14 @@ export class TermSocket {
       this.handlers.onExit(frame.exit_code ?? null);
     } else if (frame.type === "error") {
       const code = frame.code;
-      if (code === "unauthorized") this.setState("unauthorized", frame.message);
-      else if (code === "not_found") this.setState("not_found", frame.message);
+      if (code === "unauthorized") {
+        // Daemon yeniden başlarken token yarışı olabilir: taze token ile sınırlı bekleme dışında yeniden dene.
+        this.setState("unauthorized", frame.message);
+        const ws = this.ws;
+        this.ws = null;
+        ws?.close();
+        this.retry();
+      } else if (code === "not_found") this.setState("not_found", frame.message);
       else if (this.state === "online") return; // geçersiz tek çerçeve: oturum sürer
       else this.setState("failed", frame.message);
     }

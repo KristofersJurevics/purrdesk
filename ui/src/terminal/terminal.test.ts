@@ -145,19 +145,33 @@ describe("TermSocket", () => {
     s.dispose();
   });
 
-  it("yanlış token: unauthorized, kapanınca yeniden bağlanmaz", async () => {
-    const { s, log } = makeSocket();
+  it("yanlış token: unauthorized gösterir, vazgeçmez; taze token ile yeniden bağlanır", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(1);
+    let token = "eski";
+    const log = { data: [] as Uint8Array[], states: [] as TermState[], resets: 0, exits: [] as (number | null)[] };
+    const s = new TermSocket("t 1", async () => ({ ...INFO, token }), {
+      onData: (b) => log.data.push(b),
+      onReset: () => { log.resets++; },
+      onState: (st) => log.states.push(st),
+      onExit: (c) => log.exits.push(c),
+    }, { cols: 80, rows: 24 });
     s.start();
     await flush();
     const ws = FakeWS.all[0];
     ws.open();
     ws.text({ type: "error", code: "unauthorized", message: "token geçersiz" });
     ws.drop();
-    await vi.advanceTimersByTimeAsync(30_000);
-    expect(log.states.at(-1)).toBe("unauthorized");
-    expect(FakeWS.all.length).toBe(1);
-    s.write("x");
-    expect(ws.sent.length).toBe(1);
+    expect(log.states).toContain("unauthorized");
+    token = "yeni";
+    await vi.advanceTimersByTimeAsync(600);
+    expect(FakeWS.all.length).toBe(2);
+    const ws2 = FakeWS.all[1];
+    ws2.open();
+    expect(JSON.parse(ws2.sent[0] as string)).toMatchObject({ type: "attach", token: "yeni" });
+    ws2.bytes(new Uint8Array([0x41]));
+    expect(log.states.at(-1)).toBe("online");
+    expect(s.write("x")).toBe(true);
+    s.dispose();
   });
 
   it("terminal yok: not_found, yeniden bağlanmaz", async () => {
