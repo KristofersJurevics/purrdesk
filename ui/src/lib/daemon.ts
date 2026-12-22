@@ -77,6 +77,12 @@ export async function invokeShell(cmd: string, args: unknown): Promise<void> {
   await tauri()?.invoke(cmd, args);
 }
 
+/** Windows'un klasör/dosya seçme penceresi. Vazgeçilirse ya da kabuk yoksa null. */
+export async function pickPath(kind: "folder" | "file"): Promise<string | null> {
+  const path = await tauri()?.invoke("yol_sec", { klasor: kind === "folder" });
+  return typeof path === "string" && path ? path : null;
+}
+
 /** Tepsi menüsü ve kabuk iletişim kutuları arayüz diline uysun (`kabuk_dili`); Tauri dışında güvenli no-op. */
 export async function syncShellLang(lang: "tr" | "en"): Promise<void> {
   try {

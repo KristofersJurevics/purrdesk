@@ -18,6 +18,7 @@ import type {
 } from "../../lib/protocol.gen";
 import { useStore } from "../../lib/store";
 import { icerialCopy } from "../../metin/en";
+import { PathInput } from "../PathInput";
 import { Button, Dialog, Icon, Input, Segmented } from "../ui";
 import {
   canCommitPreview,
@@ -308,20 +309,20 @@ export function ImportGuideView({
 
                 <label className="importer-field">
                   <span className="meta">{copy.dosyaYoluEtiket}</span>
-                  <Input
+                  <PathInput kind="file"
                     data-testid="icerial-dosya-yolu"
                     placeholder={copy.dosyaYoluYer}
                     value={filePath}
-                    onChange={(e) => { setFilePath(e.target.value); setPreview(null); setCommitResult(null); }}
+                    onChange={(path) => { setFilePath(path); setPreview(null); setCommitResult(null); }}
                   />
                 </label>
 
                 <label className="importer-field">
                   <span className="meta">{copy.hamVeriKlasorEtiket}</span>
-                  <Input
+                  <PathInput
                     data-testid="icerial-ham-veri-yolu"
                     value={rawDirOverride}
-                    onChange={(e) => setRawDirOverride(e.target.value)}
+                    onChange={setRawDirOverride}
                   />
                 </label>
 

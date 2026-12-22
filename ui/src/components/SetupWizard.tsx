@@ -13,6 +13,7 @@ import {
 } from "../lib/setup";
 import type { SetupTarget, WizardDraft, WizardStepId } from "../lib/setup";
 import { kurulumCopy, type KurulumCopy } from "../metin/kurulum";
+import { PathInput } from "./PathInput";
 import { Button, Input, radioGroupKeyDown, restoreDialogFocus } from "./ui";
 
 function ObsidianRow({ tool, status, kc, lang }: { tool: WizardToolStatus | undefined; status: SetupStatus | null; kc: KurulumCopy; lang: "tr" | "en" }) {
@@ -356,12 +357,12 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
           <div className="stack" data-testid="sihirbaz-adim-vault">
             <label className="stack">
               <span className="launch-name">{kc.vault.baslik}</span>
-              <Input
+              <PathInput
                 aria-label={kc.adimlar.vault}
                 placeholder={draft.lang === "en" ? "D:/Notes/Vault" : "D:/Notlarim/Vault"}
                 value={draft.vaultPath}
-                onChange={(e) => {
-                  edit((d) => ({ ...d, vaultPath: e.target.value, inspection: null, useSubfolder: false }));
+                onChange={(path) => {
+                  edit((d) => ({ ...d, vaultPath: path, inspection: null, useSubfolder: false }));
                   setVaultError(null);
                 }}
               />
@@ -407,12 +408,12 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
           <div className="stack" data-testid="sihirbaz-adim-kod">
             <label className="stack">
               <span className="launch-name">{kc.kod.baslik}</span>
-              <Input
+              <PathInput
                 aria-label={kc.adimlar.kod}
                 placeholder={draft.lang === "en" ? "D:/Code" : "D:/Kod"}
                 value={draft.codePath}
-                onChange={(e) => {
-                  edit((d) => ({ ...d, codePath: e.target.value }));
+                onChange={(path) => {
+                  edit((d) => ({ ...d, codePath: path }));
                   setCodeError(null);
                 }}
               />

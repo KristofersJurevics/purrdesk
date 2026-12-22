@@ -5,6 +5,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MessageSquareText, Download, Play, RefreshCw, Search, Settings2, Trash2 } from "lucide-react";
 import { client } from "../../app/connection";
 import { continueHistory, setSetting } from "../../app/actions";
+import { PathInput } from "../../components/PathInput";
 import { Button, Dialog, EmptyState, Icon, Input } from "../../components/ui";
 import { RichText } from "../../components/RichText";
 import {
@@ -623,7 +624,7 @@ export function Sohbet() {
                     <div className="sohbet-export-body">
                       <label className="sohbet-field">
                         <span className="meta">{copy.hedefKlasor}</span>
-                        <Input value={exportDir} onChange={(e) => setExportDir(e.target.value)} aria-label={copy.hedefKlasor} />
+                        <PathInput value={exportDir} onChange={setExportDir} aria-label={copy.hedefKlasor} />
                       </label>
                       <div className="row">
                         <Button variant="default" disabled={exportBusy} onClick={() => void doExport("markdown")}>{copy.disaAktarMd}</Button>

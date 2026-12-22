@@ -30,6 +30,12 @@ Plan §4.8'deki "en az ayrıcalık" ilkesi doğrultusunda kabukta tanımlanan 5 
 - **Amaç:** Bir ajan `permission` ("izin bekliyor") veya `your_turn` ("sıra sende") durumuna geçtiğinde Windows yerel bildirimi göstermek ve bildirime tıklanınca Masa penceresini öne getirip ilgili sekmeye odaklanmak (`masa://notification-click` olayı) (Plan K13).
 - **Güvenlik sınırı:** Pencere zaten odaktaysa (`is_focused()`) bildirim gönderilmez. Bildirim sessizdir (`silent()`), yalnız başlık, kısa durum metni ve oturum/terminal/proje kimliklerini (`sessionId`, `terminalId`, `projectId`) taşır; prompt veya terminal içeriği taşımaz.
 
+## `yol_sec`
+
+`yol_sec(klasor: bool) -> string | null`. Windows'un klasör (`true`) ya da dosya (`false`) seçme penceresini açar ve
+seçilen yolu döndürür; vazgeçilirse `null`. Dosya açılmaz, okunmaz, yol loglanmaz. Yalnız ana arayüz çağırabilir;
+aynı anda tek pencere açılır. Hata kodu: `secim_acilamadi`.
+
 ## `genel_kisayol`
 - **Amaç:** Ayarlar > Kısayollar'daki "Purrdesk'i öne getir (her yerden)" seçimini Windows'a kaydetmek (`RegisterHotKey`; varsayılan kapalı). Basılınca pencere öne gelir, zaten öndeyse küçülür.
 - **Güvenlik sınırı:** Yalnız `main` görünümünden çağrılır; yalnız kabuktaki sabit listedeki birleşimleri kabul eder, arayüz keyfi tuş kaydedemez. Basılan başka hiçbir tuş okunmaz. Tuş başka programdaysa eski kayıt kalır. Diske bir şey yazmaz.

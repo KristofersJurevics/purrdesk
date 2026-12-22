@@ -96,6 +96,9 @@
 button.card { width: 100%; height: 100%; }
 button.card { transition: translate var(--dur-hover) var(--ease-out), box-shadow var(--dur-hover) var(--ease), border-color var(--dur-hover) var(--ease); }
 button.card:hover { border-color: var(--line-strong); translate: 0 -2px; box-shadow: var(--shadow-2); }
+.path-input { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-width: 0; }
+.path-input > .input { flex: 1 1 12rem; min-width: 0; }
+.path-input > .btn { flex: none; }
 .card-title { font-size: var(--fs-card); line-height: var(--lh-card); font-weight: var(--fw-semibold); margin: 0; color: var(--text-strong); }
 
 .tabs { position: relative; display: flex; align-items: center; gap: var(--sp-2); border-bottom: var(--hairline) solid var(--edge); padding: var(--sp-1) var(--sp-2); overflow-x: auto; }

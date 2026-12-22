@@ -10,7 +10,8 @@ import type { SetupTarget } from "../lib/setup";
 import { useStore } from "../lib/store";
 import { kurulumCopy, type KurulumLang } from "../metin/kurulum";
 import { SetupWizard } from "./SetupWizard";
-import { Button, Dialog, Input, restoreDialogFocus } from "./ui";
+import { PathInput } from "./PathInput";
+import { Button, Dialog, restoreDialogFocus } from "./ui";
 import { t, t as L } from "../lib/dil";
 
 export function SetupDialog() {
@@ -84,12 +85,12 @@ export function SetupDialog() {
                 {!cfg.restart_needed && (
                   <div className="stack">
                     {vaultMissing(status) && (
-                      <Input aria-label={t("Vault klasörü", "Vault folder")} placeholder={t("D:/Notlarim/Vault", "D:/Notes/Vault")} value={vaultPath}
-                        onChange={(e) => { setVaultPath(e.target.value); setVaultError(null); }} />
+                      <PathInput aria-label={t("Vault klasörü", "Vault folder")} placeholder={t("D:/Notlarim/Vault", "D:/Notes/Vault")} value={vaultPath}
+                        onChange={(path) => { setVaultPath(path); setVaultError(null); }} />
                     )}
                     {codeMissing(status) && (
-                      <Input aria-label={t("Kod klasörü", "Code folder")} placeholder={t("D:/Kod", "D:/Code")} value={codePath}
-                        onChange={(e) => { setCodePath(e.target.value); setVaultError(null); }} />
+                      <PathInput aria-label={t("Kod klasörü", "Code folder")} placeholder={t("D:/Kod", "D:/Code")} value={codePath}
+                        onChange={(path) => { setCodePath(path); setVaultError(null); }} />
                     )}
                     {vaultError && <span className="meta error-text" role="alert">{vaultError}</span>}
                     <Button variant="primary"

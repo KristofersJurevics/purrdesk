@@ -8,6 +8,7 @@ import {
   kasaForgetDevice, kasaImport, kasaList, kasaLock, kasaRevoke, kasaSettings, kasaSetup, kasaStatus, kasaUnlock,
   kasaUnlockRemembered, locksAtText,
 } from "../../app/actions/kasaActions";
+import { PathInput } from "../../components/PathInput";
 import { EmptyState, Input, restoreDialogFocus } from "../../components/ui";
 import type { KasaEntry, KasaEntryList, KasaStatus } from "../../lib/protocol.gen";
 import { useStore } from "../../lib/store";
@@ -204,8 +205,8 @@ function ImportRow({ st, r, onDone }: { st: KasaStatus; r: ReturnType<typeof use
           <span className="meta">{TR.kasa.iceAktarAciklama}</span>
         </div>
         <div className="row">
-          <Input aria-label={TR.kasa.iceAktarYolEtiket} placeholder={TR.kasa.iceAktarYolYer} value={path}
-            disabled={r.busy} onChange={(e) => setPath(e.target.value)} />
+          <PathInput kind="file" aria-label={TR.kasa.iceAktarYolEtiket} placeholder={TR.kasa.iceAktarYolYer} value={path}
+            disabled={r.busy} onChange={setPath} />
           <Input type="password" aria-label={TR.kasa.iceAktarParolaEtiket} placeholder={TR.kasa.iceAktarParolaYer}
             autoComplete="off" value={exportPw} disabled={r.busy} onChange={(e) => setExportPw(e.target.value)} />
           <button type="submit" className="btn" disabled={r.busy || !cleanPath(path)}>{TR.kasa.iceAktarDugme}</button>

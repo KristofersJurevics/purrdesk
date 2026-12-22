@@ -8,6 +8,7 @@ mod dil;
 mod kasa;
 mod kisayol;
 mod obsidian;
+mod sec;
 mod tray;
 mod updater;
 mod url;
@@ -154,6 +155,7 @@ pub fn run() {
             kasa::kasa_onay,
             dil::kabuk_dili,
             kisayol::genel_kisayol,
+            sec::yol_sec,
             browser::browser_mount,
             browser::browser_navigate,
             browser::browser_go_back,
