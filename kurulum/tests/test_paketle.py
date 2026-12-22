@@ -304,3 +304,13 @@ def test_bos_kimlik_dosyasi_paketlemeyi_durdurur(tmp_path: Path, monkeypatch: py
     with pytest.raises(p18.PaketlemeHatasi, match="kimligi yuklenemedi"):
         p18.paketle(root=depo, cikti_dir=tmp_path / "d", zip_yolu=tmp_path / "d.zip")
     assert not (tmp_path / "d").exists()
+
+
+def test_kurulum_betikleri_uzak_betik_calistirmaz() -> None:
+    """AGENTS.md: uzak betik yasak. İndirilen metni doğrudan çalıştıran kalıp (irm|iex) hiçbir kurulum betiğinde olamaz."""
+    import re
+
+    for yol in sorted((REPO_ROOT / "kurulum").glob("*.ps1")) + sorted((REPO_ROOT / "kurulum").glob("*.cmd")):
+        metin = yol.read_text(encoding="utf-8-sig")
+        assert not re.search(r"\b(iex|Invoke-Expression|irm|Invoke-RestMethod|iwr|Invoke-WebRequest|DownloadString)\b",
+                             metin, re.IGNORECASE), yol.name

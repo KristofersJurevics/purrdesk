@@ -10,7 +10,7 @@ Masa, kod projelerini, yerel markdown/Obsidian hafızanı (vault) ve terminal/ya
 2. Çıkarttığın klasördeki **`kur.cmd`** (veya `kurulum\kur.cmd`) dosyasına çift tıkla.
 3. Sihirbaz sırasıyla şunları yapar (yönetici yetkisi gerekmez):
    - **Kurulum klasörü:** Varsayılan `%USERPROFILE%\Masa`.
-   - **Python 3.14 ve `.venv`:** Sistemde Python 3.14 yoksa onayını alarak resmî `uv` yöneticisini kullanıcı klasörüne kurar, Python 3.14 indirir ve sanal ortamı hazırlar.
+   - **Python 3.14 ve `.venv`:** Sistemdeki Python 3.14 ile sanal ortamı hazırlar. Python 3.14 yoksa ve `uv` zaten kuruluysa onayınla onu kullanır; ikisi de yoksa python.org bağlantısını gösterip durur (uzak betik indirip çalıştırmaz).
    - **Kod klasörü:** Projelerinin bulunduğu klasör (varsayılan `%USERPROFILE%\Documents\code`).
    - **Vault:** Var olan Obsidian/markdown vault'unu seçebilir ya da örnek proje kartı içeren boş bir başlangıç vault'u oluşturabilirsin.
    - **Claude Code hook köprüsü:** Claude Code kuruluysa aktif ajan durumunu göstermek için isteğe bağlı hook kurulumu sorar (varsayılan hayır).
