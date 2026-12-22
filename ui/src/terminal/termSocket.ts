@@ -11,7 +11,8 @@ export type TermState = "connecting" | "online" | "offline" | "exited" | "unauth
 export type InputTrouble = "delayed" | "dropped";
 
 export interface TermHandlers {
-  onData(bytes: Uint8Array): void;
+  /** `replay`: programa daha önce iletilmiş tampon (içindeki sorgular eskidir, yanıtlanmaz). */
+  onData(bytes: Uint8Array, replay: boolean): void;
   /** Sunucu `resync` yolladı: ekran sıfırlanır, ardından tampon baştan gelir. */
   onReset(): void;
   onState(state: TermState, detail?: string): void;
@@ -37,6 +38,8 @@ export class TermSocket {
   private disposed = false;
   /** Her connect() bir numara alır; getInfo beklerken yenisi başlarsa eskisi vazgeçer (çift soket yarışı). */
   private gen = 0;
+  /** Sunucu her bağlanışta ve her resync'te ilk ikili çerçeve olarak eski tamponu yollar. */
+  private expectReplay = true;
   private state: TermState = "connecting";
   private size: { cols: number; rows: number };
 
@@ -120,6 +123,7 @@ export class TermSocket {
     const ws = new WebSocket(`ws://127.0.0.1:${info.port}/ws/term/${encodeURIComponent(this.id)}`);
     ws.binaryType = "arraybuffer";
     this.ws = ws;
+    this.expectReplay = true;
     ws.onopen = () => {
       if (this.ws !== ws) return;
       ws.send(JSON.stringify({ type: "attach", token: info.token, cols: this.size.cols, rows: this.size.rows }));
@@ -139,7 +143,9 @@ export class TermSocket {
         this.setState("online");
         this.stableTimer = setTimeout(() => { this.attempt = 0; }, STABLE_MS);
       }
-      this.handlers.onData(new Uint8Array(data));
+      const replay = this.expectReplay;
+      this.expectReplay = false;
+      this.handlers.onData(new Uint8Array(data), replay);
       return;
     }
     let frame: { type?: string; code?: ErrorCode; message?: string; exit_code?: number | null };
@@ -148,8 +154,10 @@ export class TermSocket {
     } catch {
       return;
     }
-    if (frame.type === "resync") this.handlers.onReset();
-    else if (frame.type === "exit") {
+    if (frame.type === "resync") {
+      this.expectReplay = true;
+      this.handlers.onReset();
+    } else if (frame.type === "exit") {
       this.setState("exited");
       this.handlers.onExit(frame.exit_code ?? null);
     } else if (frame.type === "error") {

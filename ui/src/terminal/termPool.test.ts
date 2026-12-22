@@ -23,6 +23,8 @@ vi.mock("@xterm/xterm", () => ({
     rows = 24;
     options: Record<string, unknown> = {};
     unicode = { activeVersion: "" };
+    modes = { sendFocusMode: false };
+    parser = { registerCsiHandler() {}, registerDcsHandler() {}, registerOscHandler() {} };
     buffer = { active: { viewportY: 0, baseY: 0 } };
     loadAddon() {}
     open() {}

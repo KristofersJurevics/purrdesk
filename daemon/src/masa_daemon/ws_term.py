@@ -23,6 +23,10 @@ CLIENT_FRAME = TypeAdapter(p.TermClientFrame)
 _AUTO_REPLY = re.compile(
     r"(?:\x1b\[[IO]|\x1b\[[?>=]?[0-9;]*[cnRt]|\x1b\[<[0-9;]*[Mm]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\))+"
 )
+# Program sorgusuna yanıt (DA, DSR/CPR, DECRPM, DECRQSS, OSC): birden çok istemcide yalnız biri yazar. Odak ve fare değil.
+_QUERY_REPLY = re.compile(
+    r"(?:\x1b\[[?>=]?[0-9;]*(?:[cnR]|\$y)|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1bP[^\x1b]*\x1b\\)+"
+)
 FIRST_FRAME_S = 5  # bağlanıp attach göndermeyen istemci bu süre sonra kapatılır
 MAX_BAD_FRAMES = 5  # art arda geçersiz çerçeve selinde soket kapatılır
 
@@ -32,22 +36,33 @@ async def _error(ws: WebSocket, code: p.ErrorCode, message: str) -> None:
     await ws.close(code=1008)
 
 
-async def _writer(ws: WebSocket, session: Session, client: Client, replay: bytes) -> None:
+async def _send_replay(ws: WebSocket, session: Session, client: Client, replay: tuple[bytes, bytes]) -> None:
+    """İlk ikili çerçeve daima eski kısımdır (arayüz buna güvenir); iletilmemiş kuyruk ayrı, canlı çerçeve."""
+    old, new = replay
+    await ws.send_bytes(old)
+    if new:
+        await ws.send_bytes(new)
+    session.sent(client)
+
+
+async def _writer(ws: WebSocket, session: Session, client: Client, replay: tuple[bytes, bytes]) -> None:
     """Sokete yazan tek görev: yeniden oynatma, çıktı ve metin çerçeveleri tek sırada gider."""
     try:
-        await ws.send_bytes(replay)
+        await _send_replay(ws, session, client, replay)
         session.nudge()
         while True:
             item = await client.get()
             if isinstance(item, bytes):
                 await ws.send_bytes(item)
+                session.sent(client, len(item))
             elif item is RESYNC:
                 # tampon anlık görüntüsü ve sayaç sıfırlama arada await olmadan: sıra bozulmaz
                 data = session.replay()
+                client.pos = session.total
                 client.overflow = False
                 session.resyncs += 1
                 await ws.send_text(p.ResyncFrame(type="resync").model_dump_json())
-                await ws.send_bytes(data)
+                await _send_replay(ws, session, client, data)
                 session.nudge()
             elif item[0] == "exit":
                 await ws.send_text(p.ExitFrame(type="exit", exit_code=item[1]).model_dump_json())
@@ -96,6 +111,8 @@ async def serve(ws: WebSocket, term_id: str, manager: TerminalManager) -> None:
             if msg.get("bytes") is not None:
                 text = decoder.decode(msg["bytes"])
                 if text:
+                    if _QUERY_REPLY.fullmatch(text) and not session.answers_queries(client):
+                        continue
                     try:
                         await session.write(text)
                     except TimeoutError as e:

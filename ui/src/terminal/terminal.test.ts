@@ -132,6 +132,26 @@ describe("TermSocket", () => {
     s.dispose();
   });
 
+  it("her bağlanışın ve her resync'in ilk ikili çerçevesi replay sayılır, sonrakiler canlıdır", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(1);
+    const seen: boolean[] = [];
+    const s = new TermSocket("t 1", async () => INFO, {
+      onData: (_b, replay) => seen.push(replay), onReset() {}, onState() {}, onExit() {}, onInputTrouble() {},
+    }, { cols: 80, rows: 24 });
+    s.start();
+    await flush();
+    const b = new Uint8Array([0x41]);
+    const first = FakeWS.all[0];
+    first.open(); first.bytes(b); first.bytes(b);
+    first.text({ type: "resync" }); first.bytes(b); first.bytes(b);
+    first.drop();
+    await vi.advanceTimersByTimeAsync(5000);
+    const second = FakeWS.all[1];
+    second.open(); second.bytes(b); second.bytes(b);
+    expect(seen).toEqual([true, false, true, false, true, false]);
+    s.dispose();
+  });
+
   it("Türkçe girdi UTF-8 ikili çerçeve olarak gider", async () => {
     const { s } = makeSocket();
     s.start();

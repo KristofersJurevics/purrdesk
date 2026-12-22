@@ -13,6 +13,7 @@ import { THEME_EVENT } from "../lib/theme";
 import { forgetTerminal } from "./chatView";
 import { isElementVisible } from "./fitController";
 import { terminalKey } from "./keys";
+import { createReplayGuard } from "./replayGuard";
 import { clearUnsentInput, noteTerminalInput } from "./terminalInput";
 import { TermSocket } from "./termSocket";
 import type { InputTrouble, TermState } from "./termSocket";
@@ -190,8 +191,10 @@ export function acquireTermInstance(id: string, hostEl: HTMLElement, visible: bo
   const { theme, font } = readTheme();
   const term = new Terminal({
     theme, fontFamily: font, fontSize: 13, lineHeight: 1.15, cursorBlink: true, scrollback: 5000,
-    allowTransparency: false, macOptionIsMeta: false, allowProposedApi: true,
+    // ConPTY (1.22+) boyut değişince ekranı yeniden çizmez, kendi tamponunu sarar; imleç satırı da aynı sarılmalı.
+    reflowCursorLine: true, allowTransparency: false, macOptionIsMeta: false, allowProposedApi: true,
   });
+  const guard = createReplayGuard(term);
   const fit = new FitAddon();
   const unicode11 = new Unicode11Addon();
   const webLinks = new WebLinksAddon((_event, uri) => {
@@ -231,7 +234,7 @@ export function acquireTermInstance(id: string, hostEl: HTMLElement, visible: bo
     state: inst.state, detail: inst.detail, exitCode: inst.exitCode, inputTrouble: inst.inputTrouble,
   });
   const sock = new TermSocket(id, getDaemonInfo, {
-    onData: (b) => queue.push(b),
+    onData: (b, replay) => queue.push(b, replay),
     onReset: () => { queue.clear(); term.reset(); },
     onState: (s, d) => {
       inst.state = s;
@@ -253,12 +256,21 @@ export function acquireTermInstance(id: string, hostEl: HTMLElement, visible: bo
     },
   }, { cols: term.cols, rows: term.rows });
 
-  const queue = new WriteQueue((d, done) => term.write(d, done), () => sock.reattach());
+  const queue = new WriteQueue((d, done, replay) => {
+    if (!replay) return term.write(d, done);
+    guard.begin();
+    term.write(d, () => {
+      const focus = guard.end();
+      if (focus) send(focus);
+      done();
+    });
+  }, () => sock.reattach());
   inst.sock = sock;
   inst.queue = queue;
 
   const inOrder = (write: () => void) => { if (inst.pending) inst.pending.push(write); else write(); };
-  term.onData((d) => inOrder(() => { noteTerminalInput(id, d); sock.write(d); }));
+  const send = (d: string) => inOrder(() => { noteTerminalInput(id, d); sock.write(d); });
+  term.onData((d) => { if (!guard.swallows(d)) send(d); });
   term.onBinary((d) => inOrder(() => sock.writeBinary(d)));
   term.onResize(({ cols, rows }) => {
     if (inst.visible) sock.resize(cols, rows);

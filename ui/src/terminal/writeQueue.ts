@@ -3,10 +3,10 @@
 export const WRITE_CHUNK = 256 * 1024;
 export const QUEUE_CAP = 32 * 1024 * 1024;
 
-export type Sink = (data: Uint8Array, done: () => void) => void;
+export type Sink = (data: Uint8Array, done: () => void, replay: boolean) => void;
 
 export class WriteQueue {
-  private chunks: Uint8Array[] = [];
+  private chunks: { data: Uint8Array; replay: boolean }[] = [];
   private queued = 0;
   private busy = false;
 
@@ -15,9 +15,10 @@ export class WriteQueue {
 
   get pending(): number { return this.queued; }
 
-  push(data: Uint8Array): void {
+  /** `replay`: tampondan yeniden oynatma; canlı çıktıyla aynı yazmada birleşmez. */
+  push(data: Uint8Array, replay = false): void {
     if (!data.length) return;
-    this.chunks.push(data);
+    this.chunks.push({ data, replay });
     this.queued += data.length;
     if (this.queued > this.cap) {
       this.clear();
@@ -35,8 +36,9 @@ export class WriteQueue {
   private pump(): void {
     if (this.busy || this.chunks.length === 0) return;
     let size = 0, n = 0;
-    while (n < this.chunks.length && (n === 0 || size + this.chunks[n].length <= WRITE_CHUNK)) size += this.chunks[n++].length;
-    const parts = this.chunks.splice(0, n);
+    const { replay } = this.chunks[0];
+    while (n < this.chunks.length && (n === 0 || (this.chunks[n].replay === replay && size + this.chunks[n].data.length <= WRITE_CHUNK))) size += this.chunks[n++].data.length;
+    const parts = this.chunks.splice(0, n).map((c) => c.data);
     this.queued -= size;
     let data = parts[0];
     if (n > 1) {
@@ -48,6 +50,6 @@ export class WriteQueue {
     this.sink(data, () => {
       this.busy = false;
       this.pump();
-    });
+    }, replay);
   }
 }

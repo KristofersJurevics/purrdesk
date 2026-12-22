@@ -5,6 +5,7 @@ tampon ve kuyruklar yalnız döngüde değişir. İstemci kopması oturumu öld�
 """
 
 import asyncio
+import itertools
 import logging
 import threading
 import time
@@ -88,11 +89,15 @@ class Ring:
 class Client:
     """Bir terminal soketinin sınırlı kuyruğu. Taşarsa boşaltılır, yerine RESYNC konur."""
 
+    _numbers = itertools.count()
+
     def __init__(self, maxsize: int = CLIENT_MAX_ITEMS) -> None:
         self.queue: asyncio.Queue = asyncio.Queue(maxsize=maxsize)
         self.bytes = 0
         self.overflow = False
         self.dropped = 0
+        self.no = next(self._numbers)  # bağlanma sırası
+        self.pos = 0  # bu istemciye yollanan çıktının sonu (Session.total cinsinden)
 
     def _pop_oldest(self) -> None:
         old = self.queue.get_nowait()
@@ -144,6 +149,8 @@ class Session:
         self._on_output = on_output
         self.ring = Ring()
         self.clients: set[Client] = set()
+        self.total = 0  # PTY'den gelen toplam bayt
+        self.delivered = 0  # bunun en az bir istemciye yollanan kısmı
         self.exited = False
         self.exit_code: int | None = None
         self.last_activity_at = now_ms()
@@ -198,6 +205,7 @@ class Session:
         if not data:
             return
         self.ring.append(data)
+        self.total += len(data)
         self.last_activity_at = now_ms()
         if self._on_output is not None:
             self._on_output(data)
@@ -233,16 +241,30 @@ class Session:
         self._pty_close_started = True
         await asyncio.to_thread(self.pty.close)
 
-    def attach(self) -> tuple[Client, bytes]:
-        """İstemciyi ekler; yeniden oynatılacak baytı (sıfırlama + tampon) aynı anda döndürür."""
+    def attach(self) -> tuple[Client, tuple[bytes, bytes]]:
+        """İstemciyi ekler; yeniden oynatılacak tamponu (bkz. replay) aynı anda döndürür."""
         client = Client()
         self.clients.add(client)
         if self.exited:
             client.push(("exit", self.exit_code))
+        client.pos = self.total
         return client, self.replay()
 
-    def replay(self) -> bytes:
-        return RESET + self.ring.get()
+    def replay(self) -> tuple[bytes, bytes]:
+        """(sıfırlama + daha önce iletilmiş kısım, hiç iletilmemiş kuyruk). İlkindeki sorgular eskidir, arayüz
+        yanıtlamaz; ikincisi canlı çıktıdır (ör. yeni terminalde ConPTY'nin yanıt bekleyen açılış sorgusu)."""
+        data = self.ring.get()
+        old = max(0, len(data) - (self.total - self.delivered))
+        return RESET + data[:old], data[old:]
+
+    def sent(self, client: Client, size: int = 0) -> None:
+        """`size` bayt daha (ya da attach/resync anlık görüntüsü) istemciye yollandı."""
+        client.pos += size
+        self.delivered = max(self.delivered, client.pos)
+
+    def answers_queries(self, client: Client) -> bool:
+        """Program sorgusunu birden çok istemci yanıtlamasın: en eski bağlı istemci yanıtlar."""
+        return client is min(self.clients, key=lambda c: c.no, default=client)
 
     def detach(self, client: Client) -> None:
         self.clients.discard(client)
