@@ -113,7 +113,10 @@ export class TermSocket {
     const gen = ++this.gen;
     const info = await this.getInfo();
     if (this.disposed || gen !== this.gen) return;
-    if (!info) return this.retry();
+    if (!info) {
+      if (this.state !== "unauthorized") this.setState("offline");
+      return this.retry();
+    }
     const ws = new WebSocket(`ws://127.0.0.1:${info.port}/ws/term/${encodeURIComponent(this.id)}`);
     ws.binaryType = "arraybuffer";
     this.ws = ws;
