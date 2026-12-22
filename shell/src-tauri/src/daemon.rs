@@ -685,19 +685,19 @@ fn exit_reason(code: Option<i32>, tail: &[String]) -> String {
             "No free port found for the daemon: every port tried is in use by another program. Set a free port under [daemon] port in masa.local.toml and try again.",
         ).to_string()
     } else if has("ModuleNotFoundError") || has("ImportError") {
-        format!("{}: {code}.", dil::pick(
+        format!("{} {code}.", dil::pick(
             en,
             "Daemon açılamadı: Python paketi eksik ya da .venv bozuk (Purrdesk kurulumunu yeniden çalıştır: onarım). Çıkış kodu",
             "Could not start the daemon: a Python package is missing or .venv is broken (re-run the Purrdesk installer: repair). Exit code",
         ))
     } else if has("TOMLDecodeError") {
-        format!("{}: {code}.", dil::pick(
+        format!("{} {code}.", dil::pick(
             en,
             "Daemon açılamadı: ayar dosyası (masa.toml / masa.local.toml) okunamadı. Çıkış kodu",
             "Could not start the daemon: the config file (masa.toml / masa.local.toml) could not be read. Exit code",
         ))
     } else {
-        format!("{} ({code}).", dil::pick(en, "Daemon açılırken kapandı (çıkış kodu", "The daemon closed while starting (exit code"))
+        format!("{} {code}).", dil::pick(en, "Daemon açılırken kapandı (çıkış kodu", "The daemon closed while starting (exit code"))
     }
 }
 
