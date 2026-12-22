@@ -71,11 +71,11 @@ def paket_sorunlari(hedef: Path, eski: dict, yeni: dict) -> dict[str, list[str]]
         if d.split("/")[0] in yeni["managed_directories"] and d.casefold() not in kucuk
         and not d.endswith((".pyc", ".pyo")) and not d.startswith(ornek)
     )
-    # .pyc: Python ilk çalışmada kendisi yeniden üretir; içerik farkı kusur değil, yokluğu kusurdur.
     bozuk = sorted(d for d, m in yeni["files"].items()
-                   if not (hedef / d).is_file()
-                   or (not d.endswith(".pyc") and sha256(hedef / d).casefold() != m["sha256"].casefold()))
-    return {"yetim": yetim, "fazla": fazla, "eksik/farklı": bozuk}
+                   if not (hedef / d).is_file() or sha256(hedef / d).casefold() != m["sha256"].casefold())
+    # .pyc paketlenmez: Python kurulumda üretir; manifest'e girerse her güncellemede kullanıcı değişikliği sanılır.
+    return {"yetim": yetim, "fazla": fazla, "eksik/farklı": bozuk,
+            "pakette .pyc": sorted(d for d in yeni["files"] if d.endswith((".pyc", ".pyo")))}
 
 
 def kaldirici_cagrilari(olaylar: str) -> list[str]:
@@ -137,8 +137,7 @@ def kos(komut: list[str] | str, sure: int = 120, tamam: tuple[int, ...] | None =
     print(f"$ {komut}", flush=True)
     r = subprocess.run(komut, capture_output=True, timeout=sure, creationflags=NOWIN, stdin=subprocess.DEVNULL)
     r.stdout, r.stderr = r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
-    if len(r.stdout) + len(r.stderr) < 8000:
-        print(r.stdout + r.stderr, flush=True)
+    print((r.stdout + r.stderr)[-8000:], flush=True)
     if tamam is not None and r.returncode not in tamam:
         raise RuntimeError(f"komut {r.returncode} ile bitti: {komut}")
     return r
@@ -161,7 +160,8 @@ def yeniden_baslatmada_silinecekler() -> set[str]:
     import winreg
     try:
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager") as h:
-            return {s.removeprefix("\\??\\").casefold() for s in winreg.QueryValueEx(h, "PendingFileRenameOperations")[0] if s}
+            # Girdi biçimi: `\??\C:\...`, yeni Windows sürümlerinde `*1\??\C:\...`
+            return {s.rpartition("\\??\\")[2].casefold() for s in winreg.QueryValueEx(h, "PendingFileRenameOperations")[0] if s}
     except OSError:
         return set()
 
@@ -416,6 +416,8 @@ def main(argv: list[str] | None = None) -> int:
             s.yukselt(yeni, a.yeni_surum, sihirbaz=a.senaryo == "sihirbaz")
             s.uygulama(a.yeni_surum, baslat=a.senaryo == "sessiz")  # sihirbazın son sayfası uygulamayı kendisi açar
         s.cik()
+        if a.senaryo == "sessiz":  # kullanıcı uygulama açıkken de kaldırabilir: kaldırıcı süreçleri kendisi kapatmalı
+            s.uygulama(a.yeni_surum)
         s.kaldir()
     except Exception as exc:  # noqa: BLE001 - günlükler her durumda toplanır
         s.r.bak("sınama yarıda kesilmedi", False, f"{type(exc).__name__}: {exc}")
