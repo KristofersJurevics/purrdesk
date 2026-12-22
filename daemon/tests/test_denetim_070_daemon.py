@@ -448,6 +448,37 @@ def test_kontrol_ws_ikili_cerceve_bad_request_ve_1008(tmp_path):
         app.state.db.close()
 
 
+# --- Bulgu 12: çıkmış terminal sınırı en eski çıkanı siler (açılış sırasını değil) ---
+
+def test_exited_terminal_siniri_en_eski_cikani_siler(monkeypatch):
+    import masa_daemon.terminal.manager as mgr_mod
+
+    clock = [0]
+
+    def fake_now():
+        return clock[0]
+
+    monkeypatch.setattr(mgr_mod, "now_ms", fake_now)
+    cfg = SimpleNamespace(host="127.0.0.1", port=1, max_exited=8)
+    hub = SimpleNamespace(publish=lambda *a, **k: None)
+    mgr = TerminalManager(cfg, hub)
+    sessions = {}
+    for tid in "ABCDEFGHI":
+        sess = SimpleNamespace(exited=False, exit_code=0, last_activity_at=0)
+        sessions[tid] = sess
+        mgr.terminals[tid] = Terminal(tid, "l" + tid, None, "claude", Path("."), sess)
+    # B..I sırayla çıkar, A en son çıkar
+    for tid in "BCDEFGHI":
+        clock[0] += 10
+        sessions[tid].exited = True
+        mgr._exited(sessions[tid])
+    clock[0] += 10
+    sessions["A"].exited = True
+    mgr._exited(sessions["A"])
+    assert len(mgr.terminals) == 8
+    assert "A" in mgr.terminals and "B" not in mgr.terminals
+
+
 # --- Bulgu 6: snapshot yanıtı, hazırlanırken yayınlanan olaylardan önce teslim edilir ---
 
 def test_snapshot_yaniti_hesap_sirasinda_yayinlanan_olaydan_once_gider():

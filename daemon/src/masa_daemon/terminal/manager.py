@@ -112,6 +112,7 @@ class Terminal:
         self.seal_task: asyncio.Task | None = None
         self.hidden = False  # P30 (K21): gizli oturum
         self.session_ids: set[str] = set()  # bu terminalde görülen tüm Claude oturumları (gizlemede hepsi silinir)
+        self.exited_at: int | None = None  # çıkış zamanı (ms): MAX_EXITED sınırında en eski çıkan silinir
 
     @property
     def pid(self) -> int:
@@ -875,6 +876,7 @@ class TerminalManager:
     def _exited(self, session: Session) -> None:
         for t in self.terminals.values():
             if t.session is session:
+                t.exited_at = now_ms()
                 LOG.info("terminal çıktı %s kod %s", t.id, session.exit_code)
                 self.hub.publish("terminal.exited", p.TerminalExited(id=t.id, exit_code=session.exit_code))
                 self._close_window(t.id)
@@ -887,9 +889,11 @@ class TerminalManager:
                     t.seal_task = None
                 self._changed()
                 break
-        exited = [tid for tid, t in self.terminals.items() if t.session.exited]
+        exited = sorted(
+            ((t.exited_at if t.exited_at is not None else 0, i, tid)
+             for i, (tid, t) in enumerate(self.terminals.items()) if t.session.exited))
         limit = self.max_exited
-        for tid in exited[:max(0, len(exited) - limit)]:
+        for _at, _i, tid in exited[:max(0, len(exited) - limit)]:
             del self.terminals[tid]  # en eski çıkmış kayıtlar düşer
 
     def _require(self, tid: str) -> Terminal:
