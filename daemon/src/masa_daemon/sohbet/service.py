@@ -721,8 +721,10 @@ class SohbetService:
             return False
         self.indexing = True
         try:
-            with contextlib.suppress(Exception):
+            try:
                 self._scan_locked(full)
+            except Exception as e:  # noqa: BLE001 - sessizce yutma
+                LOG.warning("sohbet: tarama başarısız (%s)", type(e).__name__)
             return True
         finally:
             self.indexing = False
@@ -735,8 +737,10 @@ class SohbetService:
 
         def work() -> None:
             try:
-                with contextlib.suppress(Exception):
+                try:
                     self._scan_locked(full)
+                except Exception as e:  # noqa: BLE001 - sessizce yutma
+                    LOG.warning("sohbet: tarama başarısız (%s)", type(e).__name__)
             finally:
                 self.indexing = False
                 self._run_lock.release()
@@ -774,8 +778,10 @@ class SohbetService:
         await asyncio.sleep(self.first_delay)
         while not self._stop.is_set():
             if not self.paused:
-                with contextlib.suppress(Exception):
+                try:
                     await asyncio.to_thread(self.scan_now, False)
+                except Exception as e:  # noqa: BLE001 - sessizce yutma
+                    LOG.warning("sohbet: tarama başarısız (%s)", type(e).__name__)
             await asyncio.sleep(self.interval)
 
     async def start(self) -> None:

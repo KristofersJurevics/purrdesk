@@ -621,6 +621,107 @@ def test_muhurleme_yazimi_zaman_asiminda_takilmaz():
     assert out.seal == "timeout" and term.seal == "timeout"
 
 
+# --- Bulgu 8: arka plan döngüleri hataları günlüksüz yutmaz ---
+
+def test_gecmis_arka_plan_hatalari_loglanir(tmp_path, caplog):
+    import asyncio
+    import logging
+
+    from masa_daemon.history.service import HistoryService
+
+    svc = HistoryService(tmp_path / "h.db", roots=lambda: [], folders=lambda: {},
+                         first_delay=0.0, interval=0.02, use_process=False)
+
+    def boom():
+        raise RuntimeError("tarama patladı")
+
+    svc.scan_once = boom  # type: ignore[method-assign]
+
+    async def run_loop():
+        await svc.start()
+        await asyncio.sleep(0.08)
+        await svc.stop()
+
+    with caplog.at_level(logging.WARNING, logger="masa.history"):
+        asyncio.run(run_loop())
+    assert any("tarama başarısız" in r.getMessage() and "RuntimeError" in r.getMessage()
+               for r in caplog.records), [r.getMessage() for r in caplog.records]
+
+    svc2 = HistoryService(tmp_path / "h2.db", roots=lambda: [], folders=lambda: {},
+                          first_delay=0.0, interval=1.0, use_process=False)
+    svc2.scan_once = lambda: None  # type: ignore[method-assign]
+
+    def boom_sum(_sid):
+        raise RuntimeError("özet patladı")
+
+    svc2.store.summarize = boom_sum  # type: ignore[method-assign]
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, logger="masa.history"):
+        asyncio.run(svc2._summarize_closed({"sid-1"}))
+    svc2.store.close()
+    assert any("özet" in r.getMessage() and "RuntimeError" in r.getMessage()
+               for r in caplog.records), [r.getMessage() for r in caplog.records]
+
+
+def test_sohbet_arka_plan_ve_tarama_hatalari_loglanir(tmp_path, caplog):
+    import asyncio
+    import logging
+
+    from masa_daemon.sohbet.service import SohbetService
+
+    db = Database(tmp_path / "masa.db", MIGRATIONS)
+    db.close()
+    cfg = SimpleNamespace(data_dir=tmp_path, vault_root=tmp_path / "v",
+                          accounts=(), profiles={})
+    svc = SohbetService(tmp_path / "masa.db", cfg, lambda: {}, lambda: {},
+                        first_delay=0.0, interval=0.02, vault_name="v")
+
+    def boom_locked(_full=False):
+        raise RuntimeError("tarama patladı")
+
+    svc._scan_locked = boom_locked  # type: ignore[method-assign]
+    with caplog.at_level(logging.WARNING, logger="masa.sohbet"):
+        assert svc.scan_now() is True
+    assert any("tarama başarısız" in r.getMessage() and "RuntimeError" in r.getMessage()
+               for r in caplog.records), [r.getMessage() for r in caplog.records]
+
+    def boom_scan(_full=False):
+        raise RuntimeError("döngü patladı")
+
+    svc.scan_now = boom_scan  # type: ignore[method-assign]
+    caplog.clear()
+
+    async def run_loop():
+        await svc.start()
+        await asyncio.sleep(0.08)
+        await svc.stop()
+
+    with caplog.at_level(logging.WARNING, logger="masa.sohbet"):
+        asyncio.run(run_loop())
+    assert any("tarama başarısız" in r.getMessage() and "RuntimeError" in r.getMessage()
+               for r in caplog.records), [r.getMessage() for r in caplog.records]
+
+
+def test_antigravity_ek_tarayici_hatasi_loglanir(tmp_path, caplog):
+    import asyncio
+    import logging
+
+    from masa_daemon.agents import antigravity
+    from masa_daemon.agents.registry import AgentRegistry
+    from masa_daemon.ws_control import ControlHub
+
+    reg = AgentRegistry(ControlHub("t", frozenset({"127.0.0.1:8770"}), "0"))
+
+    def bozuk(_now):
+        raise RuntimeError("codex okunamadı")
+
+    watcher = antigravity.AntigravityWatcher(reg, root=tmp_path / "agy-yok", interval=1.0,
+                                             proc_fn=lambda: False, extra=[bozuk])
+    with caplog.at_level(logging.WARNING, logger="masa.agents.agy"):
+        asyncio.run(watcher.poll_once())
+    assert any("RuntimeError" in r.getMessage() for r in caplog.records), [r.getMessage() for r in caplog.records]
+
+
 # --- Bulgu 6: snapshot yanıtı, hazırlanırken yayınlanan olaylardan önce teslim edilir ---
 
 def test_snapshot_yaniti_hesap_sirasinda_yayinlanan_olaydan_once_gider():

@@ -920,11 +920,13 @@ class HistoryService:
     async def _loop(self) -> None:
         await asyncio.sleep(self.first_delay)  # açılış UI'yı kilitlemesin
         while not self._stop.is_set():
-            with contextlib.suppress(Exception):
+            try:
                 await asyncio.to_thread(self.scan_process if self.use_process else self.scan_once)
                 if self.on_scan is not None:
                     self.on_scan()
-            self.indexing = False
+                self.indexing = False
+            except Exception as e:  # noqa: BLE001 - döngü ölmesin ama sessizce yutulmasın
+                LOG.warning("geçmiş: tarama başarısız (%s)", type(e).__name__)
             await asyncio.sleep(self.interval)
 
     def schedule_summaries(self, sids: Iterable[str]) -> None:
@@ -943,13 +945,17 @@ class HistoryService:
     async def _summarize_closed(self, sids: set[str]) -> None:
         if self._stop.is_set():
             return
-        with contextlib.suppress(Exception):
+        try:
             await asyncio.to_thread(self.scan_once)
+        except Exception as e:  # noqa: BLE001
+            LOG.warning("geçmiş: kapanış taraması başarısız (%s)", type(e).__name__)
         for sid in sorted(sids):
             if self._stop.is_set():
                 return
-            with contextlib.suppress(Exception):
+            try:
                 await asyncio.to_thread(self.store.summarize, sid)
+            except Exception as e:  # noqa: BLE001
+                LOG.warning("geçmiş: oturum özeti üretilemedi (%s)", type(e).__name__)
 
     async def start(self) -> None:
         if self._task is None:
