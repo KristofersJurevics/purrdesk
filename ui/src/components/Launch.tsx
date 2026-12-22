@@ -4,11 +4,11 @@
 import { Asterisk, Braces, ChevronDown, ChevronRight, CodeXml, Orbit, Plus, SquareTerminal } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { loginAccount, openTerminal } from "../app/actions";
+import { loginAccount, openTerminal, rememberProjectAccount } from "../app/actions";
 import type { AgentProfile } from "../app/actions";
 import {
   accountsForTool, defaultAccountId, isAccountFull, isTerminalRateLimited, nextAccountForTerminal, profileTool,
-  profileUnavailable,
+  profileUnavailable, rememberedAccountId,
 } from "../lib/accounts";
 import type { AccountSummary, ProfileSummary, Terminal } from "../lib/protocol.gen";
 import { fuzzyFilter } from "../lib/fuzzy";
@@ -128,7 +128,8 @@ export function LaunchButton({
   const tool = profileTool(agent.profile);
   const list = accountsForTool(accounts, tool);
   const multi = list.length > 1;
-  const chosenId = defaultAccountId(accounts, tool, selectedAccounts);
+  const remembered = useStore((s) => rememberedAccountId(s.accounts, tool, target.kind === "project" ? target.projectId : null, s.settings));
+  const chosenId = remembered ?? defaultAccountId(accounts, tool, selectedAccounts);
   const chosenAcc = list.find((a) => a.id === chosenId);
   const chosen = multi ? chosenAcc : undefined;
   const needsLogin = chosenAcc?.logged_in === false;
@@ -150,7 +151,7 @@ export function LaunchButton({
     return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
   }, [open]);
 
-  const start = async (accountId: string | null) => {
+  const start = async (accountId: string | null, picked = false) => {
     setOpen(false);
     const acc = list.find((a) => a.id === accountId);
     if (acc?.logged_in === false) {
@@ -158,6 +159,7 @@ export function LaunchButton({
       return;
     }
     const t = await launcher.launch(agent.profile, target, accountId);
+    if (t && picked && accountId) rememberProjectAccount(agent.profile, target, accountId);
     if (t) onOpened?.(t);
   };
   const where = caption ?? "";
@@ -200,7 +202,7 @@ export function LaunchButton({
       {open && multi && (
         <div className="launch-menu" role="menu" aria-label={t(`${agent.label} hesabı`, `${agent.label} account`)}>
           {list.map((acc) => (
-            <AccountItem key={acc.id} acc={acc} chosen={acc.id === chosenId} onPick={() => void start(acc.id)} />
+            <AccountItem key={acc.id} acc={acc} chosen={acc.id === chosenId} onPick={() => void start(acc.id, true)} />
           ))}
         </div>
       )}
@@ -309,6 +311,7 @@ export function NewMenu() {
   const accounts = useStore((s) => s.accounts);
   const selectedAccounts = useStore((s) => s.selectedAccounts);
   const profiles = useStore((s) => s.profiles);
+  const settings = useStore((s) => s.settings);
   const [hidden, setHidden] = useState(false);
   const launcher = useLauncher({ hidden });
   const [query, setQuery] = useState("");
@@ -359,13 +362,14 @@ export function NewMenu() {
   };
 
   const pickPlace = (id: string) => set({ launchTarget: id ? { kind: "project", projectId: id } : { kind: "chief" } });
-  const start = async (agent: AgentDef, acc: AccountSummary | undefined) => {
+  const start = async (agent: AgentDef, acc: AccountSummary | undefined, picked = false) => {
     if (acc?.logged_in === false) {
       close();
       await launcher.login(acc);
       return;
     }
     const t = await launcher.launch(agent.profile, target, acc?.id ?? null);
+    if (t && picked && acc) rememberProjectAccount(agent.profile, target, acc.id);
     if (t) close();
   };
 
@@ -404,7 +408,8 @@ export function NewMenu() {
             {AGENTS.map((a) => {
               const tool = profileTool(a.profile);
               const list = accountsForTool(accounts, tool);
-              const chosenId = defaultAccountId(accounts, tool, selectedAccounts);
+              const chosenId = rememberedAccountId(accounts, tool, target.kind === "project" ? target.projectId : null, settings)
+                ?? defaultAccountId(accounts, tool, selectedAccounts);
               const chosen = list.find((x) => x.id === chosenId);
               const unavailable = profileUnavailable(profiles, a.profile);
               const isOpen = expanded === a.profile;
@@ -431,7 +436,7 @@ export function NewMenu() {
                   {isOpen && (
                     <div className="new-accounts" role="group" aria-label={t(`${a.label} hesapları`, `${a.label} accounts`)}>
                       {list.map((acc) => (
-                        <AccountItem key={acc.id} acc={acc} chosen={acc.id === chosenId} itemRole="button" onPick={() => void start(a, acc)} />
+                        <AccountItem key={acc.id} acc={acc} chosen={acc.id === chosenId} itemRole="button" onPick={() => void start(a, acc, true)} />
                       ))}
                     </div>
                   )}

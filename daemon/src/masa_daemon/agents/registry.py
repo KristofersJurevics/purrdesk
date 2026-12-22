@@ -155,12 +155,13 @@ class _Entry:
     provider: p.Provider = "claude"
     last_hook_at: int = 0
     idle_since: int | None = None
+    turns_done: int = 0
 
     def model(self) -> p.Agent:
         return p.Agent(
             session_id=self.session_id, provider=self.provider, state=self.state, attention=self.attention,
             confidence=self.confidence, project_id=self.project_id, terminal_id=self.terminal_id,
-            desktop=self.desktop, subagents=self.subagents, error_reason=self.error_reason,
+            desktop=self.desktop, subagents=self.subagents, error_reason=self.error_reason, turns_done=self.turns_done,
             context_pct=self.context_pct, context_approx=self.context_approx, started_at=self.started_at,
             updated_at=self.updated_at)
 
@@ -299,6 +300,8 @@ class AgentRegistry:
 
         prev_state = e.state
         e.state, e.updated_at, e.last_sig = new_state, ev.ts, sig
+        if ev.kind == "turn.end" and not ev.detail.get("agent_id") and new_state == "your_turn":
+            e.turns_done += 1
         if new_state != prev_state:
             # Yalnız durum geçişi (sağlayıcı, önce→sonra, olay türü); prompt/araç içeriği yok.
             LOG.debug("ajan durumu: %s %s→%s (%s)", ev.provider, prev_state, new_state, ev.kind,
@@ -505,6 +508,8 @@ class AgentRegistry:
         prev = self.attention()
         old = e.state
         e.state, e.updated_at = target, now
+        if target == "your_turn" and old in ("running", "tool", "permission"):
+            e.turns_done += 1  # hook'suz sağlayıcılar (Codex, agy)
         if target != old:
             LOG.debug("ajan durumu (yoklama): %s %s→%s", provider, old, target,
                       extra={"category": "agent", "diag_name": f"{provider}.state"})

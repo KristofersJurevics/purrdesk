@@ -12,6 +12,7 @@ import { useStore } from "../lib/store";
 import { THEME_EVENT } from "../lib/theme";
 import { isElementVisible } from "./fitController";
 import { terminalKey } from "./keys";
+import { noteTerminalInput } from "./terminalInput";
 import { TermSocket } from "./termSocket";
 import type { TermState } from "./termSocket";
 import {
@@ -236,7 +237,7 @@ export function acquireTermInstance(id: string, hostEl: HTMLElement, visible: bo
   inst.sock = sock;
   inst.queue = queue;
 
-  term.onData((d) => sock.write(d));
+  term.onData((d) => { noteTerminalInput(id, d); sock.write(d); });
   term.onBinary((d) => sock.writeBinary(d));
   term.onResize(({ cols, rows }) => {
     if (inst.visible) sock.resize(cols, rows);

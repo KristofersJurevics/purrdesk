@@ -1,11 +1,13 @@
-// Masaüstü bildirim denetleyicisi (K13): yalnız izin/sıra sende, odaksızken, 60 sn/ajan sınırlı, sessiz.
+// Masaüstü bildirim denetleyicisi (K13): izin/sıra sende (60 sn/ajan sınırlı) ve hata (ajan başına bir kez),
+// odaksızken, sessiz. Metne yalnız araç adı, kullanıcının verdiği terminal adı ve durum girer: istem, terminal
+// içeriği, hata nedeni ve otomatik başlık (istem içerebilir) girmez.
 import { AGENT_LABEL } from "./format";
-import { projectDisplayName } from "./agents";
+import { formatToolName, projectDisplayName } from "./agents";
 import { notifyDesktop } from "./daemon";
-import type { Agent, AgentState, AttentionItem, Project } from "./protocol.gen";
+import type { Agent, AgentState, AttentionItem, Project, Terminal } from "./protocol.gen";
 
 export const NOTIFY_COOLDOWN_MS = 60_000;
-export type NotifyState = "permission" | "your_turn";
+export type NotifyState = "permission" | "your_turn" | "error";
 
 export interface DesktopNotice {
   sessionId: string;
@@ -17,7 +19,7 @@ export interface DesktopNotice {
 }
 
 export function isNotifyState(s: AgentState): s is NotifyState {
-  return s === "permission" || s === "your_turn";
+  return s === "permission" || s === "your_turn" || s === "error";
 }
 
 interface Candidate {
@@ -25,6 +27,7 @@ interface Candidate {
   state: AgentState;
   project_id?: string | null;
   terminal_id?: string | null;
+  provider?: string | null;
   /** Kullanıcının kendisi kestiği (Esc) ya da zaten gördüğü oturum bildirim istemez. */
   quiet?: boolean;
 }
@@ -45,6 +48,7 @@ function collectCandidates(agents: Agent[], attention: AttentionItem[]): Candida
       state: a.state,
       project_id: a.project_id ?? null,
       terminal_id: a.terminal_id ?? null,
+      provider: a.provider,
       quiet: a.attention === false,
     });
   }
@@ -57,9 +61,16 @@ export interface NotificationController {
     agents: Agent[];
     attention: AttentionItem[];
     projects: Project[];
+    terminals?: readonly Pick<Terminal, "id" | "user_title">[];
     settings: Record<string, unknown>;
   }): DesktopNotice[];
   reset(): void;
+}
+
+/** "Araç · kullanıcının verdiği ad (yoksa kısa oturum kimliği) · durum". */
+function noticeBody(c: Candidate, userTitle: string | null | undefined, state: NotifyState): string {
+  const name = (userTitle ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || c.session_id.slice(0, 8);
+  return [c.provider ? formatToolName(c.provider) : null, name, AGENT_LABEL[state].text].filter(Boolean).join(" · ");
 }
 
 export function createNotificationController(deps: {
@@ -69,6 +80,8 @@ export function createNotificationController(deps: {
 }): NotificationController {
   const prevStates = new Map<string, AgentState>();
   const lastSentAt = new Map<string, number>();
+  // reset() (yeniden bağlanma) temizlemez: aynı ajanın hatası ikinci kez bildirilmez.
+  const errorSent = new Set<string>();
   const now = deps.now ?? (() => Date.now());
   let seeded = false;
 
@@ -80,7 +93,7 @@ export function createNotificationController(deps: {
       }
       seeded = true;
     },
-    evaluate({ agents, attention, projects, settings }) {
+    evaluate({ agents, attention, projects, terminals, settings }) {
       const candidates = collectCandidates(agents, attention);
       const enabled = settings.notifications !== false;
       const focused = deps.isFocused();
@@ -93,17 +106,22 @@ export function createNotificationController(deps: {
         prevStates.set(c.session_id, c.state);
         if (!seeded || !enabled || focused) continue;
         if (c.quiet || !isNotifyState(c.state) || prev === c.state) continue;
-        const last = lastSentAt.get(c.session_id);
-        if (last !== undefined && ts - last < NOTIFY_COOLDOWN_MS) continue;
+        // Hata bir kez bildirildiği için 60 sn sınırına takılıp kaybolmaz.
+        if (c.state === "error") {
+          if (errorSent.has(c.session_id)) continue;
+          errorSent.add(c.session_id);
+        } else {
+          const last = lastSentAt.get(c.session_id);
+          if (last !== undefined && ts - last < NOTIFY_COOLDOWN_MS) continue;
+        }
 
         lastSentAt.set(c.session_id, ts);
-        const label = AGENT_LABEL[c.state].text;
         const proj = projectDisplayName(c.project_id, projMap, !c.terminal_id);
         const notice: DesktopNotice = {
           sessionId: c.session_id,
           state: c.state,
           title: `Purrdesk · ${proj}`,
-          body: label,
+          body: noticeBody(c, terminals?.find((x) => x.id === c.terminal_id)?.user_title, c.state),
           terminalId: c.terminal_id ?? null,
           projectId: c.project_id ?? null,
         };

@@ -1,0 +1,13 @@
+/* Sohbet istem kuyruğu: yazı kutusuyla aynı sütun, yalnız token renkleri. */
+.chat-queue {
+  margin: 0 max(var(--sp-4), calc((100% - 46rem) / 2)) var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border: var(--hairline) solid var(--edge);
+  border-radius: var(--radius-card);
+}
+.chat-queue-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-width: 0; }
+.chat-queue-list { list-style: none; margin: 0; padding: 0; max-height: 9rem; overflow-y: auto; }
+.chat-queue-item { display: flex; align-items: center; gap: var(--sp-1); border-top: var(--hairline) solid var(--edge); }
+.chat-queue-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.chat-queue-edit { flex: 1; min-width: 0; resize: vertical; }
+.chat-queue-foot { margin: var(--sp-1) 0 0; }

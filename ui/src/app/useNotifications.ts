@@ -45,7 +45,7 @@ export function useNotificationWatcher() {
       ctrl.seed(agents, attention);
       return;
     }
-    ctrl.evaluate({ agents, attention, projects, settings });
+    ctrl.evaluate({ agents, attention, projects, settings, terminals: useStore.getState().terminals });
   }, [loaded, agents, attention, projects, settings]);
 
   useEffect(() => {

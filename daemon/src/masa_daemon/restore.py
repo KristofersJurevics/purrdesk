@@ -68,6 +68,7 @@ class LayoutKeeper:
             items.append({"key": t.id, "profile": profile, "project_id": t.project_id, "worktree_id": t.worktree_id,
                           "account_id": t.account_id, "account_label": t.account_label,
                           "title": profile if hidden else t.title, "hidden": hidden,
+                          "user_title": None if hidden else getattr(t, "user_title", None),
                           "cwd": str(t.cwd), "session_id": t.last_session_id,
                           "started_at": started_at if isinstance(started_at, int) else None})
         return items
@@ -205,6 +206,7 @@ class LayoutKeeper:
                 notes.append("önceki konuşma kaydı bulunamadı; Claude yeni oturumla açılacak")
         item = p.RestoreItem(key=raw["key"][:128] or "?", profile=profile, project_id=pid, worktree_id=s("worktree_id"),
                              account_id=acc_id, account_label=s("account_label"), title=(s("title") or profile)[:80],
+                             user_title=None if raw.get("hidden") is True else s("user_title"),
                              cwd=cwd, resume=resume_sid is not None, problem=problem,
                              hidden=raw.get("hidden") is True,
                              note="; ".join(notes) or None)

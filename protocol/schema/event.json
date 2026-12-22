@@ -541,6 +541,12 @@
           "default": null,
           "title": "Error Reason"
         },
+        "turns_done": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Turns Done",
+          "type": "integer"
+        },
         "context_pct": {
           "anyOf": [
             {
@@ -2454,6 +2460,18 @@
           "title": "Title",
           "type": "string"
         },
+        "user_title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "User Title"
+        },
         "cwd": {
           "title": "Cwd",
           "type": "string"
@@ -2831,6 +2849,18 @@
         "title": {
           "title": "Title",
           "type": "string"
+        },
+        "user_title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "User Title"
         },
         "title_full": {
           "anyOf": [

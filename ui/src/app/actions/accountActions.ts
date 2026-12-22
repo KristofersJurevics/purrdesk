@@ -1,12 +1,13 @@
 // AI hesap yönetimi ve otomatik hesap geçişi eylemleri (P20/P23/P26).
 import { client } from "../connection";
-import { loginProfileFor, nextAccountForTerminal } from "../../lib/accounts";
+import { loginProfileFor, nextAccountForTerminal, PROJECT_ACCOUNTS_KEY, readProjectAccounts, withoutProjectAccount } from "../../lib/accounts";
 import type { AccountTool, NextAccountOpts, TerminalTool } from "../../lib/accounts";
 import type { AccountSwitch, Terminal } from "../../lib/protocol.gen";
 import { useStore } from "../../lib/store";
 import { notifyActionError } from "./errorNotice";
 import { commitLayout, liveLayout, openTerminal } from "./terminalActions";
 import { t } from "../../lib/dil";
+import { setSetting } from "./sessionActions";
 
 /**
  * Limit dolan terminali aynı klasörde sıradaki uygun hesapla sürdürür (P26: daemon `terminal.continue`
@@ -148,6 +149,9 @@ export async function removeAccount(id: string): Promise<void> {
     const selected = Object.fromEntries(Object.entries(s.selectedAccounts).filter(([, v]) => v !== id));
     return { accounts: res.accounts, selectedAccounts: selected };
   });
+  const map = readProjectAccounts(useStore.getState().settings);
+  const next = withoutProjectAccount(map, id);
+  if (JSON.stringify(next) !== JSON.stringify(map)) await setSetting(PROJECT_ACCOUNTS_KEY, next).catch(() => undefined);
 }
 
 /** Kalıcı varsayılan; oturumdaki seçim de buna çekilir ki başlatma hemen yeni varsayılanla açılsın. */

@@ -13,6 +13,8 @@ import type { SohbetMessage } from "../lib/protocol.gen";
 import { agentForTerminal, archiveIdFor, chatItemMatches, chatToMarkdown, composerState, fetchNew, fetchOlder, latestTodos, mergeByIdx, readDraft, rememberPrompt, saveDraft, slashSuggestions, stateAfterInterrupt, stepPromptHistory, toChatItems } from "./chatView";
 import type { ChatItem } from "./chatView";
 import { interruptTerminal, sendPromptToTerminal } from "./termPool";
+import { enqueuePrompt, holdQueue, noteDirectSend, QUEUE_LIMIT } from "./promptQueue";
+import { PromptQueueList } from "./PromptQueueList";
 import { copyText } from "../lib/buildInfo";
 import { comboOf } from "../lib/shortcuts";
 import { ContextBadge } from "../components/ContextBadge";
@@ -169,6 +171,14 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
 
   const shown = useMemo(() => (find?.trim() ? items.filter((it) => chatItemMatches(it, find)) : items), [items, find]);
   const state = stateAfterInterrupt(composerState(agent), items);
+  // Dökümde yeni bir kesme kaydı belirdiyse (terminalde Esc) kuyruk duraklar; açılışta zaten orada olan sayılmaz.
+  const noteSeen = useRef<number | null>(null);
+  useEffect(() => {
+    const last = items[items.length - 1];
+    if (!last) return;
+    if (noteSeen.current !== null && last.kind === "note" && last.idx > noteSeen.current) holdQueue(terminalId, "stopped");
+    noteSeen.current = last.idx;
+  }, [items, terminalId]);
   // İzin beklerken dökümdeki son araç çağrısı (çıktısı yoksa) büyük olasılıkla onay bekleyen adımdır (çıkarım; TUI kesin olanı gösterir).
   const lastItem = items[items.length - 1];
   const pendingCall = state === "permission" && lastItem?.kind === "tools" ? lastItem.calls.find((c) => c.output === undefined) : undefined;
@@ -187,14 +197,20 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
   const stop = () => {
     // Art arda iki Esc, Claude Code'da geri sarma menüsünü açar: durum güncellenene kadar ikinci basış gönderilmez.
     if (stopping) return;
-    if (interruptTerminal(terminalId)) { setStopping(true); setNote(""); }
+    if (interruptTerminal(terminalId)) { holdQueue(terminalId, "stopped"); setStopping(true); setNote(""); }
     else setNote(t("Terminal bağlı değil; durdurulamadı.", "The terminal is not connected; could not interrupt."));
   };
   const acceptSlash = (cmd: string) => { setDraft(cmd); setSlashPick(0); };
   const send = () => {
     // Boş taslakta Enter sessizce yok sayılır ("terminal bağlı değil" uyarısı yanlış olurdu).
-    if (!draft.trim() || state === "permission" || state === "none" || state === "ended") return;
-    if (sendPromptToTerminal(terminalId, draft)) { rememberPrompt(terminalId, draft); histPos.current = -1; setDraft(""); setNote(""); atBottom.current = true; }
+    if (!draft.trim() || state === "none" || state === "ended") return;
+    // Ajan meşgul ya da izin bekliyor: istem terminale yazılmaz, görünür kuyruğa girer.
+    if (state === "busy" || state === "permission") {
+      if (enqueuePrompt(terminalId, draft)) { histPos.current = -1; setDraft(""); setNote(""); }
+      else setNote(t(`Kuyruk dolu (en çok ${QUEUE_LIMIT}).`, `The queue is full (at most ${QUEUE_LIMIT}).`));
+      return;
+    }
+    if (sendPromptToTerminal(terminalId, draft)) { noteDirectSend(terminalId); rememberPrompt(terminalId, draft); histPos.current = -1; setDraft(""); setNote(""); atBottom.current = true; }
     else setNote(t("Terminal bağlı değil; istem gönderilemedi.", "The terminal is not connected; the prompt was not sent."));
   };
 
@@ -323,6 +339,8 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
       )}
       {state === "ended" && <p className="meta faint chat-note" role="status">{t("Oturum bitti; terminal kabuğa dönmüş olabilir, bu yüzden buradan istem gönderilmez.", "The session has ended; the terminal may be back at the shell, so prompts are not sent from here.")}</p>}
       {note && <p className="meta faint chat-note" role="status">{note}</p>}
+      <PromptQueueList terminalId={terminalId} canSend={state === "ready" || state === "busy"}
+        onFail={() => setNote(t("Şu an gönderilemedi; istem kuyrukta duruyor.", "Could not send right now; the prompt is still queued."))} />
       <form className="chat-composer" onSubmit={(e) => { e.preventDefault(); send(); }}>
         {slash.length > 0 && (
           <ul className="chat-slash" role="listbox" id={`chat-slash-${terminalId}`} aria-label={t("Komut önerileri", "Command suggestions")}>
@@ -335,7 +353,9 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
           </ul>
         )}
         <textarea ref={inputRef} className="chat-input" rows={1} value={draft} disabled={!agent || state === "ended"} autoFocus
-          placeholder={agent ? t("Ajana yaz… (Enter gönderir, Shift+Enter yeni satır)", "Message the agent… (Enter sends, Shift+Enter new line)") : ""}
+          placeholder={!agent ? "" : state === "busy" || state === "permission"
+            ? t("Sıraya yaz… (Enter kuyruğa alır, Shift+Enter yeni satır)", "Queue a message… (Enter queues, Shift+Enter new line)")
+            : t("Ajana yaz… (Enter gönderir, Shift+Enter yeni satır)", "Message the agent… (Enter sends, Shift+Enter new line)")}
           aria-label={t("İstem", "Prompt")}
           role="combobox" aria-expanded={slash.length > 0} aria-controls={slash.length > 0 ? `chat-slash-${terminalId}` : undefined}
           aria-activedescendant={slash.length > 0 ? `chat-slash-${terminalId}-${pick}` : undefined} aria-autocomplete="list"
@@ -357,7 +377,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
             }
             if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
           }} />
-        <button type="submit" className="chat-send" aria-label={t("Gönder", "Send")} disabled={!draft.trim() || state === "permission" || state === "ended" || !agent}>
+        <button type="submit" className="chat-send" aria-label={state === "busy" || state === "permission" ? t("Sıraya ekle", "Add to queue") : t("Gönder", "Send")} disabled={!draft.trim() || state === "ended" || !agent}>
           <Icon as={ArrowUp} size={16} />
         </button>
       </form>
