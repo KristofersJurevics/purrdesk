@@ -14,6 +14,15 @@ import { setSetting } from "./sessionActions";
  * Limit dolan terminali aynı klasörde sıradaki uygun hesapla sürdürür (P26: daemon `terminal.continue`
  * oturum dosyasını hedef hesaba kopyalayıp `claude --resume` açar; olmazsa devir mesajıyla yeni oturum).
  */
+/** Limiti dolan terminal → işi sürdüren terminal. */
+const successors = new Map<string, string>();
+
+/** İş öteki hesaptaki terminalde sürüyor mu: aynı oturum ikinci kez geçirilmesin diye öneri gizlenir. */
+export function continuesElsewhere(terminalId: string, terminals: readonly Pick<Terminal, "id" | "status">[]): boolean {
+  const next = successors.get(terminalId);
+  return next !== undefined && terminals.some((x) => x.id === next && x.status === "running");
+}
+
 export async function continueWithNextAccount(
   terminalId: string,
   opts?: { stay?: boolean; exclude?: readonly string[] },
@@ -25,6 +34,7 @@ export async function continueWithNextAccount(
   const nextAcc = nextAccountForTerminal(term, s.accounts, pick);
   if (!nextAcc) return null;
   const t = await client.request("terminal.continue", { id: term.id, account_id: nextAcc.id });
+  successors.set(term.id, t.id);
   useStore.getState().pushEvent("terminal.opened", t);
   commitLayout(liveLayout());
   if (opts?.stay) useStore.getState().set({ terminalId: t.id });
@@ -118,6 +128,7 @@ export function autoSwitchTerminal(terminalId: string): Promise<Terminal | null>
 /** Testler için zincir durumunu sıfırlar. */
 export function resetAutoSwitchState(): void {
   switchChain.clear();
+  successors.clear();
   autoHandled.clear();
   inFlight.clear();
   noAccountNoticed.clear();

@@ -327,6 +327,18 @@ def test_muhur_ajan_calisirken_bekler_izin_isteminde_takilmaz():
     asyncio.run(go())
 
 
+def test_muhur_tur_bitisi_gelmese_de_ajan_bosa_dusunce_yazilir():
+    """Yeni açılan oturumda ya da Esc ile kesilen turda tur bitişi gelmez: süreç yoklaması "sıra sende" der."""
+    async def go():
+        m, term, sess, _closed = _manager()
+        m.agent_state = lambda _tid: "starting"
+        assert (await m.seal(p.TerminalSealParams(id="t1"))).seal == "waiting"
+        m.seal_event("t1", "your_turn", "poll")
+        await asyncio.sleep(0.3)
+        assert term.seal == "sent" and sess.written[-1] == "\r"
+    asyncio.run(go())
+
+
 def test_muhur_claude_disi_ve_cikmis_terminal_reddi():
     async def go():
         m, term, _s, _c = _manager(profile="pwsh")

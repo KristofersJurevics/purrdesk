@@ -212,6 +212,8 @@ class TerminalManager:
                 term.detector.reset()
             self.hub.publish("terminal.updated", term.model())
         if enter and term is not None:
+            if term.detector is not None and term.detector.muted:
+                term.detector.reset()
             self._schedule_probe(term)
         self._notify(self.on_input, tid, "terminal dikkat temizliği")
 
@@ -611,7 +613,7 @@ class TerminalManager:
         if term is None or term.seal not in ("waiting", "sent") or term.session.exited:
             return
         if term.seal == "waiting":
-            if state in ("your_turn", "error") and kind in ("turn.end", "turn.error", "waiting.user"):
+            if state in ("your_turn", "error") and kind in ("turn.end", "turn.error", "waiting.user", "poll"):
                 term.seal = "sent"  # ikinci olay ikinci kez yazmasın
                 asyncio.get_running_loop().create_task(self._seal_write(term))
             return
@@ -881,7 +883,7 @@ class TerminalManager:
             job.close()
             pty.close()
             raise ControlError("internal", "terminal Job'a atanamadı")
-        detector = profiles.RateLimitDetector()
+        detector = profiles.RateLimitDetector(muted="MASA_RESUME_ID" in (extra_env or {}))
         term_ref: list[Terminal | None] = [None]
 
         def on_output(data: bytes) -> None:

@@ -55,7 +55,7 @@ vi.mock("../terminal/TerminalView", () => ({
   TerminalView: () => null,
 }));
 
-const { continueWithNextAccount, openTerminal } = await import("../app/actions");
+const { continuesElsewhere, continueWithNextAccount, openTerminal, resetAutoSwitchState } = await import("../app/actions");
 const { AccountBadge, NextAccountButton } = await import("../components/AccountBadge");
 const { LaunchPanel } = await import("../components/Launch");
 const { HomeStrips } = await import("../views/home/HomeStrips");
@@ -198,6 +198,12 @@ describe("continueWithNextAccount ve openTerminal", () => {
     expect(next?.account_id).toBe("hesap2");
     expect(openCalls).toHaveLength(0);
     expect(continueCalls).toEqual([{ id: "t1", account_id: "hesap2" }]);
+    // İş öteki terminalde sürerken öneri gizli; o terminal kapanınca yine sunulur
+    const nextId = next?.id ?? "";
+    expect(continuesElsewhere("t1", [{ id: nextId, status: "running" }])).toBe(true);
+    expect(continuesElsewhere("t1", [{ id: nextId, status: "exited" }])).toBe(false);
+    expect(continuesElsewhere("t2", [{ id: nextId, status: "running" }])).toBe(false);
+    resetAutoSwitchState();
   });
 });
 

@@ -277,6 +277,14 @@ def test_limit_algilayici_sifirlanir():
     assert det.feed(b"ok") is False and det.feed(b" You have reached your usage limit") is True
 
 
+def test_surdurulen_oturumun_eski_limit_iletisi_sayilmaz():
+    det = profiles.RateLimitDetector(muted=True)
+    assert det.feed("You've hit your limit · resets 3pm".encode()) is False
+    det.reset()  # kullanıcı ilk istemi yolladı
+    assert det.feed(b"yeni yanit") is False
+    assert det.feed("You've hit your limit · resets 5pm".encode()) is True
+
+
 # --- oturum kopyası ---
 
 def test_proje_klasor_adi():

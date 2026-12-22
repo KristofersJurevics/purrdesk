@@ -34,6 +34,7 @@ export {
 } from "./actions/terminalActions";
 export type { AgentProfile, WorktreeScope } from "./actions/terminalActions";
 export {
+  continuesElsewhere,
   addAccount,
   autoSwitchTerminal,
   continueWithNextAccount,

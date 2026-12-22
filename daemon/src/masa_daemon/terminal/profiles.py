@@ -88,17 +88,19 @@ def home_tool_for(profile_name: str, profile: Mapping[str, Any], account: Any) -
 class RateLimitDetector:
     """Terminal çıktısından hız/kullanım limiti iletisini tanır; içerik saklamaz/loglamaz."""
 
-    def __init__(self, window: int = 2048) -> None:
+    def __init__(self, window: int = 2048, *, muted: bool = False) -> None:
+        # Sürdürülen oturum eski konuşmayı yeniden basar: içindeki eski limit iletisi, ilk istem gidene kadar sayılmaz.
+        self.muted = muted
         self._window = window
         self._tail = ""
         self.triggered = False
 
     def reset(self) -> None:
         """Kullanıcı aynı terminalde sürdürdüğünde yeniden kurulur (bayrak kalıcı kalmasın)."""
-        self._tail, self.triggered = "", False
+        self._tail, self.triggered, self.muted = "", False, False
 
     def feed(self, data: bytes) -> bool:
-        if self.triggered or not data:
+        if self.triggered or self.muted or not data:
             return False
         text = _ANSI_RE.sub("", data.decode("utf-8", errors="ignore"))
         if not text:

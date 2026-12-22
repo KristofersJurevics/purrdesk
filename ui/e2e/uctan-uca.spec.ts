@@ -75,7 +75,10 @@ test.beforeAll(async () => {
   const arg = (s: string) => JSON.stringify(s);
   const agent = `command = ${arg(PYTHON)}\nargs = [${arg(resolve("e2e/sahte_ajan.py"))}]\n`;
   writeFileSync(join(root, "masa.toml"), '[paths]\nvault_root = "vault"\ncode_root = "code"\ndata_dir = "data"\n'
-    + `[profiles.pwsh]\ncommand = "pwsh"\nargs = ["-NoLogo", "-NoProfile"]\n[profiles.claude]\n${agent}[profiles.claude-surdur]\n${agent}`);
+    + `[profiles.pwsh]\ncommand = "pwsh"\nargs = ["-NoLogo", "-NoProfile"]\n[profiles.claude]\n${agent}[profiles.claude-surdur]\n${agent}`
+    + ["codex", "codex-surdur"].map((n) => `[profiles.${n}]\n${agent.replace(/\]\n$/, ', "codex"]\n')}`).join("")
+    + '[[accounts]]\nid = "claude-ana"\nlabel = "Ana"\ntool = "claude"\norder = 1\n'
+    + `[[accounts]]\nid = "claude-iki"\nlabel = "İki"\ntool = "claude"\norder = 2\n[accounts.env]\nCLAUDE_CONFIG_DIR = ${arg(join(root, "ev", ".claude-iki"))}\n`);
   await start();
 });
 test.afterAll(() => {
@@ -293,4 +296,64 @@ test("bölme: yan yana ikinci terminal açılır, kapatılınca ilki kalır; pal
   await page.keyboard.press("Control+k");
   await page.keyboard.type("yavas ilk");
   await expect(page.getByRole("option", { name: /yavas ilk istem/ }).first()).toBeVisible({ timeout: 15_000 });
+});
+
+test("limit dolunca öteki hesapta sürer; eski limit iletisi yeni terminali dolu göstermez", async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page, "#/terminaller");
+  await page.getByRole("tab", { name: /#2/ }).click({ timeout: 30_000 });
+  await focusTerm(page);
+  await page.keyboard.type("limit sına\r");
+  const strip = page.getByRole("region", { name: "Limit geçişi" });
+  await expect(strip).toBeVisible({ timeout: 30_000 });
+  await strip.getByRole("button", { name: /Sıradaki hesapla devam et \(İki\)/ }).click();
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain(`SURDU ${session}`);
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("ESKI You've hit your limit");
+  expect(existsSync(join(root, "ev", ".claude-iki", "projects", realpathSync.native(repo).replace(/[^A-Za-z0-9]/g, "-"), `${session}.jsonl`))).toBe(true);
+  await expect(strip).toHaveCount(0);
+  await focusTerm(page);
+  await page.keyboard.type("öteki hesapta devam\r");
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("YANIT ");
+  await expect(strip).toHaveCount(0);
+});
+
+test("mühürleme devir notunu yazdırıp terminali kapatır; temiz başlat yeni oturum açar", async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page, "#/terminaller");
+  await page.getByRole("tab").last().click({ timeout: 30_000 });
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("YANIT");
+  await page.getByRole("button", { name: "Mühürle ve kapat" }).click();
+  await page.getByRole("button", { name: "Temiz başlat" }).click({ timeout: 30_000 });
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toMatch(/HAZIR [0-9a-f-]{36}/);
+  expect(await screenText(page)).not.toContain(session);
+  // Hemen açılmış oturum mühürlenince de takılmaz
+  await page.getByRole("button", { name: "Mühürle ve kapat" }).click();
+  await expect(page.getByRole("button", { name: "Temiz başlat" })).toBeVisible({ timeout: 30_000 });
+});
+
+test("Codex: durum dökümden okunur, oturum geçmişten sürer", async ({ page }) => {
+  test.setTimeout(150_000);
+  await open(page, "#/proje/alfa");
+  await page.getByRole("button", { name: "main için terminal aç" }).click({ timeout: 30_000 });
+  await page.getByRole("group", { name: "main içinde açılacak araç" }).getByRole("button", { name: /Codex/ }).first().click();
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("HAZIR");
+  const sid = /HAZIR ([0-9a-f-]{36})/.exec(await screenText(page))![1];
+  await focusTerm(page);
+  await page.keyboard.type("codex istemi\r");
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("YANIT 'codex istemi'");
+  await page.evaluate(() => { location.hash = "#/terminaller"; });
+  await expect(page.locator("main, #root").getByText("Sıra sende").first()).toBeVisible({ timeout: 40_000 });
+  await focusTerm(page);
+  await page.keyboard.type("/exit\r");
+  await expect(page.getByRole("button", { name: /Oturumu sürdür/ }).first()).toBeVisible({ timeout: 40_000 });
+  await page.evaluate(() => { location.hash = "#/sohbet"; });
+  await page.getByRole("button", { name: "Şimdi tara" }).click({ timeout: 30_000 });
+  const row = page.locator(".sohbet-row", { hasText: "codex istemi" });
+  await expect(row).toContainText("alfa", { timeout: 30_000 });
+  await row.click();
+  await page.getByRole("button", { name: "Terminalde sürdür" }).click({ timeout: 30_000 });
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain(`SURDU ${sid}`);
+  await focusTerm(page);
+  await page.keyboard.type("ikinci codex istemi\r");
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("YANIT 'ikinci codex istemi'");
 });

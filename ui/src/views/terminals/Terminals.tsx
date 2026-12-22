@@ -5,7 +5,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { Terminal } from "../../lib/protocol.gen";
 import {
-  cancelSeal, cleanStart, closePane, commitLayout, focusPaneAction, focusTerminalAction, hasTerminalAttention,
+  cancelSeal, cleanStart, closePane, commitLayout, continuesElsewhere, focusPaneAction, focusTerminalAction, hasTerminalAttention,
   liveLayout, notifyActionError, openBrowserPage, renameTabAction, sealTerminal, setTerminalHidden, splitTab,
 } from "../../app/actions";
 import { BrowserPane } from "../../browser/BrowserPane";
@@ -208,7 +208,7 @@ export function Terminals() {
     setPendingClose(null);
     if (p) go("terminals", { terminalId: p.panes[0] });
   };
-  const limited = terminals.find((t) => t.status === "running"
+  const limited = terminals.find((t) => t.status === "running" && !continuesElsewhere(t.id, terminals)
     && isTerminalRateLimited(t, agents.find((a) => a.terminal_id === t.id))
     && nextAccountForTerminal(t, accounts, { sw: accountSwitch }) !== null);
   const split = (dir: SplitDir) => {

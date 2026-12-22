@@ -4,7 +4,7 @@
 import { Asterisk, Braces, ChevronDown, ChevronRight, CodeXml, Orbit, Plus, SquareTerminal } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { loginAccount, openTerminal, rememberProjectAccount } from "../app/actions";
+import { continuesElsewhere, loginAccount, openTerminal, rememberProjectAccount } from "../app/actions";
 import type { AgentProfile } from "../app/actions";
 import {
   accountsForTool, defaultAccountId, isAccountFull, isTerminalRateLimited, nextAccountForTerminal, profileTool,
@@ -248,7 +248,7 @@ export function LaunchPanel({
 
   const limitedTerminal = terminals.find((t) => {
     const bound = agents.find((ag) => ag.terminal_id === t.id);
-    return isTerminalRateLimited(t, bound) && nextAccountForTerminal(t, accounts, { sw: accountSwitch }) !== null;
+    return !continuesElsewhere(t.id, terminals) && isTerminalRateLimited(t, bound) && nextAccountForTerminal(t, accounts, { sw: accountSwitch }) !== null;
   });
   const limitedLabel = limitedTerminal
     ? accounts.find((a) => a.id === limitedTerminal.account_id)?.label ?? limitedTerminal.account_label
