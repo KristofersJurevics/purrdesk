@@ -29,7 +29,7 @@ import { KEEP_ALIVE } from "../terminals/Terminals";
 import { PinControl } from "./Projects";
 import { t, t as L } from "../../lib/dil";
 import { ChatPane, ChatToggle } from "../../terminal/ChatPane";
-import { chatViewEnabled, openChatPanes } from "../../terminal/chatView";
+import { chatViewEnabled, onChatPanesChange, openChatPanes } from "../../terminal/chatView";
 
 const LONG_HANDOFF_CHARS = 280;
 
@@ -223,6 +223,7 @@ function ProjectTerminals({
   const launcher = useLauncher({ stay: true });
   const chatOn = useStore((s) => chatViewEnabled(s.settings));
   const [chatIds, setChatIds] = useState<ReadonlySet<string>>(() => new Set(openChatPanes));
+  useEffect(() => onChatPanesChange(() => setChatIds(new Set(openChatPanes))), []);
   const setChat = (tid: string, on: boolean) => {
     if (on) openChatPanes.add(tid); else openChatPanes.delete(tid);
     setChatIds(new Set(openChatPanes));

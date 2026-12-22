@@ -259,6 +259,8 @@
 .chat-typing i:nth-child(3) { animation-delay: min(0.3s, calc(var(--dur-panel, 180ms) * 2)); }
 @keyframes chat-dot { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
 .chat-perm { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin: 0 var(--sp-4) var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-control); background: var(--attn-soft); box-shadow: inset 3px 0 0 var(--attn); }
+.chat-ended { flex-wrap: wrap; justify-content: flex-start; background: var(--raised); box-shadow: none; }
+.chat-ended > span:first-child { flex: 1 1 24ch; }
 .chat-note { margin: 0 var(--sp-4) var(--sp-1); }
 .chat-composer {
   display: flex; align-items: flex-end; gap: var(--sp-2); margin: 0 max(var(--sp-4), calc((100% - 46rem) / 2)) var(--sp-3);

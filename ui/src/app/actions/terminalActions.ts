@@ -11,6 +11,7 @@ import {
   removePane, renameTab, replacePane, stripEphemeralPanes,
 } from "../../terminal/layout";
 import type { Layout, SplitDir } from "../../terminal/layout";
+import { carryChat } from "../../terminal/chatView";
 import { notifyActionError } from "./errorNotice";
 import { t, uiLang } from "../../lib/dil";
 
@@ -231,6 +232,7 @@ export async function reopenTerminal(id: string, resume: boolean): Promise<void>
         old.project_id ? { kind: "project", projectId: old.project_id } : { kind: "chief" },
         old.worktree_id, old.account_id, old.hidden));
     useStore.getState().pushEvent("terminal.opened", t);
+    carryChat(id, t.id);
     commitLayout(replacePane(liveLayout(), id, t.id));
     useStore.setState({ terminalId: t.id }); // düğme bu bölmede tıklandı: seçim yerinde kalır (proje sayfasında da)
     await closeTerminal(id);

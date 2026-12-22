@@ -10,11 +10,12 @@ import { useStore } from "../lib/store";
 import { t, uiLocale } from "../lib/dil";
 import { formatClock } from "../lib/sohbet";
 import type { SlashItem, SohbetMessage } from "../lib/protocol.gen";
-import { agentForTerminal, archiveIdFor, chatItemMatches, chatToMarkdown, composerState, fetchNew, fetchOlder, latestTodos, mergeByIdx, readDraft, reducedScrollBehavior, rememberPrompt, saveDraft, slashSuggestions, stateAfterInterrupt, stepPromptHistory, toChatItems } from "./chatView";
+import { agentForTerminal, archiveIdFor, chatItemMatches, chatToMarkdown, composerState, fetchNew, fetchOlder, latestTodos, mergeByIdx, readDraft, reducedScrollBehavior, rememberPrompt, resumeCommand, saveDraft, slashSuggestions, stateAfterInterrupt, stepPromptHistory, toChatItems } from "./chatView";
 import type { SlashCommand } from "./chatView";
 import type { ChatItem } from "./chatView";
 import { interruptTerminal, sendPromptToTerminal } from "./termPool";
 import { enqueuePrompt, holdQueue, noteDirectSend, QUEUE_LIMIT } from "./promptQueue";
+import { EndedActions } from "./EndedActions";
 import { PromptQueueList } from "./PromptQueueList";
 import { copyText } from "../lib/buildInfo";
 import { comboHint } from "../lib/shortcuts";
@@ -88,6 +89,7 @@ const ChatBubble = memo(function ChatBubble({ item, providerName, canPutBack, on
 
 export function ChatPane({ terminalId, focused = true, onShowTerminal }: { terminalId: string; focused?: boolean; onShowTerminal: () => void }) {
   const agents = useStore((s) => s.agents);
+  const exited = useStore((s) => s.terminals.find((x) => x.id === terminalId)?.status === "exited");
   const isPrivate = useStore((s) => s.terminals.find((x) => x.id === terminalId)?.hidden === true);
   // Döküm sohbet arşivinden gelir; arşiv kapalıysa hiç dolmaz.
   const archiveOff = useStore((s) => s.settings["sohbet_arsiv_acik"] === false);
@@ -112,6 +114,8 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
   const [loadNote, setLoadNote] = useState("");
   const [note, setNote] = useState("");
   const [stopping, setStopping] = useState(false);
+  const [resuming, setResuming] = useState(false);
+  const resume = agent?.state === "ended" ? resumeCommand(agent) : null;
   const paneRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
@@ -387,7 +391,27 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
           <button type="button" className="btn" onClick={onShowTerminal}>{t("Terminale geç", "Go to terminal")}</button>
         </div>
       )}
-      {state === "ended" && <p className="meta faint chat-note" role="status">{t("Oturum bitti; terminal kabuğa dönmüş olabilir, bu yüzden buradan istem gönderilmez.", "The session has ended; the terminal may be back at the shell, so prompts are not sent from here.")}</p>}
+      {exited ? (
+        <div className="chat-perm chat-ended" role="status">
+          <span>{t("Terminal kapandı.", "The terminal has ended.")}</span>
+          <EndedActions id={terminalId} />
+        </div>
+      ) : state === "ended" && (
+        <div className="chat-perm chat-ended" role="status">
+          <span>{t("Oturum bitti; terminal kabuğa dönmüş olabilir, bu yüzden buradan istem gönderilmez.", "The session has ended; the terminal may be back at the shell, so prompts are not sent from here.")}</span>
+          {agent && resume && (
+            <button type="button" className="btn" disabled={resuming} title={t(`Terminale yazılır: ${resume}`, `Typed into the terminal: ${resume}`)}
+              onClick={() => {
+                setResuming(true);
+                void sendPromptToTerminal(terminalId, resume).then((r) => {
+                  setNote(r === "sent" ? t("Oturum bu terminalde yeniden açılıyor.", "The session is being reopened in this terminal.")
+                    : t("Komut gönderilemedi; terminali kontrol et.", "The command could not be sent; check the terminal."));
+                  setTimeout(() => setResuming(false), r === "sent" ? 5000 : 0);
+                });
+              }}>{t("Oturumu sürdür", "Resume session")}</button>
+          )}
+        </div>
+      )}
       {note && <p className="meta faint chat-note" role="status">{note}</p>}
       <PromptQueueList terminalId={terminalId} canSend={state === "ready" || state === "busy"}
         onFail={() => setNote(t("Şu an gönderilemedi; istem kuyrukta duruyor.", "Could not send right now; the prompt is still queued."))} />

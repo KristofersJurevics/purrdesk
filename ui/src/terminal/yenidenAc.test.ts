@@ -5,6 +5,7 @@ vi.mock("../app/connection", () => ({ client: { request } }));
 import { reopenTerminal, resumableSession } from "../app/actions";
 import type { Agent, Terminal } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
+import { onChatPanesChange, openChatPanes, readDraft, saveDraft } from "./chatView";
 import { currentLayout, LAYOUT_KEY, replacePane } from "./layout";
 
 const term = (id: string, over: Partial<Terminal> = {}) => ({
@@ -38,6 +39,19 @@ it("sürdürme en son oturumun kimliğiyle; gizli terminalde ve kabukta sunulmaz
   useStore.setState({ terminals: [term("x", { hidden: true }), term("y", { profile: "pwsh" })] });
   expect(resumableSession("x")).toBeNull();
   expect(resumableSession("y")).toBeNull();
+});
+
+it("yarım istem ve sohbet görünümü yeni terminale geçer", async () => {
+  saveDraft("x", "yarım istem");
+  openChatPanes.add("x");
+  const seen = vi.fn();
+  const off = onChatPanesChange(seen);
+  await reopenTerminal("x", true);
+  off();
+  expect(readDraft("yeni")).toBe("yarım istem");
+  expect(openChatPanes.has("yeni")).toBe(true);
+  expect(seen).toHaveBeenCalledOnce();
+  openChatPanes.clear();
 });
 
 it("açılamazsa eski bölme yerinde kalır; çift tıklama ikinci terminal açmaz", async () => {

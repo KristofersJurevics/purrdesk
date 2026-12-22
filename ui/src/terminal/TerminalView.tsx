@@ -2,9 +2,9 @@
 // rAF üzerinden boyutlandırma, dönüşte imleç/scroll koruma ve klavye odağı.
 import "@xterm/xterm/css/xterm.css";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { reopenTerminal, resumableSession } from "../app/actions";
 import { useStore } from "../lib/store";
 import { createFitController } from "./fitController";
+import { EndedActions } from "./EndedActions";
 import { TermFind } from "./TermFind";
 import type { FitController } from "./fitController";
 import {
@@ -13,28 +13,6 @@ import {
 import type { PooledTerm } from "./termPool";
 import type { InputTrouble, TermState } from "./termSocket";
 import { t } from "../lib/dil";
-
-/** Süreç bitince: aynı bölmede yeniden aç ya da (Claude) oturumu sürdür. */
-function EndedActions({ id }: { id: string }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const canResume = useStore((s) => resumableSession(id, s) !== null);
-  const run = (resume: boolean) => {
-    setBusy(true);
-    setError("");
-    reopenTerminal(id, resume).catch((e: Error) => {
-      setError(e.message || t("Terminal açılamadı", "Could not open terminal"));
-      setBusy(false);
-    });
-  };
-  return (
-    <>
-      {canResume && <button type="button" className="btn" disabled={busy} onClick={() => run(true)}>{t("Oturumu sürdür", "Resume session")}</button>}
-      <button type="button" className="btn" disabled={busy} onClick={() => run(false)}>{t("Yeniden aç", "Open again")}</button>
-      {error && <span className="error-text" role="alert">{error}</span>}
-    </>
-  );
-}
 
 export { devTerms };
 export const RESIZE_DELAY_MS = 75;

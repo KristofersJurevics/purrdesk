@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { forgetTerminal, openChatPanes, readDraft, reducedScrollBehavior, saveDraft, slashSuggestions } from "./chatView";
+import { forgetTerminal, openChatPanes, readDraft, reducedScrollBehavior, resumeCommand, saveDraft, slashSuggestions } from "./chatView";
 
 describe("sohbet görünümü yazma yardımcıları", () => {
   it("taslak terminal başına saklanır, boş taslak silinir", () => {
@@ -143,5 +143,15 @@ describe("chatToMarkdown", () => {
     ], "Claude", "Sen");
     expect(md).toBe("**Sen:**\n\ntestleri koş\n\n- `Bash` npm test\n- `Read`\n\n**Claude:**\n\nHepsi geçti.\n");
     expect(chatToMarkdown([], "Claude", "Sen")).toBe("");
+  });
+});
+
+describe("resumeCommand", () => {
+  it("yalnız Claude/Codex ve UUID kimlikte komut verir", () => {
+    const sid = "0199a111-2222-7333-8444-555555555555";
+    expect(resumeCommand({ provider: "claude", session_id: sid })).toBe(`claude --resume ${sid}`);
+    expect(resumeCommand({ provider: "codex", session_id: ` ${sid} ` })).toBe(`codex resume ${sid}`);
+    expect(resumeCommand({ provider: "claude", session_id: `${sid}; rm -rf .` })).toBeNull();
+    expect(resumeCommand({ provider: "opencode", session_id: sid })).toBeNull();
   });
 });

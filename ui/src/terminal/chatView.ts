@@ -27,6 +27,13 @@ export function archiveIdFor(agent: Pick<Agent, "provider" | "session_id">): str
   return `${agent.provider}:${agent.session_id.trim().toLowerCase()}`;
 }
 
+/** Oturumu kendi terminalinde yeniden açan komut (hesap ortamı ve klasör o kabukta zaten doğru). Kimlik UUID değilse null. */
+export function resumeCommand(agent: Pick<Agent, "provider" | "session_id">): string | null {
+  const sid = agent.session_id.trim();
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(sid)) return null;
+  return agent.provider === "codex" ? `codex resume ${sid}` : agent.provider === "claude" ? `claude --resume ${sid}` : null;
+}
+
 export type ChatItem =
   | { kind: "user"; idx: number; text: string; ts?: number | null }
   | { kind: "assistant"; idx: number; text: string; ts?: number | null }
@@ -239,6 +246,21 @@ export function stepPromptHistory(terminalId: string, pos: number, dir: -1 | 1):
 /** Sohbet görünümünde açık bölmeler (uygulama açıkken). Terminaller sayfası açılışta buradan okur; başka yerden
  *  (ör. "Senden bekleyenler") bir bölmeyi sohbette açmak için de kullanılır. */
 export const openChatPanes = new Set<string>();
+
+const chatListeners = new Set<() => void>();
+/** Açık sohbet bölmeleri sayfa dışından değişince haber verir (`carryChat`). */
+export function onChatPanesChange(cb: () => void): () => void {
+  chatListeners.add(cb);
+  return () => { chatListeners.delete(cb); };
+}
+/** Bitmiş terminalin yerine yenisi açılınca yarım istem, istem geçmişi ve sohbet görünümü yeni terminale geçer. */
+export function carryChat(from: string, to: string): void {
+  const draft = readDraft(from);
+  if (draft && !readDraft(to)) saveDraft(to, draft);
+  const sent = sentHistory.get(from);
+  if (sent && !sentHistory.has(to)) sentHistory.set(to, sent);
+  if (openChatPanes.has(from)) { openChatPanes.add(to); chatListeners.forEach((cb) => cb()); }
+}
 
 /** Terminal kapandığında o terminale ait oturum içi sohbet verilerini bellekten düşürür. */
 export function forgetTerminal(terminalId: string): void {

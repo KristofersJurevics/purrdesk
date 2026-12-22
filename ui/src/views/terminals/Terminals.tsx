@@ -38,7 +38,7 @@ import { PaneDivider } from "../../terminal/PaneDivider";
 import { gridTemplate, normalizeSizes, readPaneSizes, writePaneSizes } from "../../terminal/paneSizes";
 import { t as L } from "../../lib/dil";
 import { ChatPane, ChatToggle } from "../../terminal/ChatPane";
-import { chatViewEnabled, openChatPanes } from "../../terminal/chatView";
+import { chatViewEnabled, onChatPanesChange, openChatPanes } from "../../terminal/chatView";
 
 /** Görünür sekme + arka planda açık tutulan son kullanılan 2 sekme. */
 export const KEEP_ALIVE = 3;
@@ -61,6 +61,7 @@ export function Terminals() {
     for (const id of next) openChatPanes.add(id);
     return next;
   });
+  useEffect(() => onChatPanesChange(() => setChatPanesState(new Set(openChatPanes))), []);
   const toggleChat = (id: string, on: boolean) => setChatPanes((prev) => {
     const next = new Set(prev);
     if (on) next.add(id); else next.delete(id);
