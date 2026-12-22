@@ -71,7 +71,8 @@ if ($Kip -eq "kur") {
                     Save-Screen "$Dosya\sihirbaz-dil.png"
                     Write-Host "dil seçimi: $metin"
                     if ($ileri -eq [IntPtr]::Zero) { $p.Kill(); exit 90 }
-                    Invoke-Element ($Oge::FromHandle($ileri))
+                    # LangDLL penceresinin OK düğmesi BM_CLICK ile tıklanır (UIA Invoke bu pencerede desteklenmeyebilir).
+                    $null = [Pencere]::PostMessage($ileri, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero)
                 } elseif (-not $ana) {
                     Save-Screen "$Dosya\sihirbaz-ileti.png"
                     Write-Host "ileti: $metin"
