@@ -1,10 +1,11 @@
 // Madde 12 + 10: ilk açılış animasyonu, ardından (kurulum sihirbazı bittikten sonra) rehber turu. App.tsx tek satırla bağlar.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { closeTanisma, openTanisma, setSetting } from "../app/actions";
 import { insideTauri } from "../lib/daemon";
 import { isStarting, STARTUP_GRACE_MS } from "../lib/startup";
 import { useStore } from "../lib/store";
 import { useOnboardingRequests } from "./controller";
+import { isAnyDialogOpen, subscribeDialogStack } from "../components/ui";
 import { Intro } from "./Intro";
 import {
   asTanismaStatus, decideTanismaFlow, INTRO_KEY, LOCAL_INTRO, LOCAL_TANISMA_CANDIDATE, LOCAL_TANISMA_INVITE_SEEN, LOCAL_TANISMA_RESUME_DISMISSED, LOCAL_TANISMA_STATUS,
@@ -48,6 +49,9 @@ export function Onboarding() {
   const setupReady = useStore((s) => s.setupReady);
   const setupOpen = useStore((s) => s.setupOpen);
   const tanismaOpen = useStore((s) => s.tanismaOpen);
+  const quitOpen = useStore((s) => s.quitConfirmOpen);
+  // Onay/hata gibi bir diyalog açıkken tur onun üstünde kalamaz: gizlenir, kapanınca kaldığı adımdan sürer.
+  const dialogOpen = useSyncExternalStore(subscribeDialogStack, isAnyDialogOpen, () => false);
   const tanismaStatus = useStore((s) => s.tanismaStatus);
   const [ownerId] = useState(() => `w${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
 
@@ -175,11 +179,12 @@ export function Onboarding() {
 
   return (
     <>
-      {introState === "play" && (
+      {/* Tanıtım her katmanın üstündedir: çıkış onayı beklerken çekilir. */}
+      {introState === "play" && !quitOpen && (
         <Intro reduced={reduced} ready={replayIntro || introCanRelease({ loaded, conn, starting })} onDone={endIntro} />
       )}
       {/* Daemon kopunca tur durur (arayüz altında kalır); bağlanınca kaldığı adımdan sürer. */}
-      {tourActive && introState !== "play" && online && <Tour reduced={reduced} onEnd={endTour} />}
+      {tourActive && introState !== "play" && online && !dialogOpen && <Tour reduced={reduced} onEnd={endTour} />}
       {(flow === "gentle_invite" || flow === "resume_banner") && introState === "done" && !tourActive && !due && !setupOpen && !tanismaOpen && !nudgeHidden && (
         <TanismaNudge kind={flow} onHide={() => setNudgeHidden(true)} />
       )}
