@@ -160,10 +160,12 @@
   border-color: var(--line); flex: none; font-weight: var(--fw-regular);
 }
 .palette-trigger:hover:not(:disabled) { border-color: var(--accent-text); color: var(--text-2); }
+/* Uzun metin (EN) iki satıra bölünmez, "…" ile kısalır. */
+.palette-trigger .row { min-width: 0; white-space: nowrap; }
+.palette-trigger-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* W2-F1: 760-960 px aralığında da daralır (800 px'te gezinti yolu "P." kalıyordu). */
 @media (max-width: 960px) {
   .palette-trigger { width: auto; min-width: 0; flex: none; white-space: nowrap; }
-  .palette-trigger .row { white-space: nowrap; }
   .palette-trigger .kbd { display: none; }
 }
 @media (max-width: 860px) { .palette-trigger-text { display: none; } }

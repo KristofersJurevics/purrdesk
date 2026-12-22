@@ -348,6 +348,13 @@ export function registerDialogToken(token: symbol, getEl?: () => HTMLElement | n
   };
 }
 
+/** Diyalogun ilk odağı. İlk öğe seçili olmayan bir radyoysa grubun seçili olanı (radyo grubunda sekme durağı odur). */
+function firstFocusable(container: HTMLElement): HTMLElement | null {
+  const first = container.querySelector<HTMLElement>(FOCUSABLE);
+  if (first?.getAttribute("role") !== "radio" || first.getAttribute("aria-checked") !== "false") return first;
+  return first.closest('[role="radiogroup"]')?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]') ?? first;
+}
+
 export function Dialog({ open, onClose, title, hideTitle = false, className = "", children }: {
   open: boolean; onClose(): void; title: string; hideTitle?: boolean; className?: string; children: ReactNode;
 }) {
@@ -377,7 +384,7 @@ export function Dialog({ open, onClose, title, hideTitle = false, className = ""
     const inertNow = isDialogHostInert(ref.current);
     const prev = inertNow ? null : (document.activeElement as HTMLElement | null);
     if (!inertNow) {
-      const first = ref.current?.querySelector<HTMLElement>(FOCUSABLE);
+      const first = ref.current && firstFocusable(ref.current);
       (first ?? ref.current)?.focus();
     }
     const onWinKey = (e: KeyboardEvent) => {
