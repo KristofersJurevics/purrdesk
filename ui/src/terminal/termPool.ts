@@ -10,6 +10,7 @@ import { openBrowserUrl } from "../app/actions";
 import { getDaemonInfo } from "../lib/daemon";
 import { useStore } from "../lib/store";
 import { THEME_EVENT } from "../lib/theme";
+import { forgetTerminal } from "./chatView";
 import { isElementVisible } from "./fitController";
 import { terminalKey } from "./keys";
 import { TermSocket } from "./termSocket";
@@ -304,8 +305,11 @@ export function pruneTermPool(keepIds: ReadonlySet<string>): void {
 }
 
 useStore.subscribe((state, prev) => {
-  if (state.terminals === prev.terminals || pool.size === 0) return;
+  if (state.terminals === prev.terminals) return;
   const alive = new Set(state.terminals.map((t) => t.id));
+  for (const t of prev.terminals) {
+    if (!alive.has(t.id)) forgetTerminal(t.id);
+  }
   for (const id of Array.from(pool.keys())) {
     if (!alive.has(id)) disposeTermInstance(id);
   }

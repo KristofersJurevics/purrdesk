@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readDraft, saveDraft, slashSuggestions } from "./chatView";
+import { forgetTerminal, openChatPanes, readDraft, saveDraft, slashSuggestions } from "./chatView";
 
 describe("sohbet görünümü yazma yardımcıları", () => {
   it("taslak terminal başına saklanır, boş taslak silinir", () => {
@@ -38,6 +38,16 @@ describe("istem geçmişi", () => {
     expect(stepPromptHistory("h1", 0, 1)).toEqual({ pos: 1, text: "bir" });
     expect(stepPromptHistory("h1", 1, 1)).toEqual({ pos: -1, text: "" });
     expect(stepPromptHistory("h1", -1, 1)).toBeNull();
+  });
+
+  it("terminal kapanınca o terminalin taslağı, istem geçmişi ve açık sohbet bölmesi silinir", () => {
+    saveDraft("kapanacak", "yarım");
+    rememberPrompt("kapanacak", "gönderilen");
+    openChatPanes.add("kapanacak");
+    forgetTerminal("kapanacak");
+    expect(readDraft("kapanacak")).toBe("");
+    expect(stepPromptHistory("kapanacak", -1, -1)).toBeNull();
+    expect(openChatPanes.has("kapanacak")).toBe(false);
   });
 });
 

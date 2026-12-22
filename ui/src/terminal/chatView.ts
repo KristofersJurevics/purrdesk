@@ -226,6 +226,13 @@ export function stepPromptHistory(terminalId: string, pos: number, dir: -1 | 1):
  *  (ör. "Senden bekleyenler") bir bölmeyi sohbette açmak için de kullanılır. */
 export const openChatPanes = new Set<string>();
 
+/** Terminal kapandığında o terminale ait oturum içi sohbet verilerini bellekten düşürür. */
+export function forgetTerminal(terminalId: string): void {
+  drafts.delete(terminalId);
+  sentHistory.delete(terminalId);
+  openChatPanes.delete(terminalId);
+}
+
 export interface AgentTodo { text: string; status: "pending" | "in_progress" | "completed" }
 
 /** Ajanın son yapılacaklar listesi (Claude TodoWrite, Codex update_plan); yoksa null. Yalnız dökümden okunur. */
