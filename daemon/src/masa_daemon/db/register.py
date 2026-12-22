@@ -32,9 +32,9 @@ def register_db(hub: ControlHub, cfg: Config) -> Database:
         except SafeModeError:
             raise ControlError("internal", "veritabanı güvenli kipte, ayar kaydedilmedi") from None
 
-    hub.register("settings.get", lambda _params: p.SettingsValues(values=db.settings()))
-    hub.register("settings.set", settings_set)
-    hub.register("activity.list", lambda q: p.ActivityList(items=db.list_activity(q.project_id, q.before, q.limit)))
+    hub.register("settings.get", lambda _params: p.SettingsValues(values=db.settings()), blocking=True)
+    hub.register("settings.set", settings_set, blocking=True)
+    hub.register("activity.list", lambda q: p.ActivityList(items=db.list_activity(q.project_id, q.before, q.limit)), blocking=True)
     hub.register_snapshot("settings", db.settings)
     hub.register_snapshot("safe_mode", lambda: bool(db.safe_mode))
     hub.shutdown_hooks.append(lambda _kill: db.close())

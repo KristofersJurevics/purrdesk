@@ -770,9 +770,9 @@ def setup_diag(app: Any) -> Diagnostics:
 
     hub.register("diag.query", _query_async)
     hub.register("diag.stats", _stats_async)
-    hub.register("diag.report", lambda params: diag.report(params))
-    hub.register("diag.export", lambda params: diag.export_report(params.out_dir))
-    hub.register("diag.clear", lambda params: _diag_clear(diag, params))
+    hub.register("diag.report", lambda params: diag.report(params), blocking=True)
+    hub.register("diag.export", lambda params: diag.export_report(params.out_dir), blocking=True)
+    hub.register("diag.clear", lambda params: _diag_clear(diag, params), blocking=True)
 
     async def _startup() -> None:
         diag.mark_startup()

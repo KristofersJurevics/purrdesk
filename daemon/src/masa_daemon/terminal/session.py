@@ -10,7 +10,7 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 
 from .job import Job
 from .pty import Pty
@@ -25,6 +25,22 @@ RESET = b"\x1bc"  # yeniden oynatmanın başı: tam sıfırlama (tampon kaçış
 RESYNC = object()
 INPUT_TIMEOUT_S = 2.0
 MAX_INPUT_QUEUE = 64
+
+
+class InputDelayed(TimeoutError):
+    """Yazım süresinde bitmedi ama kuyrukta: terminal açılınca bir kez yazılır (yeniden gönderme)."""
+
+    def __init__(self, job: Future) -> None:
+        super().__init__("terminal girdisi gecikiyor")
+        self._job = job
+
+    def withdraw(self) -> bool:
+        """Yazım henüz başlamadıysa kuyruktan çeker. False: başladı (ya da bitti), geri alınamaz."""
+        return self._job.cancel()
+
+
+class InputQueueFull(TimeoutError):
+    """Kuyrukta yer açılmadı: girdi alınmadı."""
 
 
 def now_ms() -> int:
@@ -139,7 +155,7 @@ class Session:
         self._pty_close_started = False
         self.write_timeout_s = INPUT_TIMEOUT_S
         self.max_write_queue = MAX_INPUT_QUEUE
-        self._queued_writes = 0
+        self._writes: set[asyncio.Future] = set()  # kuyrukta ya da yazılmakta olan girdiler
         self._input = ThreadPoolExecutor(1, thread_name_prefix="pty-in")  # girdi sırası korunur
         self._reader = threading.Thread(target=self._read_loop, name="pty-out", daemon=True)
         self._reader.start()
@@ -232,24 +248,34 @@ class Session:
         self.clients.discard(client)
 
     async def write(self, text: str) -> None:
+        """Girdiyi sıraya koyar ve yazılmasını en çok `write_timeout_s` bekler. InputQueueFull: alınmadı;
+        InputDelayed: sırada. Süreç çıktıysa sessizce döner."""
+        deadline = self.loop.time() + self.write_timeout_s
+        while not self.exited and len(self._writes) >= self.max_write_queue:
+            left = deadline - self.loop.time()
+            if left <= 0:
+                raise InputQueueFull("terminal girdi kuyruğu dolu")
+            await asyncio.wait(set(self._writes), timeout=left, return_when=asyncio.FIRST_COMPLETED)
         if self.exited:
             return
-        if self._queued_writes >= self.max_write_queue:
-            raise TimeoutError("terminal girdi kuyruğu dolu")
-        self._queued_writes += 1
+        job = self._input.submit(self.pty.write, text)
+        fut = asyncio.wrap_future(job, loop=self.loop)
+        self._writes.add(fut)
+        fut.add_done_callback(self._write_done)
+        done, _ = await asyncio.wait({fut}, timeout=self.write_timeout_s)
+        if not done:
+            raise InputDelayed(job)
+        if fut.cancelled():  # süreç çıktı, kuyruk boşaltıldı
+            return
         try:
-            fut = self.loop.run_in_executor(self._input, self.pty.write, text)
-            done, _ = await asyncio.wait({fut}, timeout=self.write_timeout_s)
-            if fut not in done:
-                # İş parçacığı bloklu kalmış olabilir: gelecekteki sonucu/istisnasını yut, çağıranı bekletme.
-                fut.add_done_callback(lambda f: None if f.cancelled() else f.exception())
-                raise TimeoutError("terminal girdisi zaman aşımı")
-            try:
-                fut.result()
-            except (EOFError, OSError, RuntimeError):  # süreç az önce öldü
-                pass
-        finally:
-            self._queued_writes -= 1
+            fut.result()
+        except (EOFError, OSError, RuntimeError):  # süreç az önce öldü
+            pass
+
+    def _write_done(self, fut: asyncio.Future) -> None:
+        self._writes.discard(fut)
+        if not fut.cancelled():
+            fut.exception()  # beklenmeyen sonucun istisnası alınmış sayılsın
 
     def resize(self, cols: int, rows: int) -> None:
         if not self.exited:
@@ -262,17 +288,22 @@ class Session:
             self.pty.resize(self.cols - 1, self.rows)
             self.pty.resize(self.cols, self.rows)
 
-    async def close(self, force: bool, grace: float = 2.0, finish_timeout: float = 5.0) -> None:
-        """Nazik (Ctrl+C, exit) → en çok `grace` sn → Job'u kapat (ağaç ölür)."""
-        if not self.exited and not force:
+    async def _ask_exit(self, grace: float) -> None:
+        try:
             await self.write("\x03")
             await self.write("exit\r")
-            try:
-                await asyncio.wait_for(self._done.wait(), grace)
-            except TimeoutError:
-                pass
-        if not self.exited:
-            await asyncio.to_thread(self.job.close)
+            await asyncio.wait_for(self._done.wait(), grace)
+        except TimeoutError:
+            LOG.info("terminal nazik kapanmadı; süreç ağacı sonlandırılıyor")
+
+    async def close(self, force: bool, grace: float = 2.0, finish_timeout: float = 5.0) -> None:
+        """Nazik (Ctrl+C, exit) → en çok `grace` sn → Job'u kapat (ağaç ölür)."""
+        try:
+            if not self.exited and not force:
+                await self._ask_exit(grace)
+        finally:  # donmuş terminalde ve görev iptalinde de süreç ağacı ölür
+            if not self.exited:
+                await asyncio.to_thread(self.job.close)
         try:
             await asyncio.wait_for(self._done.wait(), finish_timeout)
         except TimeoutError:  # okuyucu EOF görmediyse tutamağı kapatıp uyandır

@@ -51,7 +51,7 @@ describe("sohbet görünümü durumu", () => {
   });
   it("soket bağlı değilken yazma false döner (taslak silinmez)", () => {
     const none = () => undefined;
-    const s = new TermSocket("t", async () => null, { onData: none, onReset: none, onState: none, onExit: none }, { cols: 80, rows: 24 });
+    const s = new TermSocket("t", async () => null, { onData: none, onReset: none, onState: none, onExit: none, onInputTrouble: none }, { cols: 80, rows: 24 });
     expect(s.write("merhaba")).toBe(false);
     s.dispose();
   });

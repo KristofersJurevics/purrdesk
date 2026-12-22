@@ -43,7 +43,9 @@ class Database:
         self._lock = threading.RLock()
         self._last_prune = 0
         self.dropped_quiet = 0  # sessiz (quiet) yazımlardan hata yüzünden düşenlerin sayısı
+        # Henüz DB'ye yazılamamış gizlilik kayıtları (işaretler okumada da görünür); arka plan ve close() yeniden dener
         self._hidden_pending: dict[str, set[str]] = {"terminal": set(), "session": set()}
+        self._window_pending: dict[str, tuple[str, float, float | None]] = {}
         self._hidden_retry_stop = threading.Event()
         self._hidden_retry_thread: threading.Thread | None = None
         self._conn = self._open(path, migrations_dir, backup_dir)
@@ -84,6 +86,12 @@ class Database:
         """WAL denetim noktası alıp kapatır (temiz kapanış). İkinci çağrı zararsız."""
         self._hidden_retry_stop.set()
         with self._lock:
+            for _attempt in range(3):
+                if self._flush_hidden():
+                    break
+            else:
+                LOG.error("kapanışta gizlilik kaydı yazılamadı (%d)",
+                          sum(map(len, self._hidden_pending.values())) + len(self._window_pending))
             try:
                 self._conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
             except sqlite3.Error:
@@ -198,58 +206,73 @@ class Database:
 
     def add_hidden_mark(self, kind: str, ident: str) -> None:
         ident = ident[:128]
-        for attempt in range(3):  # gizlilik işareti kilit yüzünden düşmesin
-            try:
-                self._exec("INSERT OR IGNORE INTO hidden_marks(kind, id, ts) VALUES (?,?,?)", (kind, ident, _now()))
-                with self._lock:
-                    self._hidden_pending.get(kind, set()).discard(ident)
-                return
-            except sqlite3.OperationalError:
-                if attempt == 2:
-                    self._queue_hidden_retry(kind, ident)
-                    raise
+        with self._lock:
+            self._hidden_pending.setdefault(kind, set()).add(ident)  # yazılana dek bellekte: hiç görünmez kalmasın
+        self._write_hidden(lambda: self._store_mark(kind, ident))
 
     def hidden_marks(self, kind: str) -> set[str]:
-        rows = self._exec("SELECT id FROM hidden_marks WHERE kind = ?", (kind,))
-        with self._lock:
-            # DB'ye yazılamayan işaretler bellek içi kümede fail-closed kalır
-            return {r[0] for r in rows} | set(self._hidden_pending.get(kind, ()))
-
-    def _queue_hidden_retry(self, kind: str, ident: str) -> None:
-        with self._lock:
-            self._hidden_pending.setdefault(kind, set()).add(ident)
-            if self._hidden_retry_thread is not None and self._hidden_retry_thread.is_alive():
-                return
-            self._hidden_retry_stop.clear()
-            self._hidden_retry_thread = threading.Thread(
-                target=self._retry_hidden_marks, name="hidden-mark-retry", daemon=True)
-            self._hidden_retry_thread.start()
-
-    def _retry_hidden_marks(self) -> None:
-        while not self._hidden_retry_stop.wait(HIDDEN_MARK_RETRY_S):
-            with self._lock:
-                items = [(k, i) for k, ids in self._hidden_pending.items() for i in ids]
-            if not items:
-                return
-            for kind, ident in items:
-                if self._hidden_retry_stop.is_set():
-                    return
-                try:
-                    self._exec("INSERT OR IGNORE INTO hidden_marks(kind, id, ts) VALUES (?,?,?)", (kind, ident, _now()))
-                except sqlite3.Error:
-                    continue
-                with self._lock:
-                    self._hidden_pending.get(kind, set()).discard(ident)
+        with self._lock:  # tek kilit: yeniden deneme iki okuma arasında işareti DB'ye taşıyıp gözden kaçıramaz
+            rows = self._exec("SELECT id FROM hidden_marks WHERE kind = ?", (kind,))
+            return {r[0] for r in rows} | self._hidden_pending.get(kind, set())
 
     def set_hidden_window(self, tid: str, dirname: str, since: float, until: float | None) -> None:
-        for attempt in range(3):  # gizlilik penceresi kilit yüzünden düşmesin
-            try:
-                self._exec("INSERT INTO hidden_windows(terminal_id, dir, since, until) VALUES (?,?,?,?) ON CONFLICT"
-                           "(terminal_id) DO UPDATE SET until = excluded.until", (tid[:128], dirname, since, until))
+        tid = tid[:128]
+        with self._lock:
+            self._window_pending[tid] = (dirname, since, until)  # son değer geçerli; eskisi yeniyi ezemez
+        self._write_hidden(lambda: self._store_window(tid))
+
+    def _store_mark(self, kind: str, ident: str) -> None:
+        with self._lock:
+            self._exec("INSERT OR IGNORE INTO hidden_marks(kind, id, ts) VALUES (?,?,?)", (kind, ident, _now()))
+            self._hidden_pending[kind].discard(ident)
+
+    def _store_window(self, tid: str) -> None:
+        with self._lock:
+            win = self._window_pending.get(tid)
+            if win is None:
                 return
+            self._exec("INSERT INTO hidden_windows(terminal_id, dir, since, until) VALUES (?,?,?,?) ON CONFLICT"
+                       "(terminal_id) DO UPDATE SET until = excluded.until", (tid, *win))
+            del self._window_pending[tid]
+
+    def _write_hidden(self, store: Callable[[], None]) -> None:
+        for attempt in range(3):  # gizlilik kaydı kilit yüzünden düşmesin
+            try:
+                return store()
             except sqlite3.OperationalError:
                 if attempt == 2:
+                    self._start_hidden_retry()
                     raise
+
+    def _flush_hidden(self) -> bool:
+        """Bekleyen gizlilik kayıtlarını yazar; ilk hatada bırakır. True: bekleyen kalmadı."""
+        with self._lock:
+            marks = [(k, i) for k, ids in self._hidden_pending.items() for i in ids]
+            windows = list(self._window_pending)
+        try:
+            for kind, ident in marks:
+                self._store_mark(kind, ident)
+            for tid in windows:
+                self._store_window(tid)
+        except sqlite3.Error:
+            return False
+        return True
+
+    def _start_hidden_retry(self) -> None:
+        with self._lock:
+            if self._hidden_retry_thread is not None or self._hidden_retry_stop.is_set():
+                return
+            self._hidden_retry_thread = threading.Thread(
+                target=self._retry_hidden, name="hidden-mark-retry", daemon=True)
+            self._hidden_retry_thread.start()
+
+    def _retry_hidden(self) -> None:
+        while not self._hidden_retry_stop.wait(HIDDEN_MARK_RETRY_S):
+            self._flush_hidden()
+            with self._lock:
+                if not any(self._hidden_pending.values()) and not self._window_pending:
+                    self._hidden_retry_thread = None  # kilit altında: yeni kayıt yeni iş parçacığı başlatır
+                    return
 
     # --- P32: terminal kaydı üst verisi (ham çıktı dosyalarda) ---
 

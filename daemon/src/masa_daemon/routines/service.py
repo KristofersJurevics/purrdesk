@@ -669,12 +669,12 @@ def setup_routines(app: Any) -> RoutineService:
     st = app.state
     svc = RoutineService(st.config, st.db, st.hub)
     st.routines = svc
-    st.hub.register("routines.list", svc.list)
-    st.hub.register("routines.create", svc.create)
-    st.hub.register("routines.update", svc.update)
-    st.hub.register("routines.delete", svc.delete)
-    st.hub.register("routines.run_now", svc.run_now)
-    st.hub.register("routines.runs", svc.runs)
+    st.hub.register("routines.list", svc.list, blocking=True)
+    st.hub.register("routines.create", svc.create, blocking=True)
+    st.hub.register("routines.update", svc.update, blocking=True)
+    st.hub.register("routines.delete", svc.delete, blocking=True)
+    st.hub.register("routines.run_now", svc.run_now, blocking=True)
+    st.hub.register("routines.runs", svc.runs, blocking=True)
     prev_settings_set = st.hub.handlers.get("settings.set")
 
     def settings_set(params: Any) -> Any:
@@ -685,7 +685,7 @@ def setup_routines(app: Any) -> RoutineService:
         return result
 
     # UI ve diğer istemciler kill-switch'i settings.set ile yazar; servis yöntemi hemen çağrılmalı.
-    st.hub.register("settings.set", settings_set)
+    st.hub.register("settings.set", settings_set, blocking=True)
     app.router.add_event_handler("startup", svc.start)
     app.router.add_event_handler("shutdown", svc.stop)
     return svc

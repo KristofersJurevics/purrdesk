@@ -15,7 +15,7 @@ import { isElementVisible } from "./fitController";
 import { terminalKey } from "./keys";
 import { noteTerminalInput } from "./terminalInput";
 import { TermSocket } from "./termSocket";
-import type { TermState } from "./termSocket";
+import type { InputTrouble, TermState } from "./termSocket";
 import {
   createWebglLruPool, dropWebglSlot, MAX_WEBGL_CONTEXTS, pickWebglEvictionId, stepWebglLru,
 } from "./webglPool";
@@ -43,6 +43,7 @@ export interface TermSnapshot {
   state: TermState;
   detail: string;
   exitCode: number | null;
+  inputTrouble: InputTrouble | null;
 }
 
 export interface PooledTerm {
@@ -56,6 +57,9 @@ export interface PooledTerm {
   state: TermState;
   detail: string;
   exitCode: number | null;
+  /** Donmuş terminal uyarısı; son bildirimden INPUT_NOTE_MS sonra iner. */
+  inputTrouble: InputTrouble | null;
+  inputTimer: ReturnType<typeof setTimeout> | null;
   visible: boolean;
   mounted: boolean;
   scroll: { viewportY: number; atBottom: boolean } | null;
@@ -64,6 +68,7 @@ export interface PooledTerm {
   onFind: (() => void) | null;
 }
 
+const INPUT_NOTE_MS = 6000;
 const pool = new Map<string, PooledTerm>();
 let parkEl: HTMLDivElement | null = null;
 
@@ -203,7 +208,7 @@ export function acquireTermInstance(id: string, hostEl: HTMLElement, visible: bo
     id, stageEl, term, fit, webgl: null,
     sock: null as unknown as TermSocket,
     queue: null as unknown as WriteQueue,
-    state: "connecting", detail: "", exitCode: null,
+    state: "connecting", detail: "", exitCode: null, inputTrouble: null, inputTimer: null,
     visible, mounted: true, scroll: null, listener: null, onFind: null,
   };
   pool.set(id, inst);
@@ -220,17 +225,29 @@ export function acquireTermInstance(id: string, hostEl: HTMLElement, visible: bo
     }
   }
 
+  const notify = () => inst.listener?.({
+    state: inst.state, detail: inst.detail, exitCode: inst.exitCode, inputTrouble: inst.inputTrouble,
+  });
   const sock = new TermSocket(id, getDaemonInfo, {
     onData: (b) => queue.push(b),
     onReset: () => { queue.clear(); term.reset(); },
     onState: (s, d) => {
       inst.state = s;
       inst.detail = d ?? "";
-      inst.listener?.({ state: inst.state, detail: inst.detail, exitCode: inst.exitCode });
+      notify();
     },
     onExit: (code) => {
       inst.exitCode = code;
-      inst.listener?.({ state: inst.state, detail: inst.detail, exitCode: inst.exitCode });
+      notify();
+    },
+    onInputTrouble: (kind) => {
+      inst.inputTrouble = kind;
+      if (inst.inputTimer) clearTimeout(inst.inputTimer);
+      inst.inputTimer = setTimeout(() => {
+        inst.inputTrouble = inst.inputTimer = null;
+        notify();
+      }, INPUT_NOTE_MS);
+      notify();
     },
   }, { cols: term.cols, rows: term.rows });
 
@@ -289,6 +306,7 @@ export function disposeTermInstance(id: string): void {
   inst.visible = false;
   inst.mounted = false;
   inst.sock.dispose();
+  if (inst.inputTimer) clearTimeout(inst.inputTimer);
   inst.queue.clear();
   webglPool.release(id);
   inst.webgl?.dispose();

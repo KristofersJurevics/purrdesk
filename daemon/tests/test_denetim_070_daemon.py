@@ -186,7 +186,7 @@ def test_senkron_hub_komutu_olay_dongusunu_bloklamaz():
         def yavas(_params):
             time.sleep(0.25)
             return {"ok": True}
-        hub.register("settings.get", yavas)
+        hub.register("settings.get", yavas, blocking=True)
         ticks = 0
 
         async def ticker():

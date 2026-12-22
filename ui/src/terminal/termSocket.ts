@@ -7,12 +7,16 @@ import type { DaemonInfo } from "../lib/socket";
 /** connecting: ilk bağlanış · online: çıktı akıyor · offline: kopuk, yeniden deneniyor · yalnız exited/not_found kalıcı. */
 export type TermState = "connecting" | "online" | "offline" | "exited" | "unauthorized" | "not_found" | "failed";
 
+/** delayed: girdi daemon kuyruğunda, bir kez yazılacak · dropped: kuyruk dolu, girdi alınmadı. */
+export type InputTrouble = "delayed" | "dropped";
+
 export interface TermHandlers {
   onData(bytes: Uint8Array): void;
   /** Sunucu `resync` yolladı: ekran sıfırlanır, ardından tampon baştan gelir. */
   onReset(): void;
   onState(state: TermState, detail?: string): void;
   onExit(code: number | null): void;
+  onInputTrouble(kind: InputTrouble): void;
 }
 
 const FINAL: ReadonlySet<TermState> = new Set(["exited", "not_found"]);
@@ -152,7 +156,10 @@ export class TermSocket {
         ws?.close();
         this.retry();
       } else if (code === "not_found") this.setState("not_found", frame.message);
-      else if (this.state === "online") return; // geçersiz tek çerçeve: oturum sürer
+      else if (this.state === "online") { // geçersiz tek çerçeve: oturum sürer
+        if (code === "busy") this.handlers.onInputTrouble("delayed");
+        else if (code === "limit_reached") this.handlers.onInputTrouble("dropped");
+      }
       else this.setState("failed", frame.message);
     }
   }
