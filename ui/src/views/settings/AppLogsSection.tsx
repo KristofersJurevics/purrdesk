@@ -8,7 +8,7 @@ import {
   setUpdaterChannel,
 } from "../../app/actions/updaterActions";
 import { Segmented } from "../../components/ui";
-import { BUILD, copyText, formatBuildDate, versionText } from "../../lib/buildInfo";
+import { BUILD, copyText, formatBuildDate, unknownText, versionText } from "../../lib/buildInfo";
 import { cancelQuitAll, insideTauri, openLogs, quitApp } from "../../lib/daemon";
 import { useStore } from "../../lib/store";
 import {
@@ -40,14 +40,14 @@ export function VersionRowView({ daemon }: { daemon: { daemon: string; protocol:
       <div className="setting-copy">
         <span className="launch-name">{t("Sürüm", "Version")}</span>
         <dl className="version-list">
-          <dt>{t("Uygulama", "App")}</dt><dd className="mono">{BUILD.version}</dd>
-          <dt>Commit</dt><dd className="mono">{BUILD.commit}</dd>
+          <dt>{t("Uygulama", "App")}</dt><dd className="mono">{unknownText(BUILD.version)}</dd>
+          <dt>Commit</dt><dd className="mono">{unknownText(BUILD.commit)}</dd>
           <dt>{t("Derleme", "Build")}</dt><dd className="mono">{formatBuildDate(BUILD.date)}</dd>
-          <dt>Daemon</dt><dd className="mono">{daemon ? `${daemon.daemon} · protokol ${daemon.protocol}` : t("bağlantı yok", "not connected")}</dd>
+          <dt>Daemon</dt><dd className="mono">{daemon ? `${daemon.daemon} · ${t("protokol", "protocol")} ${daemon.protocol}` : t("bağlantı yok", "not connected")}</dd>
         </dl>
       </div>
       <button type="button" className="btn" onClick={() => void onCopy()} aria-label={`${t("Sürüm bilgisini kopyala", "Copy version info")}: ${text}`}>
-        {copied === "ok" ? t("Kopyalandı", "Copied") : copied === "fail" ? t("Kopyalanamadı", "Could not copy") : "Kopyala"}
+        {copied === "ok" ? t("Kopyalandı", "Copied") : copied === "fail" ? t("Kopyalanamadı", "Could not copy") : t("Kopyala", "Copy")}
       </button>
     </div>
   );

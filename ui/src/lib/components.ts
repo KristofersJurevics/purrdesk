@@ -7,7 +7,7 @@ type ComponentStatus = ComponentInfo["status"];
 
 export const COMPONENT_STATUS: Record<ComponentStatus, { text: string; tone: Tone; pulse: boolean; shape: Shape }> = {
   disabled: { text: t("Kapalı", "Off"), tone: "gray", pulse: false, shape: "circle" },
-  stopped: { text: "Durdu", tone: "gray", pulse: false, shape: "circle" },
+  stopped: { text: t("Durdu", "Stopped"), tone: "gray", pulse: false, shape: "circle" },
   starting: { text: t("Başlıyor", "Starting"), tone: "gray", pulse: true, shape: "circle" },
   running: { text: t("Çalışıyor", "Running"), tone: "green", pulse: true, shape: "circle" },
   crashed: { text: t("Çöktü", "Crashed"), tone: "red", pulse: false, shape: "square" },

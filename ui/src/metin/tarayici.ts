@@ -38,6 +38,19 @@ export function tarayiciNeden(raw: string): TarayiciNeden | null {
   return m ? (m[1] as TarayiciNeden) : null;
 }
 
+/** Ajan tarayıcı eylemi kodunu seçili dilde fiile çevirir (bilinmeyen kod olduğu gibi kalır). */
+const EYLEM_TR: Record<string, string> = {
+  click: "tıklıyor", type: "yazıyor", scroll: "kaydırıyor", navigate: "geziniyor",
+  screenshot: "ekran görüntüsü alıyor", snapshot: "özet çıkarıyor", wait: "bekliyor",
+};
+const EYLEM_EN: Record<string, string> = {
+  click: "clicking", type: "typing", scroll: "scrolling", navigate: "navigating",
+  screenshot: "taking a screenshot", snapshot: "taking a snapshot", wait: "waiting",
+};
+export function ajanEylem(action: string, lang: Lang = kasaLang()): string {
+  return (lang === "en" ? EYLEM_EN : EYLEM_TR)[action] ?? action;
+}
+
 /** Etiketli kabuk iletisini sade metne çevirir; etiket yoksa null. */
 export function tarayiciText(raw: string, lang: Lang = kasaLang()): string | null {
   const neden = tarayiciNeden(raw);

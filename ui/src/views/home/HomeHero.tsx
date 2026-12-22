@@ -68,7 +68,7 @@ export function HomeHero({ activity }: { activity: readonly ActivityItem[] }) {
     <section className="home-hero" aria-label={TR.ana.ozet} data-attn={counts.waiting > 0}>
       <p className="hero-date">{heroDate(now)}</p>
       <h1 className="page-title page-title-home">
-        <span className="sr-only">Ana ekran: </span>{liveSentence(counts)}
+        <span className="sr-only">{L("Ana ekran: ", "Home: ")}</span>{liveSentence(counts)}
       </h1>
       <FocusCard activity={activity} now={now} />
       <dl className="hero-stats">

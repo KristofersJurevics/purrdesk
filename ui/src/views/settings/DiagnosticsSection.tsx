@@ -6,7 +6,7 @@ import { insideTauri, openLogs } from "../../lib/daemon";
 import type { DiagEvent, DiagQueryParams, DiagQueryResult, DiagStats } from "../../lib/protocol.gen";
 import { TR_TANILAMA, tanilamaCopy } from "../../metin/tanilama";
 import type { TanilamaCopy } from "../../metin/tanilama";
-import { t as L } from "../../lib/dil";
+import { t as L, uiLocale } from "../../lib/dil";
 import { formatPct } from "../../lib/format";
 
 export interface TanilamaFiltresi {
@@ -40,17 +40,19 @@ export function filtreParamlari(f: TanilamaFiltresi, offset = 0, limit = SAYFA_B
 
 export function formatBayt(n: number): string {
   const v = Math.max(0, Number.isFinite(n) ? n : 0);
+  const loc = uiLocale();
+  const num = (x: number, digits: number) => x.toLocaleString(loc, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   if (v < 1024) return `${Math.round(v)} B`;
-  if (v < 1024 * 1024) return `${(v / 1024).toFixed(1)} KB`;
-  if (v < 1024 * 1024 * 1024) return `${(v / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(v / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  if (v < 1024 * 1024) return `${num(v / 1024, 1)} KB`;
+  if (v < 1024 * 1024 * 1024) return `${num(v / (1024 * 1024), 1)} MB`;
+  return `${num(v / (1024 * 1024 * 1024), 2)} GB`;
 }
 
 export function formatSure(ms: number | null | undefined): string {
   if (ms === null || ms === undefined || !Number.isFinite(ms)) return "—";
   if (ms < 1000) return `${Math.round(ms)} ms`;
   const s = ms / 1000;
-  if (s < 60) return `${s.toFixed(1)} ${L("sn", "s")}`;
+  if (s < 60) return `${s.toLocaleString(uiLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${L("sn", "s")}`;
   const dk = Math.floor(s / 60);
   const kalan = Math.round(s % 60);
   if (dk < 60) return `${dk} ${L("dk", "min")} ${kalan} ${L("sn", "s")}`;
@@ -59,9 +61,9 @@ export function formatSure(ms: number | null | undefined): string {
 
 export function formatZaman(ts: number): string {
   if (!Number.isFinite(ts) || ts <= 0) return "—";
-  const d = new Date(ts);
-  const p = (x: number) => String(x).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  return new Intl.DateTimeFormat(uiLocale(), {
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+  }).format(new Date(ts));
 }
 
 export interface OzetKarti {
@@ -75,7 +77,7 @@ export function ozetKartlari(st: DiagStats | null, copy: ReturnType<typeof tanil
   if (!st) return [];
   return [
     { id: "acilis", etiket: copy.acilis, deger: formatSure(st.startup_ms ?? 0) },
-    { id: "bellek", etiket: copy.bellek, deger: `${(st.memory_mb ?? 0).toFixed(1)} MB` },
+    { id: "bellek", etiket: copy.bellek, deger: `${(st.memory_mb ?? 0).toLocaleString(uiLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB` },
     { id: "cpu", etiket: copy.cpu, deger: formatPct(Number((st.cpu_pct ?? 0).toFixed(1))) },
     { id: "db", etiket: copy.dbBoyutu, deger: formatBayt(st.db_bytes ?? 0) },
     { id: "log", etiket: copy.gunlukBoyutu, deger: formatBayt(st.logs_bytes ?? 0) },

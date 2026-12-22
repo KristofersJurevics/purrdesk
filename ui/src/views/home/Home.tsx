@@ -75,7 +75,7 @@ function Summary({ id }: { id: PanelId }) {
       const tabNames = readTabNames(s.settings);
       return (
         <>
-          <div className="panel-stat">{live.length}<small>{t(`ajan · ${open} terminal açık`, `agents · ${open} terminals open`)}</small></div>
+          <div className="panel-stat">{live.length}<small>{t(`ajan · ${open} terminal açık`, `agents · ${open} terminal${open === 1 ? "" : "s"} open`)}</small></div>
           <div className="panel-list">
             {s.attention.length > 0 && <span className="meta">{t(`${s.attention.length} ajan senden bir şey bekliyor`, `${s.attention.length} agent${s.attention.length === 1 ? " needs" : "s need"} something from you`)}</span>}
             {live.slice(0, 3).map((a) => {
@@ -105,7 +105,7 @@ function Summary({ id }: { id: PanelId }) {
             {recent.slice(0, 3).map((p) => {
               const short = formatShortDate(p.updated, now);
               return (
-                <span className="row" key={p.id} title={`${p.name}${p.updated ? ` · Devir ${p.updated}` : ""}`}>
+                <span className="row" key={p.id} title={`${p.name}${p.updated ? ` · ${t(`Devir ${p.updated}`, `Handoff ${p.updated}`)}` : ""}`}>
                   <Dot tone={hasLiveWorker(p, now) ? "green" : "gray"} />
                   <span>{p.name}{short ? ` · ${short}` : ""}</span>
                 </span>
@@ -267,7 +267,7 @@ export function Home() {
                         </span>
                       )}
                       {shortDate && (
-                        <span className="meta faint proj-row-date" title={p.updated ? `Devir ${p.updated}` : undefined}>
+                        <span className="meta faint proj-row-date" title={p.updated ? t(`Devir ${p.updated}`, `Handoff ${p.updated}`) : undefined}>
                           {shortDate}
                         </span>
                       )}
@@ -291,7 +291,7 @@ export function Home() {
                           {p.next_action && (
                             <div className="proj-detail-pair">
                               <dt>{t("Sonraki eylem", "Next action")}</dt>
-                              <dd>{p.next_action}{staleNext ? " (eski)" : ""}</dd>
+                              <dd>{p.next_action}{staleNext ? t(" (eski)", " (old)") : ""}</dd>
                             </div>
                           )}
                           {p.updated && (
@@ -349,7 +349,7 @@ export function Home() {
         <section className="group" aria-label={t("Açık görevler", "Open tasks")}>
           <div className="group-head">
             <h2 className="section-label">{t("Açık görevler", "Open tasks")}</h2>
-            <span className="meta faint">{freshCount}{open.length > freshCount ? ` · ${open.length - freshCount} eski` : ""}</span>
+            <span className="meta faint">{freshCount}{open.length > freshCount ? ` · ${open.length - freshCount} ${t("eski", "old")}` : ""}</span>
           </div>
           <div className="box">
             <TaskBoard tasks={open} now={now} cap={HOME_TASK_CAP} onMore={() => go("panel", { panelId: "tasks" })}

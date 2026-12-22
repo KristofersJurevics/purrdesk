@@ -66,7 +66,7 @@ export function Chiefs() {
               {chiefTerminals.map((t) => {
                 const dot = terminalAgentDot(t, agents);
                 const bound = agentByTerminal.get(t.id);
-                const label = bound ? (AGENT_LABEL[bound.state]?.text ?? "Bilinmiyor") : (t.status === "exited" ? L("Çıktı", "Output") : L("Açık", "On"));
+                const label = bound ? (AGENT_LABEL[bound.state]?.text ?? L("Bilinmiyor", "Unknown")) : (t.status === "exited" ? L("Çıktı", "Output") : L("Açık", "On"));
                 const startedMs = normalizeTsMs(t.started_at);
                 const bloated = t.status === "running" && startedMs > 0 && now - startedMs > openThresholdMs;
                 return (
