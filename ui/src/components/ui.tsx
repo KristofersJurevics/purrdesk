@@ -151,7 +151,7 @@ export function TabBar({ tabs, active, onSelect, onClose, onRename, onContextMen
               if (t.id !== active) onSelect(t.id);
             }}
             onKeyDown={(e) => {
-              if ((e.key === "Delete" || e.key === "Backspace") && onClose) {
+              if (e.key === "Delete" && onClose) {
                 e.preventDefault();
                 onClose(t.id);
                 return;
