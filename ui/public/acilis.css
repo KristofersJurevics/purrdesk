@@ -1,0 +1,3 @@
+/* İlk boyama zemini (paket yüklenmeden önce). Ayrı dosya: satır içi <style> Tauri'nin CSP'ye nonce eklemesine yol açar. */
+html,body{background:#070707}
+html[data-theme="light"],html[data-theme="light"] body{background:#f5f5f5}
