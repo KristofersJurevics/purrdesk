@@ -595,9 +595,11 @@ def test_chief_desk_turkish_spaced_path_and_guards(tmp_path: Path) -> None:
     created = vi.init_chief_desk(desk, vault_root=tmp_path / "Çağrı Öz" / "Not Kasası", code_root=kod, user_name="Çağrı")
     assert len(created) == 2
     assert "Çağrı Öz/Kod Klasörüm" in (desk / "CLAUDE.md").read_text(encoding="utf-8")
-    # EN için şablon yok: hiçbir şey yazılmaz
-    assert vi.init_chief_desk(tmp_path / "en-desk", vault_root=tmp_path / "v", lang="en") == []
-    assert not (tmp_path / "en-desk").exists()
+    # EN için İngilizce şef masası oluşur (AGENTS.md + CLAUDE.md)
+    en_desk = tmp_path / "en-desk"
+    assert len(vi.init_chief_desk(en_desk, vault_root=tmp_path / "v", code_root=kod, user_name="Deniz", lang="en")) == 2
+    assert "chief" in (en_desk / "CLAUDE.md").read_text(encoding="utf-8").lower()
+    assert "chief" in (en_desk / "AGENTS.md").read_text(encoding="utf-8").lower()
     # Vault içine ve dosya olan yola kurulmaz
     vault = tmp_path / "v2"
     vault.mkdir()
