@@ -1,6 +1,8 @@
 # Değişiklik günlüğü
 
-## Unreleased
+## 0.7.2 — 2026-12-22 (preview)
+
+Changes, notes and commits from inside a terminal, finished sessions that go on where they left off, and fixes found by a new end-to-end test that drives the whole app on Windows.
 
 - Worktrees: when the main branch has moved on, its new commits can be brought into a worktree with one button (after you confirm). It does not start if there are uncommitted changes or conflicts.
 - Terminals: the status bar has a "Changes" button that shows what changed in the folder the terminal works in, with commit and merge in the same window.
@@ -26,6 +28,8 @@
 - In-app browser: an address typed while the page is still opening is no longer lost, and switching tabs during that time no longer opens the page twice.
 - Password vault: filling works on pages with long addresses (sign-in redirects), sites on shared hosts such as blogspot.co.uk and r2.dev are kept apart, and a click made by another program right after yours is refused.
 - MCP tools: when a server's answer is too large, the message says so instead of "could not be read".
+
+Known limits: this build passed the automated tests on Windows (the agents in them are simulated), but nobody has tried it by hand yet. The installer is not signed, so Windows SmartScreen may warn.
 
 ## 0.7.1 — 2026-12-22 (preview)
 
