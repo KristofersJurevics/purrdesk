@@ -31,7 +31,7 @@ export function Onboarding() {
   const everOnline = useStore((s) => s.everOnline);
   const startFailed = useStore((s) => s.startError !== null);
   const settings = useStore((s) => s.settings);
-  const reduceSetting = useStore((s) => s.settings["reduce_motion"] === true || s.reduceMotion);
+  const reduceSetting = useStore((s) => s.settings["reduce_motion"] === true);
   const requests = useOnboardingRequests();
 
   const [introState, setIntroState] = useState<IntroState>(() => (readFlag(safeLocal(), LOCAL_INTRO) ? "done" : "pending"));

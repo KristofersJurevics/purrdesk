@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type Store, useStore } from "../../lib/store";
+import type { Terminal } from "../../lib/protocol.gen";
 
 vi.mock("../../app/connection", () => ({
   client: { request: vi.fn(() => Promise.resolve({})) },
@@ -56,7 +57,7 @@ describe("ProjectPage klasörsüz proje kartı", () => {
   });
 
   it("terminal ve görünüm sekmeleri roving tabindex ve aria-controls taşır", () => {
-    const term = (id: string) => ({
+    const term = (id: string): Terminal => ({
       id, launch_id: `l-${id}`, project_id: "masa", profile: "pwsh", title: id, cwd: "code/masa",
       status: "running", started_at: 1, last_activity_at: 1,
     });

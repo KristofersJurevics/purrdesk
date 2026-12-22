@@ -262,7 +262,6 @@ interface UiState {
   browserDomOverlay: boolean;
   /** v0.3 (6): ajan tarayıcıda işlem yürütürken görünür şerit + Esc durdurma durumu. */
   browserAgentActivity: { requestId: string; pageId: string | null; action: string } | null;
-  reduceMotion: boolean;
   /** Ayarlar > Sürüm: hello yanıtından; bağlanmadan önce null. */
   daemonVersion: { daemon: string; protocol: number } | null;
   /** Paket C: yerel medya HTTP URL'leri için daemon portu; bağlanmadan önce null. */
@@ -329,7 +328,7 @@ export const useStore = create<Store>((set) => ({
   conn: "connecting", connDetail: "", everOnline: false, startError: null,
   view: initial.view, projectId: initial.projectId ?? null, terminalId: initial.terminalId ?? null, recentTabs: [], recentProjectTerms: [], panelId: initial.panelId ?? null, panelSub: initial.sub ?? null,
   launchOpen: false, launchOwner: null, notice: "", launchTarget: readLaunchTarget(), selectedAccounts: {},
-  asideOpen: true, paletteOpen: false, noteOpen: false, setupOpen: false, setupReady: false, setupInitialStep: null, tanismaOpen: false, tanismaIntent: "resume", tanismaAutoOpened: false, tanismaDismissWarningOpen: false, tanismaStatus: null, importerOpen: false, quitConfirmOpen: false, historySession: null, historySeq: null, sohbetTarget: null, termlogViewer: null, browserPages: [], browserHistoryOpen: false, browserExclusions: null, browserDomOverlay: false, browserAgentActivity: null, reduceMotion: false, daemonVersion: null, daemonPort: null,
+  asideOpen: true, paletteOpen: false, noteOpen: false, setupOpen: false, setupReady: false, setupInitialStep: null, tanismaOpen: false, tanismaIntent: "resume", tanismaAutoOpened: false, tanismaDismissWarningOpen: false, tanismaStatus: null, importerOpen: false, quitConfirmOpen: false, historySession: null, historySeq: null, sohbetTarget: null, termlogViewer: null, browserPages: [], browserHistoryOpen: false, browserExclusions: null, browserDomOverlay: false, browserAgentActivity: null, daemonVersion: null, daemonPort: null,
   setConn: (conn, connDetail = "") =>
     set((s) => ({ conn, connDetail, everOnline: s.everOnline || conn === "online" })),
   setSnapshot: (snap) => set((s) => {

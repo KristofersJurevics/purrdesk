@@ -99,7 +99,7 @@ export function lazyWithRetry<T extends ComponentType<Record<string, never>>>(
   const holder = { current: make() };
   function LazyWithRetry(props: Record<string, never>) {
     if (holder.current.epoch !== retryEpoch) holder.current = make();
-    return createElement(holder.current.lazy, props);
+    return createElement(holder.current.lazy as unknown as ComponentType<Record<string, never>>, props);
   }
   return LazyWithRetry as unknown as ComponentType<Record<string, never>>;
 }

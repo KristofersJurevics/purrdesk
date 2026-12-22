@@ -1,9 +1,8 @@
-// Tasarım v2 yeni bileşen ve yardımcı testleri: NeedsYouSection, RetainedPaneHost, lazyWithRetry, tema 2-rAF geçişi.
+// Tasarım v2 yeni bileşen ve yardımcı testleri: NeedsYouSection, lazyWithRetry, tema 2-rAF geçişi.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NeedsYouSection, partitionNeedsYou } from "../components/NeedsYouSection";
-import { RetainedPaneHost } from "../components/RetainedPaneHost";
 import { isChunkLoadError, loadWithRetry, RELOAD_WINDOW_MS } from "../lib/lazyWithRetry";
 import type { AttentionItem } from "../lib/protocol.gen";
 import { THEME_TRANSITION_CLASS, applyTheme } from "../lib/theme";
@@ -32,24 +31,6 @@ describe("NeedsYouSection (onay öncelikli katlama)", () => {
     const html = renderToStaticMarkup(createElement(NeedsYouSection, { items }));
     expect(html).toContain('data-approval="true"');
     expect(html).toContain("2 bekleyen daha göster");
-  });
-});
-
-describe("RetainedPaneHost", () => {
-  it("tüm panelleri DOM'da tutar ve yalnızca aktif olmayanları hidden ile gizler", () => {
-    const html = renderToStaticMarkup(
-      createElement(RetainedPaneHost, {
-        activeId: "p2",
-        panes: [
-          { id: "p1", render: () => createElement("span", null, "birinci") },
-          { id: "p2", render: () => createElement("span", null, "ikinci") },
-        ],
-      }),
-    );
-    expect(html).toContain("birinci");
-    expect(html).toContain("ikinci");
-    expect(html).toContain('data-pane-id="p1" data-active="false" hidden=""');
-    expect(html).toContain('data-pane-id="p2" data-active="true"');
   });
 });
 

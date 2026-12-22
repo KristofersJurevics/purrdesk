@@ -189,7 +189,7 @@ export function App() {
   const view = useStore((s) => s.view);
   const projectId = useStore((s) => s.projectId);
   const panelId = useStore((s) => s.panelId);
-  const reduce = useStore((s) => s.settings["reduce_motion"] === true || s.reduceMotion);
+  const reduce = useStore((s) => s.settings["reduce_motion"] === true);
   const fontSize = useStore((s) => s.settings[FONT_SIZE_KEY]);
   const glassOff = useStore((s) => s.settings[GLASS_KEY] === false);
   const sideMode = useSideMode((s) => s.mode);

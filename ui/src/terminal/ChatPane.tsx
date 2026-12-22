@@ -88,7 +88,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
   const isPrivate = useStore((s) => s.terminals.find((x) => x.id === terminalId)?.hidden === true);
   // Döküm sohbet arşivinden gelir; arşiv kapalıysa hiç dolmaz.
   const archiveOff = useStore((s) => s.settings["sohbet_arsiv_acik"] === false);
-  const reduceMotion = useStore((s) => s.settings["reduce_motion"] === true || s.reduceMotion);
+  const reduceMotion = useStore((s) => s.settings["reduce_motion"] === true);
   const agent = useMemo(() => agentForTerminal(agents, terminalId), [agents, terminalId]);
   // Antigravity ve OpenCode dökümü sohbet arşivinde mesaj olarak yok: bu ajanlarda görünüm açıkça desteklenmediğini söyler.
   const otherProvider = useMemo(() => (agent ? null : agents.find((a) => a.terminal_id === terminalId)?.provider ?? null), [agent, agents, terminalId]);
