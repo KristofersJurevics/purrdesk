@@ -764,6 +764,13 @@ pub(crate) async fn browser_reload(caller: Webview, state: State<'_, Browser>, p
     state.webview(&page_id)?.reload().map_err(|e| e.to_string())
 }
 
+/// Süren gezinmeyi ve indirmeleri keser (araç çubuğundaki Durdur).
+#[tauri::command]
+pub(crate) async fn browser_stop(caller: Webview, state: State<'_, Browser>, page_id: String) -> Result<(), String> {
+    ensure_main_webview(caller.label())?;
+    com::stop(&state.webview(&page_id)?)
+}
+
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub(crate) async fn browser_set_bounds(
@@ -1255,6 +1262,10 @@ mod com {
         with_core(wv, move |core| unsafe { if forward { core.GoForward() } else { core.GoBack() } })
     }
 
+    pub(super) fn stop(wv: &Webview) -> Result<(), String> {
+        with_core(wv, |core| unsafe { core.Stop() })
+    }
+
     pub(super) fn set_muted(wv: &Webview, muted: bool) -> Result<(), String> {
         with_core(wv, move |core| unsafe { core.cast::<ICoreWebView2_8>()?.SetIsMuted(muted) })
     }
@@ -1700,6 +1711,9 @@ mod com {
 
     pub(super) fn history(wv: &Webview, forward: bool) -> Result<(), String> {
         wv.eval(if forward { "history.forward()" } else { "history.back()" }).map_err(|e| e.to_string())
+    }
+    pub(super) fn stop(wv: &Webview) -> Result<(), String> {
+        wv.eval("window.stop()").map_err(|e| e.to_string())
     }
     pub(super) fn set_muted(_: &Webview, _: bool) -> Result<(), String> {
         Err("desteklenmiyor".into())

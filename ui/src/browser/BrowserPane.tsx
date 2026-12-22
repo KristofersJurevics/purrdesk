@@ -350,6 +350,8 @@ export function BrowserPane({
     setFormError("");
     if (page.loading) {
       patchActiveTab({ loading: false });
+      // Yalnız simgeyi değiştirmek yetmez: sayfa arkada yüklenmeyi sürdürüp az sonra yeniden "yükleniyor" oluyordu.
+      if (tauriMode && isPageMounted(activeTabId)) void tryInvokeBrowser("browser_stop", { pageId: activeTabId });
       return;
     }
     if (tauriMode && isPageMounted(activeTabId)) {

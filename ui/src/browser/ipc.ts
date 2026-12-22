@@ -30,6 +30,7 @@ export interface BrowserCommands {
   browser_go_back: { args: { pageId: string }; result: void };
   browser_go_forward: { args: { pageId: string }; result: void };
   browser_reload: { args: { pageId: string }; result: void };
+  browser_stop: { args: { pageId: string }; result: void };
   browser_set_bounds: { args: { pageId: string } & BrowserBounds; result: void };
   browser_set_visible: { args: { pageId: string; visible: boolean }; result: void };
   browser_set_muted: { args: { pageId: string; muted: boolean }; result: void };
@@ -57,7 +58,7 @@ export interface BrowserCommands {
 export type BrowserCommandName = keyof BrowserCommands;
 
 export const BROWSER_COMMANDS = [
-  "browser_mount", "browser_navigate", "browser_go_back", "browser_go_forward", "browser_reload",
+  "browser_mount", "browser_navigate", "browser_go_back", "browser_go_forward", "browser_reload", "browser_stop",
   "browser_set_bounds", "browser_set_visible", "browser_set_muted", "browser_extract_text",
   "browser_has_password_field", "browser_kasa_fill", "browser_agent_snapshot", "browser_agent_act",
   "browser_agent_screenshot", "browser_close",
