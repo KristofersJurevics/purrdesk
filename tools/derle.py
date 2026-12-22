@@ -249,6 +249,7 @@ def kaynak_haritasi(kaynak: Path, tauri_dir: Path) -> dict[str, str]:
 
 def kurulum_derle(root: Path, hedef: Path, cikti: Path, skills_kaynak: Path | None = None, skills_yok: bool = False) -> int:
     import runtime_hazirla
+    import yayin_hazirla
 
     tauri_dir = root / "shell" / "src-tauri"
     kaynak = root / "data" / "kurulum-kaynak"
@@ -274,6 +275,12 @@ def kurulum_derle(root: Path, hedef: Path, cikti: Path, skills_kaynak: Path | No
         # İmza anahtarı yok (imzasız önizleme): güncelleme yapıtı (.sig) üretilmez, yoksa Tauri derlemeyi düşürür.
         bundle["createUpdaterArtifacts"] = False
         print("[derle] not: TAURI_SIGNING_PRIVATE_KEY yok; güncelleme yapıtı üretilmiyor (imzasız önizleme).")
+    else:
+        try:
+            yayin_hazirla.guncelleyici_dogrula(root)
+        except yayin_hazirla.YayinHatasi as exc:
+            print(f"[derle] HATA: {exc}", file=sys.stderr)
+            return 1
     ek_ayar = json.dumps({"bundle": bundle})
     env = dict(os.environ, CARGO_TARGET_DIR=str(hedef), PYTHONUTF8="1")
     env["RUSTFLAGS"] = rust_bayraklari(root, env)

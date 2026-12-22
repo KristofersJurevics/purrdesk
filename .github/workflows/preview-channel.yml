@@ -1,0 +1,43 @@
+name: Preview update channel
+
+# Uygulama önizleme kanalında sabit `releases/download/preview/latest.json` adresini okur (updater.rs resolve_endpoint).
+# latest.json oraya taslak YAYIMLANINCA kopyalanır: daha önce kopyalansa taslaktaki kurulum dosyası herkese 404 olurdu.
+# Kararlı sürümler de kopyalanır; önizleme kullanıcısı daha yeni kararlı sürümü kaçırmaz. İmzasız sürümde latest.json yoktur.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-channel
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    name: Copy latest.json to the fixed preview release
+    if: startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Update preview/latest.json
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          if ! grep -qx latest.json <<<"$assets"; then
+            echo "::notice::$TAG has no latest.json (unsigned build); preview channel unchanged."
+            exit 0
+          fi
+          gh release download "$TAG" --pattern latest.json --dir preview
+          if ! gh release view preview >/dev/null 2>&1; then
+            gh release create preview --prerelease --title "Preview update channel" \
+              --notes "Fixed address for the in-app preview channel. Download installers from the versioned releases."
+          fi
+          gh release upload preview preview/latest.json --clobber

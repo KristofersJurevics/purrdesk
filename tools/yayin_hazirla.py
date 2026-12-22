@@ -8,6 +8,7 @@ Kullanım:
   python tools/yayin_hazirla.py --hedef <dizin> [--ref master] [--manifest tools/yayin-manifest.json]
   python tools/yayin_hazirla.py --kontrol-manifest [--manifest tools/yayin-manifest.json] [--tag v0.3.0] [--ref HEAD]
   python tools/yayin_hazirla.py --sir-tara <dizin>
+  python tools/yayin_hazirla.py --guncelleyici-denetle
   python tools/yayin_hazirla.py --denendi-isaretle --kanal stable|preview [--surum 0.3.0] [--not "..."]
 
 Çıkış: 0 temiz / geçti, 1 kapı veya doğrulama hatası.
@@ -576,6 +577,27 @@ def public_agac_uret(
 
 # ---------------------------------------------------------------- CLI
 
+def guncelleyici_dogrula(root: Path) -> None:
+    """İmzalı derlemeden önce: tauri.conf.json'da gerçek minisign açık anahtarı ve gerçek https adresi olmalı.
+
+    Yer tutucuyla derlenen uygulama (updater.rs `is_configured`) hiç güncelleme denetlemez; bu sessiz kalmasın.
+    """
+    conf = root / "shell" / "src-tauri" / "tauri.conf.json"
+    try:
+        g = json.loads(conf.read_text(encoding="utf-8"))["plugins"]["updater"]
+        pubkey, uclar = str(g.get("pubkey") or "").strip(), list(g.get("endpoints") or [])
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise YayinHatasi(f"güncelleyici ayarı okunamadı ({conf.name}): {exc}") from exc
+    yer_tutucu = ("OWNER", "PLACEHOLDER", "REPLACE", "CHANGEME", "TODO")
+    if len(pubkey) < 40 or any(y in pubkey.upper() for y in yer_tutucu):
+        raise YayinHatasi("imza anahtarı var ama tauri.conf.json plugins.updater.pubkey boş ya da yer tutucu")
+    if not uclar:
+        raise YayinHatasi("tauri.conf.json plugins.updater.endpoints boş")
+    for u in uclar:
+        if not str(u).startswith("https://") or "/OWNER/" in str(u) or "PLACEHOLDER" in str(u):
+            raise YayinHatasi(f"tauri.conf.json güncelleme adresi yer tutucu ya da https değil: {u}")
+
+
 def _utf8_stdio() -> None:
     """Windows CI (cp1252/cp1254) konsolunda Türkçe karakterler UnicodeEncodeError vermesin."""
     for akis in (sys.stdout, sys.stderr):
@@ -599,6 +621,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--tag", default=None, help="--kontrol-manifest için beklenen etiket (ör. v0.3.0)")
     ap.add_argument("--etiket-atla", action="store_true", help="git tag eşleşme denetimini atla (yalnız CI/yerel ön deneme)")
     ap.add_argument("--sir-tara", type=Path, default=None, help="verilen dizinde yalnız sır taraması çalıştır")
+    ap.add_argument("--guncelleyici-denetle", action="store_true",
+                    help="imzalı derleme öncesi: tauri.conf.json pubkey/endpoint gerçek mi (yer tutucuysa 1)")
     ap.add_argument("--denendi-isaretle", action="store_true", help="manifestte denendi=true işaretle")
     ap.add_argument("--kanal", choices=["stable", "preview"], default="stable", help="--denendi-isaretle kanalı")
     ap.add_argument("--surum", default=None, help="--denendi-isaretle sürümü (varsayılan VERSION)")
@@ -618,6 +642,11 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"[yayin] SIR TARAMASI BASARISIZ: {len(bulgular)} bulgu", file=sys.stderr)
                 return 1
             print(f"[yayin] sir taramasi temiz: {a.sir_tara}")
+            return 0
+
+        if a.guncelleyici_denetle:
+            guncelleyici_dogrula(root)
+            print("[yayin] guncelleyici ayari gecerli")
             return 0
 
         if a.denendi_isaretle:

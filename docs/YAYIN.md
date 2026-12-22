@@ -106,7 +106,7 @@ git push origin v0.3.0
 
 `v*` etiketi pushlandığında `.github/workflows/release.yml` otomatik olarak çalışır:
 1. `gate` işi manifesti (`denendi: true` + etiket eşleşmesi), sır taramasını, protokol şemasını ve testleri doğrular.
-2. `build-windows` işi gömülü Python + wheel + U2 `manifest.json` + NSIS kancalarını hazırlar, `tauri-action` ile imzalı NSIS setup `.exe`, `.sig` ve `latest.json` üretip **taslak (Draft) GitHub Release** oluşturur. `TAURI_SIGNING_PRIVATE_KEY` sırrı yoksa iş düşmez: yerel `tools/derle.py` gibi **imzasız önizleme** derler (`createUpdaterArtifacts=false`, `.sig` ve `latest.json` yok), sürüm adına "(unsigned)" ekler ve Actions özetine uyarı yazar. Sır eklenince imzalı yol kendiliğinden kullanılır.
+2. `build-windows` işi gömülü Python + wheel + U2 `manifest.json` + NSIS kancalarını hazırlar, `tauri-action` ile imzalı NSIS setup `.exe`, `.sig` ve `latest.json` üretip **taslak (Draft) GitHub Release** oluşturur. `TAURI_SIGNING_PRIVATE_KEY` sırrı yoksa iş düşmez: yerel `tools/derle.py` gibi **imzasız önizleme** derler (`createUpdaterArtifacts=false`, `.sig` ve `latest.json` yok), sürüm adına "(unsigned)" ekler ve Actions özetine uyarı yazar. Sır eklenince imzalı yol kendiliğinden kullanılır; `tauri.conf.json` içindeki `pubkey` boş ya da adres `OWNER` ise derleme düşer (`tools/yayin_hazirla.py --guncelleyici-denetle`).
 3. Taslak yayındaki kurulum dosyasını ve `SHA256SUMS.txt` özetini doğruladıktan sonra GitHub arayüzünden **Publish release** düğmesine basın.
 
 ### Skill paketleme: yerel nötrleştirme politikası (fail-closed)
@@ -116,7 +116,7 @@ Skill'ler `tools/skill_disa_aktar.py` ile paketlenir; kişisel/proje adı nötrl
 
 ### Kanal ayrımı (`stable` vs `preview`)
 - **Kararlı (`stable`):** GitHub Release `prerelease: false` olarak yayınlanır; `/releases/latest/download/latest.json` otomatik olarak son kararlı sürüme yönlenir.
-- **Önizleme (`preview`):** `channel: "preview"` etiketleri `prerelease: true` olarak yayınlanır. GitHub'ın `/releases/latest/` yolu önizleme sürümlerini atlar; bu yüzden önizleme kullanıcıları için `preview` etiketli sabit bir release altında `latest.json` yayımlanır (`.../releases/download/preview/latest.json`).
+- **Önizleme (`preview`):** `channel: "preview"` etiketleri `prerelease: true` olarak yayınlanır. GitHub'ın `/releases/latest/` yolu önizleme sürümlerini atlar; bu yüzden önizleme kullanıcıları için `preview` etiketli sabit bir release altında `latest.json` yayımlanır (`.../releases/download/preview/latest.json`). Bunu `.github/workflows/preview-channel.yml` yapar: taslak **Publish release** ile yayımlanınca imzalı sürümün `latest.json`'ını oraya kopyalar (kararlı sürümlerinkini de; imzasız sürümde değişiklik olmaz).
 
 ### Python daemon ve U2 korumalı güncelleme uyumu
 Kullanıcı uygulama içinden **İndir ve kur** dediğinde:
