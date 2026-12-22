@@ -1,5 +1,6 @@
 // v3: arayüz dili. Seçim tarayıcı deposunda ("masa.dil") tutulur; uygulama açılmadan önce okunur ki ilk karede doğru
-// dil görünsün. Kayıt yoksa Türkçe (eski davranış). "system" işletim sistemi dilini izler (tr ise Türkçe, değilse English).
+// dil görünsün. Kayıt yoksa işletim sistemi dili izlenir: tr ile başlıyorsa Türkçe, değilse English (kabuk ile aynı kural).
+// "system" de aynı kuralı uygular; kayıtlı "tr"/"en" her zaman kazanır.
 export type Lang = "tr" | "en";
 export type LangPref = "system" | Lang;
 export const LANG_KEY = "masa.dil";
@@ -19,13 +20,12 @@ export function readLangPref(): LangPref | null {
 
 export function systemLang(): Lang {
   const nav = typeof navigator === "undefined" ? "" : navigator.language || "";
-  return nav.toLowerCase().startsWith("tr") || !nav ? "tr" : "en";
+  return nav.toLowerCase().startsWith("tr") ? "tr" : "en";
 }
 
 export function resolveLang(pref: LangPref | null): Lang {
   if (pref === "tr" || pref === "en") return pref;
-  if (pref === "system") return systemLang();
-  return "tr";
+  return systemLang();
 }
 
 let cached: Lang | null = null;

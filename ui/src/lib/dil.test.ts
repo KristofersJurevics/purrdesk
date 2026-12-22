@@ -5,6 +5,8 @@ import { TR, TR_METIN } from "../metin/tr";
 import { TR_EN } from "../metin/tr.en";
 import { kasaLang } from "../metin/kasa";
 import { tanilamaLang } from "../metin/tanilama";
+import { routinesCopy } from "../metin/routines";
+import { sohbetCopy } from "./sohbet";
 
 const mem = new Map<string, string>();
 const fakeStorage = {
@@ -48,6 +50,28 @@ describe("arayüz dili", () => {
   it("sistem tercihi işletim sistemi dilini izler", () => {
     expect(["tr", "en"]).toContain(resolveLang("system"));
     expect(resolveLang(null)).toBe("tr");
+  });
+
+  it("kayıt yoksa İngilizce Windows'ta tüm modüller İngilizce konuşur", () => {
+    vi.stubGlobal("navigator", { language: "en-US" });
+    expect(uiLang()).toBe("en");
+    expect(kasaLang()).toBe("en");
+    expect(tanilamaLang()).toBe("en");
+    expect(routinesCopy().baslik).toBe("Routines");
+    expect(sohbetCopy().baslik).toBe("Chat History");
+  });
+
+  it("kayıtlı tercih sistem dilini her zaman yener", () => {
+    vi.stubGlobal("navigator", { language: "en-US" });
+    mem.set(LANG_KEY, "tr");
+    expect(uiLang()).toBe("tr");
+    expect(kasaLang()).toBe("tr");
+    expect(tanilamaLang()).toBe("tr");
+    mem.set(LANG_KEY, "en");
+    resetLangCache();
+    vi.stubGlobal("navigator", { language: "tr-TR" });
+    expect(uiLang()).toBe("en");
+    expect(kasaLang()).toBe("en");
   });
 
   it("İngilizce karşılık her bölümü kapsar ve vault veri sözcükleri Türkçe kalır", () => {

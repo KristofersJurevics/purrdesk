@@ -1,4 +1,6 @@
 // 0.6.0 / #12: Rutinler (zamanlanmış otomasyonlar) TR/EN arayüz metinleri.
+import { uiLang } from "../lib/dil";
+
 export interface RoutinesCopy {
   readonly baslik: string;
   readonly altBaslik: string;
@@ -264,10 +266,8 @@ export const ROUTINES_EN: RoutinesCopy = {
 };
 
 export function routinesCopy(lang?: string): RoutinesCopy {
-  let l = lang;
-  if (!l && typeof document !== "undefined") l = document.documentElement.lang;
-  if (!l && typeof navigator !== "undefined") l = navigator.language;
-  return (l ?? "").toLowerCase().startsWith("en") ? ROUTINES_EN : ROUTINES_TR;
+  const l = lang ?? uiLang();
+  return l.toLowerCase().startsWith("en") ? ROUTINES_EN : ROUTINES_TR;
 }
 
 // kısa takma adlar
