@@ -155,7 +155,7 @@ def test_read_session_title_canli_ve_e4_fail_closed(tmp_path):
     assert read_session_title(f_leak, vault_name=VAULT) is None
 
 
-def test_manager_canli_baslik_rename_gizli_ve_etkin_surec(tmp_path):
+def test_manager_canli_baslik_rename_gizli_ve_etkin_surec(tmp_path, monkeypatch):
     vault = tmp_path / VAULT
     vault.mkdir()
     proj = tmp_path / "code" / "alfa"

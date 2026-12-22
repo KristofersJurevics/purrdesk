@@ -298,6 +298,8 @@ const EN: Record<string, string> = {
   "kayıt parçası yok": "record part not found",
   "geçersiz terminal kimliği": "invalid terminal id",
   // vault
+  "Ham veri klasörü vault klasörünün içinde (veya vault'u kapsayacak biçimde) olamaz; vault dışında yerel bir klasör seç":
+    "The raw data folder cannot be inside the vault folder (or contain it); choose a local folder outside the vault",
   "inbox.md yok": "inbox.md not found",
   "boş metin": "the text is empty",
   "inbox meşgul, tekrar dene": "the inbox is busy, try again",
@@ -412,6 +414,8 @@ const PATTERNS: [RegExp, string][] = [
   [/^rutin işlemi başarısız: (.*)$/, "the routine action failed: $1"],
   [/^rutin kaydı başlatılamadı: (.*)$/, "the routine run could not be recorded: $1"],
   [/^en çok (\S+) kendi şablonun olabilir$/, "you can have at most $1 templates of your own"],
+  [/^kasa en çok (\S+) MB olabilir; bu değişiklik kaydedilmedi$/, "the password safe can be at most $1 MB; this change was not saved"],
+  [/^kasa en çok (\S+) kayıt tutar$/, "the password safe can hold at most $1 entries"],
   [/^en çok (\S+) terminal$/, "at most $1 terminals"],
   [/^Çalışma klasörü bulunamadı: (.*)\. Kurulum sihirbazından bir klasör seç\.$/, "Working folder not found: $1. Choose a folder in the setup wizard."],
 ];

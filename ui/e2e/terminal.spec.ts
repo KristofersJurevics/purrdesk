@@ -178,6 +178,55 @@ test.describe("sahnelenmiş terminal soketi", () => {
     expect(peak).toBe(1);
   });
 
+  test("okunan yer: yukarı kaydırılmış terminal sayfa değişiminde ve yeniden bağlanınca aynı satırda kalır, dipteki dipte", async ({ page }) => {
+    const satirlar = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => `okuma satırı ${from + i}`).join("\r\n");
+    let sonraki = satirlar(0, 300);
+    const routes: { close(): Promise<void> }[] = [];
+    await page.routeWebSocket(/\/ws\/term\//, (ws) => {
+      routes.push(ws);
+      ws.onMessage((m) => {
+        if (typeof m === "string" && JSON.parse(m).type === "attach") ws.send(Buffer.from(`\x1bc${sonraki}`));
+      });
+    });
+    const gorunum = () => page.evaluate(() => {
+      const id = document.querySelector<HTMLElement>(".xterm-box:not([hidden])")?.dataset.term;
+      const reg = (window as unknown as { __masaTerms?: Map<string, { buffer: { active: { viewportY: number; baseY: number; getLine(i: number): { translateToString(t: boolean): string } | undefined } } }> }).__masaTerms;
+      const b = reg?.get(id ?? "")?.buffer.active;
+      return b ? { ilk: b.getLine(b.viewportY)?.translateToString(true) ?? "", dipte: b.viewportY >= b.baseY } : null;
+    });
+    await open(page);
+    await expect.poll(() => screenText(page)).toContain("okuma satırı 299");
+    await expect.poll(async () => (await gorunum())?.dipte).toBe(true);
+    await page.locator(".xterm-box:not([hidden]) .xterm-host").hover({ position: { x: 200, y: 200 } });
+    await page.mouse.wheel(0, -2500);
+    await expect.poll(async () => (await gorunum())?.dipte).toBe(false);
+    await page.waitForTimeout(400); // yumuşak kaydırma bitsin
+    const okunan = (await gorunum())!.ilk;
+    expect(okunan).toMatch(/^okuma satırı \d+$/);
+
+    // Bağlantı kopup dönünce tampon baştan oynatılır; arada yeni satırlar çıkmıştır.
+    sonraki = satirlar(5, 330);
+    await routes.at(-1)!.close();
+    await expect.poll(() => screenText(page), { timeout: 15_000 }).toContain("okuma satırı 329");
+    await expect.poll(async () => (await gorunum())?.ilk).toBe(okunan);
+
+    // Sayfa değişimi: başka sayfaya gidip dönünce de aynı satır.
+    const nav = page.getByRole("navigation", { name: "Görünümler" });
+    await nav.getByRole("button", { name: "Ana ekran" }).click();
+    await page.waitForTimeout(300);
+    await page.goBack();
+    await expect.poll(async () => (await gorunum())?.ilk).toBe(okunan);
+
+    // Dipte okunan terminal dipte kalır.
+    await page.locator(".xterm-box:not([hidden]) .xterm-host").hover({ position: { x: 200, y: 200 } });
+    await page.mouse.wheel(0, 9000);
+    await expect.poll(async () => (await gorunum())?.dipte).toBe(true);
+    sonraki = satirlar(0, 360);
+    await routes.at(-1)!.close();
+    await expect.poll(() => screenText(page), { timeout: 15_000 }).toContain("okuma satırı 359");
+    await expect.poll(async () => (await gorunum())?.dipte).toBe(true);
+  });
+
   test("5 MB hızlı çıktı arayüzü dondurmaz", async ({ page }) => {
     const line = "0123456789 ğüşiöç İ ı abcdefghijklmnopqrstuvwxyz ═══ \x1b[32myeşil\x1b[0m\r\n";
     const chunk = Buffer.from(line.repeat(Math.ceil(65536 / Buffer.byteLength(line))));

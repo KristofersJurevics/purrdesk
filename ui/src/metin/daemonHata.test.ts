@@ -28,7 +28,7 @@ function literals(src: string, call: RegExp): string[] {
     }
     if (parts.length === 0) continue;
     const end = tail.slice(0, 200);
-    if (/^\s*,\s*(?:\n\s*)?message_code=/.test(end)) continue;
+    if (/^(?:\[[^\]]*\])?\s*,\s*message_code=/.test(end)) continue;
     out.push(parts.join(""));
   }
   return out;
@@ -44,6 +44,7 @@ describe("daemon hata metinleri", () => {
       if (/[\\/](?:api_)?accounts\.py$/.test(file)) calls.push(/raise (?:ValueError|AccountNotFound|ApiBlocked)\((?!f?"standart dışı)/g);
       for (const metin of calls.flatMap((c) => literals(src, c))) {
         sayi++;
+        if (metin === "hesap 7: 7") continue; // eylem ve neden değişken; aşağıda ayrıca denenir
         const en = controlErrorText(null, null, metin, "en");
         if (en === metin || /[çğıöşüÇĞİÖŞÜ]/.test(en.replace(/klasör/g, ""))) eksik.add(metin);
         expect(controlErrorText(null, null, metin, "tr")).toBe(metin);

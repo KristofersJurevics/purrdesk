@@ -50,6 +50,11 @@ function open(id: string) {
   const inst = acquireTermInstance(id, host, false);
   const sock = sockets[sockets.length - 1];
   const settled = () => new Promise<void>((r) => setTimeout(() => inst.term.write("", r), 5));
+  // jsdom'da harf yüksekliği 0 olduğu için xterm'in piksel tabanlı kaydırması işlemez; satır tabanlı çekirdeği kullanılır.
+  // Gerçek kaydırma e2e'de (terminal.spec "okunan yer") denenir.
+  const core = (inst.term as unknown as { _core: { _bufferService: { scrollLines(n: number): void } } })._core._bufferService;
+  inst.term.scrollToLine = (y) => core.scrollLines(y - inst.term.buffer.active.viewportY);
+  inst.term.scrollToBottom = () => inst.term.scrollToLine(inst.term.buffer.active.baseY);
   return { inst, sock, h: sock.handlers, settled };
 }
 
