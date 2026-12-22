@@ -47,6 +47,21 @@ def test_worktree_ana_projeye_eslenir(kod, tmp_path):
     assert match(str(tmp_path / "baska" / ".worktrees" / "alfa" / "dal")) is None  # başka kod kökü
 
 
+def test_proje_klasoru_baska_yazilisla_gelse_de_eslenir(kod, tmp_path):
+    """Kart junction ya da kısa adla (RUNNER~1), oturum gerçek yolla gelir: sürdürülen oturum vault klasöründe açılıyordu."""
+    kisa = tmp_path / "kisa"
+    if os.name == "nt":
+        import _winapi
+
+        _winapi.CreateJunction(str(kod.kok), str(kisa))
+    else:
+        kisa.symlink_to(kod.kok, target_is_directory=True)
+    match = project_matcher(lambda: {"alfa": kisa / "alfa"})
+    assert match(str(kod.ana / "ui")) == "alfa" and match(str(kod.dal)) == "alfa" and match(str(kod.baska)) == "alfa"
+    assert match(str(kisa / "alfa")) == "alfa" and match(str(kod.kok)) is None
+    assert project_matcher(lambda: {"alfa": kod.ana})(str(kisa / "alfa" / "ui")) == "alfa"
+
+
 def test_alt_modul_ve_bozuk_git_dosyasi(tmp_path):
     for i, text in enumerate(("gitdir: ../.git/modules/x\n", "gitdir: \n", "bozuk", "")):
         d = tmp_path / str(i)

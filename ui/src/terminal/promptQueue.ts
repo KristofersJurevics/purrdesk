@@ -152,8 +152,10 @@ export function enqueuePrompt(tid: string, text: string): boolean {
   if (!agent) return false;
   watch();
   const item = { id: nextId++, text };
+  // Açılan oturumda biten tur yoktur: ilk istem tur sayacını değil, oturumun hazır olmasını bekler.
+  const turns = (agent.turns_done ?? 0) - (agent.state === "starting" ? 1 : 0);
   write(tid, cur ? { ...cur, items: [...cur.items, item] }
-    : { items: [item], sessionId: agent.session_id, turns: agent.turns_done ?? 0, held: null, editing: null });
+    : { items: [item], sessionId: agent.session_id, turns, held: null, editing: null });
   return true;
 }
 

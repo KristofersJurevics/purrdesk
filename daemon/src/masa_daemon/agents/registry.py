@@ -53,6 +53,10 @@ HOOK_FRESH_MS = 30_000
 # Yeni açılan ya da sürdürülen oturum da ilk isteme kadar "başlıyor"da kalıyordu: ana ekran çalışıyor sayıyor,
 # "Mühürle ve kapat" süresi dolana dek bekliyordu.
 IDLE_CONFIRM_MS = 8_000
+# SessionStart, Claude istem kutusunu açarken gelir. Bu süre içinde istem ya da araç gelmediyse oturum ilk istemi
+# bekliyordur. Süreç taraması bunu yalnız varsayılan hesapta görüyordu: başka hesapta oturum "başlıyor"da kalıyordu.
+START_CONFIRM_MS = 3_000
+MAX_ACCOUNT_PROBES = 3
 
 
 def _now_ms() -> int:
@@ -90,11 +94,12 @@ def _kill_tree(pid: int) -> None:
                 pr.kill()
 
 
-def _run_tree(cmd: list[str], timeout: float) -> str | None:
+def _run_tree(cmd: list[str], timeout: float, env: dict[str, str] | None = None) -> str | None:
     """Komutu çalıştırır; zaman aşımında tüm süreç ağacını kapatır. Başarısızlıkta None."""
     try:
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
-                                encoding="utf-8", errors="replace", creationflags=NOWIN)
+                                encoding="utf-8", errors="replace", creationflags=NOWIN,
+                                env={**os.environ, **env} if env else None)
     except OSError:
         return None
     try:
@@ -110,11 +115,12 @@ def _run_tree(cmd: list[str], timeout: float) -> str | None:
     return out if proc.returncode == 0 else None
 
 
-def _probe_claude_agents() -> list[dict] | None:
+def _probe_claude_agents(env: dict[str, str] | None = None) -> list[dict] | None:
+    """`env`: başka hesabın ortamı (CLAUDE_CONFIG_DIR); komut yalnız kendi hesabının oturumlarını listeler."""
     exe = _resolve_claude()
     if not exe:
         return None
-    out = _run_tree([exe, "agents", "--json", "--all"], timeout=3)
+    out = _run_tree([exe, "agents", "--json", "--all"], timeout=3, env=env)
     if out is None:
         return None
     try:
@@ -183,6 +189,8 @@ class AgentRegistry:
         self._task: asyncio.Task | None = None
         self.get_terminal: Callable[[str], Any] = lambda _tid: None
         self.terminal_pids: Callable[[], dict[str, int]] = dict
+        # Verilen terminallerin (varsayılan olmayan) Claude hesaplarının ortamları
+        self.account_envs: Callable[[set[str]], list[dict[str, str]]] = lambda _tids: []
         # P28: tüm terminaller (agy oturumunu cwd+zamanla terminale eşlemek için)
         self.terminals_list: Callable[[], list[Any]] = list
         self.project_roots: Callable[[], dict[str, Path]] = dict
@@ -328,6 +336,8 @@ class AgentRegistry:
                       extra={"category": "agent", "diag_name": f"{ev.provider}.state"})
         if ev.source == "hook":
             e.last_hook_at = ev.ts
+            if new_state == "starting":
+                self._watch_start(e)
         if ev.kind == "turn.error":
             r = ev.detail.get("reason")
             e.error_reason = r if isinstance(r, str) else None
@@ -575,8 +585,24 @@ class AgentRegistry:
                         break
         return found
 
+    def _watch_start(self, e: _Entry) -> None:
+        with contextlib.suppress(RuntimeError):  # olay döngüsü yok (birim test): yoklama turu yine bakar
+            asyncio.get_running_loop().call_later(START_CONFIRM_MS / 1000 + 0.05, self._settle_starts)
+
+    def _settle_starts(self) -> None:
+        now = self.now_fn()
+        for e in list(self._agents.values()):
+            if e.state == "starting" and e.provider == "claude" and e.last_hook_at and now - e.last_hook_at >= START_CONFIRM_MS:
+                self._settle_idle(e, now)
+
+    def _quiet_terminals(self) -> set[str]:
+        """Bir süredir hook gelmeyen, sürüyor görünen Claude terminalleri (Esc ile kesilmiş olabilir)."""
+        now = self.now_fn()
+        return {e.terminal_id for e in self._agents.values() if e.terminal_id and e.provider == "claude"
+                and e.state in ("running", "tool", "permission") and now - e.last_hook_at >= IDLE_CONFIRM_MS}
+
     def _settle_idle(self, e: _Entry, now: int) -> None:
-        """Kesilen tur: durum "sıra sende" olur ama dikkat kalkmaz (turu kullanıcı kendisi kesti)."""
+        """İlk istemini bekleyen oturum ya da kesilen tur: durum "sıra sende" olur ama dikkat kalkmaz (turu kullanıcı kendisi kesti)."""
         LOG.debug("ajan durumu (süreç boşta): %s %s→your_turn", e.provider, e.state,
                   extra={"category": "agent", "diag_name": f"{e.provider}.state"})
         e.state, e.updated_at, e.idle_since = "your_turn", now, None
@@ -650,10 +676,17 @@ class AgentRegistry:
         self._publish_attention_if_changed(prev)
 
     async def poll_once(self) -> None:
+        self._settle_starts()
         t_pids = dict(self.terminal_pids())
+        quiet = self._quiet_terminals()
+        envs = self.account_envs(quiet)[:MAX_ACCOUNT_PROBES] if quiet else []
+        known = set(self._agents)
 
         def _scan() -> tuple[list[dict] | None, dict[int, str]]:
             items = self.probe_fn()
+            for env in envs:
+                if (more := _probe_claude_agents(env)) is not None:
+                    items = [*(items or []), *(x for x in more if x.get("sessionId") in known)]
             return items, self._match_terminals(items, t_pids)
 
         items, pid_terminals = await asyncio.to_thread(_scan)

@@ -10,6 +10,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import psutil
 import pytest
@@ -512,3 +513,41 @@ def test_p13_denetim_slim_icerik_ve_hata_iletisi_atilir():
     assert out == {"session_id": "s1", "hook_event_name": "StopFailure", "error": {"type": "rate_limit"}}
     assert "GIZLI" not in json.dumps(out)
     assert masa_hook._slim(b"{bozuk") == b""
+
+
+def test_yeni_oturum_ilk_istemi_beklerken_basliyorda_kalmaz(monkeypatch):
+    """Süreç yoklaması bu oturumu görmese de (başka hesap) kısa süre sonra "sıra sende" olur, dikkat istemez."""
+    monkeypatch.setattr(registry, "START_CONFIRM_MS", 30)
+
+    async def go() -> None:
+        reg = AgentRegistry(ControlHub(TOKEN, {HOST}, "0.1.0"), probe_fn=lambda: None)
+        reg.terminals_list = lambda: []
+        _ev(reg, "bos", "SessionStart", registry._now_ms())
+        _ev(reg, "dolu", "SessionStart", registry._now_ms())
+        _ev(reg, "dolu", "UserPromptSubmit", registry._now_ms())
+        assert {a.session_id: a.state for a in reg.list()} == {"bos": "starting", "dolu": "running"}
+        await asyncio.sleep(0.2)
+        by = {a.session_id: a for a in reg.list()}
+        assert (by["bos"].state, by["bos"].attention, by["bos"].turns_done) == ("your_turn", False, 0)
+        assert by["dolu"].state == "running"
+
+    asyncio.run(go())
+
+
+def test_baska_hesaptaki_sessiz_oturum_o_hesabin_ortamiyla_yoklanir(monkeypatch):
+    now, asked = [100_000], []
+    reg = AgentRegistry(ControlHub(TOKEN, {HOST}, "0.1.0"), now_fn=lambda: now[0], probe_fn=lambda: None)
+    reg.get_terminal = lambda tid: SimpleNamespace(id=tid, project_id=None, cwd="", launch_id="l")
+    reg.account_envs = lambda tids: asked.append(("t", tids)) or [{"CLAUDE_CONFIG_DIR": "/h2"}]
+    _send(reg, {"session_id": "s9", "hook_event_name": "UserPromptSubmit"}, ts=now[0], terminal_id="t9")
+
+    def probe(env=None):
+        asked.append(("env", env))
+        return [{"sessionId": "s9", "pid": 0, "status": "idle"}]
+
+    monkeypatch.setattr(registry, "_probe_claude_agents", probe)
+    asyncio.run(reg.poll_once())
+    assert asked == []  # yeni hook geldi: ek süreç açılmaz
+    now[0] += registry.IDLE_CONFIRM_MS + 1
+    asyncio.run(reg.poll_once())
+    assert asked == [("t", {"t9"}), ("env", {"CLAUDE_CONFIG_DIR": "/h2"})]

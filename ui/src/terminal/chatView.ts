@@ -223,6 +223,13 @@ export function slashSuggestions(provider: string | null | undefined, draft: str
   return (q === "/" ? [...builtin, ...mine] : [...mine, ...builtin]).slice(0, SLASH_MAX);
 }
 
+/** Taslak bilinen bir komutun tam adı mı? Öyleyse Enter öneriyi seçmez, yazılanı gönderir ("/review" yerine "/pr-review" gitmesin). */
+export function isSlashCommand(provider: string | null | undefined, draft: string, own: readonly SlashItem[] = []): boolean {
+  const list: readonly { cmd: string }[] = (provider ?? "claude").toLowerCase().startsWith("codex") ? CODEX_SLASH : CLAUDE_SLASH;
+  const q = draft.trim().toLowerCase();
+  return list.some((c) => c.cmd === q) || own.some((c) => c.cmd.toLowerCase() === q);
+}
+
 /** Gönderilen istemler (terminal başına, en çok 50, oturum belleğinde): boş kutuda ↑/↓ ile geri çağrılır. */
 const sentHistory = new Map<string, string[]>();
 export function rememberPrompt(terminalId: string, text: string): void {

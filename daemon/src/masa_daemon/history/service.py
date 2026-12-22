@@ -1123,9 +1123,16 @@ def setup_history(app: Any, home: Path | None = None) -> HistoryService | None:
         terminals = st.terminals
         if any(t.last_session_id == sid and not t.session.exited for t in terminals.terminals.values()):
             raise ControlError("bad_request", "bu oturum açık bir terminalde sürüyor")
+        # Oturumun bitmiş terminali hâlâ listedeyse projesi kesindir (döküm henüz bir projeye bağlanmamış olabilir).
+        src = next((t for t in reversed(list(terminals.terminals.values())) if t.last_session_id == sid), None)
+        if src is not None and src.project_id is not None:
+            project = src.project_id
         if project is not None and project not in st.vault.folders():
             raise ControlError("not_found", "proje bulunamadı (gizli ya da silinmiş)")
-        worktree = await asyncio.to_thread(_session_worktree, terminals, st.vault.folders().get(project), r[10])
+        root = st.vault.folders().get(project)
+        worktree = await asyncio.to_thread(_session_worktree, terminals, root, r[10])
+        if worktree is None and src is not None:
+            worktree = await asyncio.to_thread(_session_worktree, terminals, root, str(src.cwd))
         cwd = await terminals._cwd(project, worktree)
         if provider == "codex":
             ok = await asyncio.to_thread(codex_resumable, codex_home(acc, home), transcript, sid)

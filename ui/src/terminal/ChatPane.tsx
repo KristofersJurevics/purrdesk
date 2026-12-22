@@ -10,7 +10,7 @@ import { useStore } from "../lib/store";
 import { t, uiLocale } from "../lib/dil";
 import { formatClock } from "../lib/sohbet";
 import type { SlashItem, SohbetMessage } from "../lib/protocol.gen";
-import { agentForTerminal, archiveIdFor, chatInserters, chatItemMatches, chatToMarkdown, composerState, fetchNew, fetchOlder, latestTodos, mergeByIdx, readDraft, reducedScrollBehavior, rememberPrompt, resumeCommand, saveDraft, slashSuggestions, stateAfterInterrupt, stepPromptHistory, toChatItems } from "./chatView";
+import { agentForTerminal, archiveIdFor, chatInserters, chatItemMatches, chatToMarkdown, composerState, fetchNew, fetchOlder, isSlashCommand, latestTodos, mergeByIdx, readDraft, reducedScrollBehavior, rememberPrompt, resumeCommand, saveDraft, slashSuggestions, stateAfterInterrupt, stepPromptHistory, toChatItems } from "./chatView";
 import type { SlashCommand } from "./chatView";
 import type { ChatItem } from "./chatView";
 import { hasOnlyImage, interruptTerminal, pasteImageToTerminal, sendPromptToTerminal } from "./termPool";
@@ -458,7 +458,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
               // Öneri listesi açıkken oklar seçer, Tab/Enter seçileni yazar, Esc listeyi kapatır (terminale dönmez).
               if (e.key === "ArrowDown") { e.preventDefault(); setSlashPick((pick + 1) % slash.length); return; }
               if (e.key === "ArrowUp") { e.preventDefault(); setSlashPick((pick - 1 + slash.length) % slash.length); return; }
-              if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) { e.preventDefault(); acceptSlash(slash[pick]); return; }
+              if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey && (slashPick > 0 || !isSlashCommand(agent?.provider, draft, ownCommands)))) { e.preventDefault(); acceptSlash(slash[pick]); return; }
               if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setSlashOff(true); return; }
             }
             // Kutu boşken ya da geçmişte gezinirken ↑/↓ önceki istemleri getirir (kabuktaki gibi); yazılan metne dokunmaz.

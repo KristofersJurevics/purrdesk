@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { forgetTerminal, openChatPanes, readDraft, reducedScrollBehavior, resumeCommand, saveDraft, slashSuggestions } from "./chatView";
+import { forgetTerminal, isSlashCommand, openChatPanes, readDraft, reducedScrollBehavior, resumeCommand, saveDraft, slashSuggestions } from "./chatView";
 
 describe("sohbet görünümü yazma yardımcıları", () => {
   it("taslak terminal başına saklanır, boş taslak silinir", () => {
@@ -26,6 +26,10 @@ describe("sohbet görünümü yazma yardımcıları", () => {
     expect(slashSuggestions("claude", "/re", own).map((c) => [c.cmd, c.tr])).toEqual([["/review", "Benim incelemem"]]);
     expect(slashSuggestions("claude", "/not", own)).toEqual([{ cmd: "/yayin-notu", tr: "Notları yaz", en: "Notları yaz", args: "[sürüm]" }]);
     expect(slashSuggestions("claude", "/yayin-notu", own)).toEqual([]);
+    // Tam yazılmış komutta Enter yazılanı gönderir; benzer adlı öneri ("/pr-review") onun yerine geçmez.
+    expect(isSlashCommand("claude", "/Yayin-notu", own)).toBe(true);
+    expect(isSlashCommand("claude", "/compact")).toBe(true);
+    expect(isSlashCommand("claude", "/yayin", own)).toBe(false);
     expect(slashSuggestions("claude", "/şab", own).map((c) => c.cmd)).toEqual(["/Şablon.v2"]);
     expect(slashSuggestions("claude", "/", own).slice(-3).map((c) => c.cmd)).toEqual(own.map((c) => c.cmd));
     expect(slashSuggestions("claude", "/ex")).toEqual([]);

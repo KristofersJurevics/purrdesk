@@ -271,7 +271,8 @@ export function Terminals() {
       if ((!hit && !isCtrlW) || isAnyOverlayOpen(s) || s.quitConfirmOpen || isCloseConfirmOpen()
         || (s.terminals.length === 0 && s.browserPages.length === 0)) return;
       const live = liveLayout();
-      const tabs = live.tabs;
+      // Kapatılmayı bekleyen (gizli) sekmeye geçilmez.
+      const tabs = live.tabs.filter((t) => t.id !== pendingRef.current?.tabId);
       const at = Math.max(0, tabs.findIndex((t) => t.panes.includes(s.terminalId ?? "")));
       const cur = tabs[at];
       if (!cur) return;

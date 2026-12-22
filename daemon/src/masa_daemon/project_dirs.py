@@ -22,9 +22,13 @@ def _within(target: str, folder: str) -> bool:
     return target == folder or target.startswith((folder + "\\", folder + "/"))
 
 
+def _is_local(path: str) -> bool:
+    return os.path.isabs(path) and not path.startswith(("\\\\", "//"))
+
+
 def worktree_main(cwd: str) -> str | None:
     """Bağlı bir worktree'nin içindeki klasörün ana klasördeki karşılığı; worktree değilse ya da okunamazsa None."""
-    if not os.path.isabs(cwd) or cwd.startswith(("\\\\", "//")):  # ağ yoluna yalnız ad çözmek için gidilmez
+    if not _is_local(cwd):  # ağ yoluna yalnız ad çözmek için gidilmez
         return None
     here = PurePath(os.path.normpath(cwd))
     for base in (here, *list(here.parents)[:MAX_DEPTH]):
@@ -57,7 +61,14 @@ def container_parts(cwd: str) -> tuple[str, str] | None:
 
 
 def project_matcher(folders: Callable[[], dict[str, Path]]) -> Callable[[str], str | None]:
-    """cwd → görünür projenin kimliği (en uzun klasör öneki; yoksa worktree'nin ana projesi)."""
+    """cwd → görünür projenin kimliği (en uzun klasör öneki; yoksa worktree'nin ana projesi).
+
+    Aynı klasör iki yazılışla gelebilir (junction, subst, 8.3 kısa ad): düz karşılaştırma tutmazsa gerçek yollara bakılır."""
+    real_of: dict[str, str] = {}  # proje klasörü → gerçek yolu; her aramada diske gidilmez
+
+    def real(path: str) -> str:
+        return _norm(os.path.realpath(path)) if _is_local(path) else _norm(path)
+
     def inside(cwd: str, table: dict[str, str]) -> str | None:
         target = _norm(cwd)
         best = max((pid for pid, f in table.items() if _within(target, f)), key=lambda pid: len(table[pid]), default=None)
@@ -68,7 +79,11 @@ def project_matcher(folders: Callable[[], dict[str, Path]]) -> Callable[[str], s
             table = {pid: _norm(folder) for pid, folder in folders().items()}
             if (hit := inside(cwd, table)) is not None or not table:
                 return hit
-            if (main := worktree_main(cwd)) is not None and (hit := inside(main, table)) is not None:
+            main = worktree_main(cwd)
+            if main is not None and (hit := inside(main, table)) is not None:
+                return hit
+            by_real = {pid: real_of[f] if f in real_of else real_of.setdefault(f, real(f)) for pid, f in table.items()}
+            if (hit := inside(real(main or cwd), by_real)) is not None:
                 return hit
             if (own := container_parts(cwd)) is None:
                 return None

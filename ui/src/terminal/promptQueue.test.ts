@@ -62,6 +62,23 @@ describe("istem kuyruğu", () => {
     expect(queue()).toBeUndefined();
   });
 
+  it("yeni oturumun ilk istemi, oturum hazır olunca gider; ikincisi o turun bitmesini bekler", async () => {
+    now("starting", 0);
+    enqueuePrompt("t1", "bir");
+    enqueuePrompt("t1", "iki");
+    await wait(60_000);
+    expect(sent).toEqual([]);
+    now("your_turn", 0);
+    await wait();
+    expect(texts()).toEqual(["bir"]);
+    await wait(60_000);
+    expect(texts()).toEqual(["bir"]);
+    now("running", 0);
+    now("your_turn", 1);
+    await wait();
+    expect(texts()).toEqual(["bir", "iki"]);
+  });
+
   it("durum titremesi aynı tur bitişiyle ikinci istemi göndermez", async () => {
     enqueuePrompt("t1", "bir");
     enqueuePrompt("t1", "iki");

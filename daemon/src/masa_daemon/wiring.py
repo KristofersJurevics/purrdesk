@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from . import api_accounts, paths, protocol as p
 from .agents.registry import AgentRegistry
 from .db.store import Database
-from .config import Config
+from .config import Config, expand_env
 from .git import GitError, GitPoller, list_worktrees
 from .git.poller import INTERVAL_S
 from .terminal import profiles as terminal_profiles
@@ -90,6 +90,14 @@ def connect_agents(agents: AgentRegistry, terminals: TerminalManager, vault: Pol
         return terminals.session_file(term, sid) if term is not None else None
 
     agents.session_file = session_file  # P27: bağlam göstergesi
+
+    def account_envs(tids: set[str]) -> list[dict[str, str]]:
+        """Bu terminallerin ayrı ayar dizini olan Claude hesapları (oturum yoklaması yalnız kendi dizinini görür)."""
+        used = {t.account_id for tid in tids if (t := terminals.terminals.get(tid)) is not None}
+        return [expand_env({"CLAUDE_CONFIG_DIR": d}) for a in getattr(terminals.cfg, "accounts", ())
+                if a.id in used and a.tool == "claude" and (d := (a.env or {}).get("CLAUDE_CONFIG_DIR"))]
+
+    agents.account_envs = account_envs
 
     def agent_state(tid: str) -> str | None:
         states = [a.state for a in agents.list() if a.terminal_id == tid and a.state not in ("ended", "interrupted")]
