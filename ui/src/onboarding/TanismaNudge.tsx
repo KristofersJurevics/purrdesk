@@ -1,5 +1,5 @@
 // v0.4 P5: göze batmayan, kapatılabilir Tanışma çağrısı (v0.3'ten yükseltene bir kez davet; yarım kalana "Devam et").
-import { markTanismaInviteSeen, openImporter, openTanisma } from "../app/actions";
+import { dismissTanismaResume, markTanismaInviteSeen, openImporter, openTanisma } from "../app/actions";
 import { Button } from "../components/ui";
 import { uiLang } from "../lib/dil";
 import { tanismaCopy } from "../metin/en";
@@ -19,6 +19,10 @@ export function TanismaNudge({
     if (invite) void markTanismaInviteSeen();
     onHide();
   };
+  const dismiss = () => {
+    if (!invite) void dismissTanismaResume();
+    hide();
+  };
   return (
     <section
       className="tanisma-nudge"
@@ -31,7 +35,7 @@ export function TanismaNudge({
       <div className="tanisma-nudge-actions">
         <Button variant="primary" onClick={() => { hide(); openTanisma({ intent: "resume" }); }}>{invite ? c.davetKartBaslat : c.devamKartDugme}</Button>
         {invite && <Button onClick={() => { hide(); openImporter(); }}>{c.davetKartVeri}</Button>}
-        <Button variant="ghost" onClick={hide}>{c.simdiDegil}</Button>
+        <Button variant="ghost" onClick={dismiss}>{c.simdiDegil}</Button>
       </div>
     </section>
   );

@@ -9,6 +9,8 @@ export const INTRO_KEY = "ilk_acilis_goruldu";
 export const TOUR_KEY = "tur_goruldu";
 /** v0.4 P5: eski sürümden (v0.3) yükselten kullanıcıya bir kez gösterilen nazik Tanışma daveti görüldü mü? */
 export const TANISMA_INVITE_SEEN_KEY = "tanisma_davet_goruldu";
+/** Kullanıcı "yarım kaldı" kartını kapattı: Tanışma yalnız Ayarlar'dan açılır, kart sonraki açılışlarda dönmez. */
+export const TANISMA_RESUME_DISMISSED_KEY = "tanisma_devam_kapatildi";
 /** localStorage yedekleri (web görünümü temizlenirse daemon ayarı, daemon sıfırlanırsa bu yedek korur). */
 export const LOCAL_INTRO = "masa.ilk_acilis_goruldu";
 export const LOCAL_TOUR = "masa.tur_goruldu";
@@ -20,6 +22,8 @@ export const LOCAL_TANISMA_CANDIDATE = "masa.tanisma_aday";
 export const LOCAL_TANISMA_STATUS = "masa.tanisma_durum";
 /** v0.4 P5: v0.3 yükseltme nazik daveti görüldü localStorage yedeği. */
 export const LOCAL_TANISMA_INVITE_SEEN = "masa.tanisma_davet_goruldu";
+/** "Yarım kaldı" kartı kapatıldı localStorage yedeği. */
+export const LOCAL_TANISMA_RESUME_DISMISSED = "masa.tanisma_devam_kapatildi";
 /** v0.4 P5: çoklu pencere/çift açılışta aynı anda iki otomatik Tanışma penceresi açılmasını önleyen kısa kilit. */
 export const LOCAL_TANISMA_LOCK = "masa.tanisma_kilit";
 /** Yenileme ortasında tur kaldığı adımdan sürsün (pencere başına). */
@@ -224,6 +228,7 @@ export interface TanismaFlowInput {
   localStatus?: TanismaStatus | null;
   localCandidate: boolean;
   localInviteSeen: boolean;
+  localResumeDismissed?: boolean;
   localIntro: boolean;
   endedThisSession?: boolean;
 }
@@ -232,7 +237,7 @@ export interface TanismaFlowInput {
  * v0.4 P5 akış kararı:
  * - Daemon ayarları gelmeden (`!loaded`) karar verilmez: `"wait"`.
  * - `"tamamlandi"` veya `"reddedildi"` ise tekrar zorla açılmaz: `"none"`.
- * - `"devam_ediyor"` ise modal zorlamaz; göze batmayan `"resume_banner"` önerir.
+ * - `"devam_ediyor"` ise modal zorlamaz; göze batmayan `"resume_banner"` önerir (kullanıcı kartı kapattıysa `"none"`).
  * - `"baslamadi"` iken:
  *   - Sıfır kurulumda (`localCandidate` veya `decideFirstRun === "intro"`): `"auto_open"` (Intro → Setup → Tanışma → Tour).
  *   - Eski sürümden yükseltmede (`USED_KEYS`/`ilk_acilis_goruldu` var, `tanisma_durum` ayarı yok): bir kez `"gentle_invite"`, zorlama yok.
@@ -241,7 +246,9 @@ export function decideTanismaFlow(input: TanismaFlowInput): TanismaFlow {
   if (!input.loaded) return "wait";
   const status = resolveTanismaStatus(input.settings, input.daemonStatus, input.localStatus);
   if (status === "tamamlandi" || status === "reddedildi") return "none";
-  if (status === "devam_ediyor") return "resume_banner";
+  if (status === "devam_ediyor") {
+    return input.settings[TANISMA_RESUME_DISMISSED_KEY] === true || input.localResumeDismissed ? "none" : "resume_banner";
+  }
 
   const firstRun = decideFirstRun(input.settings, { intro: input.localIntro });
   const isFresh = input.localCandidate || firstRun === "intro";

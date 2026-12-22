@@ -1,6 +1,8 @@
 // Zustand deposu: sunucu verisi `snapshot` + olaylarla, arayüz durumu yerelde.
 import { flushSync } from "react-dom";
 import { create } from "zustand";
+import { runViewTransition } from "./gecis";
+import type { ViewTransitionLike } from "./gecis";
 import type {
   AccountSummary, AccountSwitch, ActivityItem, Agent, AttentionItem, BrowserExclusions, Events, Limit, ProfileSummary, Project, ProjectDetail, QuotaLocalResult, QuotaState, RestoreOffer, Snapshot, Task, Terminal,
 } from "./protocol.gen";
@@ -317,13 +319,11 @@ export function transition(apply: () => void): void {
     if (document.documentElement?.dataset) document.documentElement.dataset.yon = dir;
     apply();
   };
-  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => ViewTransitionLike };
+  const start = doc.startViewTransition;
   const reduce = document.documentElement.dataset.reduceMotion === "true";
-  if (doc.startViewTransition && !reduce) {
-    // Hızlı ardışık geçişte önceki geçiş "skipped" (AbortError) ile reddedilir: zararsız, işlenmemiş ret olarak konsola düşmesin; başka hatalar yine görünür.
-    const vt = doc.startViewTransition(() => flushSync(fn)) as
-      { ready?: Promise<unknown>; finished?: Promise<unknown>; updateCallbackDone?: Promise<unknown> } | undefined;
-    for (const p of [vt?.ready, vt?.finished, vt?.updateCallbackDone]) p?.catch?.((e: unknown) => { if ((e as { name?: string } | null)?.name !== "AbortError") throw e; });
+  if (start && !reduce) {
+    runViewTransition({ startViewTransition: start.bind(doc) }, () => flushSync(fn));
   } else fn();
 }
 

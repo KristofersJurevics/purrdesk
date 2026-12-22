@@ -2,6 +2,7 @@
 // Kalıcı kaynak daemon ayarı `theme`; açılışta ilk boyamadan önce okunabilsin diye localStorage'a da yansıtılır
 // (public/tema.js aynı anahtarla <html data-theme> koyar, FOUC olmaz). Her erişim try/catch: Tauri'siz/özel kipte çökmez.
 import { useEffect } from "react";
+import { runViewTransition } from "./gecis";
 
 export type ThemePref = "system" | "light" | "dark";
 export type Theme = "light" | "dark";
@@ -136,10 +137,11 @@ const INK_MS = 560;
 function applyThemeWithInk(theme: Theme): void {
   type VT = { ready: Promise<void>; finished: Promise<void> };
   const doc = typeof document === "undefined" ? null : (document as Document & { startViewTransition?: (cb: () => void) => VT });
+  const start = doc?.startViewTransition;
   const root = doc?.documentElement;
   const reduce = !root || root.dataset.reduceMotion === "true"
     || (typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  if (!doc || !root || !doc.startViewTransition || reduce || root.dataset.theme === theme) {
+  if (!doc || !root || !start || reduce || root.dataset.theme === theme) {
     applyTheme(theme);
     return;
   }
@@ -149,14 +151,15 @@ function applyThemeWithInk(theme: Theme): void {
   const r = inkRadius(x, y, w, h);
   root.setAttribute(THEME_INK_ATTR, "");
   try {
-    const vt = doc.startViewTransition(() => applyTheme(theme));
+    const vt = runViewTransition({ startViewTransition: start.bind(doc) }, () => applyTheme(theme));
     vt.ready.then(() => {
       root.animate(
         { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
         { duration: INK_MS, easing: "cubic-bezier(0.16, 1, 0.3, 1)", pseudoElement: "::view-transition-new(root)" },
       );
-    }).catch(() => undefined);
-    vt.finished.finally(() => root.removeAttribute(THEME_INK_ATTR)).catch(() => undefined);
+    }, () => undefined); // reddi runViewTransition ayırır
+    const clear = () => root.removeAttribute(THEME_INK_ATTR);
+    vt.finished.then(clear, clear);
   } catch {
     root.removeAttribute(THEME_INK_ATTR);
     applyTheme(theme);

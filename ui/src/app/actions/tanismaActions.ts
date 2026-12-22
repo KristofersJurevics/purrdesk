@@ -14,8 +14,10 @@ import type { TanismaLang, TanismaStatus } from "../../components/tanisma/tanism
 import {
   LOCAL_TANISMA_CANDIDATE,
   LOCAL_TANISMA_INVITE_SEEN,
+  LOCAL_TANISMA_RESUME_DISMISSED,
   safeLocal,
   TANISMA_INVITE_SEEN_KEY,
+  TANISMA_RESUME_DISMISSED_KEY,
   writeFlag,
   writeLocalTanismaStatus,
 } from "../../onboarding/logic";
@@ -65,6 +67,16 @@ export async function markTanismaInviteSeen(): Promise<void> {
   writeFlag(safeLocal(), LOCAL_TANISMA_INVITE_SEEN, true);
   try {
     await setSetting(TANISMA_INVITE_SEEN_KEY, true);
+  } catch {
+    // Yerel bayrak zaten yazıldı; daemon hatası kullanıcıyı engellemez.
+  }
+}
+
+/** "Yarım kaldı" kartında "Şimdi değil": sonraki açılışlarda dönmez. */
+export async function dismissTanismaResume(): Promise<void> {
+  writeFlag(safeLocal(), LOCAL_TANISMA_RESUME_DISMISSED, true);
+  try {
+    await setSetting(TANISMA_RESUME_DISMISSED_KEY, true);
   } catch {
     // Yerel bayrak zaten yazıldı; daemon hatası kullanıcıyı engellemez.
   }

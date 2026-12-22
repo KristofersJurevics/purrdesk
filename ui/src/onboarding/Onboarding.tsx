@@ -7,7 +7,7 @@ import { useStore } from "../lib/store";
 import { useOnboardingRequests } from "./controller";
 import { Intro } from "./Intro";
 import {
-  asTanismaStatus, decideTanismaFlow, INTRO_KEY, LOCAL_INTRO, LOCAL_TANISMA_CANDIDATE, LOCAL_TANISMA_INVITE_SEEN, LOCAL_TANISMA_STATUS,
+  asTanismaStatus, decideTanismaFlow, INTRO_KEY, LOCAL_INTRO, LOCAL_TANISMA_CANDIDATE, LOCAL_TANISMA_INVITE_SEEN, LOCAL_TANISMA_RESUME_DISMISSED, LOCAL_TANISMA_STATUS,
   LOCAL_TOUR, LOCAL_TOUR_CANDIDATE, TOUR_KEY, introCanRelease, introPlan, readFlag, readLocalTanismaStatus, safeLocal, tourDue,
   tanismaNudgeWaiting, tryAcquireTanismaLock, writeFlag,
 } from "./logic";
@@ -107,7 +107,7 @@ export function Onboarding() {
   const flow = decideTanismaFlow({
     loaded, settings, daemonStatus: tanismaStatus, localStatus: readLocalTanismaStatus(local),
     localCandidate: fresh || readFlag(local, LOCAL_TANISMA_CANDIDATE), localInviteSeen: readFlag(local, LOCAL_TANISMA_INVITE_SEEN),
-    localIntro: readFlag(local, LOCAL_INTRO), endedThisSession: tanismaShown,
+    localResumeDismissed: readFlag(local, LOCAL_TANISMA_RESUME_DISMISSED), localIntro: readFlag(local, LOCAL_INTRO), endedThisSession: tanismaShown,
   });
   const autoDue = flow === "auto_open" && introState === "done" && setupReady && !tourActive;
   useEffect(() => {

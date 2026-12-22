@@ -68,6 +68,7 @@ export {
   dismissTanisma,
   fetchTanisma,
   finishTanisma,
+  dismissTanismaResume,
   markTanismaInviteSeen,
   openTanisma,
   openTanismaDismissWarning,
