@@ -295,6 +295,9 @@ def _yol_gibi(arg: str) -> bool:
 
 
 def adim_surecler(c: Baglam) -> None:
+    if psutil is None:  # .venv silinmiş/bozuk; NSIS kaldırıcısı süreçleri bu betikten önce zaten kapatır
+        c.yaz("süreç adımı atlandı (psutil yok): açık Purrdesk varsa kilitli dosyalar yeniden başlatmada silinir", onem=True)
+        return
     sureclar = surecleri_bul(c.hedef)
     if not sureclar:
         c.eylem("süreç: çalışan Purrdesk süreci yok")
@@ -905,13 +908,12 @@ def calistir(hedef: Path, *, kuru: bool = False, sessiz: bool = False, veri_sil:
         print(f"REDDEDİLDİ: {exc}", file=sys.stderr, flush=True)
         return 2
     c = Baglam(hedef, kuru, sessiz, veri_sil)
-    try:
-        for adim in (adim_surecler, adim_hooklar, adim_talimatlar, adim_yalitim, adim_gorev, adim_mcp, adim_skills, adim_kisayol,
-                     adim_dosyalar):
+    for adim in (adim_surecler, adim_hooklar, adim_talimatlar, adim_yalitim, adim_gorev, adim_mcp, adim_skills, adim_kisayol,
+                 adim_dosyalar):
+        try:
             adim(c)
-    except Exception as exc:  # son çare: bir adım patlasa da rapor ver
-        print(f"HATA: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
-        return 1
+        except Exception as exc:  # bir adım patlasa da kalanlar (hook, görev, bağlar) temizlenir
+            c.uyar(f"{adim.__name__} tamamlanamadı: {type(exc).__name__}: {exc}")
     if c.yeniden_baslat:
         c.uyar(f"{len(c.yeniden_baslat)} kilitli öğe bilgisayar yeniden başlatılınca silinecek")
     elle_listesi(c)
