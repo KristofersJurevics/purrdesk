@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest";
+import { controlErrorText } from "./daemon";
+
+describe("kodlu daemon hataları TR/EN", () => {
+  const kodlar: [string, Record<string, string> | null][] = [
+    ["worktree_creating", null], ["worktree_busy", null],
+    ["worktree_remove_blocked", { why: "Kilitli: x" }], ["worktree_locked", null],
+  ];
+
+  it("bilinen her kodun iki dilde metni var; parametreler yerine oturur", () => {
+    for (const [kod, params] of kodlar) {
+      const tr = controlErrorText(kod, params, "yedek", "tr");
+      const en = controlErrorText(kod, params, "yedek", "en");
+      expect(tr).not.toBe("yedek");
+      expect(en).not.toBe("yedek");
+      expect(en).not.toBe(tr);
+      expect(en).not.toMatch(/Kilitli|tekrar|siliniyor/);
+    }
+  });
+
+  it("bilinmeyen kodda ve kodsuz hatada daemon metni kalır", () => {
+    expect(controlErrorText("yeni_kod", null, "Ham ileti", "en")).toBe("Ham ileti");
+    expect(controlErrorText(null, null, "Ham ileti", "en")).toBe("Ham ileti");
+  });
+});

@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const sent: string[] = [];
 vi.mock("./termPool", () => ({
-  sendPromptToTerminal: (_tid: string, text: string) => { sent.push(text); return true; },
+  pinTermInstance: () => undefined,
+  sendPromptToTerminal: async (_tid: string, text: string) => { sent.push(text); return "sent"; },
   interruptTerminal: () => true,
 }));
 vi.mock("../app/connection", () => ({ client: { request: vi.fn(async () => { throw new Error("yok"); }) } }));

@@ -1,5 +1,5 @@
 // v3: arayüz dili. Seçim tarayıcı deposunda ("masa.dil") tutulur; uygulama açılmadan önce okunur ki ilk karede doğru
-// dil görünsün. Kayıt yoksa işletim sistemi dili izlenir: tr ile başlıyorsa Türkçe, değilse English (kabuk ile aynı kural).
+// dil görünsün. Yeni kurulumda işletim sistemi dili izlenir (dil seçmemiş eski kullanıcı yükseltmede Türkçe kalır): tr ile başlıyorsa Türkçe, değilse English (kabuk ile aynı kural).
 // "system" de aynı kuralı uygular; kayıtlı "tr"/"en" her zaman kazanır.
 export type Lang = "tr" | "en";
 export type LangPref = "system" | Lang;
@@ -28,11 +28,31 @@ export function resolveLang(pref: LangPref | null): Lang {
   return systemLang();
 }
 
+/** 0.6.x'in yazdığı kayıtlar: biri varsa uygulama daha önce kullanılmıştır (o sürümlerde arayüz Türkçeydi). */
+const USED_BEFORE = [
+  "masa.ilk_acilis_goruldu", "masa.tur_goruldu", "masa.tur_aday", "masa.tanisma_aday", "masa.tanisma_durum",
+  "masa.tanisma_davet_goruldu", "masa.theme", "masa.side", "masa.launchTarget", "masa.bolme_oranlari",
+  "masa_side_collapsed", "masa_show_all_projects",
+];
+
+/** İlk açılış kararı bir kez yazılır: yoksa yeni kurulum ikinci açılışta kendi bayraklarına bakıp Türkçeye dönerdi. */
+function firstPref(): LangPref | null {
+  try {
+    const s = store();
+    if (!s) return null;
+    const pref: LangPref = USED_BEFORE.some((k) => s.getItem(k) !== null) ? "tr" : "system";
+    s.setItem(LANG_KEY, pref);
+    return pref;
+  } catch {
+    return null;
+  }
+}
+
 let cached: Lang | null = null;
 
 /** Şu anki arayüz dili (ilk okumada önbelleğe alınır; dil değişince pencere zaten yenilenir). */
 export function uiLang(): Lang {
-  if (cached === null) cached = resolveLang(readLangPref());
+  if (cached === null) cached = resolveLang(readLangPref() ?? firstPref());
   return cached;
 }
 

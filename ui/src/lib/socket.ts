@@ -1,6 +1,7 @@
 // Kontrol soketi istemcisi (plan §4.3-4.4): hello, artan beklemeli yeniden bağlanma, istek/yanıt, olay akışı.
 import { PROTOCOL_VERSION } from "./protocol.gen";
 import type { Commands, ErrorCode, Events, HelloResult, Snapshot } from "./protocol.gen";
+import { controlErrorText } from "../metin/daemon";
 import { t as L } from "./dil";
 
 export type ConnState = "connecting" | "online" | "offline" | "mismatch" | "unauthorized";
@@ -197,11 +198,10 @@ export class ControlClient {
     if (msg.ok === true) p.resolve(msg.data);
     else {
       const err = (msg.error ?? {}) as { code?: ErrorCode; message?: string; message_code?: string; message_params?: Record<string, string> };
+      const code = typeof err.message_code === "string" ? err.message_code : null;
+      const params = err.message_params && typeof err.message_params === "object" ? err.message_params : null;
       p.reject(new ControlError(
-        err.code ?? "internal",
-        err.message ?? L("Bilinmeyen hata", "Unknown error"),
-        typeof err.message_code === "string" ? err.message_code : null,
-        err.message_params && typeof err.message_params === "object" ? err.message_params : null,
+        err.code ?? "internal", controlErrorText(code, params, err.message ?? L("Bilinmeyen hata", "Unknown error")), code, params,
       ));
     }
   }
