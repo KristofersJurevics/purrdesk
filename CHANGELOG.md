@@ -6,7 +6,7 @@ Design, worktree and reliability release: a redesigned interface, a prompt queue
 
 - Design: the home screen, tabs, command palette, usage page and empty states are redesigned in the same black-and-white style, with consistent transitions, a short opening animation and a window title bar that follows the theme. The first-run setup is rebuilt.
 - Prompt queue: in the chat view you can write the next prompts while the agent works; they are sent when the turn ends. The queue pauses when a turn is interrupted.
-- Worktrees: create a worktree, open it with the tool and account you choose, see what changed in it (read-only diff) and clean up records whose folder is gone. Folders and branches are never deleted.
+- Worktrees: create a worktree, open it with the tool and account you choose, see what changed in it (read-only diff) and clean up records whose folder is gone (this cleanup never deletes a folder or a branch).
 - Accounts: choose a default account per project.
 - Notifications: errors and warnings stay until you close them.
 - Installer: running Setup over an existing installation now updates in place. Before, it called the old uninstaller, which removed Purrdesk's hooks, scheduled task, skill links and MCP entries. Uninstalling also works when the Python environment is damaged or the app is open.
