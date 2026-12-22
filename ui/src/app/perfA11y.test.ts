@@ -9,7 +9,7 @@ import { activeClockCount, subscribeClock, useNow } from "../lib/useNow";
 import {
   Dialog, DIALOG_BASE_Z, dialogLayerZ, FOCUSABLE, focusTopDialog, getDialogDepth, getDialogPortalTarget,
   handleDialogKeyDown, handleWindowDialogEscape, handleWindowDialogTab, isAnyDialogOpen, isDialogHostInert,
-  registerDialogToken, restoreDialogFocus, subscribeDialogStack,
+  registerDialogToken, restoreDialogFocus, Segmented, stepIndexByKey, subscribeDialogStack, TabBar,
 } from "../components/ui";
 import { Chiefs } from "../views/chiefs/Chiefs";
 
@@ -387,6 +387,32 @@ describe("Paket 2: ARIA rolleri", () => {
     const html = renderToStaticMarkup(createElement(Palette));
     expect(html).toContain('role="listbox"');
     expect(html).not.toMatch(/<button[^>]*role="option"/);
+  });
+
+  it("Segmented radyo grubu roving tabindex taşır ve ok/Home/End hedefi seçer", () => {
+    expect(stepIndexByKey("ArrowRight", 0, 3)).toBe(1);
+    expect(stepIndexByKey("ArrowDown", 2, 3)).toBe(0);
+    expect(stepIndexByKey("ArrowLeft", 0, 3)).toBe(2);
+    expect(stepIndexByKey("Home", 2, 3)).toBe(0);
+    expect(stepIndexByKey("End", 0, 3)).toBe(2);
+    expect(stepIndexByKey("Enter", 0, 3)).toBeNull();
+
+    const html = renderToStaticMarkup(createElement(Segmented, {
+      label: "Tema", value: "koyu", options: [{ id: "acik", label: "Açık" }, { id: "koyu", label: "Koyu" }],
+      onChange: () => undefined,
+    }));
+    expect((html.match(/tabindex="0"/g) ?? []).length).toBe(1);
+    expect((html.match(/tabindex="-1"/g) ?? []).length).toBe(1);
+  });
+
+  it("TabBar sekme kapatma düğmesi Tab sırasındadır (tabindex=-1 taşımaz)", () => {
+    const html = renderToStaticMarkup(createElement(TabBar, {
+      label: "Sekmeler", active: "a", tabs: [{ id: "a", label: "A" }, { id: "b", label: "B" }],
+      onSelect: () => undefined, onClose: () => undefined,
+    }));
+    const closeTags = [...html.matchAll(/<button[^>]*class="tab-close"[^>]*>/g)].map((m) => m[0]);
+    expect(closeTags.length).toBe(2);
+    for (const tag of closeTags) expect(tag).not.toContain('tabindex="-1"');
   });
 });
 

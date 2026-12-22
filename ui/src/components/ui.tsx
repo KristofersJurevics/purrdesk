@@ -146,7 +146,14 @@ export function TabBar({ tabs, active, onSelect, onClose, onRename, onContextMen
               }
               if (t.id !== active) onSelect(t.id);
             }}
-            onKeyDown={(e) => move(e, i)}
+            onKeyDown={(e) => {
+              if ((e.key === "Delete" || e.key === "Backspace") && onClose) {
+                e.preventDefault();
+                onClose(t.id);
+                return;
+              }
+              move(e, i);
+            }}
             onDoubleClick={onRename ? () => setLocalEditing(t.id) : undefined}
             onContextMenu={onContextMenu ? (e) => { e.preventDefault(); onContextMenu(t.id, e); } : undefined}
             onAuxClick={onClose ? (e) => { if (e.button === 1) { e.preventDefault(); onClose(t.id); } } : undefined}>
@@ -162,7 +169,7 @@ export function TabBar({ tabs, active, onSelect, onClose, onRename, onContextMen
             data-multi-selected={t.selected ? "true" : undefined}>
             {tab}
             <button type="button" className="tab-close" aria-label={L(`${t.label} sekmesini kapat`, `Close tab ${t.label}`)} title={L("Kapat", "Close")}
-              tabIndex={-1} onClick={() => onClose(t.id)}><Icon as={X} size={12} /></button>
+              aria-keyshortcuts="Delete" onClick={() => onClose(t.id)}><Icon as={X} size={12} /></button>
           </span>
         );
       })}
@@ -409,14 +416,32 @@ export function Icon({ as: C, size = 16 }: { as: LucideIcon; size?: number }) {
   return <C size={size} strokeWidth={1.5} aria-hidden="true" />;
 }
 
+/** Ok/Home/End tuşunun hedef seçenek sırası; gezinme tuşu değilse null. */
+export function stepIndexByKey(key: string, index: number, count: number): number | null {
+  if (count <= 0) return null;
+  if (key === "ArrowRight" || key === "ArrowDown") return (index + 1) % count;
+  if (key === "ArrowLeft" || key === "ArrowUp") return (index - 1 + count) % count;
+  if (key === "Home") return 0;
+  if (key === "End") return count - 1;
+  return null;
+}
+
 /** Üç seçenekli denetim gibi küçük radyo grubu. */
 export function Segmented<T extends string>({ value, options, onChange, label }: {
   value: T; options: { id: T; label: string }[]; onChange(v: T): void; label: string;
 }) {
   return (
     <div className="seg" role="radiogroup" aria-label={label}>
-      {options.map((o) => (
-        <button key={o.id} type="button" role="radio" aria-checked={o.id === value} onClick={() => onChange(o.id)}>{o.label}</button>
+      {options.map((o, i) => (
+        <button key={o.id} type="button" role="radio" aria-checked={o.id === value} tabIndex={o.id === value ? 0 : -1}
+          onClick={() => onChange(o.id)}
+          onKeyDown={(e) => {
+            const next = stepIndexByKey(e.key, i, options.length);
+            if (next === null) return;
+            e.preventDefault();
+            onChange(options[next].id);
+            e.currentTarget.closest('[role="radiogroup"]')?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus();
+          }}>{o.label}</button>
       ))}
     </div>
   );

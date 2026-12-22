@@ -11,7 +11,7 @@ import { VaultWriteDialog } from "../../components/VaultWriteDialog";
 import { WorktreeSection } from "../../components/Worktrees";
 import { TR } from "../../metin/tr";
 import { AGENTS, LaunchButton, LaunchPanel, useLauncher } from "../../components/Launch";
-import { Dot, WorkerText, EmptyState, Icon } from "../../components/ui";
+import { Dot, WorkerText, EmptyState, Icon, stepIndexByKey } from "../../components/ui";
 import { accountLabelForTerminal } from "../../lib/accounts";
 import { terminalAgentDot } from "../../lib/agents";
 import type { GitStatus, Handoff, Project, Terminal, VaultEditParams } from "../../lib/protocol.gen";
@@ -307,14 +307,22 @@ function ProjectTerminals({
     <section className="proj-term" aria-label={t("Proje terminalleri", "Project terminals")}>
       <div className="proj-term-head">
         <div className="tabs" role="tablist" aria-label={t("Proje terminal sekmeleri", "Project terminal tabs")}>
-          {terminals.map((t) => {
+          {terminals.map((t, ti) => {
             const dot = terminalAgentDot(t, agents);
             const fullTitle = (!t.hidden && t.title_full) ? t.title_full : t.title;
             return (
               <div key={t.id} className="tab-wrap" data-active={t.id === current.id}>
                 <button type="button" role="tab" className="tab" aria-selected={t.id === current.id}
+                  aria-controls="proj-term-stage" tabIndex={t.id === current.id ? 0 : -1}
                   title={fullTitle}
                   onClick={() => onSelect(t.id)}
+                  onKeyDown={(e) => {
+                    const next = stepIndexByKey(e.key, ti, terminals.length);
+                    if (next === null) return;
+                    e.preventDefault();
+                    onSelect(terminals[next].id);
+                    e.currentTarget.closest('[role="tablist"]')?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+                  }}
                   onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); closeProjectTerm(t); } }}>
                   <Dot tone={dot.tone} pulse={dot.pulse} shape={dot.shape} />
                   <span className="tab-label">{t.title}</span>
@@ -340,7 +348,7 @@ function ProjectTerminals({
         </div>
       </div>
       {launcher.error && <div className="view-pad"><span className="meta error-text" role="alert">{launcher.error}</span></div>}
-      <div className="proj-term-stage">
+      <div className="proj-term-stage" id="proj-term-stage" role="tabpanel">
         {terminals.filter((t) => mounted.includes(t.id)).map((t) => (
           <TerminalView key={t.id} id={t.id} visible={stageVisible && t.id === current.id}
             focused={stageVisible && t.id === current.id && !(chatOn && chatIds.has(t.id))}
@@ -400,6 +408,13 @@ export function ProjectPage() {
   }
 
   const description = project.description?.trim() ?? "";
+  const onViewTabKey = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    const next = stepIndexByKey(e.key, idx, 2);
+    if (next === null) return;
+    e.preventDefault();
+    setTab(next === 0 ? "work" : "history");
+    e.currentTarget.closest('[role="tablist"]')?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+  };
   const projectTerms = terminals.filter((t) => t.project_id === project.id);
   const activeTermId =
     (storeTermId && projectTerms.some((t) => t.id === storeTermId) ? storeTermId : null) ??
@@ -421,10 +436,14 @@ export function ProjectPage() {
         </div>
         <div className="proj-head-actions">
           <div className="tabs proj-tabs" role="tablist" aria-label={t("Proje görünümü", "Project view")}>
-            <button type="button" role="tab" className="tab" aria-selected={tab === "work"} onClick={() => setTab("work")}>
+            <button type="button" role="tab" className="tab" aria-selected={tab === "work"}
+              aria-controls="proj-workspace-panel" tabIndex={tab === "work" ? 0 : -1}
+              onClick={() => setTab("work")} onKeyDown={(e) => onViewTabKey(e, 0)}>
               {t("Çalışma alanı", "Workspace")}
             </button>
-            <button type="button" role="tab" className="tab" aria-selected={tab === "history"} onClick={() => setTab("history")}>
+            <button type="button" role="tab" className="tab" aria-selected={tab === "history"}
+              aria-controls="proj-history-panel" tabIndex={tab === "history" ? 0 : -1}
+              onClick={() => setTab("history")} onKeyDown={(e) => onViewTabKey(e, 1)}>
               {t("Geçmiş", "History")}
             </button>
           </div>
@@ -438,8 +457,8 @@ export function ProjectPage() {
         </div>
       </div>
 
-      {tab === "history" && <div className="proj-history"><HistoryList projectId={project.id} /></div>}
-      <div className="proj-workspace" data-aside={asideOpen} hidden={tab === "history"}>
+      {tab === "history" && <div className="proj-history" id="proj-history-panel" role="tabpanel"><HistoryList projectId={project.id} /></div>}
+      <div className="proj-workspace" id="proj-workspace-panel" role="tabpanel" data-aside={asideOpen} hidden={tab === "history"}>
         {asideOpen && (
           <aside className="proj-aside" aria-label={t("Proje bağlamı", "Project context")}>
             <HandoffBox project={project} handoff={detail?.handoff} loading={loading}
