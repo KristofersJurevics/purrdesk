@@ -21,7 +21,7 @@ export interface KurulumCopy {
   vault: StepCopy & { baslik: string; aciklama: string; altNot: string; denetle: string; denetleniyor: string; yolYaz: string; altKlasor(ad: string): string };
   kod: StepCopy & {
     baslik: string; aciklama: string; tasimayiz: string; ara: string; araniyor: string; yolYaz: string; listeAciklama: string;
-    tumunuSec: string; hicbiri: string; sayac(bulunan: number, secili: number): string; vaultaYazilmaz: string; kartYazilir: string;
+    tumunuSec: string; hicbiri: string; sayac(bulunan: number, secili: number): string; bulunamadi: string; taramaNotu: string; vaultaYazilmaz: string; kartYazilir: string;
   };
   araclar: StepCopy & {
     baslik: string; yalnizTerminal: string; talimatBaslik: string; talimatAlt: string; yalitimBaslik: string; yalitimAlt: string; ayrinti: string;
@@ -31,7 +31,10 @@ export interface KurulumCopy {
   /** saha(a): vault seçilmeden tamamlanan Tanışma cevaplarının aktarımı. */
   tanisma: { aktarBaslik: string; aktarAlt: string; otomatik: string };
   ozet: { baslik: string; vault(yol: string, yeni: boolean): string; kod(yol: string | null, n: number): string; talimat: string; yalitim: string; skill(ad: string): string; garanti: string };
-  eylem: { atla: string; geri: string; ileri: string; bitir: string; kaydediliyor: string; araGorunum: string; bitirNeden: string };
+  eylem: {
+    atla: string; geri: string; ileri: string; bitir: string; kaydediliyor: string; araGorunum: string; bitirNeden: string;
+    saltOkunurNeden: string; altKlasorNeden: string;
+  };
   hata: { baslik: string; tekrar: string; korundu: string };
   bitti: { baslik: string; govde: string; govdeOto: string; yeniden: string; yenidenOto: string; devam: string };
 }
@@ -84,6 +87,8 @@ const TR: KurulumCopy = {
     tumunuSec: "Tümünü seç",
     hicbiri: "Hiçbirini seçme",
     sayac: (b, s) => `${b} bulundu, ${s} seçili`,
+    bulunamadi: "0 proje bulundu: bu klasörde git deposu yok. Devam edebilirsin, projeleri sonra eklersin.",
+    taramaNotu: "Tarama isteğe bağlı. Klasör henüz yoksa Kur adımında oluşturulur.",
     vaultaYazilmaz: "Mevcut vault'a hiçbir dosya yazılmaz; bu liste yalnız bilgi içindir, kart eklenmez.",
     kartYazilir: "Kart açılacak projeleri seç (kartlar klasör: alanına yol yazar):",
   },
@@ -135,7 +140,8 @@ const TR: KurulumCopy = {
     skill: (a) => `Skill profili: ${a}`,
     garanti: "Hiçbir kod dosyan taşınmaz ya da silinmez.",
   },
-  eylem: { atla: "Atla", geri: "Geri", ileri: "İleri", bitir: "Kur", kaydediliyor: "Kuruluyor...", araGorunum: "Araç görünümü", bitirNeden: "Önce Vault adımında klasörü denetle." },
+  eylem: { atla: "Atla", geri: "Geri", ileri: "İleri", bitir: "Kur", kaydediliyor: "Kuruluyor...", araGorunum: "Araç görünümü", bitirNeden: "Önce \"Klasörü denetle\" düğmesine bas (ya da Enter).",
+    saltOkunurNeden: "Bu klasöre yazılamıyor; başka bir klasör yaz.", altKlasorNeden: "Devam etmek için alt klasör kutusunu işaretle ya da başka bir klasör yaz." },
   hata: { baslik: "Kurulum tamamlanamadı", tekrar: "Tekrar dene", korundu: "Seçimlerin korundu; düzeltip tekrar deneyebilirsin." },
   bitti: {
     baslik: "Kurulum tamamlandı",
@@ -195,6 +201,8 @@ const EN: KurulumCopy = {
     tumunuSec: "Select all",
     hicbiri: "Select none",
     sayac: (b, s) => `${b} found, ${s} selected`,
+    bulunamadi: "0 projects found: there is no git repository in this folder. You can continue and add projects later.",
+    taramaNotu: "Scanning is optional. If the folder does not exist yet, it is created when you press Set up.",
     vaultaYazilmaz: "Nothing is written to your existing vault; this list is for information, no cards are added.",
     kartYazilir: "Pick the projects to get a card (cards store the folder path):",
   },
@@ -246,7 +254,8 @@ const EN: KurulumCopy = {
     skill: (a) => `Skill profile: ${a}`,
     garanti: "Nothing in your code is moved or deleted.",
   },
-  eylem: { atla: "Skip", geri: "Back", ileri: "Next", bitir: "Set up", kaydediliyor: "Setting up...", araGorunum: "Tool view", bitirNeden: "First check the folder on the Vault step." },
+  eylem: { atla: "Skip", geri: "Back", ileri: "Next", bitir: "Set up", kaydediliyor: "Setting up...", araGorunum: "Tool view", bitirNeden: "Press \"Check folder\" (or Enter) first.",
+    saltOkunurNeden: "This folder is not writable; type another one.", altKlasorNeden: "Tick the subfolder box or type another folder to continue." },
   hata: { baslik: "Setup could not finish", tekrar: "Try again", korundu: "Your choices are kept; fix the problem and try again." },
   bitti: {
     baslik: "Setup complete",

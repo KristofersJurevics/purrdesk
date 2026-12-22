@@ -138,6 +138,24 @@ export function toggleMultiOption(raw: string, option: string, options: readonly
   return formatMultiAnswer(ordered, custom);
 }
 
+/** Cevaplar seçenek metniyle saklanır: dil değişince seçili seçenekleri aynı sıradaki yeni dil metnine taşır. */
+export function translateAnswers(
+  answers: Readonly<Record<string, string>>,
+  from: readonly TanismaQuestion[],
+  to: readonly TanismaQuestion[],
+): Record<string, string> {
+  const next = { ...answers };
+  const target = new Map(to.map((q) => [q.id, q.secenekler ?? []]));
+  for (const q of from) {
+    const oldOpts = q.secenekler ?? [];
+    const newOpts = target.get(q.id) ?? [];
+    if (!next[q.id] || oldOpts.length === 0 || oldOpts.length !== newOpts.length) continue;
+    const { selected, custom } = parseMultiAnswer(next[q.id], oldOpts);
+    next[q.id] = formatMultiAnswer(selected.map((s) => newOpts[oldOpts.indexOf(s)]), custom);
+  }
+  return next;
+}
+
 /** Kipten kipe geçerken aktif soruyu koruyacak güvenli indeks hesabı. */
 export function mapIndexOnModeSwitch(
   allQuestions: readonly TanismaQuestion[],

@@ -17,7 +17,7 @@ import type {
 } from "../../lib/protocol.gen";
 import { useStore } from "../../lib/store";
 import { tanismaCopy } from "../../metin/en";
-import { Button, Dialog, Icon, Input, Segmented } from "../ui";
+import { Button, Dialog, Icon, Input, radioGroupKeyDown, Segmented } from "../ui";
 import {
   categoryProgressList,
   clampIndex,
@@ -27,6 +27,7 @@ import {
   MAX_ANSWER_BYTES,
   parseMultiAnswer,
   toggleMultiOption,
+  translateAnswers,
   utf8ByteLength,
   visibleQuestions,
   WARN_ANSWER_BYTES,
@@ -84,12 +85,14 @@ function QuestionInput({
   const options = question.secenekler ?? [];
 
   if (question.tip === "single" && options.length > 0) {
+    // Seçenek ve ek not birlikte saklanır (çoklu seçimle aynı biçim); not yazmak seçimi silmez.
+    const parsed = parseMultiAnswer(value, options);
     return (
       <div className="stack">
         <span className="meta">{copy.tekliIpucu}</span>
-        <div className="tanisma-options" role="radiogroup" aria-label={question.soru}>
-          {options.map((opt) => {
-            const active = value === opt;
+        <div className="tanisma-options" role="radiogroup" aria-label={question.soru} onKeyDown={radioGroupKeyDown}>
+          {options.map((opt, i) => {
+            const active = parsed.selected.includes(opt);
             return (
               <button
                 key={opt}
@@ -97,18 +100,18 @@ function QuestionInput({
                 role="radio"
                 aria-checked={active}
                 className="tanisma-option"
-                onClick={() => onChange(active ? "" : opt)}
+                tabIndex={active || (parsed.selected.length === 0 && i === 0) ? 0 : -1}
+                onClick={() => onChange(formatMultiAnswer(active ? [] : [opt], parsed.custom))}
               >
                 {opt}
               </button>
             );
           })}
         </div>
-        <Input
-          aria-label={copy.ekNotYer}
-          placeholder={copy.ekNotYer}
-          value={options.includes(value) ? "" : value}
-          onChange={(e) => onChange(e.target.value)}
+        <MultiEkNot
+          label={copy.ekNotYer}
+          custom={parsed.custom}
+          onCustomChange={(raw) => onChange(formatMultiAnswer(parsed.selected, raw))}
         />
       </div>
     );
@@ -190,6 +193,15 @@ export function TanismaWizard({ data, onChangeLang, onSaveDraft, onFinish, onClo
     return () => { mounted.current = false; };
   }, []);
 
+  // Dil değişince soru bankası yenilenir: seçili seçenekleri yeni dile taşı ve taslağı yeniden yaz.
+  const [bank, setBank] = useState({ lang, questions: data.questions });
+  const [translated, setTranslated] = useState(false);
+  if (bank.lang !== lang) {
+    setBank({ lang, questions: data.questions });
+    setAnswers((prev) => translateAnswers(prev, bank.questions, data.questions));
+    setTranslated(true);
+  }
+
   const preview = previewOverride ?? data.profile_preview ?? "";
 
   const copy = tanismaCopy(lang);
@@ -209,6 +221,8 @@ export function TanismaWizard({ data, onChangeLang, onSaveDraft, onFinish, onClo
     [data.categories, data.questions, answers],
   );
 
+  const lastSaved = useRef(JSON.stringify([data.state.answers ?? {}, data.state.skipped ?? []]));
+
   const persistDraft = useCallback(
     async (next: { lang?: TanismaLang; mode?: TanismaMode; index?: number; answers?: Record<string, string>; skipped?: string[] }) => {
       setSaving(true);
@@ -226,6 +240,7 @@ export function TanismaWizard({ data, onChangeLang, onSaveDraft, onFinish, onClo
         setError(res.error);
         return false;
       }
+      lastSaved.current = JSON.stringify([next.answers ?? answers, next.skipped ?? skipped]);
       if (res.data?.profile_preview !== undefined) setPreviewOverride(res.data.profile_preview);
       if (res.data?.state) setE4Warn(!!res.data.state.e4_uyari);
       return true;
@@ -235,7 +250,6 @@ export function TanismaWizard({ data, onChangeLang, onSaveDraft, onFinish, onClo
 
   // Çökme/pencere kapanması koruması: cevaplar yazıldıktan kısa süre sonra sessizce daemon taslağına yazılır
   // (cevaplar yalnız yerel daemon'a gider; tarayıcı depolamasına yazılmaz: E4 gizliliği).
-  const lastSaved = useRef(JSON.stringify([data.state.answers ?? {}, data.state.skipped ?? []]));
   useEffect(() => {
     if (stage !== "questions") return;
     const key = JSON.stringify([answers, skipped]);
@@ -248,13 +262,31 @@ export function TanismaWizard({ data, onChangeLang, onSaveDraft, onFinish, onClo
     return () => clearTimeout(t);
   }, [answers, skipped, stage, lang, mode, safeIdx, onSaveDraft]);
 
+  useEffect(() => {
+    if (!translated) return;
+    const t = setTimeout(() => {
+      setTranslated(false);
+      void persistDraft({});
+    }, 0);
+    return () => clearTimeout(t);
+  }, [translated, persistDraft]);
+
+  // Pencere 1,2 sn dolmadan kapanırsa bekleyen taslak yine yazılır. Reddetmeyle kapanışta yazılmaz:
+  // daemon taslak kaydında "reddedildi" durumunu "devam ediyor"a çevirir.
+  const flush = useRef<() => void>(() => {});
+  const statusAtMount = useRef(useStore.getState().tanismaStatus);
+  useEffect(() => {
+    flush.current = () => {
+      if (stage !== "questions" || JSON.stringify([answers, skipped]) === lastSaved.current) return;
+      if (useStore.getState().tanismaStatus === "reddedildi" && statusAtMount.current !== "reddedildi") return;
+      void onSaveDraft({ lang, mode, current_index: safeIdx, answers, skipped });
+    };
+  });
+  useEffect(() => () => flush.current(), []);
+
   const handleAnswerChange = (qid: string, val: string) => {
-    setAnswers((prev) => {
-      const next = { ...prev };
-      if (val) next[qid] = val;
-      else delete next[qid];
-      return next;
-    });
+    // Silinen cevap "" olarak gider: daemon yalnız gönderilen anahtarları günceller, eksik anahtar eski cevabı korur.
+    setAnswers((prev) => ({ ...prev, [qid]: val }));
     if (val.trim()) {
       setSkipped((prev) => prev.filter((id) => id !== qid));
     }
@@ -285,8 +317,7 @@ export function TanismaWizard({ data, onChangeLang, onSaveDraft, onFinish, onClo
 
   const handleSkip = async () => {
     if (!current) return;
-    const nextAnswers = { ...answers };
-    delete nextAnswers[current.id];
+    const nextAnswers = { ...answers, [current.id]: "" };
     const nextSkipped = skipped.includes(current.id) ? skipped : [...skipped, current.id];
     setAnswers(nextAnswers);
     setSkipped(nextSkipped);
@@ -321,7 +352,7 @@ export function TanismaWizard({ data, onChangeLang, onSaveDraft, onFinish, onClo
     const ok = await persistDraft({ index: safeIdx });
     if (!ok || !mounted.current) return;
     onClose();
-    openSetupAtVault();
+    openSetupAtVault(lang);
   };
 
   const handleOpenReview = async () => {
@@ -340,6 +371,7 @@ export function TanismaWizard({ data, onChangeLang, onSaveDraft, onFinish, onClo
       setError(res.error || copy.hataBitir);
       return;
     }
+    lastSaved.current = JSON.stringify([answers, skipped]);
     setFinishResult(res.data);
     setPreviewOverride(res.data.profile_preview ?? preview);
     setStage("done");
@@ -415,7 +447,9 @@ export function TanismaWizard({ data, onChangeLang, onSaveDraft, onFinish, onClo
               <div className="tanisma-progress-meta">
                 <span>{copy.ilerleme(progress.current, progress.total)}</span>
                 <span>
-                  {copy.cevapSayisi(progress.answeredTotal, progress.totalAll)}
+                  {mode === "hizli"
+                    ? copy.cevapSayisi(progress.answeredInView, progress.total)
+                    : copy.cevapSayisi(progress.answeredTotal, progress.totalAll)}
                   {progress.skippedInView > 0 ? ` · ${copy.atlananSayisi(progress.skippedInView)}` : ""}
                 </span>
               </div>
@@ -450,7 +484,19 @@ export function TanismaWizard({ data, onChangeLang, onSaveDraft, onFinish, onClo
               </div>
             )}
 
-            <section className="tanisma-card" data-sensitive={current.hassas_e4} data-testid="tanisma-soru-karti">
+            <section
+              className="tanisma-card"
+              data-sensitive={current.hassas_e4}
+              data-testid="tanisma-soru-karti"
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || e.nativeEvent.isComposing || e.repeat || saving) return;
+                const el = e.target as HTMLElement;
+                const single = el.tagName === "INPUT";
+                if (!single && !(el.tagName === "TEXTAREA" && (e.ctrlKey || e.metaKey))) return;
+                e.preventDefault();
+                void handleNext();
+              }}
+            >
               <div className="tanisma-badges">
                 {currentCat && <span className="tanisma-badge">{currentCat.title}</span>}
                 {current.hizli && (
@@ -534,6 +580,11 @@ export function TanismaWizard({ data, onChangeLang, onSaveDraft, onFinish, onClo
           <section className="tanisma-card" data-testid="tanisma-tamam">
             <h3 className="tanisma-question">{copy.tamamBaslik}</h3>
             <span className="meta" role="status">{finishResult.message}</span>
+            {!finishResult.state.vault_ready && (
+              <div>
+                <Button variant="default" onClick={() => { onClose(); openSetupAtVault(lang); }}>{copy.vaultYonlendirDugme}</Button>
+              </div>
+            )}
             {finishResult.profile_protected && (
               <div className="stack">
                 <div className="tanisma-toolbar">
@@ -562,9 +613,11 @@ export function TanismaWizard({ data, onChangeLang, onSaveDraft, onFinish, onClo
               <Button variant="ghost" disabled={saving} onClick={() => void handlePause()}>
                 {copy.araVer}
               </Button>
-              <Button variant="ghost" disabled={saving} onClick={() => void handleOpenReview()}>
-                {copy.ozeteGec}
-              </Button>
+              {safeIdx + 1 < viewQuestions.length && (
+                <Button variant="ghost" disabled={saving} onClick={() => void handleOpenReview()}>
+                  {copy.ozeteGec}
+                </Button>
+              )}
             </div>
             <div className="tanisma-actions-group">
               {safeIdx > 0 && (
@@ -654,7 +707,10 @@ export function TanismaDialog() {
         setData(null); // yeniden açılışta eski oturumun cevapları bir an bile görünmesin
         if (intent === "restart") {
           // Baştan başla: yalnız taslak (cevaplar/ilerleme) sıfırlanır; tamamlanmış kayıt durumu ve vault notu korunur.
-          await saveTanismaDraft({ mode: "hizli", current_index: 0, answers: {}, skipped: [] });
+          // Daemon kısmi birleştirir: boş nesne hiçbir şeyi silmez, her kayıtlı cevap "" ile gönderilmeli.
+          const saved = (await fetchTanisma()).data?.state.answers ?? {};
+          const cleared = Object.fromEntries(Object.keys(saved).map((k) => [k, ""]));
+          await saveTanismaDraft({ mode: "hizli", current_index: 0, answers: cleared, skipped: [] });
           useStore.setState({ tanismaIntent: "resume" });
         }
         await load();

@@ -84,9 +84,9 @@ describe("arkadas-hata(6): yan panel görev sayacı ve Sıradaki bayatlık tutar
       onOpenTasks: () => {},
       onOpenAttention: () => {},
     }));
-    expect(html).toContain('data-zero="true">0</span> açık görev');
+    expect(html).toMatch(/Açık görev.*data-zero="true">0<\/span>/); // v5: sayaç satır sonunda, etiket önde
     expect(html).toContain("22 eski");
-    expect(html).not.toContain(">22</span> açık görev");
+    expect(html).not.toContain(">22</span>");
 
     const boardHtml = renderToStaticMarkup(createElement(TaskBoard, { tasks: stale22, now: NOW, empty: "BOS" }));
     expect(boardHtml).toContain("Güncel açık görev yok");
@@ -101,7 +101,7 @@ describe("arkadas-hata(6): yan panel görev sayacı ve Sıradaki bayatlık tutar
       onOpenTasks: () => {},
       onOpenAttention: () => {},
     }));
-    expect(emptyHtml).toContain('data-zero="true">0</span> açık görev');
+    expect(emptyHtml).toMatch(/Açık görev.*data-zero="true">0<\/span>/);
     expect(emptyHtml).not.toContain("eski");
 
     const mixed = [
@@ -117,7 +117,7 @@ describe("arkadas-hata(6): yan panel görev sayacı ve Sıradaki bayatlık tutar
       onOpenTasks: () => {},
       onOpenAttention: () => {},
     }));
-    expect(mixedHtml).toContain('data-zero="false">2</span> açık görev');
+    expect(mixedHtml).toMatch(/Açık görev.*data-zero="false">2<\/span>/);
     expect(mixedHtml).toContain("1 eski");
   });
 

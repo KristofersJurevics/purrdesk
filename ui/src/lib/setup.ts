@@ -93,7 +93,7 @@ export function phaseText(p: SetupProgress | undefined): string | null {
 
 /** Kur düğmesi etiketi: önceki deneme başarısızsa "Tekrar dene". */
 export function installLabel(status: SetupStatus | null, targets: SetupTarget[]): string {
-  return targets.some((t) => isFailure(lastFor(status, t))) ? "Tekrar dene" : "Kur";
+  return targets.some((x) => isFailure(lastFor(status, x))) ? t("Tekrar dene", "Try again") : t("Kur", "Install");
 }
 
 /** RPC yanıtı (install/cancel) olaylardan daha eski olabilir: araç listesi yanıttan, busy ve son ilerleme olaylardan gelir. */
@@ -172,6 +172,31 @@ export function initialWizardDraft(saved?: WizardState | null, config?: SetupCon
     linkInstructions: false,
     agentIsolation: true,
   };
+}
+
+/** Yarıda kalan sihirbaz: pencere kapanınca ilerleme kaybolmasın diye yerel depoda tutulur, kurulum bitince silinir. */
+export const WIZARD_DRAFT_KEY = "masa.kurulum_taslak";
+
+export function readWizardDraft(): WizardDraft | null {
+  try {
+    const d = JSON.parse(localStorage.getItem(WIZARD_DRAFT_KEY) ?? "null") as Partial<WizardDraft> | null;
+    if (!d || !WIZARD_STEPS.some((s) => s.id === d.step)) return null;
+    if (typeof d.vaultPath !== "string" || typeof d.codePath !== "string" || typeof d.userName !== "string") return null;
+    if (!Array.isArray(d.selectedTools) || !Array.isArray(d.projects)) return null;
+    // Tanışma aktarımı açık onaydır: her açılışta yeniden işaretlenir.
+    return { ...initialWizardDraft(), ...d, tanismaAktar: undefined };
+  } catch {
+    return null; // depo yok ya da bozuk kayıt
+  }
+}
+
+export function storeWizardDraft(draft: WizardDraft | null): void {
+  try {
+    if (draft) localStorage.setItem(WIZARD_DRAFT_KEY, JSON.stringify(draft));
+    else localStorage.removeItem(WIZARD_DRAFT_KEY);
+  } catch {
+    // kapalı depo: ilerleme yalnız açık pencerede kalır
+  }
 }
 
 export function stepIndex(step: WizardStepId): number {

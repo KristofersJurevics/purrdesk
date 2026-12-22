@@ -9,7 +9,7 @@ import { Intro } from "./Intro";
 import {
   asTanismaStatus, decideTanismaFlow, INTRO_KEY, LOCAL_INTRO, LOCAL_TANISMA_CANDIDATE, LOCAL_TANISMA_INVITE_SEEN, LOCAL_TANISMA_STATUS,
   LOCAL_TOUR, LOCAL_TOUR_CANDIDATE, TOUR_KEY, introCanRelease, introPlan, readFlag, readLocalTanismaStatus, safeLocal, tourDue,
-  tryAcquireTanismaLock, writeFlag,
+  tanismaNudgeWaiting, tryAcquireTanismaLock, writeFlag,
 } from "./logic";
 import { TanismaNudge } from "./TanismaNudge";
 import { Tour } from "./Tour";
@@ -65,18 +65,19 @@ export function Onboarding() {
   // Durum güncellemeleri zamanlayıcı geri çağrısında yapılır (efekt gövdesinde eşzamanlı setState yok).
   useEffect(() => {
     if (decided.current) return;
-    const plan = introPlan({ loaded, settings, localIntro: readFlag(safeLocal(), LOCAL_INTRO) });
+    const plan = introPlan({
+      loaded, settings, localIntro: readFlag(safeLocal(), LOCAL_INTRO), candidate: readFlag(safeLocal(), LOCAL_TOUR_CANDIDATE),
+    });
     if (plan === "wait") return;
     const t = setTimeout(() => {
       if (decided.current) return;
       decided.current = true;
       const local = safeLocal();
       if (plan === "intro") {
-        writeFlag(local, LOCAL_INTRO, true);
+        // "Görüldü" bayrağı tanıtım bitince yazılır (endIntro); burada yalnız adaylıklar.
         writeFlag(local, LOCAL_TOUR_CANDIDATE, true);
         writeFlag(local, LOCAL_TANISMA_CANDIDATE, true);
         setFresh(true);
-        void syncDaemon(INTRO_KEY);
         setIntroState((s) => (s === "done" ? s : "play"));
         return;
       }
@@ -138,7 +139,7 @@ export function Onboarding() {
   }, []);
 
   // Tur: tanıtım bitince, kurulum sihirbazı/başka pencere açık değilken, iki ardışık yoklamada sakinse başlar.
-  const due = loaded && introState === "done" && !tourActive && flow !== "auto_open" && tourDue(settings, {
+  const due = loaded && introState === "done" && !tourActive && flow !== "auto_open" && !tanismaNudgeWaiting(flow, nudgeHidden) && tourDue(settings, {
     tour: readFlag(safeLocal(), LOCAL_TOUR), candidate: readFlag(safeLocal(), LOCAL_TOUR_CANDIDATE), endedThisSession: tourEnded,
   });
   useEffect(() => {
@@ -164,7 +165,10 @@ export function Onboarding() {
   };
 
   const endIntro = () => {
-    if (!replayIntro) writeFlag(safeLocal(), LOCAL_INTRO, true);
+    if (!replayIntro) {
+      writeFlag(safeLocal(), LOCAL_INTRO, true);
+      void syncDaemon(INTRO_KEY);
+    }
     setReplayIntro(false);
     setIntroState("done");
   };

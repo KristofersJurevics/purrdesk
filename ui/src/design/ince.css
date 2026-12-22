@@ -195,10 +195,6 @@
 .brand-mark[data-animated="true"] .brand-letter { animation-timing-function: var(--ease-yay); }
 .tour-spot { outline-width: 1px; }
 .tour-card, .tanisma-nudge { border-radius: var(--radius-overlay); padding: var(--sp-5); box-shadow: var(--shadow-overlay); }
-.tanisma-privacy { border: 0; background: var(--hover-wash); padding: var(--sp-4); }
-.tanisma-progress-track { height: 3px; }
-.tanisma-cat-pill { border-color: transparent; background: transparent; border-radius: var(--radius-pill); padding: 4px var(--sp-3); }
-.tanisma-cat-pill:hover { border-color: transparent; background: var(--hover-wash); }
 
 /* ---------- Ayrıntı düzeltmeleri ---------- */
 /* Ana ekran üst çubukla aynı kart yüzeyinde; nokta dokusu .view::before'dan kalır. */
@@ -220,3 +216,25 @@
 .term-status > .btn { flex: none; }
 .term-status .ctx-badge { flex: none; }
 .sohbet-head-actions { flex: none; flex-wrap: nowrap; }
+
+/* ---------- Kurulum sihirbazı: adımlar ince ilerleme çizgisi, uyarılar yan çizgisiz sakin yüzey ---------- */
+.wizard-steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.wizard-step, .wizard-step[data-state] {
+  padding: var(--sp-2) 0 0; border-radius: 0; background: transparent; border-top: 2px solid var(--meter-track);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: border-color var(--dur-view) var(--ease), color var(--dur-view) var(--ease);
+}
+.wizard-step[data-state="done"] { border-top-color: var(--text-3); }
+.wizard-step[data-state="active"] { border-top-color: var(--text-strong); }
+.wizard-notice, .wizard-notice[class] { border: 0; border-radius: var(--radius-control); padding: var(--sp-3); background: var(--hover-wash); }
+.wizard-notice-ok .launch-name { color: var(--ok-text); }
+.wizard-notice-warn .launch-name { color: var(--attn-text); }
+.wizard-notice-error .launch-name { color: var(--danger-text); }
+.wizard-profile-card { border-radius: var(--radius-card); padding: var(--sp-4); background: transparent; }
+.wizard-profile-card.is-selected { outline-width: 1px; outline-offset: -1px; background: var(--hover-wash); }
+/* Adım değişince içerik kısa solup gelir (React anahtarı değil, öğe değişir: yalnız yeni adım). */
+.setup-dialog [data-testid^="sihirbaz-adim-"] { animation: view-in var(--dur-view) var(--ease-out) both; }
+@media (max-width: 640px) { .wizard-profiles { grid-template-columns: minmax(0, 1fr); } }
+
+/* Açık temada seçili dilim zeminden ayrışsın: koyu yuva, beyaz dilim. */
+:root[data-theme="light"] .seg { background: var(--meter-track); }
+:root[data-theme="light"] .seg button[aria-checked="true"], :root[data-theme="light"] .seg button[aria-checked="true"]::before { background: var(--overlay); }

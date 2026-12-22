@@ -17,6 +17,7 @@ export function SetupDialog() {
   const open = useStore((s) => s.setupOpen);
   const status = useStore((s) => s.setup);
   const initialStep = useStore((s) => s.setupInitialStep);
+  const initialLang = useStore((s) => s.setupInitialLang);
   const [sel, setSel] = useState<Record<SetupTarget, boolean>>({ claude: true, agy: true });
   const [wizardOverride, setWizardOverride] = useState<boolean | null>(null);
   useEffect(() => {
@@ -63,6 +64,7 @@ export function SetupDialog() {
           onFinish={() => closeDialog({ completed: true })}
           onLangChange={setWizardLang}
           initialStep={initialStep}
+          initialLang={initialLang ?? undefined}
         />
       ) : (
         <>
@@ -117,7 +119,7 @@ export function SetupDialog() {
                     {installed ? (
                       <span className="setup-tool-label launch-name">
                         <span>{TARGET_LABEL[t.target]}</span>
-                        <span className="setup-installed-badge" data-testid={`kurulu-rozet-${t.target}`}>Kurulu ✓</span>
+                        <span className="setup-installed-badge" data-testid={`kurulu-rozet-${t.target}`}>{L("Kurulu ✓", "Installed ✓")}</span>
                       </span>
                     ) : (
                       <label className="setup-tool-label launch-name">
@@ -125,7 +127,7 @@ export function SetupDialog() {
                           type="checkbox"
                           checked={sel[t.target]}
                           disabled={busy}
-                          aria-label={`${TARGET_LABEL[t.target]} kur`}
+                          aria-label={L(`${TARGET_LABEL[t.target]} kur`, `Install ${TARGET_LABEL[t.target]}`)}
                           onChange={(e) => setSel({ ...sel, [t.target]: e.target.checked })}
                         />
                         <span>{TARGET_LABEL[t.target]}</span>

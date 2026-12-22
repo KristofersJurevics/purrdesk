@@ -1,18 +1,19 @@
 // U3: 6 adımlı ilk açılış sihirbazı (Dil, Hitap, Vault, Kod, Ajan araçları, Skill profili).
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   cancelSetup, fetchWizardStatus, inspectVaultPath, installSetupTargets, scanCodeProjects, submitWizard,
 } from "../app/actions";
 import { openExternalUrl } from "../lib/daemon";
+import { uiLang } from "../lib/dil";
 import { OBSIDIAN_DOWNLOAD_URL } from "../lib/obsidian";
 import type { SetupStatus, WizardToolStatus } from "../lib/protocol.gen";
 import {
-  canAdvanceWizard, initialWizardDraft, isFailure, isRunning, lastFor, nextWizardStep, phaseText, prevWizardStep, SKILL_PROFILES,
-  stepIndex, vaultModeNotice, WIZARD_STEPS, WIZARD_TOOL_LABEL,
+  canAdvanceWizard, initialWizardDraft, isFailure, isRunning, lastFor, nextWizardStep, phaseText, prevWizardStep, readWizardDraft,
+  SKILL_PROFILES, stepIndex, storeWizardDraft, vaultModeNotice, WIZARD_STEPS, WIZARD_TOOL_LABEL,
 } from "../lib/setup";
 import type { SetupTarget, WizardDraft, WizardStepId } from "../lib/setup";
 import { kurulumCopy, type KurulumCopy } from "../metin/kurulum";
-import { Button, Input, restoreDialogFocus } from "./ui";
+import { Button, Input, radioGroupKeyDown, restoreDialogFocus } from "./ui";
 
 function ObsidianRow({ tool, status, kc }: { tool: WizardToolStatus | undefined; status: SetupStatus | null; kc: KurulumCopy }) {
   const prog = lastFor(status, "obsidian");
@@ -75,11 +76,23 @@ export interface SetupWizardProps {
 
 export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, onCompleted, onFinish, initialStep = null, initialLang, onLangChange }: SetupWizardProps) {
   const [finished, setFinished] = useState(false);
-  const [draft, setDraft] = useState<WizardDraft>(() => ({
-    ...initialWizardDraft(null, status?.config ?? null),
-    step: initialStep ?? "dil",
-    ...(initialLang ? { lang: initialLang } : {}),
-  }));
+  const [restored] = useState(readWizardDraft);
+  const [draft, setDraft] = useState<WizardDraft>(() => {
+    const base = restored ?? { ...initialWizardDraft(null, status?.config ?? null), lang: uiLang() };
+    return { ...base, step: initialStep ?? base.step, ...(initialLang ? { lang: initialLang } : {}) };
+  });
+  const touched = useRef(restored !== null);
+  /** Kullanıcı değişikliği: bundan sonra taslak saklanır ve geç gelen durum yanıtı seçimleri ezmez. */
+  const edit = (change: (d: WizardDraft) => WizardDraft) => {
+    touched.current = true;
+    setDraft(change);
+  };
+  /** Son taranan kod yolu: "0 proje" bildirimi ve Enter'ın taramayı atlaması için. */
+  const [scannedPath, setScannedPath] = useState(() => (restored?.projects.length ? restored.codePath.trim() : ""));
+  const toolsBeforeTerminalOnly = useRef<string[]>([]);
+  useEffect(() => {
+    if (touched.current) storeWizardDraft(draft);
+  }, [draft]);
   const [tools, setTools] = useState<WizardToolStatus[]>(() => fallbackTools(status));
   const [checkingVault, setCheckingVault] = useState(false);
   const [vaultError, setVaultError] = useState<string | null>(null);
@@ -102,14 +115,14 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
     restoreDialogFocus(rootRef.current, finished);
   }, [draft.step, finished, busy, submitting]);
 
-  // Obsidian kurulumu bitince algılamayı tazele (durum listesinde yalnız sihirbaz algılaması taşır).
-  const obsidianPhase = lastFor(status, "obsidian")?.phase;
+  // Herhangi bir kurulum bitince algılamayı tazele (araç satırı yerel listeden okunur).
+  const finishedInstalls = (status?.last ?? []).filter((p) => !isRunning(p)).map((p) => `${p.target}:${p.phase}`).join();
   useEffect(() => {
-    if (obsidianPhase !== "bitti") return;
+    if (!finishedInstalls) return;
     void fetchWizardStatus().then((ws) => {
       if (mounted.current && ws?.detected_tools?.length) setTools(ws.detected_tools);
     });
-  }, [obsidianPhase]);
+  }, [finishedInstalls]);
 
   useEffect(() => {
     mounted.current = true;
@@ -117,19 +130,26 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
       if (!mounted.current || !ws) return;
       if (ws.detected_tools && ws.detected_tools.length > 0) setTools(ws.detected_tools);
       setTanismaPending(ws.tanisma_bekliyor === true);
-      setDraft((cur) => {
-        // Kullanıcı zaten yazmaya başladıysa üstüne yazma
-        if (cur.vaultPath || cur.userName || cur.step !== (initialStep ?? "dil")) return cur;
-        return { ...initialWizardDraft(ws, status?.config ?? null), step: cur.step };
-      });
+      if (restored) return; // yarıda kalan taslak esas
+      const saved = initialWizardDraft(ws, status?.config ?? null);
+      const lang = initialLang ?? (ws.completed || ws.user_name ? saved.lang : uiLang());
+      setDraft((cur) => (touched.current
+        // Kullanıcı seçim yaptıysa yalnız boş kalan alanlar doldurulur.
+        ? { ...cur, userName: cur.userName || saved.userName, vaultPath: cur.vaultPath || saved.vaultPath, codePath: cur.codePath || saved.codePath }
+        : { ...saved, lang, step: cur.step }));
     });
     return () => { mounted.current = false; };
-  }, [status?.config, initialStep]);
+  }, [status?.config, initialLang, restored]);
 
   const idx = stepIndex(draft.step);
   const kc = kurulumCopy(draft.lang);
   const notice = vaultModeNotice(draft.inspection, draft.useSubfolder, draft.lang);
   const canNext = canAdvanceWizard(draft) && !checkingVault && !submitting;
+  const blockReason = canAdvanceWizard(draft) || checkingVault || submitting ? null
+    : !draft.vaultPath.trim() ? kc.vault.yolYaz
+    : !draft.inspection ? kc.eylem.bitirNeden
+    : draft.inspection.mode === "yeni_iskelet" ? kc.eylem.saltOkunurNeden
+    : kc.eylem.altKlasorNeden;
 
   const handleInspectVault = async () => {
     const trimmed = draft.vaultPath.trim();
@@ -143,11 +163,11 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
     if (!mounted.current) return;
     setCheckingVault(false);
     if (error || !result) {
-      setDraft((d) => ({ ...d, inspection: null, useSubfolder: false }));
+      edit((d) => ({ ...d, inspection: null, useSubfolder: false }));
       setVaultError(error || (draft.lang === "en" ? "Could not inspect vault folder" : "Vault incelenemedi"));
       return;
     }
-    setDraft((d) => ({ ...d, inspection: result, useSubfolder: false }));
+    edit((d) => ({ ...d, inspection: result, useSubfolder: false }));
   };
 
   const handleScanCode = async () => {
@@ -166,18 +186,19 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
       setCodeError(error);
       return;
     }
-    setDraft((d) => ({ ...d, projects }));
+    setScannedPath(trimmed);
+    edit((d) => ({ ...d, projects }));
   };
 
   const toggleProject = (id: string) => {
-    setDraft((d) => ({
+    edit((d) => ({
       ...d,
       projects: d.projects.map((p) => (p.id === id && !p.already_in_vault ? { ...p, selected: !p.selected } : p)),
     }));
   };
 
   const toggleTool = (id: string) => {
-    setDraft((d) => {
+    edit((d) => {
       const has = d.selectedTools.includes(id);
       const next = has ? d.selectedTools.filter((x) => x !== id) : [...d.selectedTools, id];
       return { ...d, selectedTools: next, onlyTerminal: next.length === 0 };
@@ -209,6 +230,8 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
       setSubmitError(err);
       return;
     }
+    touched.current = false;
+    storeWizardDraft(null);
     onCompleted();
     onSubmitting?.(false);
     setFinished(true);
@@ -217,6 +240,23 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
   const nedenText = kc[draft.step].neden;
   const nextStep = nextWizardStep(draft.step);
   const prevStep = prevWizardStep(draft.step);
+
+  /** Enter: metin alanında ve seçili kartta birincil eylem (denetle / tara / ilerle). Kurulumu başlatmaz. */
+  const handleEnter = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Enter" || e.nativeEvent.isComposing || e.repeat) return;
+    const el = e.target as HTMLElement;
+    const textField = el instanceof HTMLInputElement && el.type === "text";
+    const chosenCard = el.getAttribute("role") === "radio" && el.getAttribute("aria-checked") === "true";
+    if (!textField && !chosenCard) return;
+    e.preventDefault();
+    if (draft.step === "vault" && !draft.inspection) {
+      if (draft.vaultPath.trim() && !checkingVault) void handleInspectVault();
+    } else if (draft.step === "kod" && draft.codePath.trim() && scannedPath !== draft.codePath.trim()) {
+      if (!scanningCode) void handleScanCode();
+    } else if (nextStep && canNext) {
+      edit((d) => ({ ...d, step: nextStep }));
+    }
+  };
 
   if (finished) {
     const needsManualRestart = Boolean(status?.config?.restart_needed);
@@ -236,7 +276,7 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
 
   return (
     <div ref={rootRef} className="dialog-root" data-testid="kurulum-sihirbazi">
-      <div className="dialog-body stack">
+      <div className="dialog-body stack" onKeyDown={handleEnter}>
         <div className="wizard-steps" role="list" aria-label={kc.adimlarAria}>
           {WIZARD_STEPS.map((s, i) => (
             <span
@@ -260,13 +300,14 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
 
         {draft.step === "dil" && (
           <div className="stack" data-testid="sihirbaz-adim-dil">
-            <div className="wizard-profiles" role="radiogroup" aria-label={kc.dil.baslik}>
+            <div className="wizard-profiles" role="radiogroup" aria-label={kc.dil.baslik} onKeyDown={radioGroupKeyDown}>
               <button
                 type="button"
                 role="radio"
                 aria-checked={draft.lang !== "en"}
+                tabIndex={draft.lang !== "en" ? 0 : -1}
                 className={`card wizard-profile-card${draft.lang !== "en" ? " is-selected" : ""}`}
-                onClick={() => setDraft((d) => ({ ...d, lang: "tr" }))}
+                onClick={() => edit((d) => ({ ...d, lang: "tr" }))}
               >
                 <span className="launch-name">Türkçe (TR)</span>
                 <span className="meta">{kc.dil.trAciklama}</span>
@@ -275,8 +316,9 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
                 type="button"
                 role="radio"
                 aria-checked={draft.lang === "en"}
+                tabIndex={draft.lang === "en" ? 0 : -1}
                 className={`card wizard-profile-card${draft.lang === "en" ? " is-selected" : ""}`}
-                onClick={() => setDraft((d) => ({ ...d, lang: "en" }))}
+                onClick={() => edit((d) => ({ ...d, lang: "en" }))}
               >
                 <span className="launch-name">English (EN)</span>
                 <span className="meta">{kc.dil.enAciklama}</span>
@@ -294,7 +336,7 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
                 placeholder={kc.hitap.yer}
                 value={draft.userName}
                 maxLength={60}
-                onChange={(e) => setDraft((d) => ({ ...d, userName: e.target.value }))}
+                onChange={(e) => edit((d) => ({ ...d, userName: e.target.value }))}
               />
             </label>
             <span className="meta">
@@ -312,7 +354,7 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
                 placeholder="D:/Notlarim/Vault"
                 value={draft.vaultPath}
                 onChange={(e) => {
-                  setDraft((d) => ({ ...d, vaultPath: e.target.value, inspection: null, useSubfolder: false }));
+                  edit((d) => ({ ...d, vaultPath: e.target.value, inspection: null, useSubfolder: false }));
                   setVaultError(null);
                 }}
               />
@@ -337,7 +379,7 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
                   <input
                     type="checkbox"
                     checked={draft.useSubfolder}
-                    onChange={(e) => setDraft((d) => ({ ...d, useSubfolder: e.target.checked }))}
+                    onChange={(e) => edit((d) => ({ ...d, useSubfolder: e.target.checked }))}
                   />{" "}
                   {kc.vault.altKlasor(draft.inspection.subfolder_suggested || "Masa-vault")}
                 </span>
@@ -363,7 +405,7 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
                 placeholder="D:/Kod"
                 value={draft.codePath}
                 onChange={(e) => {
-                  setDraft((d) => ({ ...d, codePath: e.target.value }));
+                  edit((d) => ({ ...d, codePath: e.target.value }));
                   setCodeError(null);
                 }}
               />
@@ -374,8 +416,13 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
               </Button>
             </div>
             {codeError && <span className="meta error-text" role="alert">{codeError}</span>}
+            {codeError && <span className="meta">{kc.kod.taramaNotu}</span>}
+            {!scanningCode && !codeError && draft.projects.length === 0 && scannedPath !== "" && scannedPath === draft.codePath.trim() && (
+              <span className="meta" role="status" data-testid="sihirbaz-proje-yok">{kc.kod.bulunamadi}</span>
+            )}
             {draft.projects.length > 0 && (
               <div className="stack" data-testid="sihirbaz-proje-listesi">
+                <span className="meta" role="status">{kc.kod.sayac(draft.projects.length, draft.projects.filter((p) => p.selected && !p.already_in_vault).length)}</span>
                 <span className="meta">
                   {draft.inspection?.mode === "taninan_vault" ? kc.kod.vaultaYazilmaz : kc.kod.kartYazilir}
                 </span>
@@ -412,18 +459,24 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
                 <input
                   type="checkbox"
                   checked={draft.onlyTerminal}
-                  onChange={(e) => setDraft((d) => ({
-                    ...d,
-                    onlyTerminal: e.target.checked,
-                    selectedTools: e.target.checked ? [] : ["claude", "agy"],
-                  }))}
+                  onChange={(e) => {
+                    const only = e.target.checked;
+                    if (only) toolsBeforeTerminalOnly.current = draft.selectedTools;
+                    const previous = toolsBeforeTerminalOnly.current;
+                    edit((d) => ({
+                      ...d,
+                      onlyTerminal: only,
+                      selectedTools: only ? [] : previous.length ? previous : ["claude", "agy"],
+                    }));
+                  }}
                 />{" "}
                 {kc.araclar.yalnizTerminal}
               </span>
             </label>
             {tools.filter((t) => t.target !== "obsidian").map((t) => {
               const checked = !draft.onlyTerminal && draft.selectedTools.includes(t.target);
-              const canInstall = INSTALLABLE.has(t.target) && t.state !== "kurulu" && !status?.busy;
+              const canInstall = INSTALLABLE.has(t.target) && t.state !== "kurulu" && !status?.busy
+                && lastFor(status, t.target as SetupTarget)?.phase !== "bitti";
               return (
                 <div key={t.target} className="setting-row" data-testid={`sihirbaz-arac-${t.target}`}>
                   <label className="setting-copy">
@@ -470,7 +523,7 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
                     type="checkbox"
                     checked={draft.linkInstructions && !draft.onlyTerminal}
                     disabled={draft.onlyTerminal}
-                    onChange={(e) => setDraft((d) => ({ ...d, linkInstructions: e.target.checked }))}
+                    onChange={(e) => edit((d) => ({ ...d, linkInstructions: e.target.checked }))}
                   />{" "}
                   {kc.araclar.talimatBaslik}
                 </span>
@@ -484,7 +537,7 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
                     type="checkbox"
                     checked={isolationOn}
                     disabled={!claudeSelected}
-                    onChange={(e) => setDraft((d) => ({ ...d, agentIsolation: e.target.checked }))}
+                    onChange={(e) => edit((d) => ({ ...d, agentIsolation: e.target.checked }))}
                   />{" "}
                   {kc.araclar.yalitimBaslik}
                 </span>
@@ -497,7 +550,7 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
         {draft.step === "profil" && (
           <div className="stack" data-testid="sihirbaz-adim-profil">
             <span className="meta">{kc.profil.baslik}</span>
-            <div className="wizard-profiles" role="radiogroup" aria-label={kc.adimlar.profil}>
+            <div className="wizard-profiles" role="radiogroup" aria-label={kc.adimlar.profil} onKeyDown={radioGroupKeyDown}>
               {SKILL_PROFILES.map((prof) => {
                 const active = draft.skillProfile === prof.id;
                 const pCopy = kc.profil.profiller[prof.id];
@@ -507,8 +560,9 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
                     type="button"
                     role="radio"
                     aria-checked={active}
+                    tabIndex={active ? 0 : -1}
                     className={`card wizard-profile-card${active ? " is-selected" : ""}`}
-                    onClick={() => setDraft((d) => ({ ...d, skillProfile: prof.id }))}
+                    onClick={() => edit((d) => ({ ...d, skillProfile: prof.id }))}
                   >
                     <span className="launch-name">{pCopy.ad}</span>
                     <span className="meta">{pCopy.aciklama}</span>
@@ -523,7 +577,7 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
                     <input
                       type="checkbox"
                       checked={draft.tanismaAktar === true}
-                      onChange={(e) => setDraft((d) => ({ ...d, tanismaAktar: e.target.checked }))}
+                      onChange={(e) => edit((d) => ({ ...d, tanismaAktar: e.target.checked }))}
                     />{" "}
                     {kc.tanisma.aktarBaslik}
                   </span>
@@ -542,6 +596,7 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
             )}
           </div>
         )}
+        {blockReason && <span className="meta" role="status" data-testid="sihirbaz-neden-engel">{blockReason}</span>}
       </div>
 
       <div className="dialog-actions">
@@ -550,10 +605,10 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
         )}
         <Button variant="ghost" disabled={submitting} onClick={onDismiss}>{kc.eylem.atla}</Button>
         {prevStep && (
-          <Button variant="default" disabled={submitting} onClick={() => setDraft((d) => ({ ...d, step: prevStep }))}>{kc.eylem.geri}</Button>
+          <Button variant="default" disabled={submitting} onClick={() => edit((d) => ({ ...d, step: prevStep }))}>{kc.eylem.geri}</Button>
         )}
         {nextStep ? (
-          <Button variant="primary" disabled={!canNext} onClick={() => setDraft((d) => ({ ...d, step: nextStep }))}>{kc.eylem.ileri}</Button>
+          <Button variant="primary" disabled={!canNext} onClick={() => edit((d) => ({ ...d, step: nextStep }))}>{kc.eylem.ileri}</Button>
         ) : (
           <Button variant="primary" disabled={!canNext} onClick={() => void handleFinish()}>
             {submitting ? kc.eylem.kaydediliyor : submitError ? kc.hata.tekrar : kc.eylem.bitir}

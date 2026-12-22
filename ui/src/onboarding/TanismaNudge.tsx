@@ -1,12 +1,13 @@
 // v0.4 P5: göze batmayan, kapatılabilir Tanışma çağrısı (v0.3'ten yükseltene bir kez davet; yarım kalana "Devam et").
 import { markTanismaInviteSeen, openImporter, openTanisma } from "../app/actions";
 import { Button } from "../components/ui";
+import { uiLang } from "../lib/dil";
 import { tanismaCopy } from "../metin/en";
 
 export function TanismaNudge({
   kind,
   onHide,
-  lang = "tr",
+  lang = uiLang(),
 }: {
   kind: "gentle_invite" | "resume_banner";
   onHide(): void;
