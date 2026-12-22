@@ -78,8 +78,10 @@ describe("store", () => {
   it("etkinlik listesi sınırlıdır", () => {
     const item = fixture<{ data: Parameters<typeof applyEvent<"activity.appended">>[2] }>("event.activity.appended").data;
     let s = base;
-    for (let i = 0; i < 150; i++) s = applyEvent(s, "activity.appended", item);
+    for (let i = 0; i < 150; i++) s = applyEvent(s, "activity.appended", { ...item, id: `${item.id}-${i}` });
     expect(s.activity).toHaveLength(100);
+    // Aynı kimlikli tekrar olay yeni dizi üretmez.
+    expect(applyEvent(s, "activity.appended", s.activity[0])).toBe(s);
   });
   it("nextAttention izin > hata > sıra sende sırasıyla döner", () => {
     const items = [
