@@ -198,7 +198,7 @@ test.describe("sahnelenmiş terminal soketi", () => {
     await expect.poll(() => screenText(page)).toContain("okuma satırı 299");
     await expect.poll(async () => (await gorunum())?.dipte).toBe(true);
     await page.locator(".xterm-box:not([hidden]) .xterm-host").hover({ position: { x: 200, y: 200 } });
-    await page.mouse.wheel(0, -2500);
+    for (let i = 0; i < 20; i++) await page.mouse.wheel(0, -300);
     await expect.poll(async () => (await gorunum())?.dipte).toBe(false);
     await page.waitForTimeout(400); // yumuşak kaydırma bitsin
     const okunan = (await gorunum())!.ilk;
@@ -219,8 +219,9 @@ test.describe("sahnelenmiş terminal soketi", () => {
 
     // Dipte okunan terminal dipte kalır.
     await page.locator(".xterm-box:not([hidden]) .xterm-host").hover({ position: { x: 200, y: 200 } });
-    // Sayfa geçişinin görüntüsü üstteyken gelen ilk tekerlek olayı yutulabilir.
-    await expect.poll(async () => { await page.mouse.wheel(0, 3000); return (await gorunum())?.dipte; }).toBe(true);
+    // xterm bir tekerlek olayını büyüklüğüne bakmadan bir çentik (üç satır) sayar.
+    for (let i = 0; i < 40 && !(await gorunum())?.dipte; i++) await page.mouse.wheel(0, 300);
+    await expect.poll(async () => (await gorunum())?.dipte).toBe(true);
     await page.waitForTimeout(400);
     sonraki = satirlar(0, 360);
     await routes.at(-1)!.close();
