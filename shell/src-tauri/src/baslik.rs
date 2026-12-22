@@ -15,7 +15,7 @@ pub fn baslik_rengi(caller: Webview, app: AppHandle, zemin: [u8; 3], metin: [u8;
     ensure_main_webview(caller.label())?;
     #[cfg(windows)]
     if let Some(hwnd) = main_window(&app).and_then(|w| w.hwnd().ok()) {
-        boya(hwnd.0 as *mut std::ffi::c_void, colorref(zemin), colorref(metin));
+        boya(hwnd.0, colorref(zemin), colorref(metin));
     }
     #[cfg(not(windows))]
     let _ = (app, colorref(zemin), colorref(metin));
