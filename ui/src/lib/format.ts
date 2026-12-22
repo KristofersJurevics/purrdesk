@@ -97,7 +97,7 @@ export function dayMonth(date: Date, aria: { year?: boolean; numericDay?: boolea
     skipLiteral = false;
     out.push(part);
   }
-  return out.map((p) => p.value).join("").replace(/[.\/,\s]+$/, "");
+  return out.map((p) => p.value).join("").replace(/[.,/\s]+$/, "");
 }
 
 /** "2026-11-24 08:10" → TR "24.11 08:10", EN "24/11 08:10"; tanınmayan biçim olduğu gibi. */

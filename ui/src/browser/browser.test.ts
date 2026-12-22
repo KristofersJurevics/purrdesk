@@ -4,6 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isSafeHttpUrl } from "../lib/daemon";
+import { resetLangCache } from "../lib/dil";
 import { useStore } from "../lib/store";
 import {
   containsForbiddenLocalPath, isAuthPath, isHostExcluded, matchesExclusionPattern, normalizeAddressInput,
@@ -676,8 +677,9 @@ describe("saha(e): WebView2 sekme açılamama yönlendirmesi", () => {
     expect(variantHtml).toContain('data-error-kind="bilinmeyen"');
     expect(variantHtml).not.toContain("sayfa yüklenemedi: timeout");
 
-    // B6 + B4: EN dilde hata kartı metinleri dil duyarlı
+    // B6 + B4: EN dilde hata kartı metinleri dil duyarlı (tek kaynak uiLang; sistem dili en-US, önbellek sıfırlanır)
     vi.stubGlobal("navigator", { language: "en-US" });
+    resetLangCache();
     try {
       const enHtml = renderToStaticMarkup(createElement(BrowserPane, { pageId: id, visible: true, focused: true, pageOverride: variant }));
       expect(enHtml).toContain("Page could not be loaded");
@@ -688,6 +690,7 @@ describe("saha(e): WebView2 sekme açılamama yönlendirmesi", () => {
       expect(enHtml).not.toContain(">Dış tarayıcıda aç<");
     } finally {
       vi.unstubAllGlobals();
+      resetLangCache();
     }
 
     applyBrowserStateEvent({

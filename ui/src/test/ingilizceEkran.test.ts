@@ -119,7 +119,7 @@ function render(name: string, el: unknown): string {
   try {
     return visibleText(renderToStaticMarkup(el as never));
   } catch (e) {
-    throw new Error(`${name} render failed: ${(e as Error).message}`);
+    throw new Error(`${name} render failed: ${(e as Error).message}`, { cause: e });
   }
 }
 
