@@ -551,12 +551,27 @@ test("5) her üst katman (palet, Yeni menüsü, limit, geçmiş, başlatma) nati
 test("6) mount sürerken sekme kapanırsa yetim webview kalmaz (ikinci browser_close)", async ({ page }) => {
   await mockBrowserDaemon(page);
   await installTauriMock(page);
-  await page.addInitScript(() => { (window as unknown as { __mountDelay: number }).__mountDelay = 700; });
+  await page.addInitScript(() => { (window as unknown as { __mountDelay: number }).__mountDelay = 3000; });
   await open(page);
   const id = await openMountedPage(page);
   await emitTauri(page, "masa://browser-shortcut", { pageId: id, key: "Ctrl+W" });
   await expect(page.locator(".browser-pane")).toHaveCount(0);
-  await expect.poll(async () => (await tauriCalls(page)).filter((c) => c.cmd === "browser_close" && c.args.pageId === id).length, { timeout: 4000 }).toBeGreaterThanOrEqual(2);
+  await expect.poll(async () => (await tauriCalls(page)).filter((c) => c.cmd === "browser_close" && c.args.pageId === id).length, { timeout: 8000 }).toBeGreaterThanOrEqual(2);
+});
+
+test("6b) sayfa açılırken yazılan yeni adres kaybolmaz: açılış bitince oraya gidilir", async ({ page }) => {
+  await mockBrowserDaemon(page);
+  await installTauriMock(page);
+  await page.addInitScript(() => { (window as unknown as { __mountDelay: number }).__mountDelay = 3000; });
+  await open(page);
+  const id = await openMountedPage(page);
+  const input = page.locator(".browser-pane").getByRole("textbox", { name: "Adres çubuğu" });
+  await input.fill("https://docs.example.com/ikinci");
+  await input.press("Enter");
+  await expect.poll(async () => (await tauriCalls(page))
+    .filter((c) => c.cmd === "browser_navigate" && c.args.pageId === id).map((c) => c.args.url), { timeout: 8000 })
+    .toEqual(["https://docs.example.com/ikinci"]);
+  expect((await tauriCalls(page)).filter((c) => c.cmd === "browser_mount" && c.args.pageId === id)).toHaveLength(1);
 });
 
 test("7) bounds 0 / küçültülmüş alan: set_bounds gönderilmez, webview gizlenir; geri gelince gösterilir", async ({ page }) => {

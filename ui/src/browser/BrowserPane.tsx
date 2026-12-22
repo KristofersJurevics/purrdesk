@@ -22,7 +22,9 @@ import { isAnyOverlayOpen, useStore } from "../lib/store";
 import type { BrowserPageState } from "../lib/store";
 import { TR } from "../metin/tr";
 import { ajanEylem, tarayiciDugme, tarayiciHataKarti, tarayiciNeden, tarayiciSayfaHatasi, tarayiciText, WEBVIEW2_INDIRME_URL } from "../metin/tarayici";
-import { invokeBrowser, isPageMounted, markPageMounted, tryInvokeBrowser } from "./bridge";
+import {
+  beginPageMount, endPageMount, invokeBrowser, isPageMounted, isPageMounting, markPageMounted, tryInvokeBrowser,
+} from "./bridge";
 import "./browserTabs.css";
 import type { BrowserBounds } from "./ipc";
 import { subscribeBrowserRelayout } from "./useBrowserBridge";
@@ -114,7 +116,6 @@ export function BrowserPane({
   const rafRef = useRef<number | null>(null);
   const lastBoundsRef = useRef<BrowserBounds | null>(null);
   const lastVisibleRef = useRef<boolean | null>(null);
-  const mountingRef = useRef(false);
 
   const tauriMode = insideTauri();
   const loadFailed = useMemo(() => Boolean(tarayiciSayfaHatasi(page?.error ?? "")), [page?.error]);
@@ -128,7 +129,6 @@ export function BrowserPane({
   useEffect(() => {
     lastBoundsRef.current = null;
     lastVisibleRef.current = null;
-    mountingRef.current = false;
   }, [activeTabId]);
 
   // Boş yeni sekme açıldığında adres çubuğuna odaklan
@@ -163,8 +163,8 @@ export function BrowserPane({
     }
 
     if (!isPageMounted(activeTabId)) {
-      if (!bounds || mountingRef.current) return;
-      mountingRef.current = true;
+      if (!bounds || isPageMounting(activeTabId)) return;
+      beginPageMount(activeTabId);
       lastBoundsRef.current = bounds;
       lastVisibleRef.current = shouldShow;
       void invokeBrowser("browser_mount", {
@@ -178,14 +178,22 @@ export function BrowserPane({
         visible: shouldShow,
       })
         .then(() => {
+          const typed = endPageMount(activeTabId);
           // Mount sürerken sekme kapandıysa yetim WebView2 bırakma: hemen kapat.
           if (findBrowserTab(useStore.getState().browserPages, activeTabId)) {
             markPageMounted(activeTabId, true);
             // B4: mount sırasında gelen NavigationCompleted hatası kart görünürken WebView2'yi gizlesin.
             scheduleSync();
+            if (typed) void tryInvokeBrowser("browser_navigate", { pageId: activeTabId, url: typed });
+            // Bölme bu arada başka sekmeye geçtiyse kendi eşitlemesi bu sekmeyi bilmez: üstte kalmasın.
+            const pane = findBrowserTab(useStore.getState().browserPages, activeTabId)?.pane;
+            if (pane && activeTabOfPane(pane).id !== activeTabId) {
+              void tryInvokeBrowser("browser_set_visible", { pageId: activeTabId, visible: false });
+            }
           } else void tryInvokeBrowser("browser_close", { pageId: activeTabId });
         })
         .catch((e: unknown) => {
+          endPageMount(activeTabId);
           const msg = e instanceof Error ? e.message : String(e || t("Tarayıcı başlatılamadı", "Could not start the browser"));
           useStore.setState((s) => ({
             browserPages: s.browserPages.map((p) => {
@@ -196,9 +204,6 @@ export function BrowserPane({
               return { ...active, id: p.id, activeTabId: active.id, tabs: nextTabs };
             }),
           }));
-        })
-        .finally(() => {
-          mountingRef.current = false;
         });
       return;
     }

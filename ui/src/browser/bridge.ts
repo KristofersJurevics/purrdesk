@@ -24,6 +24,32 @@ export function markPageMounted(pageId: string, mounted: boolean): void {
   else mountedPages.delete(pageId);
 }
 
+/** `browser_mount` yanıtı beklenen sekmeler. Bileşende değil burada: sekme değiştirip dönünce ikinci kez açılmasın. */
+const mountingPages = new Set<string>();
+/** Açılış sürerken girilen yeni adres: açılış bitince oraya gidilir (yoksa adres kaybolurdu). */
+const pendingUrls = new Map<string, string>();
+
+export function isPageMounting(pageId: string): boolean {
+  return mountingPages.has(pageId);
+}
+
+export function beginPageMount(pageId: string): void {
+  mountingPages.add(pageId);
+  pendingUrls.delete(pageId);
+}
+
+export function notePendingUrl(pageId: string, url: string): void {
+  if (mountingPages.has(pageId)) pendingUrls.set(pageId, url);
+}
+
+/** Açılış bitti (başarılı ya da değil); beklerken girilen adres varsa onu döndürür. */
+export function endPageMount(pageId: string): string | null {
+  mountingPages.delete(pageId);
+  const url = pendingUrls.get(pageId) ?? null;
+  pendingUrls.delete(pageId);
+  return url;
+}
+
 export function listMountedPages(): string[] {
   return [...mountedPages];
 }

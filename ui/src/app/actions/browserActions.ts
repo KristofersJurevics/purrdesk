@@ -8,7 +8,7 @@ import {
   addPane, MAX_PANES, nearestTerminalId, pageIdOf, paneIdForPage, removePane,
 } from "../../terminal/layout";
 import type { SplitDir } from "../../terminal/layout";
-import { invokeBrowser, isPageMounted, markPageMounted, tryInvokeBrowser } from "../../browser/bridge";
+import { invokeBrowser, isPageMounted, markPageMounted, notePendingUrl, tryInvokeBrowser } from "../../browser/bridge";
 import { BROWSER_CLOSED_BY_PAGE, BROWSER_SHARE_TTL_MS, MAX_BROWSER_TABS } from "../../browser/ipc";
 import type { BrowserEvents } from "../../browser/ipc";
 import {
@@ -611,7 +611,7 @@ export async function navigateBrowserPage(pageId: string, rawUrl: string): Promi
         updateBrowserPage(pageId, { loading: false, error: msg });
         return { ok: false, error: msg };
       }
-    }
+    } else notePendingUrl(pageId, norm.url);
   } else if (!page.incognito && !excluded) {
     void recordBrowserVisit(pageId, norm.url, "");
     void evaluateBrowserSharePolicy(pageId);
