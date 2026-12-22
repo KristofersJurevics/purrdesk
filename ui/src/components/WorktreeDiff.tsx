@@ -1,0 +1,187 @@
+// Worktree değişiklikleri: salt okunur dosya listesi + diff. Yol yalnız daemon'un listesinden gelir; diff metni HTML
+// olarak yorumlanmaz. Ekleme/silme yalnız renkle değil "+" / "-" işaretiyle de belli olur.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { worktreeDiff, worktreeFiles, worktreeOverview } from "../app/actions";
+import type { WorktreeScope } from "../app/actions";
+import { parseDiff } from "../lib/diff";
+import type { DiffRow } from "../lib/diff";
+import { t } from "../lib/dil";
+import type { WorktreeDiff as DiffData, WorktreeFile, WorktreeFiles, WorktreeInfo } from "../lib/protocol.gen";
+import { fileStatusText, wtTitle } from "../lib/worktrees";
+import { Button, Dialog, Segmented } from "./ui";
+import "../design/worktree.css";
+
+/** Ok tuşu basılı tutulunca her satır için git çalışmasın: seçim durulunca istenir. */
+const DIFF_DELAY_MS = 120;
+const SIGN: Record<DiffRow["kind"], string> = { add: "+", del: "-", ctx: "", hunk: "", note: "" };
+
+type FilesState = { scope: WorktreeScope; data: WorktreeFiles | null; error: string };
+type DiffState = { key: string; data: DiffData | null; error: string };
+
+function FileList({ files, selected, onSelect }: { files: WorktreeFile[]; selected: string; onSelect(path: string): void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const move = (e: React.KeyboardEvent) => {
+    const i = files.findIndex((f) => f.path === selected);
+    const next = e.key === "ArrowDown" ? i + 1 : e.key === "ArrowUp" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? files.length - 1 : null;
+    if (next === null) return;
+    e.preventDefault();
+    const to = Math.max(0, Math.min(files.length - 1, next));
+    onSelect(files[to].path);
+    (box.current?.children[to] as HTMLElement | undefined)?.focus();
+  };
+  return (
+    <div className="wtd-files" role="listbox" aria-label={t("Değişen dosyalar", "Changed files")} ref={box} onKeyDown={move}>
+      {files.map((f) => {
+        const on = f.path === selected;
+        return (
+          <div key={f.path} role="option" aria-selected={on} tabIndex={on ? 0 : -1} className="wtd-file" title={f.path}
+            onClick={() => onSelect(f.path)}>
+            <span className="wtd-status mono" data-status={f.status} title={fileStatusText(f.status)}>{f.status}</span>
+            <span className="sr-only">{fileStatusText(f.status)}</span>
+            <span className="wtd-path mono"><bdi>{f.path}</bdi></span>
+            <span className="wtd-count mono">
+              {f.binary ? t("ikili", "binary") : (
+                <>
+                  {f.additions != null && <span className="wtd-plus">+{f.additions}</span>}
+                  {f.deletions != null && <span className="wtd-minus">-{f.deletions}</span>}
+                </>
+              )}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function DiffBody({ data }: { data: DiffData }) {
+  const rows = useMemo(() => (data.binary ? [] : parseDiff(data.diff)), [data]);
+  return (
+    <>
+      {data.truncated && (
+        <p className="meta wtd-note" role="note">{t("Diff çok büyük: yalnız başı gösteriliyor. Tamamı için terminalde git diff kullan.", "This diff is very large: only the beginning is shown. Use git diff in a terminal for the rest.")}</p>
+      )}
+      {data.binary ? (
+        <p className="meta wtd-note">{t("İkili dosya: metin farkı yok.", "Binary file: no text diff.")}</p>
+      ) : rows.length === 0 ? (
+        <p className="meta wtd-note">{t("Gösterilecek satır farkı yok.", "No line changes to show.")}</p>
+      ) : (
+        <div className="wtd-lines mono">
+          {rows.map((r, i) => (
+            <div key={i} className="wtd-line" data-kind={r.kind}>
+              {/* Numaralar CSS ile basılır: satırlar seçilip kopyalanınca metne karışmaz. */}
+              <span className="wtd-no" data-n={r.oldNo ?? ""} />
+              <span className="wtd-no" data-n={r.newNo ?? ""} />
+              <span className="wtd-sign">{SIGN[r.kind]}</span>
+              <span className="wtd-text">{r.text}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+export function WorktreeDiffDialog({ projectId, w, onClose }: { projectId: string; w: WorktreeInfo; onClose(): void }) {
+  // Temiz ama commit'li worktree'de çalışma klasörü boş olurdu: doğrudan dalın değişiklikleriyle açılır.
+  const [scope, setScope] = useState<WorktreeScope>(!w.is_main && w.changed === 0 ? "branch" : "work");
+  const [round, setRound] = useState(0);
+  const [files, setFiles] = useState<FilesState | null>(null);
+  const [picked, setPicked] = useState("");
+  const [diff, setDiff] = useState<DiffState | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [base, setBase] = useState("");
+  const pane = useRef<HTMLDivElement>(null);
+
+  const refresh = useCallback(() => { setLoading(true); setRound((r) => r + 1); }, []);
+  const changeScope = (s: WorktreeScope) => {
+    if (s === scope) return;
+    setScope(s);
+    setLoading(true);
+  };
+
+  useEffect(() => {
+    let off = false;
+    worktreeFiles(projectId, w.id, scope)
+      .then((data) => { if (!off) setFiles({ scope, data, error: "" }); })
+      .catch((e: Error) => {
+        // Eldeki liste silinmez (bağlantı koptuğunda okunan diff kaybolmasın); yalnız hata eklenir.
+        if (!off) setFiles((old) => ({ scope, data: old?.scope === scope ? old.data : null, error: e.message || t("Dosya listesi alınamadı", "Could not load the file list") }));
+      })
+      .finally(() => { if (!off) setLoading(false); });
+    return () => { off = true; };
+  }, [projectId, w.id, scope, round]);
+
+  useEffect(() => {
+    if (w.is_main) return;
+    let off = false;
+    worktreeOverview(projectId, true)
+      .then((o) => {
+        const me = o.items.find((i) => i.info.id === w.id);
+        if (off || !me) return;
+        const from = o.base_branch ?? "HEAD";
+        setBase(me.ahead == null || me.behind == null ? from
+          : t(`${from} dalına göre ${me.ahead} önde, ${me.behind} geride`, `${me.ahead} ahead, ${me.behind} behind ${from}`));
+      })
+      .catch(() => { /* yalnız ek bilgi: dosya listesi zaten kendi hatasını gösterir */ });
+    return () => { off = true; };
+  }, [projectId, w.id, w.is_main, round]);
+
+  const list = files?.scope === scope ? files.data?.files ?? [] : [];
+  const selected = list.some((f) => f.path === picked) ? picked : list[0]?.path ?? "";
+  // `files` nesnesi anahtarın parçası: yenileyince aynı dosyanın diff'i de tazelenir.
+  const key = selected ? `${scope}\0${selected}` : "";
+  useEffect(() => {
+    if (!key) return;
+    let off = false;
+    const timer = setTimeout(() => {
+      worktreeDiff(projectId, w.id, scope, selected)
+        .then((data) => { if (!off) setDiff({ key, data, error: "" }); })
+        .catch((e: Error) => { if (!off) setDiff((old) => ({ key, data: old?.key === key ? old.data : null, error: e.message || t("Diff alınamadı", "Could not load the diff") })); });
+    }, DIFF_DELAY_MS);
+    return () => { off = true; clearTimeout(timer); };
+  }, [projectId, w.id, scope, selected, key, files]);
+  useEffect(() => { pane.current?.scrollTo?.(0, 0); }, [key]);
+
+  const current = diff?.key === key ? diff : null;
+  const listError = files?.scope === scope ? files.error : "";
+  return (
+    <Dialog open onClose={onClose} className="wtd-dialog" title={t(`Değişiklikler: ${wtTitle(w)}`, `Changes: ${wtTitle(w)}`)}>
+      <div className="wtd-bar">
+        {!w.is_main && (
+          <Segmented<WorktreeScope> label={t("Kapsam", "Scope")} value={scope} onChange={changeScope}
+            options={[{ id: "work", label: t("Commit'lenmemiş", "Uncommitted") }, { id: "branch", label: t("Dalın commit'leri", "Branch commits") }]} />
+        )}
+        <span className="meta faint wtd-base">{base}</span>
+        <Button variant="ghost" disabled={loading} onClick={refresh}>{loading ? t("Okunuyor", "Reading") : t("Yenile", "Refresh")}</Button>
+        <Button variant="ghost" onClick={onClose}>{t("Kapat", "Close")}</Button>
+      </div>
+      {listError && <p className="meta error-text wtd-note" role="alert">{listError}</p>}
+      {list.length === 0 ? (
+        !listError && (
+          <p className="meta wtd-note" role="status">
+            {files?.scope !== scope ? t("Okunuyor", "Reading")
+              : scope === "work" ? t("Commit'lenmemiş değişiklik yok.", "No uncommitted changes.")
+                : t("Bu dalda ana daldan farklı commit yok.", "This branch has no commits that differ from the main branch.")}
+          </p>
+        )
+      ) : (
+        <div className="wtd-split">
+          <div className="wtd-side">
+            <span className="section-label" role="status">
+              {t(`${list.length}${files?.data?.truncated ? "+" : ""} dosya`, `${list.length}${files?.data?.truncated ? "+" : ""} files`)}
+            </span>
+            <FileList files={list} selected={selected} onSelect={setPicked} />
+            {files?.data?.truncated && <span className="meta faint">{t("Liste kesildi: ilk dosyalar gösteriliyor.", "List cut: showing the first files.")}</span>}
+          </div>
+          <div className="wtd-pane" role="region" aria-label={t(`${selected} farkı`, `Diff of ${selected}`)} tabIndex={0} ref={pane}
+            aria-busy={!current}>
+            {current?.error && <p className="meta error-text wtd-note" role="alert">{current.error}</p>}
+            {current?.data ? <DiffBody data={current.data} />
+              : !current && <p className="meta faint wtd-note">{t("Okunuyor", "Reading")}</p>}
+          </div>
+        </div>
+      )}
+    </Dialog>
+  );
+}

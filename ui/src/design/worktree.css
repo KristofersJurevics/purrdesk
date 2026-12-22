@@ -1,0 +1,42 @@
+/* Worktree satırı: dar yan sütunda ad ve düğmeler alt alta sığsın. */
+.wt-rich .wt-head { flex-wrap: wrap; }
+.wt-rich .wt-name { flex: 1 1 14ch; }
+.wt-rich .wt-actions { flex-wrap: wrap; }
+
+/* Worktree değişiklik görüntüleyicisi. Ekle/sil ayrımı işaret + renk; renkler mevcut anlam token'larından. */
+.wtd-dialog { width: min(1180px, calc(100vw - var(--sp-6))); height: calc(100dvh - 8vh - var(--sp-5)); }
+.wtd-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-5) var(--sp-3); flex: none; }
+.wtd-base { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.wtd-note { margin: 0; padding: var(--sp-3) var(--sp-5); color: var(--text-2); }
+.wtd-note.error-text { color: var(--danger-text); }
+.wtd-split { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); flex: 1 1 auto; min-height: 0; border-top: var(--hairline) solid var(--edge); }
+.wtd-side { display: flex; flex-direction: column; gap: var(--sp-2); min-height: 0; padding: var(--sp-3); border-right: var(--hairline) solid var(--edge); }
+.wtd-files { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+.wtd-file { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--row-h); padding: 0 var(--sp-2); border-radius: var(--radius-control); color: var(--text-2); font-size: var(--fs-meta); cursor: pointer; content-visibility: auto; contain-intrinsic-size: auto var(--row-h); }
+.wtd-file:hover { background: var(--overlay-hover); }
+.wtd-file[aria-selected="true"] { background: var(--raised); color: var(--text-strong); }
+.wtd-file:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+.wtd-status { flex: none; width: 2ch; text-align: center; color: var(--text-3); }
+.wtd-status[data-status="A"], .wtd-status[data-status="?"], .wtd-plus { color: var(--ok-text); }
+.wtd-status[data-status="D"], .wtd-minus { color: var(--danger-text); }
+.wtd-status[data-status="U"] { color: var(--attn-text); }
+/* Uzun yolda ayırt edici olan son bölümdür: baştan kısaltılır. */
+.wtd-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.wtd-count { display: inline-flex; gap: var(--sp-1); flex: none; color: var(--text-3); }
+.wtd-pane { overflow: auto; min-width: 0; min-height: 0; overscroll-behavior: contain; background: var(--surface); border-bottom-right-radius: var(--radius-overlay); }
+.wtd-pane:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+.wtd-lines { width: max-content; min-width: 100%; padding: var(--sp-2) 0; font-size: var(--fs-meta); line-height: var(--lh-meta); tab-size: 4; }
+.wtd-line { display: grid; grid-template-columns: 6ch 6ch 3ch auto; white-space: pre; color: var(--text); }
+.wtd-no { padding-right: var(--sp-2); text-align: right; color: var(--text-3); }
+.wtd-no::before { content: attr(data-n); }
+.wtd-sign { text-align: center; }
+.wtd-text { padding-right: var(--sp-4); }
+.wtd-line[data-kind="add"] { background: var(--ok-soft); }
+.wtd-line[data-kind="add"] .wtd-sign { color: var(--ok-text); }
+.wtd-line[data-kind="del"] { background: color-mix(in srgb, var(--danger-text) 10%, var(--surface)); }
+.wtd-line[data-kind="del"] .wtd-sign { color: var(--danger-text); }
+.wtd-line[data-kind="hunk"], .wtd-line[data-kind="note"] { color: var(--text-3); }
+@media (max-width: 760px) {
+  .wtd-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(120px, 35%) minmax(0, 1fr); }
+  .wtd-side { border-right: 0; border-bottom: var(--hairline) solid var(--edge); }
+}

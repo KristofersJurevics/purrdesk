@@ -1,6 +1,6 @@
 // Terminal yaşam döngüsü, sekme/bölme düzeni, mühürleme, şablon ve worktree eylemleri.
 import { client } from "../connection";
-import type { JsonValue, LaunchTemplate, Terminal } from "../../lib/protocol.gen";
+import type { JsonValue, LaunchTemplate, Terminal, WorktreeFilesParams } from "../../lib/protocol.gen";
 import { splitProfile } from "../../lib/accounts";
 import type { ControlError } from "../../lib/socket";
 import { useStore } from "../../lib/store";
@@ -261,6 +261,23 @@ export async function continueHistory(sessionId: string): Promise<Terminal> {
 /** P34: worktree listesi (yalnız bu projenin; yol yollanmaz). */
 export function listWorktrees(projectId: string) {
   return client.request("worktree.list", { project_id: projectId });
+}
+
+/** work: çalışma klasörü (HEAD'e göre); branch: ana daldan ayrıldığından beri commit'lenenler. */
+export type WorktreeScope = NonNullable<WorktreeFilesParams["scope"]>;
+
+/** Worktree'nin taban dalı ve önde/geride sayıları (salt okunur). */
+export function worktreeOverview(projectId: string, refresh = false) {
+  return client.request("worktree.overview", { project_id: projectId, refresh });
+}
+
+export function worktreeFiles(projectId: string, worktreeId: string, scope: WorktreeScope) {
+  return client.request("worktree.files", { project_id: projectId, worktree_id: worktreeId, scope });
+}
+
+/** Tek dosyanın diff'i; `path` yalnız daemon'un kendi listesinden gelen yoldur. */
+export function worktreeDiff(projectId: string, worktreeId: string, scope: WorktreeScope, path: string) {
+  return client.request("worktree.diff", { project_id: projectId, worktree_id: worktreeId, scope, path });
 }
 
 /** P34: worktree'yi güvenli sil (daemon yeniden denetler: birleşmiş, temiz, kilitsiz, terminalsiz). */

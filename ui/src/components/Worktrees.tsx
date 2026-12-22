@@ -8,6 +8,7 @@ import { useStore } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import { removeHint, wtFlags, wtMeta, wtTitle } from "../lib/worktrees";
 import { Button, Dialog } from "./ui";
+import { WorktreeDiffDialog } from "./WorktreeDiff";
 import { t, t as L } from "../lib/dil";
 
 type Load = { phase: "loading" } | { phase: "failed" } | { phase: "ready"; data: WorktreeList };
@@ -76,6 +77,7 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
   const [busyOpen, setBusyOpen] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState<WorktreeInfo | null>(null);
+  const [diffOf, setDiffOf] = useState<WorktreeInfo | null>(null);
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState("");
   const [notice, setNotice] = useState("");
@@ -122,7 +124,7 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
       setConfirm(null);
       reload();
     } catch (e) {
-      setRemoveError((e as Error).message || "Silinemedi");
+      setRemoveError((e as Error).message || t("Silinemedi", "Could not remove"));
       reload();
     } finally {
       setRemoving(false);
@@ -130,10 +132,10 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
   };
 
   return (
-    <div className="stack wt-section" aria-label="Worktree'ler" role="group">
+    <div className="stack wt-section" aria-label={t("Worktree'ler", "Worktrees")} role="group">
       <div className="wt-bar">
-        <span className="section-label">Worktree'ler ({items.length}{truncated ? "+" : ""})</span>
-        <button type="button" className="btn" data-variant="ghost" onClick={reload} aria-label={t("Worktree listesini yenile", "Refresh the worktree list")}>Yenile</button>
+        <span className="section-label">{t("Worktree'ler", "Worktrees")} ({items.length}{truncated ? "+" : ""})</span>
+        <button type="button" className="btn" data-variant="ghost" onClick={reload} aria-label={t("Worktree listesini yenile", "Refresh the worktree list")}>{t("Yenile", "Refresh")}</button>
       </div>
       <ul className="wt-list wt-rich">
         {items.map((w) => {
@@ -146,6 +148,10 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
                   <button type="button" className="btn" disabled={busyOpen !== null || w.missing}
                     aria-label={t(`${title} için terminal aç`, `Open terminal for ${title}`)} onClick={() => void open(w)}>
                     {busyOpen === w.id ? t("Açılıyor", "Opening") : t("Aç", "Open")}
+                  </button>
+                  <button type="button" className="btn" data-variant="ghost" disabled={w.missing || w.prunable}
+                    aria-label={t(`${title} değişikliklerini göster`, `Show changes in ${title}`)} onClick={() => setDiffOf(w)}>
+                    {t("Değişiklikler", "Changes")}
                   </button>
                   {!w.is_main && (
                     <button type="button" className="btn" data-variant="ghost" disabled={!w.removable}
@@ -174,6 +180,7 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
       {truncated && <span className="meta faint">{t("Liste kesildi: ilk 100 worktree gösteriliyor.", "List cut: showing the first 100 worktrees.")}</span>}
       {notice && <span className="meta wt-notice" role="status">{notice}</span>}
       {error && <span className="meta error-text" role="alert">{error}</span>}
+      {diffOf && <WorktreeDiffDialog projectId={projectId} w={diffOf} onClose={() => setDiffOf(null)} />}
       {confirm && (
         <ConfirmRemove w={confirm} busy={removing} error={removeError}
           onCancel={() => setConfirm(null)} onConfirm={() => void doRemove()} />

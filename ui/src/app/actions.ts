@@ -20,8 +20,11 @@ export {
   sealTerminal,
   setTerminalHidden,
   splitTab,
+  worktreeDiff,
+  worktreeFiles,
+  worktreeOverview,
 } from "./actions/terminalActions";
-export type { AgentProfile } from "./actions/terminalActions";
+export type { AgentProfile, WorktreeScope } from "./actions/terminalActions";
 export {
   addAccount,
   autoSwitchTerminal,

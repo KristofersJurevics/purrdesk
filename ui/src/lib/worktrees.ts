@@ -51,3 +51,16 @@ export function templatesFor(items: readonly LaunchTemplate[], target: LaunchTar
   const want = target.kind === "project" ? "project" : "chief";
   return items.filter((t) => t.where === want);
 }
+
+/** Dosya durum harfinin (M A D T U ?) açıklaması. */
+export function fileStatusText(status: string): string {
+  switch (status) {
+    case "M": return t("değişti", "modified");
+    case "A": return t("eklendi", "added");
+    case "D": return t("silindi", "deleted");
+    case "T": return t("türü değişti", "type changed");
+    case "U": return t("çakışma", "conflict");
+    case "?": return t("izlenmiyor", "untracked");
+    default: return status;
+  }
+}
