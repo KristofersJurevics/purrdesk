@@ -39,6 +39,8 @@ export default defineConfig({
     channel: "msedge",
     viewport: { width: 1280, height: 800 },
     colorScheme: "dark",
+    // Dil seçilmemişse arayüz sistem diline uyar; senaryolar Türkçe metin beklediği için tarayıcı dili sabit.
+    locale: "tr-TR",
     // Açılış animasyonu, rehber turu ve Tanışma daveti e2e'lerde kapalı (v0.4 P5 daveti diğer testlerin tıklamalarını örtmesin; akış p5-tanisma.spec.ts'de sınanır); w2-tur.spec.ts bunu kendi boş depolamasıyla açar.
     storageState: {
       cookies: [],
