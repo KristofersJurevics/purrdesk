@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type Store, useStore } from "../../lib/store";
+import type { Terminal } from "../../lib/protocol.gen";
 
 vi.mock("../../app/connection", () => ({
   client: { request: vi.fn(() => Promise.resolve({})) },
@@ -53,5 +54,27 @@ describe("ProjectPage klasörsüz proje kartı", () => {
     const html = renderToStaticMarkup(createElement(ProjectPage));
     expect(html).not.toContain('data-testid="proje-klasor-yok"');
     expect(html).toContain("launch-buttons");
+  });
+
+  it("terminal ve görünüm sekmeleri roving tabindex ve aria-controls taşır", () => {
+    const term = (id: string): Terminal => ({
+      id, launch_id: `l-${id}`, project_id: "masa", profile: "pwsh", title: id, cwd: "code/masa",
+      status: "running", started_at: 1, last_activity_at: 1,
+    });
+    syncStore({
+      view: "project",
+      projectId: "masa",
+      terminalId: "t1",
+      terminals: [term("t1"), term("t2")],
+      projects: [{ id: "masa", name: "Masa", folder: "code/masa", workers: [] }],
+      profiles: [{ name: "pwsh", label: "PowerShell" }, { name: "claude", label: "Claude" }],
+    });
+    const html = renderToStaticMarkup(createElement(ProjectPage));
+    expect(html).toContain('id="proj-term-stage"');
+    expect(html).toContain('aria-controls="proj-term-stage"');
+    expect(html).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*tabindex="0"/);
+    expect(html).toMatch(/role="tab"[^>]*aria-selected="false"[^>]*tabindex="-1"/);
+    expect(html).toContain('aria-controls="proj-history-panel"');
+    expect(html).toContain('id="proj-workspace-panel"');
   });
 });

@@ -1,5 +1,6 @@
 // Terminal sekme bağlam menüsü: yeniden adlandır, kapat, seçili/diğer/sağdaki/tüm sekmeleri kapat.
 import { useEffect, useRef } from "react";
+import { isAnyDialogOpen } from "../components/ui";
 import { TR } from "../metin/tr";
 import "./terminalClose.css";
 
@@ -32,6 +33,7 @@ export function TabContextMenu({
 
   useEffect(() => {
     if (!menu) return;
+    const previous = typeof document !== "undefined" ? document.activeElement as HTMLElement | null : null;
     const first = ref.current?.querySelector<HTMLButtonElement>("button:not(:disabled)");
     first?.focus();
     const onPointerDown = (e: MouseEvent) => {
@@ -39,6 +41,8 @@ export function TabContextMenu({
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        // Üstte bir modal diyalog açıksa Esc'i ona bırak: ilk Esc yanlış katmanı kapatmasın.
+        if (isAnyDialogOpen()) return;
         e.preventDefault();
         e.stopPropagation();
         onClose();
@@ -53,10 +57,12 @@ export function TabContextMenu({
       items[(idx + step + items.length) % items.length].focus();
     };
     window.addEventListener("mousedown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("mousedown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("keydown", onKeyDown);
+      const active = typeof document !== "undefined" ? document.activeElement : null;
+      if (previous && typeof previous.focus === "function" && (!active || active === document.body)) previous.focus();
     };
   }, [menu, onClose]);
 

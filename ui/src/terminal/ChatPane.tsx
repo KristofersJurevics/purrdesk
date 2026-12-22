@@ -1,7 +1,7 @@
 // Deneysel sohbet görünümü: terminalin üstüne açılan katman. Terminal (xterm) altta canlı kalır; bu katman yalnız
 // ajanın oturum dökümünü baloncuk olarak gösterir ve yazılan istemi terminale gönderir. İzin istekleri terminalde
 // yanıtlanır (onay arayüzü TUI'nin kendisinde).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Check, ChevronRight, ClipboardCopy, Copy, CornerDownLeft, MessageSquareText, Search, Square, SquareTerminal, Wrench, X } from "lucide-react";
 import { client } from "../app/connection";
 import { Icon } from "../components/ui";
@@ -10,7 +10,7 @@ import { useStore } from "../lib/store";
 import { t, uiLocale } from "../lib/dil";
 import { formatClock } from "../lib/sohbet";
 import type { SohbetMessage } from "../lib/protocol.gen";
-import { agentForTerminal, archiveIdFor, chatItemMatches, chatToMarkdown, composerState, fetchNew, fetchOlder, latestTodos, mergeByIdx, readDraft, rememberPrompt, saveDraft, slashSuggestions, stateAfterInterrupt, stepPromptHistory, toChatItems } from "./chatView";
+import { agentForTerminal, archiveIdFor, chatItemMatches, chatToMarkdown, composerState, fetchNew, fetchOlder, latestTodos, mergeByIdx, readDraft, reducedScrollBehavior, rememberPrompt, saveDraft, slashSuggestions, stateAfterInterrupt, stepPromptHistory, toChatItems } from "./chatView";
 import type { ChatItem } from "./chatView";
 import { interruptTerminal, sendPromptToTerminal } from "./termPool";
 import { enqueuePrompt, holdQueue, noteDirectSend, QUEUE_LIMIT } from "./promptQueue";
@@ -27,7 +27,7 @@ const INGEST_MS = 3000;
 // Arşiv taraması tüm dökümleri gezer: birden çok bölme sohbet görünümündeyken de en çok INGEST_MS'de bir istenir.
 const lastIngest = { at: 0 };
 
-function Tools({ item }: { item: Extract<ChatItem, { kind: "tools" }> }) {
+const Tools = memo(function Tools({ item }: { item: Extract<ChatItem, { kind: "tools" }> }) {
   const [open, setOpen] = useState(false);
   const names = [...new Set(item.calls.map((c) => c.name))].slice(0, 3).join(", ");
   return (
@@ -48,7 +48,7 @@ function Tools({ item }: { item: Extract<ChatItem, { kind: "tools" }> }) {
       )}
     </div>
   );
-}
+});
 
 function CopyMessage({ text }: { text: string }) {
   const [state, setState] = useState<"" | "ok" | "fail">("");
@@ -61,11 +61,36 @@ function CopyMessage({ text }: { text: string }) {
   );
 }
 
+const ChatBubble = memo(function ChatBubble({ item, providerName, canPutBack, onPutBack }: {
+  item: Extract<ChatItem, { kind: "user" | "assistant" }>;
+  providerName: string | null;
+  canPutBack: boolean;
+  onPutBack: (text: string) => void;
+}) {
+  return (
+    <div className="chat-msg" data-role={item.kind} title={item.ts ? formatClock(item.ts, uiLocale()) : undefined}>
+      <div className="chat-bubble">
+        {item.kind === "assistant" && providerName && <span className="chat-who">{providerName}</span>}
+        <RichText text={item.text} />
+        {item.kind === "assistant" && <CopyMessage text={item.text} />}
+        {item.kind === "user" && canPutBack && (
+          <button type="button" className="chat-msg-copy" aria-label={t("İstemi kutuya al", "Put prompt back in the box")}
+            title={t("İstemi kutuya al (düzenleyip yeniden gönder)", "Put prompt back in the box (edit and resend)")}
+            onClick={() => onPutBack(item.text)}>
+            <Icon as={CornerDownLeft} size={13} />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+});
+
 export function ChatPane({ terminalId, focused = true, onShowTerminal }: { terminalId: string; focused?: boolean; onShowTerminal: () => void }) {
   const agents = useStore((s) => s.agents);
   const isPrivate = useStore((s) => s.terminals.find((x) => x.id === terminalId)?.hidden === true);
   // Döküm sohbet arşivinden gelir; arşiv kapalıysa hiç dolmaz.
   const archiveOff = useStore((s) => s.settings["sohbet_arsiv_acik"] === false);
+  const reduceMotion = useStore((s) => s.settings["reduce_motion"] === true);
   const agent = useMemo(() => agentForTerminal(agents, terminalId), [agents, terminalId]);
   // Antigravity ve OpenCode dökümü sohbet arşivinde mesaj olarak yok: bu ajanlarda görünüm açıkça desteklenmediğini söyler.
   const otherProvider = useMemo(() => (agent ? null : agents.find((a) => a.terminal_id === terminalId)?.provider ?? null), [agent, agents, terminalId]);
@@ -75,7 +100,9 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   // Taslak terminal başına saklanır: terminale geçip dönünce yarım istem kaybolmaz.
   const [draft, setDraftState] = useState(() => readDraft(terminalId));
-  const setDraft = (v: string) => { setDraftState(v); saveDraft(terminalId, v); };
+  const draftRef = useRef(draft);
+  useEffect(() => { draftRef.current = draft; });
+  const setDraft = useCallback((v: string) => { setDraftState(v); saveDraft(terminalId, v); }, [terminalId]);
   const [slashPick, setSlashPick] = useState(0);
   const histPos = useRef(-1);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -201,6 +228,12 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
     else setNote(t("Terminal bağlı değil; durdurulamadı.", "The terminal is not connected; could not interrupt."));
   };
   const acceptSlash = (cmd: string) => { setDraft(cmd); setSlashPick(0); };
+  const putBack = useCallback((text: string) => {
+    rememberPrompt(terminalId, draftRef.current);
+    setDraft(text);
+    histPos.current = -1;
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }, [terminalId, setDraft]);
   const send = () => {
     // Boş taslakta Enter sessizce yok sayılır ("terminal bağlı değil" uyarısı yanlış olurdu).
     if (!draft.trim() || state === "none" || state === "ended") return;
@@ -303,25 +336,17 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
           : it.kind === "note"
           ? <p key={`n${it.idx}`} className="chat-turn-note meta faint">{t("Tur durduruldu", "Turn interrupted")}</p>
           : (
-            <div key={it.idx} className="chat-msg" data-role={it.kind} title={it.ts ? formatClock(it.ts, uiLocale()) : undefined}>
-              <div className="chat-bubble">
-                {it.kind === "assistant" && agent && <span className="chat-who">{formatToolName(agent.provider ?? "claude")}</span>}
-                <RichText text={it.text} />
-                {it.kind === "assistant" && <CopyMessage text={it.text} />}
-                {it.kind === "user" && state !== "ended" && state !== "none" && (
-                  <button type="button" className="chat-msg-copy" aria-label={t("İstemi kutuya al", "Put prompt back in the box")}
-                    title={t("İstemi kutuya al (düzenleyip yeniden gönder)", "Put prompt back in the box (edit and resend)")}
-                    onClick={() => { rememberPrompt(terminalId, draft); setDraft(it.text); histPos.current = -1; requestAnimationFrame(() => inputRef.current?.focus()); }}>
-                    <Icon as={CornerDownLeft} size={13} />
-                  </button>
-                )}
-              </div>
-            </div>
+            <ChatBubble key={it.idx} item={it} canPutBack={state !== "ended" && state !== "none"}
+              providerName={it.kind === "assistant" && agent ? formatToolName(agent.provider ?? "claude") : null}
+              onPutBack={putBack} />
           ))}
         {behind && (
           <button type="button" className="chat-jump" onClick={() => {
             const el = listRef.current;
-            if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+            const reduce = reduceMotion || document.documentElement?.dataset.reduceMotion === "true"
+              || (typeof window !== "undefined" && typeof window.matchMedia === "function"
+                && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+            if (el) el.scrollTo({ top: el.scrollHeight, behavior: reducedScrollBehavior(reduce) });
             atBottom.current = true;
             setBehind(false);
           }}>

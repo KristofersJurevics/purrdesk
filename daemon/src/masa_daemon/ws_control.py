@@ -69,18 +69,58 @@ class Client:
         self.queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue(QUEUE_MAX)
         self.overflowed = False
         self.read_only = False  # P31: 'oku' token'ıyla bağlandı
+        self._holding_snapshot = False
+        self._held_events: list[dict[str, Any]] = []
 
     def push(self, msg: dict[str, Any]) -> None:
         if self.overflowed:
             return
+        if self._holding_snapshot:
+            # Snapshot yanıtı kuyruğa girmeden yayınlanan olayları tamponla: yanıt önce gitsin.
+            if len(self._held_events) >= QUEUE_MAX:
+                self._overflow_locked()
+                return
+            self._held_events.append(msg)
+            return
+        self._enqueue(msg)
+
+    def _enqueue(self, msg: dict[str, Any]) -> None:
         try:
             self.queue.put_nowait(msg)
         except asyncio.QueueFull:
-            # Yavaş istemci: kuyruğu boşaltıp kapat; yeniden bağlanıp yeni snapshot alır.
-            self.overflowed = True
-            while not self.queue.empty():
-                self.queue.get_nowait()
-            self.queue.put_nowait(None)
+            self._overflow_locked()
+
+    def _overflow_locked(self) -> None:
+        # Yavaş istemci: kuyruğu boşaltıp kapat; yeniden bağlanıp yeni snapshot alır.
+        self.overflowed = True
+        self._held_events.clear()
+        while not self.queue.empty():
+            self.queue.get_nowait()
+        self.queue.put_nowait(None)
+
+    def begin_snapshot(self) -> None:
+        self._holding_snapshot = True
+        self._held_events.clear()
+
+    def finish_snapshot(self, resp: dict[str, Any]) -> None:
+        """Snapshot yanıtını önce kuyruğa koyar, ardından tamponlanan olayları sırayla boşaltır."""
+        self._holding_snapshot = False
+        held, self._held_events = self._held_events, []
+        if self.overflowed:
+            return
+        self._enqueue(resp)
+        for msg in held:
+            if self.overflowed:
+                break
+            self._enqueue(msg)
+
+    def abort_snapshot(self) -> None:
+        self._holding_snapshot = False
+        held, self._held_events = self._held_events, []
+        for msg in held:
+            if self.overflowed:
+                break
+            self._enqueue(msg)
 
 
 class ControlHub:
@@ -96,6 +136,7 @@ class ControlHub:
         self.blocking_sections: set[str] = set()  # diske/SQLite'a dokunan sağlayıcılar: iş parçacığında koşar
         self.handshake_timeout = HANDSHAKE_TIMEOUT_S
         self.shutdown_hooks: list[Callable[[bool], Any]] = []
+        self._shutdown_hooks_done = False
         self.request_exit: Callable[[], None] = lambda: None
         self.managed = False  # kabuk başlattıysa True (`--managed`): kapanınca kabuk yeniden başlatır
         self.diag: Any = None  # 0.5.0: tanilama.Diagnostics (create_app bağlar; yoksa yalnız günlük)
@@ -266,14 +307,26 @@ class ControlHub:
             {k: (v.model_dump(mode="json") if hasattr(v, "model_dump") else v) for k, v in out.items()},
             strict=False).model_dump(mode="json")
 
-    async def _shutdown(self, params: p.DaemonShutdownParams) -> dict[str, Any]:
+    async def run_shutdown_hooks(self, kill_terminals: bool) -> None:
+        """Kapanış kancalarını tek kez sırayla çalıştırır (daemon.shutdown ve uvicorn kapanışı ortak yol)."""
+        if self._shutdown_hooks_done:
+            return
+        self._shutdown_hooks_done = True
         for hook in self.shutdown_hooks:
             try:
-                value = hook(params.kill_terminals)
+                value = hook(kill_terminals)
                 if inspect.isawaitable(value):
                     await value
             except Exception:
                 LOG.exception("kapanış kancası başarısız")
+
+    async def graceful_shutdown(self, kill_terminals: bool) -> None:
+        """Tüm kapanış yolları için ortak temizlik: kancalar → çıkış isteği."""
+        await self.run_shutdown_hooks(kill_terminals)
+        self.request_exit()
+
+    async def _shutdown(self, params: p.DaemonShutdownParams) -> dict[str, Any]:
+        await self.run_shutdown_hooks(params.kill_terminals)
         LOG.info("daemon.shutdown istendi")
         asyncio.get_running_loop().call_later(0.2, self.request_exit)  # yanıt önce gitsin
         return {}
@@ -294,14 +347,17 @@ class ControlHub:
         t0 = time.monotonic()
         if handler is None:
             dur = int((time.monotonic() - t0) * 1000)
-            self._diag("WARNING", req.cmd, duration_ms=dur, ok=False, error_class="not_found",
-                       message="komut yok")
+            await asyncio.to_thread(self._diag, "WARNING", req.cmd, duration_ms=dur, ok=False,
+                                    error_class="not_found", message="komut yok")
             return _err(req.id, "not_found", f"komut henüz yok: {req.cmd}")
         rid_token = loglama.request_id_var.set(f"{req.cmd}:{str(req.id)[:64]}")
         try:
-            result = handler(req.data)
-            if inspect.isawaitable(result):
-                result = await result
+            if inspect.iscoroutinefunction(handler):
+                result = await handler(req.data)
+            else:
+                result = await asyncio.to_thread(handler, req.data)
+                if inspect.isawaitable(result):
+                    result = await result
             if hasattr(result, "model_dump"):
                 result = result.model_dump(mode="json")
             dur = int((time.monotonic() - t0) * 1000)
@@ -314,10 +370,11 @@ class ControlHub:
             # (canlı UI yoklaması günde on binlerce gürültü satırı üretmesin).
             skip_self = req.cmd == "diag.clear" or (req.cmd in ("diag.query", "diag.stats") and not slow)
             if not skip_self:
-                self._diag("WARNING" if slow else "INFO", req.cmd, duration_ms=dur, ok=True,
-                           error_class="slow" if slow else None, message=(
-                               f"yavaş komut ({dur} ms)" if slow else ""),
-                           detail={"slow": True} if slow else None)
+                await asyncio.to_thread(
+                    self._diag, "WARNING" if slow else "INFO", req.cmd, duration_ms=dur, ok=True,
+                    error_class="slow" if slow else None, message=(
+                        f"yavaş komut ({dur} ms)" if slow else ""),
+                    detail={"slow": True} if slow else None)
             return {"v": 1, "id": req.id, "ok": True, "data": result if result is not None else {}}
         except ControlError as e:
             dur = int((time.monotonic() - t0) * 1000)
@@ -329,8 +386,8 @@ class ControlHub:
                         diag_recorded=True))
             safe_msg = (self.diag.clean(e.message, 300) if self.diag is not None
                         else loglama.maskele(e.message)[:300])
-            self._diag(lvl, req.cmd, duration_ms=dur, ok=False, error_class=e.code,
-                       message=safe_msg)
+            await asyncio.to_thread(self._diag, lvl, req.cmd, duration_ms=dur, ok=False,
+                                    error_class=e.code, message=safe_msg)
             return _err(req.id, e.code, e.message)
         except Exception as e:  # noqa: BLE001 - beklenmeyen hata: traceback süzgeçten geçerek diag'a gider
             dur = int((time.monotonic() - t0) * 1000)
@@ -341,8 +398,9 @@ class ControlHub:
                 error_class=type(e).__name__, detail={"traceback": tb}, diag_recorded=True))
             safe_err = (self.diag.clean(str(e), 300) if self.diag is not None
                         else loglama.maskele(str(e))[:300])
-            self._diag("ERROR", req.cmd, duration_ms=dur, ok=False, error_class=type(e).__name__,
-                       message=safe_err, detail={"traceback": tb})
+            await asyncio.to_thread(self._diag, "ERROR", req.cmd, duration_ms=dur, ok=False,
+                                    error_class=type(e).__name__, message=safe_err,
+                                    detail={"traceback": tb})
             return _err(req.id, "internal", "iç hata")
         finally:
             loglama.request_id_var.reset(rid_token)
@@ -350,11 +408,21 @@ class ControlHub:
     async def _handshake(self, ws: WebSocket) -> bool | str:
         """Başarıda "write" ya da "read" (kapsam), başarısızlıkta False."""
         try:
-            raw = await asyncio.wait_for(ws.receive_text(), timeout=self.handshake_timeout)
+            msg = await asyncio.wait_for(ws.receive(), timeout=self.handshake_timeout)
         except TimeoutError:
             auth.record_login(False, "timeout")
             LOG.warning("hello zaman aşımı: bağlantı kapatılıyor", extra=loglama.log_ek(
                 category="auth", diag_name="hello", ok=False, error_class="timeout"))
+            await ws.close(code=1008)
+            return False
+        if msg.get("type") == "websocket.disconnect":
+            return False
+        raw = msg.get("text")
+        if not isinstance(raw, str):
+            auth.record_login(False, "bad_request")
+            LOG.warning("hello reddedildi: metin çerçevesi bekleniyordu", extra=loglama.log_ek(
+                category="auth", diag_name="hello", ok=False, error_class="bad_request"))
+            await ws.send_json(_err("0", "bad_request", "ilk mesaj hello olmalı"))
             await ws.close(code=1008)
             return False
         try:
@@ -419,8 +487,19 @@ class ControlHub:
         writer = asyncio.create_task(self._writer(ws, client))
         try:
             while True:
+                msg = await ws.receive()
+                if msg.get("type") == "websocket.disconnect":
+                    break
+                text = msg.get("text")
+                if not isinstance(text, str):
+                    LOG.warning("kontrol soketi: metin çerçevesi bekleniyordu", extra=loglama.log_ek(
+                        category="protocol", diag_name="control_frame", ok=False, error_class="bad_request"))
+                    client.push(_err("0", "bad_request", "geçersiz istek"))
+                    await asyncio.sleep(0.05)
+                    await ws.close(code=1008)
+                    break
                 try:
-                    req = REQ.validate_json(await ws.receive_text())
+                    req = REQ.validate_json(text)
                 except ValidationError:
                     client.push(_err("0", "bad_request", "geçersiz istek"))
                     continue
@@ -432,15 +511,26 @@ class ControlHub:
                         category="auth", diag_name="read_only", ok=False, error_class="unauthorized"))
                     client.push(_err(req.id, "unauthorized", "salt-okuma token'ı: bu komut yasak"))
                     continue
-                resp = await self._dispatch(req)
-                if client.read_only and resp.get("ok"):
-                    data = self.redact_result(req.cmd, resp.get("data"))
-                    if req.cmd == "history.session" and isinstance(data, dict) and data.get("session") is None:
-                        resp = _err(req.id, "not_found", "oturum yok")
-                    else:
-                        resp = {**resp, "data": data}
-                client.push(resp)
-        except WebSocketDisconnect:
+                is_snapshot = req.cmd == "snapshot"
+                if is_snapshot:
+                    client.begin_snapshot()
+                try:
+                    resp = await self._dispatch(req)
+                    if client.read_only and resp.get("ok"):
+                        data = self.redact_result(req.cmd, resp.get("data"))
+                        if req.cmd == "history.session" and isinstance(data, dict) and data.get("session") is None:
+                            resp = _err(req.id, "not_found", "oturum yok")
+                        else:
+                            resp = {**resp, "data": data}
+                except BaseException:
+                    if is_snapshot:
+                        client.abort_snapshot()
+                    raise
+                if is_snapshot:
+                    client.finish_snapshot(resp)
+                else:
+                    client.push(resp)
+        except (WebSocketDisconnect, RuntimeError):
             pass
         finally:
             self.clients.discard(client)

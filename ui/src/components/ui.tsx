@@ -147,7 +147,14 @@ export function TabBar({ tabs, active, onSelect, onClose, onRename, onContextMen
               }
               if (t.id !== active) onSelect(t.id);
             }}
-            onKeyDown={(e) => move(e, i)}
+            onKeyDown={(e) => {
+              if ((e.key === "Delete" || e.key === "Backspace") && onClose) {
+                e.preventDefault();
+                onClose(t.id);
+                return;
+              }
+              move(e, i);
+            }}
             onDoubleClick={onRename ? () => setLocalEditing(t.id) : undefined}
             onContextMenu={onContextMenu ? (e) => { e.preventDefault(); onContextMenu(t.id, e); } : undefined}
             onAuxClick={onClose ? (e) => { if (e.button === 1) { e.preventDefault(); onClose(t.id); } } : undefined}>
@@ -163,7 +170,7 @@ export function TabBar({ tabs, active, onSelect, onClose, onRename, onContextMen
             data-multi-selected={t.selected ? "true" : undefined}>
             {tab}
             <button type="button" className="tab-close" aria-label={L(`${t.label} sekmesini kapat`, `Close tab ${t.label}`)} title={L("Kapat", "Close")}
-              tabIndex={-1} onClick={() => onClose(t.id)}><Icon as={X} size={12} /></button>
+              aria-keyshortcuts="Delete" onClick={() => onClose(t.id)}><Icon as={X} size={12} /></button>
           </span>
         );
       })}
@@ -301,6 +308,24 @@ export function handleWindowDialogEscape(
   return true;
 }
 
+/** Açık bir modal diyalog var mı? (bağlam menüsü gibi ikincil katmanlar Esc'i diyaloga bırakır.) */
+export function isAnyDialogOpen(): boolean {
+  return openDialogStack.length > 0;
+}
+
+/** Pencere düzeyinde Tab tuzağı: odak body'ye/arka plana kaçtığında da yalnız en üst diyalog içinde tutar. */
+export function handleWindowDialogTab(
+  e: Pick<KeyboardEvent, "key" | "shiftKey" | "defaultPrevented" | "preventDefault" | "stopPropagation">,
+  token: symbol,
+  container: HTMLElement | null,
+): boolean {
+  if (e.key !== "Tab" || e.defaultPrevented || !container) return false;
+  if (isDialogHostInert(container)) return false;
+  if (openDialogStack[openDialogStack.length - 1]?.token !== token) return false;
+  handleDialogKeyDown(e, container, () => undefined);
+  return true;
+}
+
 export function registerDialogToken(token: symbol, getEl?: () => HTMLElement | null): () => void {
   const existing = openDialogStack.findIndex((entry) => entry.token === token);
   if (existing >= 0) openDialogStack.splice(existing, 1);
@@ -348,11 +373,22 @@ export function Dialog({ open, onClose, title, hideTitle = false, className = ""
       (first ?? ref.current)?.focus();
     }
     const onWinKey = (e: KeyboardEvent) => {
-      handleWindowDialogEscape(e, token, ref.current, () => onCloseRef.current());
+      if (handleWindowDialogEscape(e, token, ref.current, () => onCloseRef.current())) return;
+      handleWindowDialogTab(e, token, ref.current);
+    };
+    const onFocusIn = () => {
+      if (openDialogStack[openDialogStack.length - 1]?.token !== token) return;
+      const el = ref.current;
+      if (!el || isDialogHostInert(el)) return;
+      const active = document.activeElement;
+      if (active && el.contains(active)) return;
+      restoreDialogFocus(el, true);
     };
     window.addEventListener("keydown", onWinKey);
+    if (typeof document.addEventListener === "function") document.addEventListener("focusin", onFocusIn);
     return () => {
       window.removeEventListener("keydown", onWinKey);
+      if (typeof document.removeEventListener === "function") document.removeEventListener("focusin", onFocusIn);
       if (!isDialogHostInert(prev)) prev?.focus();
     };
   }, [open, token]);
@@ -401,17 +437,26 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
   );
 }
 
-/** Radyo grubunda ok tuşları seçimi komşu seçeneğe taşır. */
+/** Radyo grubunda ok/Home/End tuşları seçimi komşu seçeneğe taşır. */
 export function radioGroupKeyDown(e: ReactKeyboardEvent<HTMLElement>): void {
-  const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-  if (!step) return;
   const radios = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]:not(:disabled)'));
   const at = radios.indexOf(e.target as HTMLElement);
   if (at < 0) return;
+  const to = stepIndexByKey(e.key, at, radios.length);
+  if (to === null) return;
   e.preventDefault();
-  const next = radios[(at + step + radios.length) % radios.length];
-  next.focus();
-  next.click();
+  radios[to].focus();
+  radios[to].click();
+}
+
+/** Ok/Home/End tuşunun hedef seçenek sırası; gezinme tuşu değilse null. */
+export function stepIndexByKey(key: string, index: number, count: number): number | null {
+  if (count <= 0) return null;
+  if (key === "ArrowRight" || key === "ArrowDown") return (index + 1) % count;
+  if (key === "ArrowLeft" || key === "ArrowUp") return (index - 1 + count) % count;
+  if (key === "Home") return 0;
+  if (key === "End") return count - 1;
+  return null;
 }
 
 /** Üç seçenekli denetim gibi küçük radyo grubu. */

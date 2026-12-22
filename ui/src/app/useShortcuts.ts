@@ -2,8 +2,9 @@ import { useEffect } from "react";
 import { openAgentTarget } from "./actions";
 import { orderedProjects, readPins } from "../lib/projects";
 import { eventCombo, resolveShortcut, shortcutAllowed } from "../lib/shortcuts";
-import { nextAttention, useStore } from "../lib/store";
+import { isAnyOverlayOpen, nextAttention, useStore } from "../lib/store";
 import { useSideMode } from "../components/side/sideMode";
+import { isCloseConfirmOpen } from "../terminal/closeGuard";
 
 /** Olay hedefi xterm içindeyse (terminal odakta) true. */
 export function inTerminal(target: EventTarget | null): boolean {
@@ -30,15 +31,19 @@ export function useShortcuts() {
       const hit = combo && resolveShortcut(combo);
       if (!hit) return;
       const s = useStore.getState();
+      const overlayOpen = isAnyOverlayOpen(s) || isCloseConfirmOpen();
       // v0.3: Ctrl+B proje görünümünde yan sütunu, başka yerde sol paneli gizler/gösterir. Odak terminaldeyse
       // dokunulmaz (terminal/keys.ts: tmux/vim/ajan tuşu olarak terminale gider).
       if (hit.id === "aside" && s.view !== "project") {
-        if (s.paletteOpen || s.noteOpen || s.launchOpen || inTerminal(e.target)) return;
+        if (overlayOpen || inTerminal(e.target)) return;
         useSideMode.getState().toggleHidden();
         e.preventDefault();
         return;
       }
-      if (!shortcutAllowed(hit.id, s)) return;
+      if (!shortcutAllowed(hit.id, {
+        view: s.view, paletteOpen: s.paletteOpen, noteOpen: s.noteOpen, launchOpen: s.launchOpen,
+        anyOverlayOpen: overlayOpen,
+      })) return;
       if (hit.id === "palette") s.set({ paletteOpen: !s.paletteOpen });
       else if (hit.id === "project") {
         const p = orderedProjects(s.projects, readPins(s.settings), Date.now())[(hit.arg ?? 1) - 1];

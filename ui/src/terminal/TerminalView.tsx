@@ -7,7 +7,7 @@ import { createFitController } from "./fitController";
 import { TermFind } from "./TermFind";
 import type { FitController } from "./fitController";
 import {
-  acquireTermInstance, devTerms, releaseTermInstance, restoreScrollAndRefresh, setTermVisible,
+  acquireTermInstance, devTerms, pruneTermPool, releaseTermInstance, restoreScrollAndRefresh, setTermVisible,
 } from "./termPool";
 import type { PooledTerm } from "./termPool";
 import type { TermState } from "./termSocket";
@@ -105,6 +105,8 @@ export function TerminalView({ id, visible, focused = true, panes = 1, ended = n
       fitCtrl.cancel();
       ro.disconnect();
       releaseTermInstance(id, el);
+      // Görünümden çıkan terminal parkta açık soket/xterm/WebGL tutmaz; dönünce daemon tamponundan yeniden kurulur.
+      pruneTermPool(new Set());
     };
   }, [id]);
 

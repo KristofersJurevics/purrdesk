@@ -240,7 +240,7 @@ class AntigravityWatcher:
             for mtime in hits:
                 self.on_quota_error(int(mtime * 1000))
         for fn in self.extra:  # Codex gibi ek okuyucular: (sağlayıcı, oturum, durum, cwd[, son yazma ms])
-            with contextlib.suppress(Exception):
+            try:
                 bulunan = await asyncio.to_thread(fn, self.now_fn())
                 simdi = set()
                 now_ms = int(self.now_fn() * 1000)
@@ -251,6 +251,8 @@ class AntigravityWatcher:
                     tid = self.registry.claim_terminal(provider, sid, cwd, son[0]) if son and s != "ended" else None
                     self.registry.apply_polled(provider, sid, s, ts=now_ms, cwd=cwd, terminal_id=tid)
                 self._extra_sweep(fn, simdi)
+            except Exception as e:  # noqa: BLE001 - yedek yoklama daemon'u düşürmez ama sessiz de kalmaz
+                LOG.warning("agy ek tarayıcı başarısız (%s)", type(e).__name__)
 
     def _extra_sweep(self, fn: Any, simdi: set[tuple[str, str]]) -> None:
         """Ek okuyucunun önceki turda bildirip artık bildirmediği (30 dk penceresinden çıkan) oturumları kapatır.

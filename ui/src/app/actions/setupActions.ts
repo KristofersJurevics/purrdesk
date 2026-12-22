@@ -21,29 +21,92 @@ export async function refreshSetup(): Promise<SetupStatus | null> {
   }
 }
 
+/** Kurulum ilerleme olayı hiç gelmezse bu süreden sonra bekleme hata ile biter (indirme + kurulum için bol pay). */
+export const SETUP_INSTALL_TIMEOUT_MS = 10 * 60 * 1000;
+
 /** Seçilen araçları sırayla kurar; her hedef için bitiş olayı (bitti/hata/atlandi-ag/iptal) beklenir. İptalde kuyruk durur. */
 export async function installSetupTargets(targets: InstallTarget[]): Promise<void> {
   for (const target of targets) {
-    let unsub = () => {};
-    const done = new Promise<SetupProgress>((resolve) => {
-      unsub = useStore.subscribe((s) => {
-        const p = s.setup?.last?.find((x) => x.target === target);
-        if (p && !isRunning(p)) resolve(p);
-      });
+    let settled = false;
+    let cleanup = () => {};
+    let resolveDone!: (p: SetupProgress) => void;
+    let rejectDone!: (e: Error) => void;
+    const done = new Promise<SetupProgress>((resolve, reject) => { resolveDone = resolve; rejectDone = reject; });
+    // İstek kendisi hata verirse done reddi işlenmemiş sayılmasın; hata try/catch'te ele alınır.
+    done.catch(() => undefined);
+    const finish = (p: SetupProgress) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolveDone(p);
+    };
+    const fail = (e: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      rejectDone(e);
+    };
+    const unsubProgress = useStore.subscribe((s) => {
+      const p = s.setup?.last?.find((x) => x.target === target);
+      if (p && !isRunning(p)) finish(p);
     });
+    const unsubConn = useStore.subscribe((s, prev) => {
+      if (s.conn === prev.conn) return;
+      if (s.conn === "offline" || s.conn === "mismatch" || s.conn === "unauthorized") {
+        fail(new Error(t("Bağlantı koptu; kurulum tamamlanamadı.", "Connection lost; setup could not finish.")));
+      }
+    });
+    const timer = setTimeout(
+      () => fail(new Error(t("Kurulum yanıt vermedi; zaman aşımı.", "Setup did not respond; timed out."))),
+      SETUP_INSTALL_TIMEOUT_MS,
+    );
+    cleanup = () => {
+      unsubProgress();
+      unsubConn();
+      clearTimeout(timer);
+    };
     try {
       // Önceki denemenin sonucu bitiş sayılmasın: yeni deneme başlayana dek son ilerleme temizlenir.
       useStore.setState((s) => ({ setup: s.setup && { ...s.setup, last: (s.setup.last ?? []).filter((x) => x.target !== target), busy: target } }));
       const reply = await client.request("setup.install", { target });
       useStore.setState((s) => ({ setup: mergeRpcStatus(s.setup, reply) }));
-      if ((await done).phase === "iptal") return;
+      // Yanıt bitiş durumunu doğrudan taşıyorsa (olay kaçmışsa) bekleme burada da çözülür.
+      const replyLast = reply?.last?.find((x) => x.target === target);
+      if (replyLast && !isRunning(replyLast)) finish(replyLast);
+      const result = await done;
+      if (result.phase === "iptal") return;
     } catch (e) {
-      useStore.setState((s) => ({ setup: s.setup && { ...s.setup, busy: null, last: [...(s.setup.last ?? []), { target, phase: "hata", message: (e as Error).message || t("Kurulum başlatılamadı", "Couldn't start setup") }] } }));
+      cleanup();
+      useStore.setState((s) => ({
+        setup: s.setup && {
+          ...s.setup,
+          busy: null,
+          last: [
+            ...(s.setup.last ?? []).filter((x) => x.target !== target),
+            { target, phase: "hata", message: (e as Error).message || t("Kurulum başlatılamadı", "Couldn't start setup") },
+          ],
+        },
+      }));
     } finally {
-      unsub();
+      cleanup();
+      useStore.setState((s) => (s.setup && s.setup.busy === target ? { setup: { ...s.setup, busy: null } } : s));
     }
   }
+  // Zaman aşımı/kopma hatası daemon durumunda yoktur: tazeleme bu hatayı silmesin.
+  const failed = (useStore.getState().setup?.last ?? []).filter((p) => p.phase === "hata");
   await refreshSetup();
+  if (failed.length > 0) {
+    useStore.setState((s) => ({
+      setup: s.setup && {
+        ...s.setup,
+        busy: null,
+        last: [
+          ...failed,
+          ...(s.setup.last ?? []).filter((p) => !failed.some((f) => f.target === p.target)),
+        ],
+      },
+    }));
+  }
 }
 
 /** Vault (ve isteğe bağlı kod) klasörünü masa.local.toml'a yazdırır; hata iletisini döner, başarıda null. */

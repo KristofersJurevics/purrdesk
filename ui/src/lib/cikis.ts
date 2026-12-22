@@ -14,10 +14,11 @@ export function soldur(el: Element | null, host: HTMLElement | null, olcek = 1):
     if (el.isConnected || !host.isConnected || hareketKapali()) return;
     const kopya = el.cloneNode(true) as HTMLElement;
     if (typeof kopya.animate !== "function") return;
-    for (const n of [kopya, ...kopya.querySelectorAll<HTMLElement>("[id], [data-testid], [role], input, textarea")]) {
+    for (const n of [kopya, ...kopya.querySelectorAll<HTMLElement>("[id], [data-testid], [role], [aria-modal], input, textarea")]) {
       n.removeAttribute("id");
       n.removeAttribute("data-testid");
       n.removeAttribute("role");
+      n.removeAttribute("aria-modal");
       // Yazılmış değer (ör. kasa parolası) kopyada kalmasın.
       if (n instanceof HTMLInputElement || n instanceof HTMLTextAreaElement) n.value = "";
     }

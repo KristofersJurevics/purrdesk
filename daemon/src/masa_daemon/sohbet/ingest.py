@@ -269,17 +269,27 @@ class ArchiveIndexer:
         except sqlite3.Error:
             return []
 
-    def _quarantined(self, path: Path, st: os.stat_result) -> bool:
+    def _quarantine_state(self, path: Path, st: os.stat_result) -> str | None:
+        """Eşleşen pencere kapalıysa 'closed', yalnız açıksa 'open'; eşleşme yoksa None."""
         try:
             windows = self._quarantine_windows()
         except Exception:  # noqa: BLE001
-            return True
+            return "closed"  # hata: fail-closed
         if not windows:
-            return False
+            return None
         born = getattr(st, "st_birthtime", st.st_ctime)
         name = path.parent.name.casefold()
-        return any(d.casefold() == name and born >= since - QUARANTINE_SLACK_S
-                   and (until is None or born <= until + QUARANTINE_SLACK_S) for d, since, until in windows)
+        matched_open = False
+        for d, since, until in windows:
+            if d.casefold() == name and born >= since - QUARANTINE_SLACK_S \
+                    and (until is None or born <= until + QUARANTINE_SLACK_S):
+                if until is not None:
+                    return "closed"
+                matched_open = True
+        return "open" if matched_open else None
+
+    def _quarantined(self, path: Path, st: os.stat_result) -> bool:
+        return self._quarantine_state(path, st) is not None
 
     def _quarantined_dir(self, dirname: str, born: float) -> bool:
         if not dirname:
@@ -537,8 +547,13 @@ class ArchiveIndexer:
             self._skip_private_file(key, provider, size, mtime, sid_guess, permanent=True)
             return
         # B1: gizli terminal penceresi (hidden_windows) karantinası
-        if self._quarantined(path, st):
-            self._skip_private_file(key, provider, size, mtime, sid_guess, permanent=True)
+        qstate = self._quarantine_state(path, st)
+        if qstate is not None:
+            # Yalnız kapanmış pencere kalıcı tombstone'dur; açık pencereden miras kalan karantina geçicidir.
+            if qstate == "closed":
+                self._skip_private_file(key, provider, size, mtime, sid_guess, permanent=True)
+            else:
+                self._skip_private_file(key, provider, size, mtime, sid_guess, permanent=False, skip=2)
             return
         # B1: sessions.hidden / hidden_marks (dosya değişmese bile her taramada denetlenir)
         db_ids = [raw_sid]

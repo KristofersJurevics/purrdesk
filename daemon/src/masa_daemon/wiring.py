@@ -439,3 +439,10 @@ def wire(app: FastAPI) -> None:
     from .components.manager import setup as setup_components
 
     setup_components(app)  # U7: bileşen yuvası (kapalı bileşen süreç başlatmaz)
+
+    async def _hub_shutdown_cleanup() -> None:
+        # request_exit / SIGBREAK gibi daemon.shutdown komutu olmadan gelen kapanışlarda da
+        # kancalar (db.close, terminal kapanışı, gizli pencere kapatma) çalışsın.
+        await hub.run_shutdown_hooks(False)
+
+    app.router.add_event_handler("shutdown", _hub_shutdown_cleanup)

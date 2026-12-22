@@ -1,7 +1,7 @@
 // Otomatik iyileşmeli lazy chunk yükleme: geçici ağ/önbellek hatalarında yeniden dener,
 // paket güncellenip eski chunk silindiyse 5 dakikalık pencerede en fazla 2 kez sayfayı yeniler.
-import { lazy } from "react";
-import type { ComponentType } from "react";
+import { createElement, lazy } from "react";
+import type { ComponentType, LazyExoticComponent } from "react";
 
 export const MAX_RELOAD_REQUESTS_PER_DOCUMENT = 2;
 const DEFAULT_STORAGE_KEY = "masa.lazyRetryReloads";
@@ -83,9 +83,23 @@ export async function loadWithRetry<T>(
   throw lastError;
 }
 
+let retryEpoch = 0;
+
+/** Kullanıcı "yeniden dene" dediğinde çağrılır: React.lazy'nin kalıcı sakladığı reddedilmiş söz bırakılır. */
+export function resetLazyRetries(): void {
+  retryEpoch += 1;
+}
+
 export function lazyWithRetry<T extends ComponentType<Record<string, never>>>(
   loader: () => Promise<{ default: T }>,
   options?: LazyRetryOptions,
 ) {
-  return lazy(() => loadWithRetry(loader, options));
+  interface Holder { epoch: number; lazy: LazyExoticComponent<T> }
+  const make = (): Holder => ({ epoch: retryEpoch, lazy: lazy(() => loadWithRetry(loader, options)) });
+  const holder = { current: make() };
+  function LazyWithRetry(props: Record<string, never>) {
+    if (holder.current.epoch !== retryEpoch) holder.current = make();
+    return createElement(holder.current.lazy as unknown as ComponentType<Record<string, never>>, props);
+  }
+  return LazyWithRetry as unknown as ComponentType<Record<string, never>>;
 }

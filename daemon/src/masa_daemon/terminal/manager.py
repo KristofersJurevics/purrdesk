@@ -30,6 +30,7 @@ MAX_EXITED = 8  # listede tutulan çıkmış terminal sayısı; en eskisi düşe
 LIMIT_REARM_S = 30.0  # limit bayrağı kalktıktan bu kadar sonra gelen kullanıcı girdisi bayrağı indirir
 MONITOR_INTERVAL_S = 3.0  # canlı başlık (/rename) + kabuk alt süreç denetimi aralığı
 TITLE_PROMPT_RETRY_S = 0.8  # UserPromptSubmit sonrası jsonl yazımı için tek gecikmeli deneme
+SEAL_WRITE_TIMEOUT_S = 5.0  # mühürleme yazımı bloklu terminalde UI komutunu askıda bırakmasın
 RESUME_PROFILES = ("claude-surdur", "claude-devam", "claude")
 _TOOL_DISPLAY = {
     "claude": "Claude",
@@ -113,6 +114,7 @@ class Terminal:
         self.seal_task: asyncio.Task | None = None
         self.hidden = False  # P30 (K21): gizli oturum
         self.session_ids: set[str] = set()  # bu terminalde görülen tüm Claude oturumları (gizlemede hepsi silinir)
+        self.exited_at: int | None = None  # çıkış zamanı (ms): MAX_EXITED sınırında en eski çıkan silinir
 
     @property
     def pid(self) -> int:
@@ -527,9 +529,15 @@ class TerminalManager:
     async def _seal_write(self, term: Terminal) -> None:
         term.seal_sent_at, term.seal_saw_prompt = time.monotonic(), False
         self._seal_set(term, "sent")
-        await term.session.write(getattr(self.cfg, "seal_prompt", "") or "Devir notunu güncelle.")
-        await asyncio.sleep(0.15)  # TUI metni yapıştırma olarak alır; Enter ayrı gönderilir
-        await term.session.write("\r")
+        try:
+            await asyncio.wait_for(
+                term.session.write(getattr(self.cfg, "seal_prompt", "") or "Devir notunu güncelle."),
+                timeout=SEAL_WRITE_TIMEOUT_S)
+            await asyncio.sleep(0.15)  # TUI metni yapıştırma olarak alır; Enter ayrı gönderilir
+            await asyncio.wait_for(term.session.write("\r"), timeout=SEAL_WRITE_TIMEOUT_S)
+        except TimeoutError:
+            LOG.warning("mühürleme yazımı zaman aşımı %s", term.id)
+            self._seal_set(term, "timeout")
 
     async def seal(self, params: p.TerminalSealParams) -> p.Terminal:
         term = self._require(params.id)
@@ -723,6 +731,7 @@ class TerminalManager:
         """Hâlâ açık görünen çalıştırmaları kapatır (daemon kapanışı); çıkış kodu bilinmiyorsa None kalır."""
         for term in list(self.terminals.values()):
             self._close_run(term)
+            self._close_window(term.id)
         # Ani kapanışta arka planda süren kapatma işleri varsa Job'u hemen kapat.
         for session in list(self._closing_sessions):
             session.job.close()
@@ -881,6 +890,7 @@ class TerminalManager:
     def _exited(self, session: Session) -> None:
         for t in self.terminals.values():
             if t.session is session:
+                t.exited_at = now_ms()
                 LOG.info("terminal çıktı %s kod %s", t.id, session.exit_code)
                 self.hub.publish("terminal.exited", p.TerminalExited(id=t.id, exit_code=session.exit_code))
                 self._close_window(t.id)
@@ -893,9 +903,11 @@ class TerminalManager:
                     t.seal_task = None
                 self._changed()
                 break
-        exited = [tid for tid, t in self.terminals.items() if t.session.exited]
+        exited = sorted(
+            ((t.exited_at if t.exited_at is not None else 0, i, tid)
+             for i, (tid, t) in enumerate(self.terminals.items()) if t.session.exited))
         limit = self.max_exited
-        for tid in exited[:max(0, len(exited) - limit)]:
+        for _at, _i, tid in exited[:max(0, len(exited) - limit)]:
             del self.terminals[tid]  # en eski çıkmış kayıtlar düşer
 
     def _require(self, tid: str) -> Terminal:

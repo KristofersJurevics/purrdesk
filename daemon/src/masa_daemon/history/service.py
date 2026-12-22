@@ -416,94 +416,109 @@ class HistoryStore:
         except Exception:  # noqa: BLE001 - bozuk özet satırı yok sayılır, kaynaktan yeniden üretilir
             return None
 
+    def _summary_source(self, sid: str, snap: _FilterSnap) -> tuple[Any, list[tuple], str, Any] | None:
+        """Özet kaynağını yazma kilidi almadan okur. (satır, turlar, imza, saklı özet)."""
+        with self.lock:
+            try:
+                r = self.conn.execute(
+                    f"SELECT {_SUMMARY_COLS}, transcript_path, cwd FROM sessions WHERE id=? AND hidden=0",
+                    (sid,)).fetchone()
+                if r is None or self._is_hidden_row(r[3], r[10], r[9], snap):
+                    return None
+                cwd = r[10]
+                if cwd and (is_private(cwd, self._vault_name) or is_private_cwd(cwd, self._vault_name)):
+                    return None
+                rows = self.conn.execute(
+                    "SELECT seq, prompt, tools_json, files_json, reply_head FROM turns"
+                    " WHERE session_id=? ORDER BY seq LIMIT 2000", (sid,)).fetchall()
+                sig = _source_sig(rows)
+                try:
+                    stored = self.conn.execute(
+                        f"SELECT {_SUMMARY_ROW_COLS} FROM session_summaries WHERE session_id=?", (sid,)).fetchone()
+                except sqlite3.OperationalError:
+                    stored = None
+                return r, rows, sig, stored
+            except sqlite3.OperationalError:
+                return None
+
+    def _summary_write(self, sid: str, snap: _FilterSnap, ozet: Any, turn_count: int, sig: str,
+                       now: int) -> bool:
+        """Kısa yazma işlemi: gizlilik kararını kilit altında yeniden denetler ve özeti saklar."""
+        with self.lock:
+            try:
+                self.conn.execute("BEGIN IMMEDIATE")
+            except sqlite3.Error:
+                return False
+            try:
+                r = self.conn.execute(
+                    f"SELECT {_SUMMARY_COLS}, transcript_path, cwd FROM sessions WHERE id=? AND hidden=0",
+                    (sid,)).fetchone()
+                if r is None or self._is_hidden_row(r[3], r[10], r[9], snap):
+                    self.conn.execute("ROLLBACK")
+                    return False
+                cwd = r[10]
+                if cwd and (is_private(cwd, self._vault_name) or is_private_cwd(cwd, self._vault_name)):
+                    self.conn.execute("ROLLBACK")
+                    return False
+                self.conn.execute(
+                    "INSERT INTO session_summaries(session_id, goal, done_json, files_json, open_decision,"
+                    " next_step, source_turns, source_sig, generated_at) VALUES (?,?,?,?,?,?,?,?,?)"
+                    " ON CONFLICT(session_id) DO UPDATE SET goal=excluded.goal, done_json=excluded.done_json,"
+                    " files_json=excluded.files_json, open_decision=excluded.open_decision,"
+                    " next_step=excluded.next_step, source_turns=excluded.source_turns,"
+                    " source_sig=excluded.source_sig, generated_at=excluded.generated_at",
+                    (sid, ozet.goal, json.dumps(list(ozet.done), ensure_ascii=False),
+                     json.dumps(list(ozet.files), ensure_ascii=False), ozet.open_decision, ozet.next_step,
+                     turn_count, sig, now))
+                self.conn.execute("COMMIT")
+                return True
+            except sqlite3.OperationalError:
+                with contextlib.suppress(sqlite3.Error):
+                    self.conn.execute("ROLLBACK")
+                return False
+            except BaseException:
+                with contextlib.suppress(sqlite3.Error):
+                    self.conn.execute("ROLLBACK")
+                raise
+
     def _summarize_sid(self, sid: str, *, force: bool) -> p.SessionSummary | None:
         """Görünür oturumun deterministik özetini üretir/saklar. Gizli, özel ya da filtresiz erişilemeyen oturumda
         None döner (fail-closed); üretim hatasında istisna yükselir ve özet SAKLANMAZ."""
         snap = self._hidden_snapshot()
         if snap.restricted and not snap.visible_by_proj:
             return None
-        with self.lock:
+        got = self._summary_source(sid, snap)
+        if got is None:
+            return None
+        r, rows, sig, stored = got
+        if not force and stored is not None and stored[7] == sig:
+            parsed = self._stored_summary(stored)
+            if parsed is not None:
+                return parsed
+        turns: list[SummaryTurn] = []
+        for _seq, prompt, tools_raw, files_raw, reply in rows:
             try:
-                self.conn.execute("BEGIN IMMEDIATE")
-            except sqlite3.Error:
-                return None
-            try:
-                try:
-                    r = self.conn.execute(
-                        f"SELECT {_SUMMARY_COLS}, transcript_path, cwd FROM sessions WHERE id=? AND hidden=0",
-                        (sid,)).fetchone()
-                except sqlite3.OperationalError:
-                    self.conn.execute("ROLLBACK")
-                    return None
-                if r is None:
-                    self.conn.execute("ROLLBACK")
-                    return None
-                if self._is_hidden_row(r[3], r[10], r[9], snap):
-                    self.conn.execute("ROLLBACK")
-                    return None
-                cwd = r[10]
-                if cwd and (is_private(cwd, self._vault_name) or is_private_cwd(cwd, self._vault_name)):
-                    self.conn.execute("ROLLBACK")
-                    return None
-                try:
-                    rows = self.conn.execute(
-                        "SELECT seq, prompt, tools_json, files_json, reply_head FROM turns"
-                        " WHERE session_id=? ORDER BY seq LIMIT 2000", (sid,)).fetchall()
-                except sqlite3.OperationalError:
-                    self.conn.execute("ROLLBACK")
-                    return None
-                sig = _source_sig(rows)
-                if not force:
-                    try:
-                        stored = self.conn.execute(
-                            f"SELECT {_SUMMARY_ROW_COLS} FROM session_summaries WHERE session_id=?", (sid,)).fetchone()
-                    except sqlite3.OperationalError:
-                        stored = None
-                    if stored is not None and stored[7] == sig:
-                        parsed = self._stored_summary(stored)
-                        if parsed is not None:
-                            self.conn.execute("ROLLBACK")
-                            return parsed
-                turns: list[SummaryTurn] = []
-                for _seq, prompt, tools_raw, files_raw, reply in rows:
-                    try:
-                        tools_list = json.loads(tools_raw)
-                        files_list = json.loads(files_raw)
-                    except (TypeError, ValueError):
-                        raise ValueError("bozuk tur JSON") from None
-                    if not isinstance(tools_list, list) or not isinstance(files_list, list):
-                        raise ValueError("bozuk tur listesi")
-                    turns.append(SummaryTurn(
-                        prompt=prompt if isinstance(prompt, str) else "",
-                        tools=tuple(x for x in tools_list if isinstance(x, str)),
-                        files=tuple(x for x in files_list if isinstance(x, str)),
-                        reply_head=reply if isinstance(reply, str) else ""))
-                ozet = ozet_cikar(turns, title=r[4] or "", vault_name=self._vault_name,
-                                  vault_root=self._vault_root)
-                now = int(time.time() * 1000)
-                try:
-                    self.conn.execute(
-                        "INSERT INTO session_summaries(session_id, goal, done_json, files_json, open_decision,"
-                        " next_step, source_turns, source_sig, generated_at) VALUES (?,?,?,?,?,?,?,?,?)"
-                        " ON CONFLICT(session_id) DO UPDATE SET goal=excluded.goal, done_json=excluded.done_json,"
-                        " files_json=excluded.files_json, open_decision=excluded.open_decision,"
-                        " next_step=excluded.next_step, source_turns=excluded.source_turns,"
-                        " source_sig=excluded.source_sig, generated_at=excluded.generated_at",
-                        (sid, ozet.goal, json.dumps(list(ozet.done), ensure_ascii=False),
-                         json.dumps(list(ozet.files), ensure_ascii=False), ozet.open_decision, ozet.next_step,
-                         len(turns), sig, now))
-                except sqlite3.OperationalError:
-                    self.conn.execute("ROLLBACK")
-                    return None
-                self.conn.execute("COMMIT")
-                return p.SessionSummary(
-                    session_id=sid, goal=ozet.goal, done=list(ozet.done), files=list(ozet.files),
-                    open_decision=ozet.open_decision, next_step=ozet.next_step,
-                    turn_count=len(turns), generated_at=now)
-            except BaseException:
-                with contextlib.suppress(sqlite3.Error):
-                    self.conn.execute("ROLLBACK")
-                raise
+                tools_list = json.loads(tools_raw)
+                files_list = json.loads(files_raw)
+            except (TypeError, ValueError):
+                raise ValueError("bozuk tur JSON") from None
+            if not isinstance(tools_list, list) or not isinstance(files_list, list):
+                raise ValueError("bozuk tur listesi")
+            turns.append(SummaryTurn(
+                prompt=prompt if isinstance(prompt, str) else "",
+                tools=tuple(x for x in tools_list if isinstance(x, str)),
+                files=tuple(x for x in files_list if isinstance(x, str)),
+                reply_head=reply if isinstance(reply, str) else ""))
+        # CPU ağırlıklı özet hesabı yazma kilidi dışında
+        ozet = ozet_cikar(turns, title=r[4] or "", vault_name=self._vault_name,
+                          vault_root=self._vault_root)
+        now = int(time.time() * 1000)
+        if not self._summary_write(sid, snap, ozet, len(turns), sig, now):
+            return None
+        return p.SessionSummary(
+            session_id=sid, goal=ozet.goal, done=list(ozet.done), files=list(ozet.files),
+            open_decision=ozet.open_decision, next_step=ozet.next_step,
+            turn_count=len(turns), generated_at=now)
 
     def summarize(self, sid: str) -> p.SessionSummary | None:
         """`session.summarize`: özeti her zaman yeniden üretir ve saklar."""
@@ -905,11 +920,13 @@ class HistoryService:
     async def _loop(self) -> None:
         await asyncio.sleep(self.first_delay)  # açılış UI'yı kilitlemesin
         while not self._stop.is_set():
-            with contextlib.suppress(Exception):
+            try:
                 await asyncio.to_thread(self.scan_process if self.use_process else self.scan_once)
                 if self.on_scan is not None:
                     self.on_scan()
-            self.indexing = False
+                self.indexing = False
+            except Exception as e:  # noqa: BLE001 - döngü ölmesin ama sessizce yutulmasın
+                LOG.warning("geçmiş: tarama başarısız (%s)", type(e).__name__)
             await asyncio.sleep(self.interval)
 
     def schedule_summaries(self, sids: Iterable[str]) -> None:
@@ -928,13 +945,17 @@ class HistoryService:
     async def _summarize_closed(self, sids: set[str]) -> None:
         if self._stop.is_set():
             return
-        with contextlib.suppress(Exception):
+        try:
             await asyncio.to_thread(self.scan_once)
+        except Exception as e:  # noqa: BLE001
+            LOG.warning("geçmiş: kapanış taraması başarısız (%s)", type(e).__name__)
         for sid in sorted(sids):
             if self._stop.is_set():
                 return
-            with contextlib.suppress(Exception):
+            try:
                 await asyncio.to_thread(self.store.summarize, sid)
+            except Exception as e:  # noqa: BLE001
+                LOG.warning("geçmiş: oturum özeti üretilemedi (%s)", type(e).__name__)
 
     async def start(self) -> None:
         if self._task is None:
@@ -1029,9 +1050,17 @@ def setup_history(app: Any, home: Path | None = None) -> HistoryService | None:
 
     terminals.on_close = on_close
 
+    def _log_bg_future(fut: Any) -> None:
+        if fut.cancelled():
+            return
+        exc = fut.exception()
+        if exc is not None:
+            LOG.warning("gizli oturum gizleme başarısız (%s)", type(exc).__name__)
+
     def hide(sid: str) -> None:  # P30: gizli terminale bağlanan oturum (olay döngüsünü tutmasın diye iş parçacığında)
         try:
-            asyncio.get_running_loop().run_in_executor(None, svc.store.hide, sid)
+            fut = asyncio.get_running_loop().run_in_executor(None, svc.store.hide, sid)
+            fut.add_done_callback(_log_bg_future)
         except RuntimeError:
             svc.store.hide(sid)
 
@@ -1039,7 +1068,8 @@ def setup_history(app: Any, home: Path | None = None) -> HistoryService | None:
 
     def hide_window(cwd: str, since_ms: int) -> None:  # P30 denetim: sonradan gizlenen terminalin penceresi
         try:
-            asyncio.get_running_loop().run_in_executor(None, svc.store.hide_window, cwd, since_ms)
+            fut = asyncio.get_running_loop().run_in_executor(None, svc.store.hide_window, cwd, since_ms)
+            fut.add_done_callback(_log_bg_future)
         except RuntimeError:
             svc.store.hide_window(cwd, since_ms)
 

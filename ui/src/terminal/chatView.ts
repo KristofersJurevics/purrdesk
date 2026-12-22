@@ -142,6 +142,11 @@ export async function fetchNew(get: (offset: number, limit: number) => Promise<C
   return { messages: all.messages, first, next: all.next };
 }
 
+/** Sohbet listesinde yumuşak kaydırma hareketi azalt ayarına uyar; azaltılmışsa anında kaydırır. */
+export function reducedScrollBehavior(reduced: boolean): ScrollBehavior {
+  return reduced ? "auto" : "smooth";
+}
+
 /** Ajan durumuna göre gönderme izni: izin isteğinde ve çalışırken metin terminale yazılmaz. */
 export function composerState(agent: Pick<Agent, "state"> | null): "ready" | "busy" | "permission" | "ended" | "none" {
   if (!agent) return "none";
@@ -225,6 +230,13 @@ export function stepPromptHistory(terminalId: string, pos: number, dir: -1 | 1):
 /** Sohbet görünümünde açık bölmeler (uygulama açıkken). Terminaller sayfası açılışta buradan okur; başka yerden
  *  (ör. "Senden bekleyenler") bir bölmeyi sohbette açmak için de kullanılır. */
 export const openChatPanes = new Set<string>();
+
+/** Terminal kapandığında o terminale ait oturum içi sohbet verilerini bellekten düşürür. */
+export function forgetTerminal(terminalId: string): void {
+  drafts.delete(terminalId);
+  sentHistory.delete(terminalId);
+  openChatPanes.delete(terminalId);
+}
 
 export interface AgentTodo { text: string; status: "pending" | "in_progress" | "completed" }
 

@@ -82,7 +82,7 @@ def collect(ctx):
 ## Arayüz (Dk6 kaydı)
 
 - `ui/src/views/home/DataPanels.tsx`: ana ekrandaki "Veri panelleri" ızgarası; her panel `DataPanelCard` (başlık, saat, `bayat` etiketi, son hata).
-- Kayıt: `ui/src/views/home/panelRegistry.ts` → `PANEL_VIEWS["<ad>"] = Görünüm` (`ComponentType<{panel, stale}>`, modül düzeyinde tanımlı). Kayıtsız panel genel anahtar/değer görünümüyle çalışır; `null` = panelin ana ekranda ayrı kartı var (ör. `gunluk-bakis`).
+- Kayıtlı özel görünüm yok; paneller genel anahtar/değer görünümüyle çalışır.
 - Saf yardımcılar: `ui/src/lib/dataPanels.ts` (`panelStale`, `panelEntries`, `formatPanelTime`). Dış bağlantı yalnız `openExternalUrl` + `isSafeHttpUrl` ile; HTML basılmaz.
 
 ## Günlük Bakış
@@ -93,7 +93,7 @@ def collect(ctx):
 
 1. `panels/<ad>/panel.toml`, `collect.py`, `schema.json` yaz.
 2. Testi yerel sahte sunucuyla yaz (gerçek internet yok): `ctx`'i `SimpleNamespace(http=..., settings=..., previous=..., now=...)` ile kur, `collect()` çıktısını `masa_collectors.panel.check(spec.schema, data)` ile doğrula; kaynak düşünce davranışı (istisna ya da öğe `stale`) test et.
-3. İstersen görünüm: `ui/src/views/home/panels/<Ad>.tsx` + `panelRegistry.ts`'e tek satır.
+3. Görünüm gerekiyorsa `PanelPage` içinde ele al.
 4. Ayar örneğini `masa.local.toml.ornek`'e ekle (makineye özgüyse).
 
 ## Piyasa, haber, hava (paket B)

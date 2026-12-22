@@ -39,11 +39,20 @@ export function resolveShortcut(combo: string): { id: string; arg?: number } | n
   return hit ? { id: hit.id } : null;
 }
 
-export interface ShortcutContext { view: string; paletteOpen: boolean; noteOpen: boolean; launchOpen: boolean }
+export interface ShortcutContext {
+  view: string;
+  paletteOpen: boolean;
+  noteOpen: boolean;
+  launchOpen: boolean;
+  /** Herhangi bir modal/pencere açık (isAnyOverlayOpen). */
+  anyOverlayOpen?: boolean;
+  /** Terminal kapatma onayı açık (isCloseConfirmOpen). */
+  closeConfirmOpen?: boolean;
+}
 
 /** Genel kısayol şu an çalışabilir mi? Palet her zaman serbest; yan sütun yalnız proje görünümünde; diyalog açıkken diğerleri engelli. */
 export function shortcutAllowed(id: string, c: ShortcutContext): boolean {
   if (id === "palette") return true;
-  if (c.paletteOpen || c.noteOpen || c.launchOpen) return false;
+  if (c.paletteOpen || c.noteOpen || c.launchOpen || c.anyOverlayOpen || c.closeConfirmOpen) return false;
   return id === "aside" ? c.view === "project" : true;
 }

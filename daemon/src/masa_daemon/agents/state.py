@@ -31,8 +31,12 @@ def _next(s: p.AgentState, kind: p.AgentEventKind, d: dict) -> p.AgentState:
             # your_turn / error sonrası geç gelen PreToolUse (Stop önce, PreToolUse sonra) durumu bozmaz
             return "tool" if not sub and s in ("starting", "running", "tool", "permission", "unknown") else s
         case "tool.end" | "tool.error":
-            # alt ajan izni onaylanınca ana oturum "permission"da takılmasın: alt ajanın araç olayı da çözer
             if s == "permission":
+                # İzni isteyen ajanın (yoksa ana ajanın) araç olayı çözer; başka alt ajanın olayı dikkati silmez.
+                if sub and "_permission_owner" in d:
+                    owner = d.get("_permission_owner")
+                    if owner is None or owner != d.get("agent_id"):
+                        return s
                 return "running"
             return "running" if not sub and s in ("tool", "starting", "unknown") else s
         case "permission.request":

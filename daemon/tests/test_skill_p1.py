@@ -38,9 +38,9 @@ class SilentWS:
     def __init__(self) -> None:
         self.closed: int | None = None
 
-    async def receive_text(self) -> str:
+    async def receive(self) -> dict:
         await asyncio.sleep(3600)  # hello hiç gelmez
-        return ""
+        return {"type": "websocket.disconnect"}
 
     async def close(self, code: int = 1000) -> None:
         self.closed = code

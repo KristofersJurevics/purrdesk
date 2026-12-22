@@ -34,6 +34,8 @@ export async function continueWithNextAccount(
 /** P26: otomatik geçiş zinciri — yeni terminal, kaynağın denediği hesapları devralır (döngü koruması). */
 const switchChain = new Map<string, string[]>();
 const autoHandled = new Set<string>();
+/** Aynı terminal için eşzamanlı geçiş istekleri tek isteğe katılır; ikinci çağıran da sonucu alır. */
+const inFlight = new Map<string, Promise<Terminal | null>>();
 /** Uygun hesap yokken yalnız bir kez bildirim; hesap boşalınca geçiş yeniden denenir. */
 const noAccountNoticed = new Set<string>();
 
@@ -74,9 +76,7 @@ function saveHandled(): void {
  * sürdürür. Zincirde denenmiş, dolu ya da girişsiz hesaba geçmez; uygun yoksa yalnız bildirim.
  * Dönen: yeni terminal ya da null (geçiş yok).
  */
-export async function autoSwitchTerminal(terminalId: string): Promise<Terminal | null> {
-  loadHandled();
-  if (autoHandled.has(terminalId)) return null;
+async function runAutoSwitch(terminalId: string): Promise<Terminal | null> {
   const s = useStore.getState();
   const term = s.terminals.find((t) => t.id === terminalId);
   if (!term || term.status !== "running") return null;
@@ -87,11 +87,11 @@ export async function autoSwitchTerminal(terminalId: string): Promise<Terminal |
     useStore.getState().set({ notice: t("Limit doldu; otomatik geçilecek uygun hesap yok (tümü dolu, denenmiş ya da girişsiz).", "Limit reached; no account left to switch to (all full, tried or signed out).") });
     return null;
   }
-  autoHandled.add(terminalId);
-  saveHandled();
   try {
     const opened = await continueWithNextAccount(terminalId, { stay: s.view !== "terminals", exclude: chain });
     if (!opened) return null;
+    // Koruma yalnız gerçekten geçiş yapıldıktan sonra kalıcı olur: hata sonrası yeniden denenebilir.
+    autoHandled.add(terminalId);
     switchChain.set(opened.id, chain);
     saveHandled();
     useStore.getState().set({ notice: t(`Limit doldu; ${opened.account_label ?? "sıradaki hesap"} ile otomatik devam edildi.`, `Limit reached; continued automatically with ${opened.account_label ?? "the next account"}.`) });
@@ -102,10 +102,23 @@ export async function autoSwitchTerminal(terminalId: string): Promise<Terminal |
   }
 }
 
+export function autoSwitchTerminal(terminalId: string): Promise<Terminal | null> {
+  loadHandled();
+  if (autoHandled.has(terminalId)) return Promise.resolve(null);
+  const running = inFlight.get(terminalId);
+  if (running) return running;
+  const p = runAutoSwitch(terminalId).finally(() => {
+    if (inFlight.get(terminalId) === p) inFlight.delete(terminalId);
+  });
+  inFlight.set(terminalId, p);
+  return p;
+}
+
 /** Testler için zincir durumunu sıfırlar. */
 export function resetAutoSwitchState(): void {
   switchChain.clear();
   autoHandled.clear();
+  inFlight.clear();
   noAccountNoticed.clear();
   handledLoaded = false;
 }

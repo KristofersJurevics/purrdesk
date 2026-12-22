@@ -170,8 +170,11 @@ export function applyEvent<K extends keyof Events>(s: ServerData, name: K, data:
       const e = d as Events["accounts.changed"];
       return { ...s, accounts: e.accounts, accountSwitch: e.switch ?? s.accountSwitch };
     }
-    case "activity.appended":
-      return { ...s, activity: [d as ActivityItem, ...s.activity].slice(0, ACTIVITY_CAP) };
+    case "activity.appended": {
+      const item = d as ActivityItem;
+      if (s.activity.some((x) => x.id === item.id)) return s;
+      return { ...s, activity: [item, ...s.activity].slice(0, ACTIVITY_CAP) };
+    }
     case "setup.progress": return { ...s, setup: applyProgress(s.setup, d as SetupProgress) };
     case "restore.changed": return { ...s, restore: (d as Events["restore.changed"]).offer ?? null };
     case "panel.updated": {
@@ -261,7 +264,6 @@ interface UiState {
   browserDomOverlay: boolean;
   /** v0.3 (6): ajan tarayıcıda işlem yürütürken görünür şerit + Esc durdurma durumu. */
   browserAgentActivity: { requestId: string; pageId: string | null; action: string } | null;
-  reduceMotion: boolean;
   /** Ayarlar > Sürüm: hello yanıtından; bağlanmadan önce null. */
   daemonVersion: { daemon: string; protocol: number } | null;
   /** Paket C: yerel medya HTTP URL'leri için daemon portu; bağlanmadan önce null. */
@@ -270,7 +272,7 @@ interface UiState {
 
 /** P48 §2.5: herhangi bir modal, palet, menü veya açılır pencere açık mı? */
 export function isAnyOverlayOpen(
-  s: Pick<UiState, "paletteOpen" | "launchOpen" | "setupOpen" | "noteOpen" | "historySession" | "termlogViewer" | "browserHistoryOpen" | "browserDomOverlay"> & Partial<Pick<UiState, "tanismaOpen" | "tanismaDismissWarningOpen" | "importerOpen">>,
+  s: Pick<UiState, "paletteOpen" | "launchOpen" | "setupOpen" | "noteOpen" | "historySession" | "termlogViewer" | "browserHistoryOpen" | "browserDomOverlay"> & Partial<Pick<UiState, "tanismaOpen" | "tanismaDismissWarningOpen" | "importerOpen" | "quitConfirmOpen">>,
 ): boolean {
   return s.paletteOpen
     || s.launchOpen
@@ -278,6 +280,7 @@ export function isAnyOverlayOpen(
     || Boolean(s.tanismaOpen)
     || Boolean(s.tanismaDismissWarningOpen)
     || Boolean(s.importerOpen)
+    || Boolean(s.quitConfirmOpen)
     || s.noteOpen
     || s.historySession !== null
     || s.termlogViewer !== null
@@ -336,7 +339,7 @@ export const useStore = create<Store>((set) => ({
   conn: "connecting", connDetail: "", everOnline: false, startError: null,
   view: initial.view, projectId: initial.projectId ?? null, terminalId: initial.terminalId ?? null, recentTabs: [], recentProjectTerms: [], panelId: initial.panelId ?? null, panelSub: initial.sub ?? null,
   launchOpen: false, launchOwner: null, notice: "", launchTarget: readLaunchTarget(), selectedAccounts: {},
-  asideOpen: true, paletteOpen: false, noteOpen: false, setupOpen: false, setupReady: false, setupInitialStep: null, setupInitialLang: null, tanismaOpen: false, tanismaIntent: "resume", tanismaAutoOpened: false, tanismaDismissWarningOpen: false, tanismaStatus: null, importerOpen: false, quitConfirmOpen: false, historySession: null, historySeq: null, sohbetTarget: null, termlogViewer: null, browserPages: [], browserHistoryOpen: false, browserExclusions: null, browserDomOverlay: false, browserAgentActivity: null, reduceMotion: false, daemonVersion: null, daemonPort: null,
+  asideOpen: true, paletteOpen: false, noteOpen: false, setupOpen: false, setupReady: false, setupInitialStep: null, setupInitialLang: null, tanismaOpen: false, tanismaIntent: "resume", tanismaAutoOpened: false, tanismaDismissWarningOpen: false, tanismaStatus: null, importerOpen: false, quitConfirmOpen: false, historySession: null, historySeq: null, sohbetTarget: null, termlogViewer: null, browserPages: [], browserHistoryOpen: false, browserExclusions: null, browserDomOverlay: false, browserAgentActivity: null, daemonVersion: null, daemonPort: null,
   setConn: (conn, connDetail = "") =>
     set((s) => ({ conn, connDetail, everOnline: s.everOnline || conn === "online" })),
   setSnapshot: (snap) => set((s) => {

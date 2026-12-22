@@ -163,6 +163,7 @@ class TermLog:
         self._blocked: set[str] = set()
         self._terms: dict[str, _T] = {}
         self._thread: threading.Thread | None = None
+        self._closed = False
         self._failed_at = 0.0
         self._last_sweep = self._last_rot_sweep = mono() - sweep_s  # ilk tickte tara
         self._cache: tuple[tuple, bytes] | None = None
@@ -176,7 +177,7 @@ class TermLog:
         if self.state == "disabled" or not data or not _TID.fullmatch(tid or ""):
             return
         with self._lock:
-            if tid in self._blocked:
+            if self._closed or tid in self._blocked:
                 return
             if self._qbytes + len(data) > self.queue_cap:
                 self.dropped += len(data)
@@ -186,7 +187,11 @@ class TermLog:
         self._q.put(("d", tid, data))
 
     def finish(self, tid: str) -> None:
-        if self._thread is not None and _TID.fullmatch(tid or ""):
+        with self._lock:
+            if self._closed:
+                return
+            t = self._thread
+        if t is not None and _TID.fullmatch(tid or ""):
             self._q.put(("f", tid))
 
     def purge(self, tid: str) -> None:
@@ -194,6 +199,8 @@ class TermLog:
         if not _TID.fullmatch(tid or ""):
             return
         with self._lock:
+            if self._closed:
+                return
             self._blocked.add(tid)
             self._ensure()
         self._q.put(("p", tid))
@@ -208,18 +215,29 @@ class TermLog:
     def sweep_now(self, timeout: float = 30.0) -> None:
         self._barrier("s", timeout)
 
-    def close(self) -> None:
-        t = self._thread
-        if t is not None:
-            self._q.put(_STOP)
-            t.join(10)
-            self._thread = None
+    def close(self, timeout: float = 10.0) -> None:
+        """Yazıcıyı durdurur (idempotent). Zaman aşımında referans korunur; yeni yazıcı başlatılmaz."""
+        with self._lock:
+            first = not self._closed
+            self._closed = True
+            t = self._thread
+            if t is not None and first:
+                self._q.put(_STOP)
+        if t is None:
+            return
+        t.join(timeout)
+        if t.is_alive():
+            LOG.warning("terminal kaydı yazıcısı kapanışta zaman aşımına uğradı")
+            return
+        with self._lock:
+            if self._thread is t:
+                self._thread = None
 
     def _barrier(self, kind: str, timeout: float) -> None:
         if self.state == "disabled" and kind == "b":
             return
         with self._lock:
-            if self._thread is None and kind == "b":
+            if self._closed or (self._thread is None and kind == "b"):
                 return
             self._ensure()
         ev = threading.Event()
@@ -227,6 +245,8 @@ class TermLog:
         ev.wait(timeout)
 
     def _ensure(self) -> None:  # _lock altında
+        if self._closed:
+            return
         if self._thread is None or not self._thread.is_alive():
             self._thread = threading.Thread(target=self._run, name="termlog", daemon=True)
             self._thread.start()

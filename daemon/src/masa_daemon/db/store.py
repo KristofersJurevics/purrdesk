@@ -24,6 +24,7 @@ PRUNE_EVERY_MS = 24 * 3600 * 1000
 # süreç olduğundan 10 sn bekleyebilir (history/ingest.py); burada kilitli yazma en çok 1 sn bekler (UI donması kısa kalır),
 # vazgeçilen quiet yazımlar düşer, sayılır ve loglanır. (sqlite3.connect varsayılanı 5 sn idi.)
 BUSY_TIMEOUT_MS = 1000
+HIDDEN_MARK_RETRY_S = 0.5
 
 
 class SafeModeError(Exception):
@@ -42,9 +43,13 @@ class Database:
         self._lock = threading.RLock()
         self._last_prune = 0
         self.dropped_quiet = 0  # sessiz (quiet) yazımlardan hata yüzünden düşenlerin sayısı
+        self._hidden_pending: dict[str, set[str]] = {"terminal": set(), "session": set()}
+        self._hidden_retry_stop = threading.Event()
+        self._hidden_retry_thread: threading.Thread | None = None
         self._conn = self._open(path, migrations_dir, backup_dir)
         self.prune()
         self._close_orphans()
+        self._close_hidden_windows()
 
     def _open(self, path: Path, migrations_dir: Path, backup_dir: Path | None) -> sqlite3.Connection:
         try:
@@ -77,6 +82,7 @@ class Database:
 
     def close(self) -> None:
         """WAL denetim noktası alıp kapatır (temiz kapanış). İkinci çağrı zararsız."""
+        self._hidden_retry_stop.set()
         with self._lock:
             try:
                 self._conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
@@ -191,16 +197,49 @@ class Database:
     # --- P30 denetim: gizli oturum işaretleri ---
 
     def add_hidden_mark(self, kind: str, ident: str) -> None:
+        ident = ident[:128]
         for attempt in range(3):  # gizlilik işareti kilit yüzünden düşmesin
             try:
-                self._exec("INSERT OR IGNORE INTO hidden_marks(kind, id, ts) VALUES (?,?,?)", (kind, ident[:128], _now()))
+                self._exec("INSERT OR IGNORE INTO hidden_marks(kind, id, ts) VALUES (?,?,?)", (kind, ident, _now()))
+                with self._lock:
+                    self._hidden_pending.get(kind, set()).discard(ident)
                 return
             except sqlite3.OperationalError:
                 if attempt == 2:
+                    self._queue_hidden_retry(kind, ident)
                     raise
 
     def hidden_marks(self, kind: str) -> set[str]:
-        return {r[0] for r in self._exec("SELECT id FROM hidden_marks WHERE kind = ?", (kind,))}
+        rows = self._exec("SELECT id FROM hidden_marks WHERE kind = ?", (kind,))
+        with self._lock:
+            # DB'ye yazılamayan işaretler bellek içi kümede fail-closed kalır
+            return {r[0] for r in rows} | set(self._hidden_pending.get(kind, ()))
+
+    def _queue_hidden_retry(self, kind: str, ident: str) -> None:
+        with self._lock:
+            self._hidden_pending.setdefault(kind, set()).add(ident)
+            if self._hidden_retry_thread is not None and self._hidden_retry_thread.is_alive():
+                return
+            self._hidden_retry_stop.clear()
+            self._hidden_retry_thread = threading.Thread(
+                target=self._retry_hidden_marks, name="hidden-mark-retry", daemon=True)
+            self._hidden_retry_thread.start()
+
+    def _retry_hidden_marks(self) -> None:
+        while not self._hidden_retry_stop.wait(HIDDEN_MARK_RETRY_S):
+            with self._lock:
+                items = [(k, i) for k, ids in self._hidden_pending.items() for i in ids]
+            if not items:
+                return
+            for kind, ident in items:
+                if self._hidden_retry_stop.is_set():
+                    return
+                try:
+                    self._exec("INSERT OR IGNORE INTO hidden_marks(kind, id, ts) VALUES (?,?,?)", (kind, ident, _now()))
+                except sqlite3.Error:
+                    continue
+                with self._lock:
+                    self._hidden_pending.get(kind, set()).discard(ident)
 
     def set_hidden_window(self, tid: str, dirname: str, since: float, until: float | None) -> None:
         for attempt in range(3):  # gizlilik penceresi kilit yüzünden düşmesin
@@ -284,6 +323,11 @@ class Database:
     def _close_orphans(self) -> None:
         """Daemon çökmüşse açık kalan çalışmaları kapatır (çıkış kodu bilinmiyor)."""
         self._exec("UPDATE terminal_runs SET ended_at = ? WHERE ended_at IS NULL", (_now(),), quiet=True)
+
+    def _close_hidden_windows(self) -> None:
+        """Çökme/ani kapanışta açık kalan gizli pencereleri kapatır; aksi hâlde o klasörde sonradan doğan tüm
+        oturumlar kalıcı karantinada kalırdı."""
+        self._exec("UPDATE hidden_windows SET until = ? WHERE until IS NULL", (time.time(),), quiet=True)
 
     # --- P27: oturum düzeni anlık görüntüsü ---
 

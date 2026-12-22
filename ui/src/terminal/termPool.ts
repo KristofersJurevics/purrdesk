@@ -10,6 +10,7 @@ import { openBrowserUrl } from "../app/actions";
 import { getDaemonInfo } from "../lib/daemon";
 import { useStore } from "../lib/store";
 import { THEME_EVENT } from "../lib/theme";
+import { forgetTerminal } from "./chatView";
 import { isElementVisible } from "./fitController";
 import { terminalKey } from "./keys";
 import { noteTerminalInput } from "./terminalInput";
@@ -305,8 +306,11 @@ export function pruneTermPool(keepIds: ReadonlySet<string>): void {
 }
 
 useStore.subscribe((state, prev) => {
-  if (state.terminals === prev.terminals || pool.size === 0) return;
+  if (state.terminals === prev.terminals) return;
   const alive = new Set(state.terminals.map((t) => t.id));
+  for (const t of prev.terminals) {
+    if (!alive.has(t.id)) forgetTerminal(t.id);
+  }
   for (const id of Array.from(pool.keys())) {
     if (!alive.has(id)) disposeTermInstance(id);
   }
@@ -321,10 +325,9 @@ export function sendPromptToTerminal(id: string, text: string): boolean {
   const body = text.replace(/\r\n?/g, "\n").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "").trim();
   if (!body) return false;
   // Sekme karakteri de yapıştırma olarak gider: tek başına Tab tuşu sayılır (tamamlama, kip değiştirme).
-  // Soket o an yeniden bağlanıyorsa yazılamaz: false döner ki taslak silinmesin.
-  if (!inst.sock.write(/[\n\t]/.test(body) ? `\x1b[200~${body}\x1b[201~` : body)) return false;
-  setTimeout(() => inst.sock.write("\r"), 30);
-  return true;
+  // Gövde ve Enter tek yazmada gider: soket arada koparsa istem yarım kalmaz, başarı false döner ki taslak silinmesin.
+  const payload = /[\n\t]/.test(body) ? `\x1b[200~${body}\x1b[201~` : body;
+  return inst.sock.write(`${payload}\r`);
 }
 
 /** Sohbet görünümündeki "Durdur": ajanın kendi kesme tuşu Esc terminale yazılır (Claude Code ve Codex çalışan turu

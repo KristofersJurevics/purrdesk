@@ -15,6 +15,8 @@ import { useNow } from "../../lib/useNow";
 import { TR } from "../../metin/tr";
 import { t } from "../../lib/dil";
 
+export const KASA_SEARCH_DEBOUNCE_MS = 180;
+
 type Run = (fn: () => Promise<unknown>, fallback: string) => Promise<boolean>;
 
 function useRunner(): { busy: boolean; error: string; note: string; setNote: (s: string) => void; run: Run } {
@@ -314,13 +316,22 @@ export function KasaSection() {
     if (conn === "online") void kasaStatus().catch(() => undefined);
   }, [conn]);
 
-  const refresh = useCallback(() => {
-    void kasaList(query).then(setList).catch(() => setList(null));
-  }, [query]);
+  const seqRef = useRef(0);
+  const load = useCallback((q: string) => {
+    const seq = ++seqRef.current;
+    void kasaList(q)
+      .then((res) => { if (seq === seqRef.current) setList(res); })
+      .catch(() => { if (seq === seqRef.current) setList(null); });
+  }, []);
+  const refresh = useCallback(() => { load(query); }, [load, query]);
 
+  // Sorgu değişince kısa bekle: her tuşta istek gitmesin, yalnız son isteğin yanıtı uygulansın.
   useEffect(() => {
-    if (unlocked) refresh();
-  }, [unlocked, refresh, st?.entry_count]);
+    if (!unlocked) return;
+    const timer = setTimeout(() => load(query), KASA_SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [unlocked, load, query, st?.entry_count]);
+  useEffect(() => () => { seqRef.current += 1; }, []);
 
   // O4: kabuk liste belirtecini pencere görünür değilken vermez; pencere öne gelince yeniden dene
   useEffect(() => {

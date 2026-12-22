@@ -8,14 +8,15 @@ import type { Store } from "../lib/store";
 import { activeClockCount, subscribeClock, useNow } from "../lib/useNow";
 import {
   Dialog, DIALOG_BASE_Z, dialogLayerZ, FOCUSABLE, focusTopDialog, getDialogDepth, getDialogPortalTarget,
-  handleDialogKeyDown, handleWindowDialogEscape, isDialogHostInert, registerDialogToken, restoreDialogFocus, subscribeDialogStack,
+  handleDialogKeyDown, handleWindowDialogEscape, handleWindowDialogTab, isAnyDialogOpen, isDialogHostInert,
+  registerDialogToken, restoreDialogFocus, Segmented, stepIndexByKey, subscribeDialogStack, TabBar,
 } from "../components/ui";
 import { Chiefs } from "../views/chiefs/Chiefs";
 
 vi.mock("./connection", () => ({ client: { request: vi.fn(() => Promise.resolve({})), start: vi.fn(), stop: vi.fn() } }));
 vi.mock("../terminal/TerminalView", () => ({ TerminalView: () => null }));
 
-const { DialogBoundary, ViewBoundary } = await import("./App");
+const { DialogBoundary, ViewBoundary, viewResetKey } = await import("./App");
 const { LaunchDialog, NewMenu } = await import("../components/Launch");
 const { Palette } = await import("../components/Palette");
 const { TermLogViewer } = await import("../components/TermLogViewer");
@@ -94,6 +95,12 @@ describe("Paket 2: ViewBoundary ve DialogBoundary hata yakalama + sıfırlama", 
     vb.componentDidUpdate({ resetKey: "projects" });
     expect(setStateSpy).toHaveBeenCalledWith({ failed: false });
     expect(vb.state.failed).toBe(false);
+  });
+
+  it("ViewBoundary resetKey'si proje ve panel değişiminde değişir", () => {
+    expect(viewResetKey("project", "proje-a", null)).not.toBe(viewResetKey("project", "proje-b", null));
+    expect(viewResetKey("panel", "p1", "limit")).not.toBe(viewResetKey("panel", "p1", "tasks"));
+    expect(viewResetKey("home", null, null)).toBe("home::");
   });
 
   it("DialogBoundary hatayı yakalar, Kapat aksiyonuyla hem kendini sıfırlar hem onClose çağırır", () => {
@@ -290,6 +297,42 @@ describe("Paket 2: Dialog odak tuzağı, Escape ve tabIndex davranışı", () =>
     expect(getDialogPortalTarget()).toBe(body);
   });
 
+  it("pencere düzeyi Tab tuzağı odak body'deyken de en üst diyaloğun içine çeker; alttaki diyaloğa karışmaz", () => {
+    const body = { nodeName: "BODY" } as unknown as HTMLElement;
+    (document as unknown as { body: HTMLElement; activeElement: unknown }).body = body;
+    (document as unknown as { activeElement: unknown }).activeElement = body;
+    const first = mkEl("first");
+    const container = {
+      contains: (n: Node | null) => n === first.el,
+      querySelector: () => first.el,
+      querySelectorAll: () => [first.el] as unknown as NodeListOf<HTMLElement>,
+      focus: vi.fn(),
+    } as unknown as HTMLElement;
+    const t1 = Symbol("tab-alt");
+    const t2 = Symbol("tab-ust");
+    const u1 = registerDialogToken(t1, () => container);
+    const u2 = registerDialogToken(t2, () => container);
+    expect(isAnyDialogOpen()).toBe(true);
+
+    const tab = { key: "Tab", shiftKey: false, defaultPrevented: false, preventDefault: vi.fn(), stopPropagation: vi.fn() };
+    // Alttaki diyalog tab tuzağını çalıştırmaz; üstteki çalıştırır ve odağı içeri alır.
+    expect(handleWindowDialogTab(tab, t1, container)).toBe(false);
+    expect(first.focus).not.toHaveBeenCalled();
+    expect(handleWindowDialogTab(tab, t2, container)).toBe(true);
+    expect(tab.preventDefault).toHaveBeenCalledTimes(1);
+    expect(first.focus).toHaveBeenCalledTimes(1);
+
+    // İçerideki işleyici zaten engellediyse pencere dinleyicisi karışmaz.
+    const handled = { ...tab, defaultPrevented: true, preventDefault: vi.fn() };
+    expect(handleWindowDialogTab(handled, t2, container)).toBe(false);
+    expect(handled.preventDefault).not.toHaveBeenCalled();
+
+    u2();
+    expect(isAnyDialogOpen()).toBe(true);
+    u1();
+    expect(isAnyDialogOpen()).toBe(false);
+  });
+
   it("iç içe Dialog katmanında ikinci .overlay birinci .dialog'un üstünde kalır ve Tour/Intro altında sınırlanır", () => {
     const onChange = vi.fn();
     const unsub = subscribeDialogStack(onChange);
@@ -344,6 +387,32 @@ describe("Paket 2: ARIA rolleri", () => {
     const html = renderToStaticMarkup(createElement(Palette));
     expect(html).toContain('role="listbox"');
     expect(html).not.toMatch(/<button[^>]*role="option"/);
+  });
+
+  it("Segmented radyo grubu roving tabindex taşır ve ok/Home/End hedefi seçer", () => {
+    expect(stepIndexByKey("ArrowRight", 0, 3)).toBe(1);
+    expect(stepIndexByKey("ArrowDown", 2, 3)).toBe(0);
+    expect(stepIndexByKey("ArrowLeft", 0, 3)).toBe(2);
+    expect(stepIndexByKey("Home", 2, 3)).toBe(0);
+    expect(stepIndexByKey("End", 0, 3)).toBe(2);
+    expect(stepIndexByKey("Enter", 0, 3)).toBeNull();
+
+    const html = renderToStaticMarkup(createElement(Segmented, {
+      label: "Tema", value: "koyu", options: [{ id: "acik", label: "Açık" }, { id: "koyu", label: "Koyu" }],
+      onChange: () => undefined,
+    }));
+    expect((html.match(/tabindex="0"/g) ?? []).length).toBe(1);
+    expect((html.match(/tabindex="-1"/g) ?? []).length).toBe(1);
+  });
+
+  it("TabBar sekme kapatma düğmesi Tab sırasındadır (tabindex=-1 taşımaz)", () => {
+    const html = renderToStaticMarkup(createElement(TabBar, {
+      label: "Sekmeler", active: "a", tabs: [{ id: "a", label: "A" }, { id: "b", label: "B" }],
+      onSelect: () => undefined, onClose: () => undefined,
+    }));
+    const closeTags = [...html.matchAll(/<button[^>]*class="tab-close"[^>]*>/g)].map((m) => m[0]);
+    expect(closeTags.length).toBe(2);
+    for (const tag of closeTags) expect(tag).not.toContain('tabindex="-1"');
   });
 });
 

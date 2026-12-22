@@ -7,7 +7,7 @@ import type { Project } from "./protocol.gen";
 import { pickMounted } from "./keepAlive";
 import { readUiState, UI_STATE_KEY } from "./route";
 import { shortcutAllowed } from "./shortcuts";
-import { useStore } from "./store";
+import { isAnyOverlayOpen, useStore } from "./store";
 import type { Store } from "./store";
 
 let requestImpl: (method: string, params: Record<string, unknown>) => Promise<unknown> = () => Promise.resolve({});
@@ -54,6 +54,22 @@ describe("Ctrl+B yalnız proje görünümünde", () => {
     expect(shortcutAllowed("terminal.new", { ...base, launchOpen: true })).toBe(false);
     expect(shortcutAllowed("project", { ...base, launchOpen: true })).toBe(false);
     expect(shortcutAllowed("palette", { ...base, launchOpen: true })).toBe(true);
+  });
+  it("herhangi bir modal ya da kapatma onayı açıkken palet dışındaki kısayollar engelli; çıkış onayı da üst katman sayılır", () => {
+    const base = { view: "project", paletteOpen: false, noteOpen: false, launchOpen: false } as const;
+    expect(shortcutAllowed("terminal.new", { ...base, anyOverlayOpen: true })).toBe(false);
+    expect(shortcutAllowed("aside", { ...base, anyOverlayOpen: true })).toBe(false);
+    expect(shortcutAllowed("project", { ...base, closeConfirmOpen: true })).toBe(false);
+    expect(shortcutAllowed("palette", { ...base, anyOverlayOpen: true })).toBe(true);
+
+    useStore.setState({
+      paletteOpen: false, launchOpen: false, setupOpen: false, noteOpen: false, historySession: null,
+      termlogViewer: null, browserHistoryOpen: false, browserDomOverlay: false, tanismaOpen: false,
+      tanismaDismissWarningOpen: false, importerOpen: false, quitConfirmOpen: true,
+    });
+    expect(isAnyOverlayOpen(useStore.getState())).toBe(true);
+    useStore.setState({ quitConfirmOpen: false });
+    expect(isAnyOverlayOpen(useStore.getState())).toBe(false);
   });
 });
 

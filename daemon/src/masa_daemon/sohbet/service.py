@@ -721,8 +721,10 @@ class SohbetService:
             return False
         self.indexing = True
         try:
-            with contextlib.suppress(Exception):
+            try:
                 self._scan_locked(full)
+            except Exception as e:  # noqa: BLE001 - sessizce yutma
+                LOG.warning("sohbet: tarama başarısız (%s)", type(e).__name__)
             return True
         finally:
             self.indexing = False
@@ -735,8 +737,10 @@ class SohbetService:
 
         def work() -> None:
             try:
-                with contextlib.suppress(Exception):
+                try:
                     self._scan_locked(full)
+                except Exception as e:  # noqa: BLE001 - sessizce yutma
+                    LOG.warning("sohbet: tarama başarısız (%s)", type(e).__name__)
             finally:
                 self.indexing = False
                 self._run_lock.release()
@@ -774,8 +778,10 @@ class SohbetService:
         await asyncio.sleep(self.first_delay)
         while not self._stop.is_set():
             if not self.paused:
-                with contextlib.suppress(Exception):
+                try:
                     await asyncio.to_thread(self.scan_now, False)
+                except Exception as e:  # noqa: BLE001 - sessizce yutma
+                    LOG.warning("sohbet: tarama başarısız (%s)", type(e).__name__)
             await asyncio.sleep(self.interval)
 
     async def start(self) -> None:
@@ -827,12 +833,20 @@ def setup_sohbet(app: Any, home: Path | None = None) -> SohbetService | None:
         prev_session = getattr(terminals, "on_hidden_session", None)
         prev_window = getattr(terminals, "on_hidden_window", None)
 
+        def _log_bg_future(fut: Any) -> None:
+            if fut.cancelled():
+                return
+            exc = fut.exception()
+            if exc is not None:
+                LOG.warning("sohbet: gizli oturum gizleme başarısız (%s)", type(exc).__name__)
+
         def hide(sid: str) -> None:
             if callable(prev_session):
                 with contextlib.suppress(Exception):
                     prev_session(sid)
             try:
-                asyncio.get_running_loop().run_in_executor(None, svc.store.hide_session, sid)
+                fut = asyncio.get_running_loop().run_in_executor(None, svc.store.hide_session, sid)
+                fut.add_done_callback(_log_bg_future)
             except RuntimeError:
                 svc.store.hide_session(sid)
 
@@ -841,7 +855,8 @@ def setup_sohbet(app: Any, home: Path | None = None) -> SohbetService | None:
                 with contextlib.suppress(Exception):
                     prev_window(cwd, since_ms)
             try:
-                asyncio.get_running_loop().run_in_executor(None, svc.store.hide_window, cwd, since_ms)
+                fut = asyncio.get_running_loop().run_in_executor(None, svc.store.hide_window, cwd, since_ms)
+                fut.add_done_callback(_log_bg_future)
             except RuntimeError:
                 svc.store.hide_window(cwd, since_ms)
 
