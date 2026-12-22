@@ -234,6 +234,8 @@ interface UiState {
   setupReady: boolean;
   /** v0.4 P5: Kurulum sihirbazı belirli bir adıma (ör. "vault") yönlendirilerek açıldığında başlangıç adımı. */
   setupInitialStep: WizardStepId | null;
+  /** Tanışma'dan yönlendirmede sihirbaz aynı dilde açılır. */
+  setupInitialLang: "tr" | "en" | null;
   /** v0.4 P3 + P5: Tanışma Sihirbazı penceresi, açılış niyeti ve son bilinen durumu. */
   tanismaOpen: boolean;
   tanismaIntent: "resume" | "restart" | "review";
@@ -325,7 +327,7 @@ export const useStore = create<Store>((set) => ({
   conn: "connecting", connDetail: "", everOnline: false, startError: null,
   view: initial.view, projectId: initial.projectId ?? null, terminalId: initial.terminalId ?? null, recentTabs: [], recentProjectTerms: [], panelId: initial.panelId ?? null, panelSub: initial.sub ?? null,
   launchOpen: false, launchOwner: null, notice: "", launchTarget: readLaunchTarget(), selectedAccounts: {},
-  asideOpen: true, paletteOpen: false, noteOpen: false, setupOpen: false, setupReady: false, setupInitialStep: null, tanismaOpen: false, tanismaIntent: "resume", tanismaAutoOpened: false, tanismaDismissWarningOpen: false, tanismaStatus: null, importerOpen: false, quitConfirmOpen: false, historySession: null, historySeq: null, sohbetTarget: null, termlogViewer: null, browserPages: [], browserHistoryOpen: false, browserExclusions: null, browserDomOverlay: false, browserAgentActivity: null, reduceMotion: false, daemonVersion: null, daemonPort: null,
+  asideOpen: true, paletteOpen: false, noteOpen: false, setupOpen: false, setupReady: false, setupInitialStep: null, setupInitialLang: null, tanismaOpen: false, tanismaIntent: "resume", tanismaAutoOpened: false, tanismaDismissWarningOpen: false, tanismaStatus: null, importerOpen: false, quitConfirmOpen: false, historySession: null, historySeq: null, sohbetTarget: null, termlogViewer: null, browserPages: [], browserHistoryOpen: false, browserExclusions: null, browserDomOverlay: false, browserAgentActivity: null, reduceMotion: false, daemonVersion: null, daemonPort: null,
   setConn: (conn, connDetail = "") =>
     set((s) => ({ conn, connDetail, everOnline: s.everOnline || conn === "online" })),
   setSnapshot: (snap) => set((s) => {

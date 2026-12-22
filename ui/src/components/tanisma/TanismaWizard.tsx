@@ -351,7 +351,7 @@ export function TanismaWizard({ data, onChangeLang, onSaveDraft, onFinish, onClo
     const ok = await persistDraft({ index: safeIdx });
     if (!ok || !mounted.current) return;
     onClose();
-    openSetupAtVault();
+    openSetupAtVault(lang);
   };
 
   const handleOpenReview = async () => {
@@ -581,7 +581,7 @@ export function TanismaWizard({ data, onChangeLang, onSaveDraft, onFinish, onClo
             <span className="meta" role="status">{finishResult.message}</span>
             {!finishResult.state.vault_ready && (
               <div>
-                <Button variant="default" onClick={() => { onClose(); openSetupAtVault(); }}>{copy.vaultYonlendirDugme}</Button>
+                <Button variant="default" onClick={() => { onClose(); openSetupAtVault(lang); }}>{copy.vaultYonlendirDugme}</Button>
               </div>
             )}
             {finishResult.profile_protected && (

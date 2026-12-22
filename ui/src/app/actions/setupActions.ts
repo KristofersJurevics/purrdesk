@@ -69,7 +69,7 @@ export async function cancelSetup(): Promise<void> {
 /** Pencereyi kapatır; kurulum sürmüyorsa ya da yeniden başlatma beklenmiyorsa bir daha kendiliğinden açılmaz (Ayarlar'dan açılır).
  * Sihirbaz tamamlanıp bitiş ekranından çıkıldığında (`completed: true`) bayat `restart_needed` olsa bile tercih kaydedilir. */
 export async function dismissSetup(opts?: { completed?: boolean }): Promise<void> {
-  useStore.setState({ setupOpen: false, setupInitialStep: null });
+  useStore.setState({ setupOpen: false, setupInitialStep: null, setupInitialLang: null });
   const st = useStore.getState().setup;
   if (st?.busy || (!opts?.completed && st?.config?.restart_needed)) return; // kurulum sürerken ya da yeniden başlatma beklenirken "atla" sayılmaz
   try {
@@ -122,8 +122,8 @@ export async function fetchWizardStatus(): Promise<WizardState | null> {
 }
 
 /** v0.4 P5: Vault eksik/kurulmamışken Tanışma Sihirbazı'ndan doğrudan kurulum sihirbazının vault adımına yönlendirir. */
-export function openSetupAtVault(): void {
-  useStore.setState({ setupOpen: true, setupInitialStep: "vault" });
+export function openSetupAtVault(lang?: "tr" | "en"): void {
+  useStore.setState({ setupOpen: true, setupInitialStep: "vault", setupInitialLang: lang ?? null });
 }
 
 /** U3: sihirbaz seçimlerini uygular (iskelet, proje kartları, masa.local.toml, durum.json); hata iletisi ya da null döner. */

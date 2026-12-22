@@ -174,6 +174,31 @@ export function initialWizardDraft(saved?: WizardState | null, config?: SetupCon
   };
 }
 
+/** Yarıda kalan sihirbaz: pencere kapanınca ilerleme kaybolmasın diye yerel depoda tutulur, kurulum bitince silinir. */
+export const WIZARD_DRAFT_KEY = "masa.kurulum_taslak";
+
+export function readWizardDraft(): WizardDraft | null {
+  try {
+    const d = JSON.parse(localStorage.getItem(WIZARD_DRAFT_KEY) ?? "null") as Partial<WizardDraft> | null;
+    if (!d || !WIZARD_STEPS.some((s) => s.id === d.step)) return null;
+    if (typeof d.vaultPath !== "string" || typeof d.codePath !== "string" || typeof d.userName !== "string") return null;
+    if (!Array.isArray(d.selectedTools) || !Array.isArray(d.projects)) return null;
+    // Tanışma aktarımı açık onaydır: her açılışta yeniden işaretlenir.
+    return { ...initialWizardDraft(), ...d, tanismaAktar: undefined };
+  } catch {
+    return null; // depo yok ya da bozuk kayıt
+  }
+}
+
+export function storeWizardDraft(draft: WizardDraft | null): void {
+  try {
+    if (draft) localStorage.setItem(WIZARD_DRAFT_KEY, JSON.stringify(draft));
+    else localStorage.removeItem(WIZARD_DRAFT_KEY);
+  } catch {
+    // kapalı depo: ilerleme yalnız açık pencerede kalır
+  }
+}
+
 export function stepIndex(step: WizardStepId): number {
   return WIZARD_STEPS.findIndex((s) => s.id === step);
 }

@@ -17,6 +17,7 @@ export function SetupDialog() {
   const open = useStore((s) => s.setupOpen);
   const status = useStore((s) => s.setup);
   const initialStep = useStore((s) => s.setupInitialStep);
+  const initialLang = useStore((s) => s.setupInitialLang);
   const [sel, setSel] = useState<Record<SetupTarget, boolean>>({ claude: true, agy: true });
   const [wizardOverride, setWizardOverride] = useState<boolean | null>(null);
   useEffect(() => {
@@ -63,6 +64,7 @@ export function SetupDialog() {
           onFinish={() => closeDialog({ completed: true })}
           onLangChange={setWizardLang}
           initialStep={initialStep}
+          initialLang={initialLang ?? undefined}
         />
       ) : (
         <>
