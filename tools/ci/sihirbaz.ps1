@@ -1,5 +1,5 @@
 ﻿# Purrdesk Setup duman sınamasının arayüz adımları (kurulum_duman.py çağırır; yalnız GitHub Actions).
-#   kur   : Setup'ı bayraksız açar, sihirbazda her sayfayı varsayılanlarla geçer. Çıkış: Setup'ınki, 90 beklenmeyen ileti, 91 süre doldu.
+#   kur   : Setup'ı bayraksız açar, sihirbazda dil penceresini ve her sayfayı varsayılanlarla geçer. Çıkış: Setup'ınki, 90 beklenmeyen ileti, 91 süre doldu.
 #   tepsi : çalışan masa.exe'nin tepsi menüsünü açıp Quit/Çık öğesini seçer. Çıkış: 0, 92 tepsi penceresi yok, 93 menü öğesi yok.
 #   ekran : ekran görüntüsü alır.
 param(
@@ -66,7 +66,13 @@ if ($Kip -eq "kur") {
                 $ileri = [Pencere]::GetDlgItem($h, 1)
                 $ana = [Pencere]::GetDlgItem($h, 3) -ne [IntPtr]::Zero # sihirbaz penceresinde Geri (3) vardır, ileti kutusunda yok
                 $metin = Get-Texts $h
-                if (-not $ana) {
+                $dil = [Pencere]::GetDlgItem($h, 1002) -ne [IntPtr]::Zero # LangDLL dil penceresinde liste kutusu (1002), Geri düğmesi yok
+                if (-not $ana -and $dil) {
+                    Save-Screen "$Dosya\sihirbaz-dil.png"
+                    Write-Host "dil seçimi: $metin"
+                    if ($ileri -eq [IntPtr]::Zero) { $p.Kill(); exit 90 }
+                    Invoke-Element ($Oge::FromHandle($ileri))
+                } elseif (-not $ana) {
                     Save-Screen "$Dosya\sihirbaz-ileti.png"
                     Write-Host "ileti: $metin"
                     # Tek beklenen ileti yerinde güncelleme onayıdır: iki sürümü de yazar, varsayılan düğmesi Tamam/OK.
