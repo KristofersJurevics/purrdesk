@@ -111,6 +111,20 @@ describe("WorktreeDiffDialog", () => {
     expect(screen.getByText("eski klasör/şu dosya.txt")).toBeTruthy();
   });
 
+  it("ana dala birleşme önizlemesi: çakışmasız, çakışan dosyalar ve hesaplanamadı", async () => {
+    show();
+    await screen.findByText("master dalına göre 2 önde, 1 geride");
+    expect(screen.queryByRole("note")).toBeNull();
+    const with_ = (conflicts: string[]) => m.overview.mockResolvedValue({ project_id: "p1", available: true, base_branch: "master", items: [{ info: wt(), ahead: 2, behind: 1, conflicts }] });
+    with_([]);
+    fireEvent.click(screen.getByRole("button", { name: "Yenile" }));
+    expect((await screen.findByRole("note")).textContent).toBe("master dalına çakışmadan birleşir.");
+    with_(["a.txt", "b.txt"]);
+    await waitFor(() => expect((screen.getByRole("button", { name: "Yenile" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Yenile" }));
+    await waitFor(() => expect(screen.getByRole("note").textContent).toBe("master dalına birleşirse 2 dosya çakışır: a.txt, b.txt"));
+  });
+
   it("değişiklik yoksa boş durum, diff istenmez", async () => {
     m.files.mockResolvedValue({ project_id: "p1", worktree_id: "w1", scope: "work", files: [], truncated: false });
     show();

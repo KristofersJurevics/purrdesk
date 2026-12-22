@@ -19773,6 +19773,21 @@
           ],
           "default": null,
           "title": "Fork Ts"
+        },
+        "conflicts": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Conflicts"
         }
       },
       "required": [

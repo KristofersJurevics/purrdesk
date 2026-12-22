@@ -86,7 +86,8 @@ class WorktreeViewService:
             if i.is_main:
                 d = wv.Divergence(0, 0, None)
             items.append(p.WorktreeViewItem(info=i, ahead=d.ahead if d else None, behind=d.behind if d else None,
-                                            fork_ts=d.fork_ts if d else None))
+                                            fork_ts=d.fork_ts if d else None,
+                                            conflicts=d.conflicts if d else None))
         base_branch = col.main_ref.removeprefix("refs/heads/") if col.main_ref else None
         return p.WorktreeOverview(project_id=params.project_id, available=True, base_branch=base_branch, items=items,
                                   truncated=col.truncated, partial=snap.partial,

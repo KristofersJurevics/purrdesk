@@ -399,3 +399,39 @@ def test_ikili_sozu_gecen_metin_dosyasi_metin_olarak_gosterilir(repo):
     wid = item(overview(svc), "paket/a").info.id
     d = run(svc.diff(p.WorktreeDiffParams(project_id="alfa", worktree_id=wid, path="f.txt")))
     assert not d.binary and "+GIT binary patch" in d.diff
+
+
+# --- birleştirme önizlemesi ---
+
+def _nesneler(repo: Path) -> list[str]:
+    return sorted(str(f.relative_to(repo)) for f in (repo / ".git" / "objects").rglob("*") if f.is_file())
+
+
+def test_birlestirme_onizlemesi_cakisan_dosyalari_soyler_depoya_yazmaz(repo):
+    temiz, cakisan, ileri = add_wt(repo, "temiz"), add_wt(repo, "cakisan"), add_wt(repo, "ileri")
+    commit(temiz, "baska.txt", "1\n", "ayri dosya")
+    commit(cakisan, "f.txt", "dal\n", "dalda")
+    commit(cakisan, "çalışma alanı/ş.txt", "dal\n", "alt klasor")
+    commit(repo, "f.txt", "ana\n", "anada")
+    commit(repo, "çalışma alanı/ş.txt", "ana\n", "anada alt")
+    git(ileri, "merge", "-q", "--ff-only", "master")
+    commit(ileri, "i.txt", "1\n", "yalniz onde")
+    once = _nesneler(repo)
+    ov = overview(svc_for(repo))
+    assert item(ov, "paket/temiz").conflicts == []
+    assert item(ov, "paket/cakisan").conflicts == ["f.txt", "çalışma alanı/ş.txt"]
+    assert item(ov, "paket/ileri").conflicts == []  # taban ilerlemedi: ileri sarma
+    assert ov.items[0].conflicts is None
+    assert _nesneler(repo) == once
+
+
+def test_birlestirme_onizlemesi_ozel_surucu_calistirmaz(repo, tmp_path):
+    a = add_wt(repo, "a")
+    iz = tmp_path / "calisti.txt"
+    (repo / ".git" / "info").mkdir(exist_ok=True)
+    (repo / ".git" / "info" / "attributes").write_text("* merge=kotu\n", "utf-8")
+    git(repo, "config", "merge.kotu.driver", f'{sys.executable} -c "open(r\'{iz}\',\'w\').write(\'1\')"')
+    commit(a, "f.txt", "dal\n", "dalda")
+    commit(repo, "f.txt", "ana\n", "anada")
+    assert item(overview(svc_for(repo)), "paket/a").conflicts is None
+    assert not iz.exists()

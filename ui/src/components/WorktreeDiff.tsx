@@ -7,7 +7,8 @@ import { parseDiff } from "../lib/diff";
 import type { DiffRow } from "../lib/diff";
 import { t } from "../lib/dil";
 import type { WorktreeDiff as DiffData, WorktreeFile, WorktreeFiles, WorktreeInfo } from "../lib/protocol.gen";
-import { fileStatusText, wtTitle } from "../lib/worktrees";
+import { fileStatusText, mergePreview, wtTitle } from "../lib/worktrees";
+import type { MergePreview } from "../lib/worktrees";
 import { Button, Dialog, Segmented } from "./ui";
 import "../design/worktree.css";
 
@@ -15,6 +16,7 @@ import "../design/worktree.css";
 const DIFF_DELAY_MS = 120;
 /** worktree_view.py: bağlantı üzerinden worktree dışına çıkan dosyanın içeriği okunmaz. */
 const LINK_NOTE = "(bağlantı: gösterilmiyor)";
+const MERGE_SHOWN = 6;
 const SIGN: Record<DiffRow["kind"], string> = { add: "+", del: "-", ctx: "", hunk: "", note: "" };
 
 type FilesState = { scope: WorktreeScope; data: WorktreeFiles | null; error: string };
@@ -93,6 +95,7 @@ export function WorktreeDiffDialog({ projectId, w, onClose }: { projectId: strin
   const [diff, setDiff] = useState<DiffState | null>(null);
   const [loading, setLoading] = useState(true);
   const [base, setBase] = useState("");
+  const [merge, setMerge] = useState<MergePreview | null>(null);
   const pane = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(() => { setLoading(true); setRound((r) => r + 1); }, []);
@@ -124,6 +127,7 @@ export function WorktreeDiffDialog({ projectId, w, onClose }: { projectId: strin
         const from = o.base_branch ?? "HEAD";
         setBase(me.ahead == null || me.behind == null ? from
           : t(`${from} dalına göre ${me.ahead} önde, ${me.behind} geride`, `${me.ahead} ahead, ${me.behind} behind ${from}`));
+        setMerge(mergePreview(me, from));
       })
       .catch(() => { /* yalnız ek bilgi: dosya listesi zaten kendi hatasını gösterir */ });
     return () => { off = true; };
@@ -158,6 +162,12 @@ export function WorktreeDiffDialog({ projectId, w, onClose }: { projectId: strin
         <Button variant="ghost" disabled={loading} onClick={refresh}>{loading ? t("Okunuyor", "Reading") : t("Yenile", "Refresh")}</Button>
         <Button variant="ghost" onClick={onClose}>{t("Kapat", "Close")}</Button>
       </div>
+      {merge && (
+        <p className="meta wtd-note wtd-merge" data-conflict={merge.files.length > 0 || undefined} role="note">
+          {merge.text}
+          {merge.files.length > 0 && <span className="mono">{" "}{merge.files.slice(0, MERGE_SHOWN).join(", ")}{merge.files.length > MERGE_SHOWN ? " …" : ""}</span>}
+        </p>
+      )}
       {listError && <p className="meta error-text wtd-note" role="alert">{listError}</p>}
       {list.length === 0 ? (
         !listError && (

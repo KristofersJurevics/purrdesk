@@ -1099,6 +1099,7 @@ class WorktreeViewItem(M):
     ahead: int | None = None  # tabana göre önde commit; None = hesaplanamadı (taban yok / zaman aşımı / klasör yok)
     behind: int | None = None
     fork_ts: Ms | None = None  # tabandan ayrıldığı noktanın commit zamanı
+    conflicts: list[str] | None = None  # tabana birleşirse çakışacak dosyalar; [] = çakışmaz, None = hesaplanmadı
 
 
 class WorktreeOverviewParams(M):

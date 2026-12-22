@@ -9,6 +9,7 @@ Yazma işlemi yok: commit/push/silme bu modülde bulunmaz. Dosya adı ve içerik
 import contextlib
 import os
 import subprocess
+import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -25,6 +26,7 @@ MAX_DIFF_BYTES = 200_000
 MAX_DIFF_LINES = 3_000
 DEADLINE_S = 8.0  # tüm proje için ahead/behind hesabının toplam süre sınırı; aşılan satırlar None kalır
 CONCURRENCY = 4
+MAX_CONFLICTS = 50
 _BASE = ["--no-optional-locks", "-c", "core.quotepath=false", "-c", "i18n.logOutputEncoding=UTF-8",
          "-c", "core.fsmonitor=false"]
 _HEX = frozenset("0123456789abcdef")
@@ -34,9 +36,10 @@ def _git_cmd(folder: str, *args: str) -> list[str]:
     return [*gs.GIT_CMD, *_BASE, "-C", folder, *args]
 
 
-def run_capped(cmd: list[str], timeout: float, max_bytes: int) -> tuple[int, bytes, bool]:
+def run_capped(cmd: list[str], timeout: float, max_bytes: int,
+               env: dict[str, str] | None = None) -> tuple[int, bytes, bool]:
     """(çıkış kodu, stdout, kırpıldı). max_bytes aşılınca süreç ağacı öldürülür. Zaman aşımı GitError."""
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=gs._ENV,
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env or gs._ENV,
                             stdin=subprocess.DEVNULL, creationflags=gs.CREATE_NO_WINDOW)
     timed_out = threading.Event()
 
@@ -83,9 +86,9 @@ def run_capped(cmd: list[str], timeout: float, max_bytes: int) -> tuple[int, byt
 
 
 def _out(folder: str, *args: str, timeout: float = FILE_TIMEOUT_S, ok: tuple[int, ...] = (0,),
-         max_bytes: int = 4_000_000) -> tuple[str, bool]:
+         max_bytes: int = 4_000_000, env: dict[str, str] | None = None) -> tuple[str, bool]:
     try:
-        code, data, clipped = run_capped(_git_cmd(folder, *args), timeout, max_bytes)
+        code, data, clipped = run_capped(_git_cmd(folder, *args), timeout, max_bytes, env)
     except OSError as e:
         raise GitError(f"git çalıştırılamadı: {type(e).__name__}") from e
     if code not in ok and not clipped:
@@ -100,6 +103,7 @@ class Divergence:
     ahead: int | None = None  # worktree HEAD'inde olup tabanda olmayan commit
     behind: int | None = None  # tabanda olup worktree HEAD'inde olmayan commit
     fork_ts: int | None = None  # ortak atanın commit zamanı (Unix ms)
+    conflicts: list[str] | None = None  # taban dala birleştirilirse çakışacak dosyalar; [] = çakışmaz, None = bilinmiyor
 
 
 def resolve_base(main: str, base_ref: str | None) -> str | None:
@@ -126,6 +130,36 @@ def _diverge_one(path: str, base: str) -> tuple[int | None, int | None, str | No
     except GitError:
         mb = ""
     return ahead, behind, (mb if mb and set(mb) <= _HEX else None)
+
+
+# --- birleştirme önizlemesi ---
+
+def _merge_env(main: str, scratch: str) -> dict[str, str] | None:
+    """`merge-tree` hesapladığı ağacı nesne deposuna yazar: depo yerine geçici klasöre yazdırılır, depo yalnız okunur.
+    Depo yapılandırmasında özel birleştirme sürücüsü (program) varsa None: önizleme program çalıştırmaz."""
+    try:
+        drivers, _ = _out(main, "config", "--get-regexp", r"^merge\..*\.driver$", timeout=gs.TIMEOUT_S, ok=(0, 1))
+        objects, _ = _out(main, "rev-parse", "--path-format=absolute", "--git-path", "objects", timeout=gs.TIMEOUT_S)
+    except GitError:
+        return None
+    path = objects.strip()
+    if drivers.strip() or not os.path.isabs(path):
+        return None
+    return {**gs._ENV, "GIT_OBJECT_DIRECTORY": scratch, "GIT_ALTERNATE_OBJECT_DIRECTORIES": path}
+
+
+def _merge_conflicts(path: str, base: str, env: dict[str, str]) -> list[str] | None:
+    """Commit'lenmiş hâliyle dal tabana birleşirse çakışacak dosyalar. git 2.38 öncesi ya da hata: None."""
+    try:
+        code, data, clipped = run_capped(
+            _git_cmd(path, "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", base, "HEAD"),
+            FILE_TIMEOUT_S, 1_000_000, env)
+    except (GitError, OSError):
+        return None
+    if clipped or code not in (0, 1):
+        return None
+    names = [n for n in data.decode("utf-8", errors="replace").split("\0")[1:] if n]  # ilk alan: ağaç sha'sı
+    return [] if code == 0 else names[:MAX_CONFLICTS] or None
 
 
 def divergences(main: str, base_ref: str | None, items: list[tuple[str, str]]) -> tuple[dict[str, Divergence], bool]:
@@ -163,6 +197,25 @@ def divergences(main: str, base_ref: str | None, items: list[tuple[str, str]]) -
                 if ct.isdigit():
                     for k in forks.get(h, []):
                         result[k].fork_ts = int(ct) * 1000
+    # Taban ilerlememişse birleştirme ileri sarmadır, çakışamaz; yalnız iki taraf da ilerlemişse hesaplanır.
+    both: list[tuple[str, str]] = []
+    for k, path in items:
+        d = result[k]
+        if d.ahead and d.behind == 0:
+            d.conflicts = []
+        elif d.ahead and d.behind:
+            both.append((k, path))
+    if both and time.monotonic() < deadline:
+        with tempfile.TemporaryDirectory(prefix="masa-birlestirme-", ignore_cleanup_errors=True) as scratch:
+            env = _merge_env(main, scratch)
+
+            def preview(it: tuple[str, str]) -> tuple[str, list[str] | None]:
+                late = env is None or time.monotonic() > deadline
+                return it[0], None if late else _merge_conflicts(it[1], base, env)
+
+            with ThreadPoolExecutor(max_workers=CONCURRENCY) as ex:
+                for k, names in ex.map(preview, both):
+                    result[k].conflicts = names
     return result, partial
 
 

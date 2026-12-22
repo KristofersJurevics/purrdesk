@@ -2,7 +2,7 @@
 import { ago } from "./format";
 import { t } from "./dil";
 import { gitNedenText, worktreeEngelText } from "../metin/daemon";
-import type { LaunchTemplate, WorktreeCreateResult, WorktreeInfo, WorktreePruneResult, WorktreeRemoveResult } from "./protocol.gen";
+import type { LaunchTemplate, WorktreeCreateResult, WorktreeInfo, WorktreePruneResult, WorktreeRemoveResult, WorktreeViewItem } from "./protocol.gen";
 import type { LaunchTarget } from "./store";
 
 /** Satır başlığı: dal adı ya da ayrık HEAD (kısa commit ile). */
@@ -123,4 +123,17 @@ export function linkNotes(links: { linked: string[]; skipped: string[] }): strin
       `Not linked: ${links.skipped.join(", ")} (tied to the main folder's code, or the link could not be made).`));
   }
   return out;
+}
+
+export interface MergePreview { text: string; files: string[] }
+
+/** Commit'lenmiş hâliyle ana dala birleşirse ne olur. Hesaplanamadıysa ya da birleşecek commit yoksa null. */
+export function mergePreview(i: Pick<WorktreeViewItem, "info" | "ahead" | "conflicts">, base: string): MergePreview | null {
+  const files = i.conflicts;
+  if (i.info.is_main || !i.ahead || files == null) return null;
+  if (files.length === 0) return { text: t(`${base} dalına çakışmadan birleşir.`, `Merges into ${base} without conflicts.`), files };
+  return {
+    text: t(`${base} dalına birleşirse ${files.length} dosya çakışır:`, files.length === 1 ? `Merging into ${base} would conflict in 1 file:` : `Merging into ${base} would conflict in ${files.length} files:`),
+    files,
+  };
 }

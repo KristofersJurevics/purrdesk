@@ -3336,6 +3336,7 @@ export interface WorktreeViewItem {
   ahead?: number | null;
   behind?: number | null;
   fork_ts?: number | null;
+  conflicts?: string[] | null;
 }
 
 export type ControlRequest =
