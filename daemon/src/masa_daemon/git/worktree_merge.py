@@ -1,4 +1,4 @@
-"""Worktree dalını ana klasörün dalına birleştirir (`git merge`), yalnız kullanıcı onayıyla.
+"""Worktree dalını ana klasörün dalına birleştirir (`git merge`) ya da ana dalı worktree'ye alır; yalnız kullanıcı onayıyla.
 
 İki taraf da temiz değilse, ana klasörde yarım bir git işlemi varsa ya da birleştirme çakışacaksa başlamaz. Yarıda
 kalan birleştirme yalnız bizim başlattığımız kesinse `git merge --abort` ile geri alınır; `reset`, `--force`, `stash`
@@ -85,8 +85,9 @@ def _roll_back(main: str, before: str) -> bool:
     return False
 
 
-def merge_branch(main: str, main_branch: str, path: str, branch: str) -> MergeOut:
-    """Engelleyici: iş parçacığında ve servis kilidi altında çağır. Ret: Refused (çakışmada Conflict)."""
+def merge_branch(main: str, main_branch: str, path: str | None, branch: str) -> MergeOut:
+    """`branch`i `main` klasöründeki `main_branch`e birleştirir. `path`: temiz olması gereken kaynak klasör (None: bakılmaz).
+    Engelleyici: iş parçacığında ve servis kilidi altında çağır. Ret: Refused (çakışmada Conflict)."""
     try:
         if wt._g(main, "symbolic-ref", "--quiet", "HEAD").strip() != f"refs/heads/{main_branch}":
             raise Refused("changed")
@@ -95,7 +96,7 @@ def merge_branch(main: str, main_branch: str, path: str, branch: str) -> MergeOu
             raise Refused("main_busy")
         if before.dirty:
             raise Refused("main_dirty")
-        if wt._g(path, "status", "--porcelain=v1").strip():
+        if path is not None and wt._g(path, "status", "--porcelain=v1").strip():
             raise Refused("dirty")
         tip = wt._g(main, "rev-parse", "--verify", f"refs/heads/{branch}^{{commit}}").strip()
         commits = int(wt._g(main, "rev-list", "--count", f"{before.head}..{tip}").strip())
@@ -109,7 +110,7 @@ def merge_branch(main: str, main_branch: str, path: str, branch: str) -> MergeOu
     try:
         # Tam ad verilir (aynı adlı etiketle karışmasın); ileti bu yüzden elle yazılır, git tam adı iletiye koyardı.
         _git(main, "merge", "--no-edit", "--no-autostash", "--commit", "--no-squash",
-             "-m", f"Merge branch '{branch}'", f"refs/heads/{branch}", timeout=MERGE_TIMEOUT_S)
+             "-m", f"Merge branch '{branch}'" + ("" if path is not None else f" into {main_branch}"), f"refs/heads/{branch}", timeout=MERGE_TIMEOUT_S)
     except GitError as e:
         names: list[str] = []
         with contextlib.suppress(GitError):  # önizleme yapılamadıysa (eski git) çakışma ancak burada görülür

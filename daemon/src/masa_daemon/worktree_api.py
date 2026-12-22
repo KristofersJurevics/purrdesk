@@ -276,8 +276,9 @@ class WorktreeService:
             item = next((i for i in col.items if i.id == params.worktree_id), None) if col else None
             if col is None or item is None or item.is_main or item.missing or item.prunable:
                 raise ControlError("not_found", "worktree yok", message_code="worktree_missing")
-            # Proje klasörünün kendisi bir worktree olabilir: yazılacak ana klasör de kod kökünün içinde olmalı.
-            if not paths.under(col.items[0].path, self.cfg.code_root):
+            # Proje klasörünün kendisi bir worktree olabilir: yazılacak klasör de kod kökünün içinde olmalı.
+            target = item.path if params.direction == "from_base" else col.items[0].path
+            if not paths.under(target, self.cfg.code_root):
                 raise ControlError("forbidden_cwd", "proje klasörü kod kökünün dışında",
                                    message_code="project_outside_code_root")
             if item.branch is None:
@@ -285,12 +286,15 @@ class WorktreeService:
             if col.main_ref != f"refs/heads/{params.base}":
                 return refused("changed")
             try:
-                out = await asyncio.to_thread(wm.merge_branch, col.items[0].path, params.base, item.path, item.branch)
+                if params.direction == "from_base":
+                    out = await asyncio.to_thread(wm.merge_branch, item.path, item.branch, None, params.base)
+                else:
+                    out = await asyncio.to_thread(wm.merge_branch, col.items[0].path, params.base, item.path, item.branch)
             except wm.Conflict as e:
                 return refused("conflict", files=e.files)
             except wc.Refused as e:
                 return refused(e.reason, e.detail)
-        LOG.info("worktree ana dala birleştirildi (%d commit)", out.commits)
+        LOG.info("worktree birleştirildi (%s, %d commit)", params.direction, out.commits)
         return p.WorktreeMergeResult(state="done", commits=out.commits)
 
 

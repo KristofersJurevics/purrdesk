@@ -145,6 +145,28 @@ export function mergeBlock(i: Pick<WorktreeViewItem, "info" | "ahead" | "conflic
   return { show: true, why: "" };
 }
 
+/** Ana dalı worktree'ye alma düğmesi: geride kalınan commit var ve çakışma görünmüyorsa çıkar. */
+export function updateBlock(i: Pick<WorktreeViewItem, "info" | "behind" | "conflicts">): { show: boolean; why: string } {
+  if (i.info.is_main || !i.info.branch || !i.behind || (i.conflicts?.length ?? 0) > 0) return { show: false, why: "" };
+  if (i.info.changed !== 0) return { show: true, why: t("Önce bu worktree'deki değişiklikleri commit'le.", "Commit the changes in this worktree first.") };
+  return { show: true, why: "" };
+}
+
+/** Ana dalı worktree'ye alma reddi: aynı kodlar, yazılan klasör bu kez worktree'dir. */
+export function updateRefusal(r: WorktreeMergeResult, base: string): string {
+  const text = (() => {
+    switch (r.reason) {
+      case "main_busy": return t("Bu worktree'de yarım kalmış bir git işlemi var (birleştirme, rebase vb.). Önce onu bitir.", "This worktree has an unfinished git operation (merge, rebase and so on). Finish it first.");
+      case "main_dirty": return t("Bu worktree'de commit'lenmemiş değişiklik var. Önce commit'le.", "This worktree has uncommitted changes. Commit them first.");
+      case "nothing": return t(`Bu dalda ${base} dalının bütün commit'leri zaten var.`, `This branch already has every commit from ${base}.`);
+      case "failed_partial": case "timeout_partial": return t("Tamamlanamadı. Bu worktree yarım kalmış olabilir; terminalde git status ile bak.", "Could not finish. This worktree may be left half-way; check it with git status in a terminal.");
+      default: return null;
+    }
+  })();
+  if (text === null) return mergeRefusal(r, base);
+  return r.detail ? `${text} (git: ${r.detail})` : text;
+}
+
 /** Birleştirme reddinin açıklaması; git'in kendi satırı varsa sona eklenir. */
 export function mergeRefusal(r: WorktreeMergeResult, base: string): string {
   const kept = t(` Ana klasör yarım kalmış olabilir; terminalde git status ile bak.`, " The main folder may be left half-way; check it with git status in a terminal.");

@@ -3310,6 +3310,7 @@ export interface WorktreeMergeParams {
   project_id: string;
   worktree_id: string;
   base: string;
+  direction?: "into_base" | "from_base";
 }
 
 export interface WorktreeMergeRequest {

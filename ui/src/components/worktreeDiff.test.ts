@@ -141,7 +141,7 @@ describe("WorktreeDiffDialog", () => {
     fireEvent.click(screen.getByText("master dalına birleştir"));
     fireEvent.click(screen.getByText("Birleştir"));
     expect(await screen.findByText(/2 commit master dalına birleştirildi/)).toBeTruthy();
-    expect(m.merge).toHaveBeenLastCalledWith("p1", "w1", "master");
+    expect(m.merge).toHaveBeenLastCalledWith("p1", "w1", "master", "into_base");
     expect(onMerged).toHaveBeenCalledOnce();
     await waitFor(() => expect(screen.queryByText("master dalına birleştir")).toBeNull());
     cleanup();
@@ -202,6 +202,29 @@ describe("WorktreeDiffDialog", () => {
     show(wt({ branch: null, detached: true }));
     await screen.findAllByRole("option");
     expect(screen.queryByLabelText("Commit mesajı")).toBeNull();
+  });
+
+  it("ana daldaki yenilikleri worktree'ye alma: onay ister, yönü yollar, geride değilse düğme yok", async () => {
+    const item = (over: object) => ({ project_id: "p1", available: true, base_branch: "master", items: [{ info: wt({ changed: 0 }), ahead: 0, behind: 3, conflicts: null, ...over }] });
+    m.overview.mockResolvedValue(item({}));
+    render(createElement(WorktreeDiffDialog, { projectId: "p1", w: wt({ changed: 0 }), onClose: () => undefined }));
+    fireEvent.click(await screen.findByText("master dalındaki yenilikleri al"));
+    expect(screen.getByText(/master dalından 3 commit/)).toBeTruthy();
+    m.merge.mockResolvedValueOnce({ state: "refused", reason: "main_dirty" });
+    fireEvent.click(screen.getByText("Al"));
+    expect((await screen.findByRole("alert")).textContent).toContain("Bu worktree'de commit'lenmemiş değişiklik var");
+    m.merge.mockResolvedValueOnce({ state: "done", commits: 3 });
+    m.overview.mockResolvedValue(item({ behind: 0 }));
+    fireEvent.click(screen.getByText("master dalındaki yenilikleri al"));
+    fireEvent.click(screen.getByText("Al"));
+    expect(await screen.findByText("master dalından 3 commit bu dala alındı.")).toBeTruthy();
+    expect(m.merge).toHaveBeenLastCalledWith("p1", "w1", "master", "from_base");
+    await waitFor(() => expect(screen.queryByText("master dalındaki yenilikleri al")).toBeNull());
+    cleanup();
+    m.overview.mockResolvedValue(item({ info: wt({ changed: 2 }), ahead: 1, conflicts: [] }));
+    show();
+    expect(((await screen.findByText("master dalındaki yenilikleri al")).closest("button") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getAllByText("Önce bu worktree'deki değişiklikleri commit'le.")).toHaveLength(1);
   });
 
   it("değişiklik yoksa boş durum, diff istenmez", async () => {

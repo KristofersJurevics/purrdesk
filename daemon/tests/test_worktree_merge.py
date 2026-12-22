@@ -50,13 +50,13 @@ def svc_for(repo: Path, code_root=None) -> WorktreeService:
     return WorktreeService(SimpleNamespace(code_root=code_root or repo.parent), terms, lambda: {"alfa": repo})
 
 
-def merge(repo: Path, base="master", branch="is/bir", svc=None) -> p.WorktreeMergeResult:
+def merge(repo: Path, base="master", branch="is/bir", svc=None, direction="into_base") -> p.WorktreeMergeResult:
     svc = svc or svc_for(repo)
 
     async def go():
         items = (await svc.list(p.WorktreeListParams(project_id="alfa"))).items
         wid = next(i.id for i in items if i.branch == branch or (branch is None and i.detached))
-        prm = p.WorktreeMergeParams(project_id="alfa", worktree_id=wid, base=base)
+        prm = p.WorktreeMergeParams(project_id="alfa", worktree_id=wid, base=base, direction=direction)
         while (r := await svc.merge(prm)).state == "running":
             await asyncio.sleep(0.05)
         return r
@@ -98,6 +98,27 @@ def test_cakisma_dosyalari_soyler_ve_ana_klasor_degismez(repo, dal, monkeypatch,
     assert (r.state, r.reason, r.files) == ("refused", "conflict", ["f.txt"])
     assert head(repo) == once and temiz(repo)
     assert (repo / "f.txt").read_text("utf-8") == "ana\n"
+
+
+def test_ana_dali_worktreeye_alma(repo, dal):
+    commit(dal, "a.txt", msg="a")
+    commit(repo, "ana.txt", msg="ana")
+    (repo / "f.txt").write_text("ana klasörde yarım iş\n", "utf-8")  # kaynak dal: klasörünün kirli olması engel değil
+    once = head(repo)
+    r = merge(repo, direction="from_base")
+    assert (r.state, r.commits) == ("done", 1)
+    assert (dal / "ana.txt").exists() and temiz(dal) and head(repo) == once
+    assert (repo / "f.txt").read_text("utf-8") == "ana klasörde yarım iş\n"
+    assert git(dal, "log", "-1", "--format=%s").stdout.strip() == "Merge branch 'master' into is/bir"
+    assert merge(repo, direction="from_base").reason == "nothing"
+    git(repo, "commit", "-qam", "f")
+    (dal / "f.txt").write_text("ajanın yarım işi\n", "utf-8")
+    assert merge(repo, direction="from_base").reason == "main_dirty"
+    git(dal, "commit", "-qam", "dal f")
+    tip = head(dal)
+    r = merge(repo, direction="from_base")
+    assert (r.reason, r.files) == ("conflict", ["f.txt"])
+    assert head(dal) == tip and temiz(dal)
 
 
 def test_kirli_taraf_baslatmaz_izlenmeyen_dosya_engel_degil(repo, dal):

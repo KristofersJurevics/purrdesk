@@ -8534,6 +8534,15 @@
           "minLength": 1,
           "title": "Base",
           "type": "string"
+        },
+        "direction": {
+          "default": "into_base",
+          "enum": [
+            "into_base",
+            "from_base"
+          ],
+          "title": "Direction",
+          "type": "string"
         }
       },
       "required": [

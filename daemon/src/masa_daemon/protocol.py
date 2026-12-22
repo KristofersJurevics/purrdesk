@@ -1109,11 +1109,14 @@ class WorktreeMergeParams(M):
     project_id: Id
     worktree_id: Id
     base: Annotated[str, Field(min_length=1, max_length=1024)]
+    # from_base: tersi; ana dalın yeni commit'leri worktree'nin dalına alınır (ana klasöre yazılmaz)
+    direction: Literal["into_base", "from_base"] = "into_base"
 
 
 WorktreeMergeReason = Literal[
+    # main_*: birleştirmenin yazıldığı klasör (from_base'de worktree)
     "changed", "main_busy", "main_dirty", "dirty", "nothing", "conflict", "detached",
-    "timeout", "timeout_partial", "failed", "failed_partial",  # _partial: ana klasör başladığı hâle dönmedi
+    "timeout", "timeout_partial", "failed", "failed_partial",  # _partial: yazılan klasör başladığı hâle dönmedi
 ]
 
 

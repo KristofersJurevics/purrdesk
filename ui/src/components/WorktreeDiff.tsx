@@ -8,7 +8,7 @@ import type { DiffRow } from "../lib/diff";
 import { t } from "../lib/dil";
 import type { WorktreeDiff as DiffData, WorktreeFile, WorktreeFiles, WorktreeInfo } from "../lib/protocol.gen";
 import { copyText } from "../lib/buildInfo";
-import { commitRefusal, conflictPrompt, fileStatusText, mergeBlock, mergePreview, mergeRefusal, secretLooking, wtTitle } from "../lib/worktrees";
+import { commitRefusal, conflictPrompt, fileStatusText, mergeBlock, mergePreview, mergeRefusal, secretLooking, updateBlock, updateRefusal, wtTitle } from "../lib/worktrees";
 import type { MergePreview } from "../lib/worktrees";
 import { Button, Dialog, Segmented } from "./ui";
 import "../design/worktree.css";
@@ -87,9 +87,10 @@ function DiffBody({ data }: { data: DiffData }) {
   );
 }
 
-/** Ana dala birleştirme: önce onay satırı, sonra sonuç. Denetimleri daemon yineler; push yapılmaz, çakışırsa geri alınır. */
-function MergeAction({ projectId, w, base, ahead, why, onDone }: {
-  projectId: string; w: WorktreeInfo; base: string; ahead: number; why: string; onDone(commits: number): void;
+/** Ana dala birleştirme ya da ana dalı worktree'ye alma: önce onay satırı, sonra sonuç. Denetimleri daemon yineler; push
+ *  yapılmaz, çakışırsa geri alınır. */
+function MergeAction({ projectId, w, base, count, why, hideWhy = false, update = false, onDone }: {
+  projectId: string; w: WorktreeInfo; base: string; count: number; why: string; hideWhy?: boolean; update?: boolean; onDone(commits: number): void;
 }) {
   const [step, setStep] = useState<"idle" | "ask" | "busy">("idle");
   const [error, setError] = useState("");
@@ -99,9 +100,9 @@ function MergeAction({ projectId, w, base, ahead, why, onDone }: {
     setStep("busy");
     setError("");
     try {
-      const res = await mergeWorktree(projectId, w.id, base);
-      if (res.state === "done") { onDone(res.commits ?? ahead); return; }
-      if (alive.current) setError(mergeRefusal(res, base));
+      const res = await mergeWorktree(projectId, w.id, base, update ? "from_base" : "into_base");
+      if (res.state === "done") { onDone(res.commits ?? count); return; }
+      if (alive.current) setError((update ? updateRefusal : mergeRefusal)(res, base));
     } catch (e) {
       if (alive.current) setError((e as Error).message || t("Birleştirilemedi.", "Could not merge."));
     }
@@ -111,15 +112,20 @@ function MergeAction({ projectId, w, base, ahead, why, onDone }: {
     <div className="wtd-act">
       {step === "idle" ? (
         <>
-          <Button disabled={Boolean(why)} onClick={() => { setError(""); setStep("ask"); }}>{t(`${base} dalına birleştir`, `Merge into ${base}`)}</Button>
-          {why && <span className="meta faint">{why}</span>}
+          <Button disabled={Boolean(why)} onClick={() => { setError(""); setStep("ask"); }}>
+            {update ? t(`${base} dalındaki yenilikleri al`, `Update from ${base}`) : t(`${base} dalına birleştir`, `Merge into ${base}`)}
+          </Button>
+          {why && !hideWhy && <span className="meta faint">{why}</span>}
         </>
       ) : (
         <>
-          <span className="meta">{t(`${ahead} commit ana klasördeki ${base} dalına eklenir (git merge). Uzak depoya gönderilmez.`,
-            `${ahead === 1 ? "1 commit is" : `${ahead} commits are`} added to ${base} in the main folder (git merge). Nothing is pushed.`)}</span>
+          <span className="meta">{update
+            ? t(`${base} dalından ${count} commit bu worktree'nin dalına eklenir (git merge). Burada çalışan ajan varsa dosyaları değişir.`,
+              `${count === 1 ? "1 commit" : `${count} commits`} from ${base} will be added to this worktree's branch (git merge). If an agent is working here, its files will change.`)
+            : t(`${count} commit ana klasördeki ${base} dalına eklenir (git merge). Uzak depoya gönderilmez.`,
+              `${count === 1 ? "1 commit is" : `${count} commits are`} added to ${base} in the main folder (git merge). Nothing is pushed.`)}</span>
           <Button variant="ghost" disabled={step === "busy"} onClick={() => setStep("idle")}>{t("Vazgeç", "Cancel")}</Button>
-          <Button variant="primary" disabled={step === "busy"} onClick={() => void run()}>{step === "busy" ? t("Birleştiriliyor", "Merging") : t("Birleştir", "Merge")}</Button>
+          <Button variant="primary" disabled={step === "busy"} onClick={() => void run()}>{step === "busy" ? t("Birleştiriliyor", "Merging") : update ? t("Al", "Update") : t("Birleştir", "Merge")}</Button>
         </>
       )}
       {error && <span className="meta error-text" role="alert">{error}</span>}
@@ -189,6 +195,7 @@ export function WorktreeDiffDialog({ projectId, w, onClose, onMerged }: { projec
   const [base, setBase] = useState("");
   const [merge, setMerge] = useState<MergePreview | null>(null);
   const [act, setAct] = useState<{ base: string; ahead: number; why: string } | null>(null);
+  const [pull, setPull] = useState<{ base: string; behind: number; why: string } | null>(null);
   const [merged, setMerged] = useState("");
   const [baseBranch, setBaseBranch] = useState("");
   const [copied, setCopied] = useState("");
@@ -226,6 +233,8 @@ export function WorktreeDiffDialog({ projectId, w, onClose, onMerged }: { projec
         setMerge(mergePreview(me, from));
         setBaseBranch(o.base_branch ?? "");
         const block = mergeBlock(me);
+        const from_ = updateBlock(me);
+        setPull(o.base_branch && from_.show ? { base: o.base_branch, behind: me.behind ?? 0, why: from_.why } : null);
         setAct(o.base_branch && block.show ? { base: o.base_branch, ahead: me.ahead ?? 0, why: block.why } : null);
       })
       .catch(() => { /* yalnız ek bilgi: dosya listesi zaten kendi hatasını gösterir */ });
@@ -278,11 +287,20 @@ export function WorktreeDiffDialog({ projectId, w, onClose, onMerged }: { projec
         </div>
       )}
       {act && (
-        <MergeAction key={act.base} projectId={projectId} w={w} base={act.base} ahead={act.ahead} why={act.why}
+        <MergeAction key={act.base} projectId={projectId} w={w} base={act.base} count={act.ahead} why={act.why}
           onDone={(n) => {
             setMerged(t(`${n} commit ${act.base} dalına birleştirildi. Worktree artık gerekmiyorsa listeden silebilirsin.`,
               `${n === 1 ? "1 commit" : `${n} commits`} merged into ${act.base}. If you no longer need this worktree, you can remove it from the list.`));
             setAct(null);
+            onMerged?.();
+            refresh();
+          }} />
+      )}
+      {pull && (
+        <MergeAction key={`al-${pull.base}`} projectId={projectId} w={w} base={pull.base} count={pull.behind} why={pull.why} hideWhy={Boolean(act?.why)} update
+          onDone={(n) => {
+            setMerged(t(`${pull.base} dalından ${n} commit bu dala alındı.`, `${n === 1 ? "1 commit" : `${n} commits`} from ${pull.base} added to this branch.`));
+            setPull(null);
             onMerged?.();
             refresh();
           }} />
