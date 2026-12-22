@@ -32,7 +32,7 @@ beforeAll(() => {
   HTMLCanvasElement.prototype.getContext = (() => ({ clearRect() {}, fillRect() {} })) as never;
 });
 
-const { acquireTermInstance, disposeTermInstance, pruneTermPool, releaseTermInstance } = await import("./termPool");
+const { acquireTermInstance, disposeTermInstance, pruneTermPool, releaseTermInstance, restoreScrollAndRefresh, setTermVisible } = await import("./termPool");
 const enc = (s: string) => new TextEncoder().encode(s);
 const RESET = "\x1bc";
 
@@ -199,5 +199,21 @@ describe("okunan yer", () => {
     h.onData(enc(RESET + satirlar(0, 140)), true);
     await settled();
     expect(inst.term.buffer.active.viewportY).toBe(inst.term.buffer.active.baseY);
+  });
+
+  it("gizliyken tamponun başı kırpılsa da görünüm okunan satırda kalır", async () => {
+    const { inst, h, settled } = open("t1");
+    setTermVisible("t1", true);
+    inst.term.options.scrollback = 100;
+    h.onData(enc(RESET + satirlar(0, 200)), true);
+    await settled();
+    inst.term.scrollToLine(60);
+    const okunan = ilk(inst);
+    setTermVisible("t1", false);
+    h.onData(enc("\r\n" + satirlar(200, 230)), false);
+    await settled();
+    setTermVisible("t1", true);
+    restoreScrollAndRefresh(inst);
+    expect(ilk(inst)).toBe(okunan);
   });
 });

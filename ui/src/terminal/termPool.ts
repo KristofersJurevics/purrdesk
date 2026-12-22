@@ -167,8 +167,11 @@ export function restoreScrollAndRefresh(inst: PooledTerm): void {
   const saved = inst.scroll;
   inst.scroll = null;
   if (saved) {
+    const buf = inst.term.buffer.active;
     if (saved.atBottom) inst.term.scrollToBottom();
-    else inst.term.scrollToLine(Math.min(saved.viewportY, inst.term.buffer.active.baseY));
+    // xterm okunan yeri gizliyken de izler (tampon baştan kırpılınca satır numarası kayar): eski numara yalnız yer
+    // kaybolup dibe inildiyse kullanılır.
+    else if (buf.viewportY >= buf.baseY) inst.term.scrollToLine(Math.min(saved.viewportY, buf.baseY));
   }
   if (inst.term.rows > 0) inst.term.refresh(0, inst.term.rows - 1);
 }
