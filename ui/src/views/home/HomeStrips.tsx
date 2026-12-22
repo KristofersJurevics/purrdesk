@@ -1,7 +1,7 @@
 // Ana ekran ajan şeridi (P26): her oturum TEK satır. Dikkat isteyen ajan listede üstte ve rozetli (ayrı kutuda
 // tekrar edilmez); bitmiş/kesilmiş oturumlar katlı "Bitenler (N)" altında, Temizle ile gizlenir. Boşken yer kaplamaz.
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { openAgentTarget } from "../../app/actions";
 import { AccountBadge, NextAccountButton } from "../../components/AccountBadge";
 import { Dot, Icon } from "../../components/ui";
@@ -89,16 +89,16 @@ const STAGGER_MAX = 5;
 
 const PROVIDER_MARK: Record<string, string> = { claude: "CC", antigravity: "AG", codex: "CX", opencode: "OC" };
 
-function Row({ r, now, index = 0, activity }: { r: StripRow; now: number; index?: number; activity?: readonly ActivityItem[] }) {
-  const terminals = useStore((s) => s.terminals);
-  const accounts = useStore((s) => s.accounts);
+export const STRIP_LIVE_LIMIT = 50;
+
+const Row = memo(function Row({ r, now, index = 0, last = null, term, accountLabel }: {
+  r: StripRow; now: number; index?: number; last?: ActivityItem | null;
+  term: Terminal | undefined; accountLabel: string | null;
+}) {
   const a = r.agent;
-  const term = a?.terminal_id ? terminals.find((t) => t.id === a.terminal_id) : undefined;
-  const accountLabel = a ? accountLabelForAgent(a, terminals, accounts) : null;
   const ts = normalizeTsMs(r.attention?.since ?? a?.updated_at ?? 0);
   const open = () => openAgentTarget(a ?? r.attention ?? {});
   // v0.3: A düzeni (iki satır): kim + nerede | şu an ne yapıyor + kısa son çıktı (yalnız olay türü ve araç adı).
-  const last = activity ? lastActivityFor(r.key, activity) : null;
   const provider = a?.provider ?? null;
   return (
     <div role="listitem" className="agent-row hoverable" data-ended={r.row.ended} data-external={r.row.external}
@@ -138,13 +138,14 @@ function Row({ r, now, index = 0, activity }: { r: StripRow; now: number; index?
       )}
     </div>
   );
-}
+});
 
 export function HomeStrips({ activity }: { activity?: readonly ActivityItem[] } = {}) {
   const attention = useStore((s) => s.attention);
   const agents = useStore((s) => s.agents);
   const projects = useStore((s) => s.projects);
   const terminals = useStore((s) => s.terminals);
+  const accounts = useStore((s) => s.accounts);
   const settings = useStore((s) => s.settings);
   const now = useNow();
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
@@ -158,6 +159,15 @@ export function HomeStrips({ activity }: { activity?: readonly ActivityItem[] } 
     [agents, attention, termMap, projMap, tabNames, hidden],
   );
   const attnCount = live.filter((r) => r.attention).length;
+  const visibleLive = live.slice(0, STRIP_LIVE_LIMIT);
+  const hiddenLive = live.length - visibleLive.length;
+  const rowProps = (r: StripRow) => {
+    const a = r.agent;
+    const term = a?.terminal_id ? termMap.get(a.terminal_id) : undefined;
+    const accountLabel = a ? accountLabelForAgent(a, terminals, accounts) : null;
+    const last = activity ? lastActivityFor(r.key, activity) : null;
+    return { term, accountLabel, last };
+  };
 
   if (live.length === 0 && finished.length === 0) return null;
   return (
@@ -175,8 +185,13 @@ export function HomeStrips({ activity }: { activity?: readonly ActivityItem[] } 
             </span>
           </div>
           <div className="agent-strip-list list-motion" role="list">
-            {live.map((r, i) => <Row key={r.key} r={r} now={now} index={i} activity={activity} />)}
+            {visibleLive.map((r, i) => <Row key={r.key} r={r} now={now} index={i} {...rowProps(r)} />)}
           </div>
+          {hiddenLive > 0 && (
+            <span className="meta faint" role="note">
+              {t(`${hiddenLive} ajan daha gösterilmiyor`, `${hiddenLive} more agents not shown`)}
+            </span>
+          )}
         </div>
       )}
       {finished.length > 0 && (
@@ -196,7 +211,7 @@ export function HomeStrips({ activity }: { activity?: readonly ActivityItem[] } 
           </div>
           {showFinished && (
             <div className="agent-strip-list list-motion" role="list">
-              {finished.map((r) => <Row key={r.key} r={r} now={now} activity={activity} />)}
+              {finished.map((r) => <Row key={r.key} r={r} now={now} {...rowProps(r)} />)}
             </div>
           )}
         </div>

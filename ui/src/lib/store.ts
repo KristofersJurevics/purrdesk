@@ -170,8 +170,11 @@ export function applyEvent<K extends keyof Events>(s: ServerData, name: K, data:
       const e = d as Events["accounts.changed"];
       return { ...s, accounts: e.accounts, accountSwitch: e.switch ?? s.accountSwitch };
     }
-    case "activity.appended":
-      return { ...s, activity: [d as ActivityItem, ...s.activity].slice(0, ACTIVITY_CAP) };
+    case "activity.appended": {
+      const item = d as ActivityItem;
+      if (s.activity.some((x) => x.id === item.id)) return s;
+      return { ...s, activity: [item, ...s.activity].slice(0, ACTIVITY_CAP) };
+    }
     case "setup.progress": return { ...s, setup: applyProgress(s.setup, d as SetupProgress) };
     case "restore.changed": return { ...s, restore: (d as Events["restore.changed"]).offer ?? null };
     case "panel.updated": {

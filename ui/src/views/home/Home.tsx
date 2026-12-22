@@ -4,7 +4,7 @@
 // Vault'tan gelen metin yalnız React metin düğümü olarak basılır; HTML yorumlanmaz.
 import { ChevronDown, ChevronRight, FolderKanban, Gauge, ListChecks, SquareTerminal, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { LaunchPanel } from "../../components/Launch";
 import { NeedsYouSection } from "../../components/NeedsYouSection";
 import { Dot, WorkerText, Icon } from "../../components/ui";
@@ -170,6 +170,26 @@ export function PanelCard({ def, index, wide, onOpen }: { def: PanelDef; index: 
   );
 }
 
+const MemoRestoreCard = memo(RestoreCard);
+const MemoCrashBadge = memo(ComponentCrashBadge);
+
+/** Etkinlik aboneliği yalnız bu bölümlerde: olay akışı proje kartları, görev panosu ve alt şeritleri yeniden çizmez. */
+const HomeActivityLive = memo(function HomeActivityLive() {
+  const activity = useHomeActivity();
+  return (
+    <>
+      <div className="home-top">
+        <HomeHero activity={activity} />
+        <UsageRing />
+      </div>
+      <MemoRestoreCard />
+      <MemoCrashBadge />
+      <NeedsYouSection activity={activity} />
+      <HomeStrips activity={activity} />
+    </>
+  );
+});
+
 export function Home() {
   const go = useStore((s) => s.go);
   const projects = useStore((s) => s.projects);
@@ -178,7 +198,6 @@ export function Home() {
   const agents = useStore((s) => s.agents);
   const tasks = useStore((s) => s.tasks);
   const now = useNow();
-  const activity = useHomeActivity();
 
   const [showAllProjects, setShowAllProjects] = useState<boolean>(() => readShowAllProjects());
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -201,18 +220,9 @@ export function Home() {
   return (
     <div className="view-pad home-pad" data-testid="agent-control-center">
       {/* Blok 1: Senden Bekleyenler (Odak + Onay Öncelikli Dikkat Kuyruğu) */}
-      <div className="home-top">
-        <HomeHero activity={activity} />
-        <UsageRing />
-      </div>
-
-      <RestoreCard />
-      <ComponentCrashBadge />
-      <NeedsYouSection activity={activity} />
+      <HomeActivityLive />
 
       {/* Blok 2: Etkin Ajanlar ve Projeler */}
-      <HomeStrips activity={activity} />
-
       <div className="home-control-grid">
         <section className="group" aria-label={t("Proje kartları", "Project cards")} data-tour="home-projects">
           <div className="group-head">
