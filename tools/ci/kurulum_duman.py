@@ -60,11 +60,23 @@ def dosyalar(kok: Path) -> set[str]:
     return out
 
 
+def guncel_pyc_mi(pyc: Path) -> bool:
+    """`__pycache__/<ad>.<etiket>.pyc`, yanındaki <ad>.py'nin şimdiki hâlinden mi üretildi (başlıktaki zaman ve boyut)?"""
+    kaynak = pyc.parent.parent / (pyc.name.split(".")[0] + ".py")
+    if pyc.parent.name != "__pycache__" or not kaynak.is_file():
+        return False
+    bas, st = pyc.read_bytes()[:16], kaynak.stat()
+    return bas[4:8] == bytes(4) and bas[8:16] == b"".join((n & 0xFFFFFFFF).to_bytes(4, "little") for n in (int(st.st_mtime), st.st_size))
+
+
 def paket_sorunlari(hedef: Path, eski: dict, yeni: dict) -> dict[str, list[str]]:
     """Yükseltme sonrası paket: eski sürümden kalan yetim, manifest dışı fazlalık, eksik ya da içeriği farklı dosya."""
     diskte = dosyalar(hedef)
     kucuk = {y.casefold() for y in yeni["files"]}
-    yetim = sorted(d for d in eski.get("files", {}) if d.casefold() not in kucuk and (hedef / d).is_file())
+    # Eski manifestteki bir .pyc yolu yeni Python tarafından yeniden üretilmiş olabilir; kaynağı güncel olmayan her .pyc artıktır.
+    pyc = {d for d in diskte if d.split("/")[0] in yeni["managed_directories"] and d.endswith((".pyc", ".pyo"))}
+    yetim = sorted({d for d in eski.get("files", {}) if d.casefold() not in kucuk and (hedef / d).is_file() and d not in pyc}
+                   | {d for d in pyc if not guncel_pyc_mi(hedef / d)})
     ornek = ORNEK_SKILL.as_posix() + "/"
     fazla = sorted(
         d for d in diskte
