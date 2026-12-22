@@ -269,9 +269,9 @@ class Sinama:
         kos([str(py), "-X", "utf8", str(tools / "masa_hook.py"), "--install-agy", "--hooks", str(agy)])
         kos([str(py), "-X", "utf8", str(tools / "masa_statusline.py"), "--install", "--settings", str(claude)])
         kos([str(py), "-X", "utf8", "-c",
-             "import sys\nfrom masa_daemon.araclar import mcp_baglama as m\n"
+             "import sys\nsys.path.insert(0, sys.argv.pop(1))\nfrom masa_daemon.araclar import mcp_baglama as m\n"
              "h = next(h for h in m.hedefler() if h.agent == 'claude')\n"
-             "m.uygula(m.hesapla(h, 'bagla', sys.argv[1], sys.argv[2]))", str(py), str(tools / "masa_mcp.py")])
+             "m.uygula(m.hesapla(h, 'bagla', sys.argv[1], sys.argv[2]))", str(self.kok / "daemon" / "src"), str(py), str(tools / "masa_mcp.py")])
         skill = self.hedef / ORNEK_SKILL
         skill.mkdir(parents=True)
         (skill / "SKILL.md").write_text("---\nname: duman-skill\ndescription: Smoke test skill.\n---\n", encoding="utf-8")
@@ -403,7 +403,8 @@ def main(argv: list[str] | None = None) -> int:
             dizin = s.ev / "Çalışma Klasörü ığŞİ" / "Purrdesk Masası"
             s.sessiz_kur(yeni, str(dizin))
             s.r.bak("seçilen Türkçe ve boşluklu klasöre kuruldu", s.hedef == dizin, s.hedef)
-            s.r.bak("paket dosyaları tam", not any(paket_sorunlari(s.hedef, {}, json_oku(s.hedef / "manifest.json")).values()))
+            sorun = paket_sorunlari(s.hedef, {}, json_oku(s.hedef / "manifest.json"))
+            s.r.bak("paket dosyaları tam", not any(sorun.values()), {k: list(v)[:15] for k, v in sorun.items() if v})
         else:
             s.sessiz_kur(a.eski.resolve())
         s.uygulama(a.yeni_surum if a.senaryo == "temiz" else ESKI_SURUM)
