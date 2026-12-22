@@ -10,6 +10,7 @@ import type {
   McpExternalAddParams, McpExternalServer, McpExternalTestResult, McpExternalToolsResult,
 } from "../../lib/protocol.gen";
 import { araclarCopy } from "../../metin/araclar";
+import { daemonText } from "../../metin/daemon";
 
 function serverParams(s: McpExternalServer, allowed: string[] = s.allowed_tools ?? []): McpExternalAddParams {
   return {
@@ -133,7 +134,7 @@ export function ExternalMcpSection() {
               {testRes && (
                 <span className="meta" data-testid={`dis-mcp-test-${s.id}`}>
                   {t.disMcpTestSonuc(t.disMcpTestDurum[testRes.status], testRes.duration_ms ?? 0)}
-                  {testRes.message && ` · ${testRes.message}`}
+                  {testRes.message && ` · ${daemonText(testRes.message)}`}
                 </span>
               )}
             </div>

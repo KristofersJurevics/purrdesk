@@ -390,3 +390,12 @@ def test_mevcut_worktree_list_hala_calisir(repo):
                            lambda: {"alfa": repo})
     out = run(base.list(p.WorktreeListParams(project_id="alfa")))
     assert len(out.items) == 2 and wt.collect(repo) is not None
+
+
+def test_ikili_sozu_gecen_metin_dosyasi_metin_olarak_gosterilir(repo):
+    a = add_wt(repo, "a")
+    (a / "f.txt").write_text("x\nGIT binary patch\nBinary files a ve b\n", "utf-8")
+    svc = svc_for(repo)
+    wid = item(overview(svc), "paket/a").info.id
+    d = run(svc.diff(p.WorktreeDiffParams(project_id="alfa", worktree_id=wid, path="f.txt")))
+    assert not d.binary and "+GIT binary patch" in d.diff

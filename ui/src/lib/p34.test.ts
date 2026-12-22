@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LaunchTemplate, WorktreeInfo } from "./protocol.gen";
-import { refreshKey, removeHint, templatesFor, wtFlags, wtMeta, wtTitle } from "./worktrees";
+import { refreshKey, removedText, removeHint, templatesFor, wtFlags, wtMeta, wtTitle } from "./worktrees";
 
 const NOW = 1_794_380_400_000;
 const wt = (over: Partial<WorktreeInfo> = {}): WorktreeInfo => ({
@@ -39,6 +39,8 @@ describe("P34 worktree satırı", () => {
     expect(removeHint(wt())).toContain("silinebilir");
     expect(removeHint(wt({ removable: false, blocked_reason: "Değişiklik var (2)" }))).toBe("Değişiklik var (2)");
     expect(removeHint(wt({ removable: false, blocked_reason: null }))).toBe("Silinemez");
+    expect(removedText({ removed: true, branch_deleted: true, message: "Worktree ve dal silindi" })).toBe("Worktree ve dal silindi");
+    expect(removedText({ removed: true, branch_deleted: false, message: "Worktree silindi; dal silinemedi (error: x)" })).toContain("(error: x)");
   });
 
   it("yenileme anahtarı git ve terminal imzasından oluşur", () => {

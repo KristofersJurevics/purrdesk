@@ -38,7 +38,7 @@ function ApiAccountRow({ acc }: { acc: ApiAccount }) {
   };
   const test = () => run(async () => {
     const r = await testApiAccount(acc.id);
-    setMsg({ ok: r.ok, text: `${r.message}${r.latency_ms ? ` (${r.latency_ms} ms)` : ""}` });
+    setMsg({ ok: r.ok, text: `${apiTestHataText(r.message)}${r.latency_ms ? ` (${r.latency_ms} ms)` : ""}` });
     setMode("idle");
   });
   const saveBudget = () => run(async () => {

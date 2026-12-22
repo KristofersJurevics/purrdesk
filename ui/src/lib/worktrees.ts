@@ -1,8 +1,8 @@
 // P34: worktree satırı metinleri ve şablon süzgeci. Saf işlevler; HTML üretmez (metinler düz metin düğümü olarak basılır).
 import { ago } from "./format";
 import { t } from "./dil";
-import { worktreeEngelText } from "../metin/daemon";
-import type { LaunchTemplate, WorktreeCreateResult, WorktreeInfo, WorktreePruneResult } from "./protocol.gen";
+import { gitNedenText, worktreeEngelText } from "../metin/daemon";
+import type { LaunchTemplate, WorktreeCreateResult, WorktreeInfo, WorktreePruneResult, WorktreeRemoveResult } from "./protocol.gen";
 import type { LaunchTarget } from "./store";
 
 /** Satır başlığı: dal adı ya da ayrık HEAD (kısa commit ile). */
@@ -41,6 +41,13 @@ export function wtFlags(w: WorktreeInfo): WtFlag[] {
 /** Sil düğmesinin ipucu. */
 export function removeHint(w: WorktreeInfo): string {
   return w.removable ? t("Birleşmiş, temiz, kilitsiz: silinebilir", "Merged, clean, unlocked: can be deleted") : (w.blocked_reason ? worktreeEngelText(w.blocked_reason) : t("Silinemez", "Can't be deleted"));
+}
+
+/** Silme sonucu; dal silinemediyse git'in nedeni parantez içinde kalır. */
+export function removedText(r: WorktreeRemoveResult): string {
+  if (r.branch_deleted) return t("Worktree ve dal silindi", "Worktree and branch deleted");
+  const why = /^Worktree silindi; dal silinemedi \((.*)\)$/s.exec(r.message)?.[1];
+  return t(r.message, `Worktree deleted; the branch could not be deleted${why ? ` (${gitNedenText(why)})` : ""}`);
 }
 
 /** Anahtar: bu değişince liste yeniden okunur (git durumu, terminal listesi). */

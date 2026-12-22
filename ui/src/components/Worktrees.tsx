@@ -7,7 +7,7 @@ import { profileUnavailable } from "../lib/accounts";
 import type { GitStatus, WorktreeInfo, WorktreeList, WorktreePruneResult } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
 import { useNow } from "../lib/useNow";
-import { keptText, prunable, removeHint, wtFlags, wtMeta, wtTitle } from "../lib/worktrees";
+import { keptText, prunable, removedText, removeHint, wtFlags, wtMeta, wtTitle } from "../lib/worktrees";
 import { worktreeEngelText } from "../metin/daemon";
 import { AGENTS, LaunchButton, useLauncher } from "./Launch";
 import { Button, Dialog } from "./ui";
@@ -171,7 +171,7 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
     setRemoveError("");
     try {
       const res = await removeWorktree(projectId, confirm.id);
-      setNotice(res.message);
+      setNotice(removedText(res));
       setConfirm(null);
       reload();
     } catch (e) {

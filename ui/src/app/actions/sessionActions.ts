@@ -11,6 +11,7 @@ import { paneIdForPage, reconcile, removePane } from "../../terminal/layout";
 import { notifyActionError } from "./errorNotice";
 import { commitLayout, liveLayout } from "./terminalActions";
 import { t } from "../../lib/dil";
+import { daemonText } from "../../metin/daemon";
 
 /**
  * P27: son düzeni geri yükler. Daemon terminalleri aynı profil/proje/hesapla açar (Claude: --resume); açılanlar
@@ -31,8 +32,8 @@ export async function restoreLayout(): Promise<{ opened: number; failed: string[
     const aliveIds = [...after.terminals.map((t) => t.id), ...after.browserPages.map((p) => paneIdForPage(p.id))];
     commitLayout(reconcile(mergeRestoredLayout(base, res.layout), aliveIds));
     const offerItems = new Map((s.restore?.items ?? []).map((i) => [i.key, i.title]));
-    const failed = res.failed.map((f) => `${offerItems.get(f.key) ?? f.key}: ${f.reason}`);
-    const notes = res.opened.filter((o) => o.note).map((o) => `${o.terminal.title} (${o.note})`);
+    const failed = res.failed.map((f) => `${offerItems.get(f.key) ?? f.key}: ${daemonText(f.reason)}`);
+    const notes = res.opened.flatMap((o) => (o.note ? [`${o.terminal.title} (${daemonText(o.note)})`] : []));
     if (failed.length || notes.length) {
       useStore.getState().set({ notice: [failed.length ? t(`Açılamadı: ${failed.join(" · ")}`, `Couldn't open: ${failed.join(" · ")}`) : "", notes.join(" · ")].filter(Boolean).join(" — ") });
     }

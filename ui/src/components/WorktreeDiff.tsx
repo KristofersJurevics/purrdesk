@@ -13,6 +13,8 @@ import "../design/worktree.css";
 
 /** Ok tuşu basılı tutulunca her satır için git çalışmasın: seçim durulunca istenir. */
 const DIFF_DELAY_MS = 120;
+/** worktree_view.py: bağlantı üzerinden worktree dışına çıkan dosyanın içeriği okunmaz. */
+const LINK_NOTE = "(bağlantı: gösterilmiyor)";
 const SIGN: Record<DiffRow["kind"], string> = { add: "+", del: "-", ctx: "", hunk: "", note: "" };
 
 type FilesState = { scope: WorktreeScope; data: WorktreeFiles | null; error: string };
@@ -73,7 +75,7 @@ function DiffBody({ data }: { data: DiffData }) {
               <span className="wtd-no" data-n={r.oldNo ?? ""} />
               <span className="wtd-no" data-n={r.newNo ?? ""} />
               <span className="wtd-sign">{SIGN[r.kind]}</span>
-              <span className="wtd-text">{r.text}</span>
+              <span className="wtd-text">{r.kind === "note" && r.text === LINK_NOTE ? t(LINK_NOTE, "(link: not shown)") : r.text}</span>
             </div>
           ))}
         </div>

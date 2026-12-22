@@ -302,7 +302,8 @@ def file_diff(worktree: str, f: FileChange, base: str | None, scope: str) -> Dif
             args = [*common, "HEAD", "--", f":(literal){f.path}"]
             ok = (0,)
     text, clipped = _out(worktree, *args, timeout=DIFF_TIMEOUT_S, ok=ok, max_bytes=MAX_DIFF_BYTES)
-    binary = text.startswith("Binary files ") or "\nBinary files " in text or "GIT binary patch" in text
+    # Dosya satırları " ", "+", "-" ile başlar; öneksiz satır git'indir (içinde bu sözler geçen metin dosyası ikili sayılmaz).
+    binary = text.startswith("Binary files ") or "\nBinary files " in text or "\nGIT binary patch\n" in text
     lines = text.split("\n")
     if len(lines) > MAX_DIFF_LINES:
         text, clipped = "\n".join(lines[:MAX_DIFF_LINES]), True

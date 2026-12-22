@@ -192,6 +192,23 @@ export function apiTestHataText(raw: string, lang: Lang = uiLang()): string {
   return lang === "en" ? mapPatterns(API_TEST_EN, raw) : raw;
 }
 
+/** Daemon'un kodsuz, tek ya da "; " ile birleşik iletisi seçili dilde (ör. düzen geri yükleme notları). */
+export function daemonText(raw: string, lang: Lang = uiLang()): string {
+  const whole = controlErrorText(null, null, raw, lang);
+  if (whole !== raw || lang !== "en") return whole;
+  // Parçalardan biri bilinmiyorsa ileti bölünmeden ham kalır (yarı çevrilmiş metin olmasın).
+  const parts: string[] = [];
+  let rest = raw;
+  while (rest) {
+    let cut = rest.length;
+    while (cut > 0 && controlErrorText(null, null, rest.slice(0, cut), lang) === rest.slice(0, cut)) cut = rest.lastIndexOf("; ", cut - 1);
+    if (cut <= 0) return raw;
+    parts.push(controlErrorText(null, null, rest.slice(0, cut), lang));
+    rest = rest.slice(cut + 2);
+  }
+  return parts.join("; ");
+}
+
 /** `message_code` taşıyan daemon hataları; kod bilinmiyorsa daemon metni kalır. */
 export function controlErrorText(code: string | null, params: Record<string, string> | null, raw: string, lang: Lang = uiLang()): string {
   const s = (tr: string, en: string) => (lang === "en" ? en : tr);

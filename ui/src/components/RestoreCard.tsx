@@ -8,6 +8,7 @@ import { useStore } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import { Button, Icon } from "./ui";
 import { t } from "../lib/dil";
+import { daemonText } from "../metin/daemon";
 
 export function RestoreCardContent({ offer, now }: { offer: RestoreOffer; now: number }) {
   const [busy, setBusy] = useState(false);
@@ -49,7 +50,7 @@ export function RestoreCardContent({ offer, now }: { offer: RestoreOffer; now: n
         <ul className="restore-list">
           {flagged.map((i) => (
             <li key={i.key} data-problem={!!i.problem}>
-              <b>{i.title}</b>{i.account_label ? ` (${i.account_label})` : ""}: {i.problem ?? i.note}
+              <b>{i.title}</b>{i.account_label ? ` (${i.account_label})` : ""}: {daemonText(i.problem ?? i.note ?? "")}
             </li>
           ))}
         </ul>
