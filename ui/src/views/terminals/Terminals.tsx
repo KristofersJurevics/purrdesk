@@ -484,7 +484,7 @@ export function Terminals() {
             <SealControls term={current} />
             <HiddenToggle term={current} />
             {(!agent || current.status === "exited") && <span>{current.status === "running" ? L("Çalışıyor", "Running") : `${L("Bitti", "Done")}${current.exit_code != null ? ` · ${L("çıkış", "exit")} ${current.exit_code}` : ""}`}</span>}
-            <span className="mono">{current.cwd}</span>
+            <span className="mono term-path" title={current.cwd}><bdi dir="ltr">{current.cwd}</bdi></span>
             <span>{L("Son etkinlik", "Last activity")} {ago(current.last_activity_at, now)}</span>
           </>
         ) : currentPage ? (
@@ -493,7 +493,7 @@ export function Terminals() {
             {currentPage.incognito && <span>{TR.tarayici.kayitsizRozet}</span>}
             {!currentPage.incognito && currentPage.excluded && <span>{TR.tarayici.haricRozet}</span>}
             {currentPage.shared && <span>{TR.tarayici.paylasiliyor}</span>}
-            <span className="mono">{currentPage.url || L("Boş sekme", "Empty tab")}</span>
+            <span className="mono term-url" title={currentPage.url}>{currentPage.url || L("Boş sekme", "Empty tab")}</span>
           </>
         ) : <span>{terminals.length} terminal{browserPages.length > 0 ? ` · ${browserPages.length} ${L("sayfa", "pages")}` : ""}</span>}
       </div>

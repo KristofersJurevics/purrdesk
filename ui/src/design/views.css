@@ -142,6 +142,10 @@
 .term-hold .launch { width: min(var(--launch-max-w), 100%); margin-top: var(--sp-3); }
 .term-status { display: flex; gap: var(--sp-4); align-items: center; padding: 0 var(--sp-4); height: var(--row-h); border-top: var(--hairline) solid var(--edge); color: var(--text-2); font-size: var(--fs-meta); min-width: 0; }
 .term-status span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Kısa alanlar kesilmez; yalnız yol, adres ve hata iletisi daralır. Yol baştan kısalır (son klasör görünür). */
+.term-status > span { flex: none; }
+.term-status > :is(.term-path, .term-url, .error-text) { flex: 0 1 auto; min-width: 6ch; }
+.term-status > .term-path { direction: rtl; }
 .mono { font-family: var(--font-mono); }
 
 /* Terminal bölmeleri: sekme başına 1-4 bölme, yan yana (cols) ya da alt alta (rows) */
@@ -453,7 +457,7 @@
 .term-page { display: flex; flex-direction: column; }
 .term-page > .term-region { flex: 1 1 auto; }
 .term-bar { min-height: 40px; height: 40px; gap: var(--sp-2); padding-left: 0; overflow: visible; position: relative; z-index: 5; }
-.term-bar .tabs { flex: 0 1 auto; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.term-bar .tabs { flex: 0 1 auto; overflow-x: auto; overflow-y: hidden; }
 .term-bar-spacer { flex: 1 1 0; min-width: 0; }
 .term-bar-empty { padding: 0 var(--sp-4); }
 .pane-tools .btn { height: var(--control-h); width: var(--control-h); padding: 0; justify-content: center; }
