@@ -980,6 +980,11 @@ class Indexer:
     def run(self, roots: Iterable[Root], should_stop: Callable[[], bool] = lambda: False,
             pause: float = 0.0) -> Stats:
         self.stats = Stats()
+        try:
+            self._adopt_orphans()
+        except sqlite3.Error as e:
+            LOG.warning("geçmiş: projesiz oturumlar eşlenemedi (%s)", type(e).__name__)
+            self._rollback()
         roots_list = list(roots)
         adapters: dict[str, tuple[Callable[[Iterable[Root]], list[tuple[Path, Root]]],
                                   Callable[[Path, Root], None]]] = {
@@ -1013,6 +1018,13 @@ class Indexer:
                 if pause and provider != "opencode":
                     time.sleep(pause)  # düşük öncelik: diğer iş parçacıklarına yer aç
         return self.stats
+
+    def _adopt_orphans(self) -> None:
+        """Projesiz kalmış oturumlar: klasörü sonradan bir projeye (ya da projenin worktree'sine) denk gelenler bağlanır."""
+        rows = self.conn.execute("SELECT DISTINCT cwd FROM sessions WHERE project IS NULL AND cwd IS NOT NULL LIMIT 1000")
+        found = [(pid, cwd) for (cwd,) in rows.fetchall() if (pid := self.project_of(cwd)) is not None]
+        if found:
+            self.conn.executemany("UPDATE sessions SET project=? WHERE cwd=? AND project IS NULL", found)
 
     def _rollback(self) -> None:
         try:

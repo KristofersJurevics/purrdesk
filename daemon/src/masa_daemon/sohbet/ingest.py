@@ -1187,6 +1187,18 @@ class ArchiveIndexer:
                     pass
         return claude_files, codex_files
 
+    def _adopt_orphans(self) -> None:
+        """Projesiz kalmış oturumlar: klasörü sonradan bir projeye (ya da projenin worktree'sine) denk gelenler bağlanır."""
+        try:
+            rows = self.conn.execute("SELECT DISTINCT json_extract(meta_json, '$.cwd') FROM archive_sessions WHERE project IS NULL"
+                                     " AND meta_json IS NOT NULL LIMIT 1000").fetchall()
+            found = [(pid, cwd) for (cwd,) in rows if isinstance(cwd, str) and (pid := self.project_of(cwd)) is not None]
+            if found:
+                self.conn.executemany("UPDATE archive_sessions SET project=? WHERE project IS NULL"
+                                      " AND json_extract(meta_json, '$.cwd')=?", found)
+        except sqlite3.Error as e:
+            LOG.warning("sohbet: projesiz oturumlar eşlenemedi (%s)", type(e).__name__)
+
     def run(self, cfg: Any, home: Path | None = None, *, full: bool = False, should_stop: Callable[[], bool] = lambda: False,
             pause: float = 0.0, pause_event: Any = None, retention_days: int = 0, max_bytes: int = 0) -> IngestStats:
         t0 = time.time()
@@ -1194,6 +1206,7 @@ class ArchiveIndexer:
         self._should_stop = should_stop
         self._pause_event = pause_event
         try:
+            self._adopt_orphans()
             claude_files, codex_files = self.discover_all(cfg, home)
             # önce en küçük dosyalar hızlı geri dönüş; büyükler sonda (parça parça, iptal edilebilir)
             cutoff_ms = (int(time.time() * 1000) - int(retention_days * 86_400_000)) if retention_days and retention_days > 0 else None

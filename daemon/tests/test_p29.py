@@ -296,6 +296,9 @@ def test_history_continue_dogru_hesapta_resume(db, tmp_path):
     class Terms:
         terminals: dict = {}
 
+        def list_worktrees(self, _root):
+            return []
+
         async def _cwd(self, project, _wt):
             assert project == "alfa"
             return proj

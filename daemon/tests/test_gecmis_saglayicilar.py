@@ -386,6 +386,9 @@ def test_kokler_service_worker_uctan_uca(db, tmp_path):
     class _Terms:
         terminals: dict = {}
 
+        def list_worktrees(self, _root):
+            return []
+
         async def _cwd(self, _project, _wt):
             return proj
 

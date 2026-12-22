@@ -7,6 +7,7 @@
 - Command palette: Codex can be started like the other tools, and typing finds each settings tab.
 - Terminals: when a process ends, the pane offers "Open again" with the same tool, folder and account, and "Resume session" for a Claude or Codex session.
 - Chat view: typing "/" also suggests your own commands and skills from the project and account folders (Claude), and your saved prompts (Codex).
+- Chat history: sessions that ran in a worktree now belong to their project, and continuing one opens it in that worktree. Before, they had no project and continued in the wrong folder. Worktree sessions of a hidden project are hidden too.
 - Codex: sessions can be continued in a terminal from the chat history and are restored after a restart, like Claude sessions.
 
 ## 0.7.1 — 2026-12-22 (preview)

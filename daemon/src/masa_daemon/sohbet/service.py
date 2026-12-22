@@ -19,6 +19,7 @@ from typing import Any
 
 from .. import protocol as p
 from ..paths import under
+from ..project_dirs import project_matcher
 from ..vault.fs_safety import fold_part, is_hardlink, is_reparse_or_link, long_path
 from ..ws_control import ControlError
 from ..history.service import HistoryStore, fts_query, snippet, terms_of
@@ -668,21 +669,7 @@ class SohbetService:
         self._run_lock = threading.Lock()
         self._task: asyncio.Task | None = None
         self._worker: threading.Thread | None = None
-        self.project_of = self._project_matcher()
-
-    def _project_matcher(self) -> Callable[[str], str | None]:
-        def match(cwd: str) -> str | None:
-            try:
-                target = str(Path(cwd)).lower().rstrip("\\/")
-                best, best_len = None, -1
-                for pid, folder in self.folders().items():
-                    f = str(folder).lower().rstrip("\\/")
-                    if (target == f or target.startswith(f + "\\") or target.startswith(f + "/")) and len(f) > best_len:
-                        best, best_len = pid, len(f)
-                return best
-            except (OSError, ValueError):
-                return None
-        return match
+        self.project_of = project_matcher(self.folders)
 
     def _settings(self) -> dict[str, Any]:
         try:

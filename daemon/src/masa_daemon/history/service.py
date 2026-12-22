@@ -26,6 +26,8 @@ from typing import Any
 import psutil
 
 from .. import protocol as p
+from ..git.worktree_create import slug
+from ..project_dirs import container_parts, project_matcher, worktree_main
 from ..vault.gate import fold_part
 from .ingest import Indexer, Root, _claude_encode, fold, is_private, is_private_cwd, strip_marks
 from .ozet import SummaryTurn, ozet_cikar
@@ -333,6 +335,14 @@ class HistoryStore:
                     if tp_name == enc or tp_name.startswith(enc + "-"):
                         hidden = True
                         break
+        if not hidden and cwd and (snap.hidden_targets or snap.hidden_projs):
+            # Gizli projenin klasör dışındaki worktree'si de gizlidir.
+            main = worktree_main(cwd)
+            own = container_parts(cwd)
+            if main and snap.hidden_targets and _matches_targets(_norm_dir(main), snap.hidden_targets, snap.hidden_with_sep):
+                hidden = True
+            elif own and any(own[1] == slug(pid) for pid in snap.hidden_projs):
+                hidden = True
         if not hidden and cwd:
             try:
                 real_cwd = os.path.realpath(cwd)
@@ -804,22 +814,6 @@ def history_roots(cfg: Any, home: Path | None = None) -> list[Root]:
     return [*claude_roots(cfg, home), *codex_roots(cfg, home), *opencode_roots(cfg, home)]
 
 
-def project_matcher(folders: Callable[[], dict[str, Path]]) -> Callable[[str], str | None]:
-    """cwd → görünür projenin kimliği (en uzun klasör öneki)."""
-    def match(cwd: str) -> str | None:
-        try:
-            target = str(Path(cwd)).lower().rstrip("\\/")
-            best, best_len = None, -1
-            for pid, folder in folders().items():
-                f = str(folder).lower().rstrip("\\/")
-                if (target == f or target.startswith(f + "\\") or target.startswith(f + "/")) and len(f) > best_len:
-                    best, best_len = pid, len(f)
-            return best
-        except (OSError, ValueError):
-            return None
-    return match
-
-
 def kill_tree(proc: subprocess.Popen) -> None:
     """Süreci ve alt süreçlerini öldürür (Windows'ta venv python.exe gerçek yorumlayıcıyı alt süreç olarak başlatır;
     yalnız Popen.kill() yetim bırakırdı)."""
@@ -998,6 +992,20 @@ def resume_target(config_dir: Path, transcript: Path, cwd: Path, sid: str) -> bo
         return False
 
 
+def _session_worktree(terminals: Any, root: Path | None, cwd: str | None) -> str | None:
+    """Oturumun çalıştığı worktree'nin kimliği: sürdürülen ajan ana klasörde değil, kendi klasöründe açılsın.
+    Worktree artık yoksa ya da oturum ana klasördeyse None."""
+    if root is None or not cwd:
+        return None
+    here, project = _norm_dir(os.path.realpath(cwd)), _norm_dir(os.path.realpath(root))
+    owners = [(base, w.id) for w in terminals.list_worktrees(root) if os.path.isdir(w.path)
+              and _matches_targets(here, (base := _norm_dir(os.path.realpath(w.path)),), (base + os.sep,))]
+    if not owners:
+        return None
+    base, wid = max(owners, key=lambda o: len(o[0]))  # iç içe worktree'de en içteki
+    return None if _matches_targets(project, (base,), (base + os.sep,)) else wid
+
+
 def codex_resumable(codex_dir: Path, transcript: Path, sid: str) -> bool:
     """`codex resume <kimlik>` oturumu hesabın sessions klasöründe arar; arşivlenen ya da başka hesaptaki oturum açılmaz.
     Kimlik komut satırına gider (.cmd shim'i olabilir): yalnız UUID kabul edilir."""
@@ -1116,7 +1124,8 @@ def setup_history(app: Any, home: Path | None = None) -> HistoryService | None:
             raise ControlError("bad_request", "bu oturum açık bir terminalde sürüyor")
         if project is not None and project not in st.vault.folders():
             raise ControlError("not_found", "proje bulunamadı (gizli ya da silinmiş)")
-        cwd = await terminals._cwd(project, None)
+        worktree = await asyncio.to_thread(_session_worktree, terminals, st.vault.folders().get(project), r[10])
+        cwd = await terminals._cwd(project, worktree)
         if provider == "codex":
             ok = await asyncio.to_thread(codex_resumable, codex_home(acc, home), transcript, sid)
         else:
@@ -1124,7 +1133,7 @@ def setup_history(app: Any, home: Path | None = None) -> HistoryService | None:
         if not ok:
             raise ControlError("not_found", "oturum dosyası bulunamadı")
         title = (r[4] or "geçmiş")[:60]
-        item = p.RestoreItem(key=sid, profile=provider, project_id=project, worktree_id=None,
+        item = p.RestoreItem(key=sid, profile=provider, project_id=project, worktree_id=worktree,
                              account_id=acc.id if acc else None, account_label=acc.label if acc else None,
                              title=f"↺ {title}", cwd=str(cwd), resume=True)
         return await terminals.open_restored(item, sid)
