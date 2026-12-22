@@ -268,7 +268,7 @@ interface UiState {
 
 /** P48 §2.5: herhangi bir modal, palet, menü veya açılır pencere açık mı? */
 export function isAnyOverlayOpen(
-  s: Pick<UiState, "paletteOpen" | "launchOpen" | "setupOpen" | "noteOpen" | "historySession" | "termlogViewer" | "browserHistoryOpen" | "browserDomOverlay"> & Partial<Pick<UiState, "tanismaOpen" | "tanismaDismissWarningOpen" | "importerOpen">>,
+  s: Pick<UiState, "paletteOpen" | "launchOpen" | "setupOpen" | "noteOpen" | "historySession" | "termlogViewer" | "browserHistoryOpen" | "browserDomOverlay"> & Partial<Pick<UiState, "tanismaOpen" | "tanismaDismissWarningOpen" | "importerOpen" | "quitConfirmOpen">>,
 ): boolean {
   return s.paletteOpen
     || s.launchOpen
@@ -276,6 +276,7 @@ export function isAnyOverlayOpen(
     || Boolean(s.tanismaOpen)
     || Boolean(s.tanismaDismissWarningOpen)
     || Boolean(s.importerOpen)
+    || Boolean(s.quitConfirmOpen)
     || s.noteOpen
     || s.historySession !== null
     || s.termlogViewer !== null
