@@ -2,8 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const sent: [string, string][] = [];
 let online = true;
+let noEnter = false;
+const pins = new Map<string, boolean>();
 vi.mock("./termPool", () => ({
-  sendPromptToTerminal: (tid: string, text: string) => { if (online) sent.push([tid, text]); return online; },
+  pinTermInstance: (tid: string, on: boolean) => { pins.set(tid, on); },
+  sendPromptToTerminal: async (tid: string, text: string) => {
+    if (!online) return "failed";
+    if (noEnter) return "no-enter";
+    sent.push([tid, text]);
+    return "sent";
+  },
 }));
 
 import type { Agent, Terminal } from "../lib/protocol.gen";
@@ -20,7 +28,7 @@ const agent = (state: Agent["state"], turns: number, over: Partial<Agent> = {}):
 });
 const term = (over: Partial<Terminal> = {}) => ({ id: "t1", status: "running", ...over }) as Terminal;
 const now = (state: Agent["state"], turns: number, over: Partial<Agent> = {}) => useStore.setState({ agents: [agent(state, turns, over)] });
-const wait = (ms = SETTLE_MS) => vi.advanceTimersByTime(ms);
+const wait = (ms = SETTLE_MS) => vi.advanceTimersByTimeAsync(ms);
 const texts = () => sent.map((x) => x[1]);
 const queue = (tid = "t1") => usePromptQueue.getState().queues[tid];
 
@@ -29,72 +37,74 @@ describe("istem kuyruğu", () => {
     vi.useFakeTimers();
     sent.length = 0;
     online = true;
+    noEnter = false;
+    pins.clear();
     resetPromptQueue();
     resetTerminalInput();
     useStore.setState({ loaded: true, terminals: [term()], agents: [agent("running", 0)] });
   });
   afterEach(() => { resetPromptQueue(); vi.useRealTimers(); });
 
-  it("tur bitince birer birer gönderir", () => {
+  it("tur bitince birer birer gönderir", async () => {
     enqueuePrompt("t1", "bir");
     enqueuePrompt("t1", "iki\nsatır ğ");
-    wait(60_000);
+    await wait(60_000);
     expect(sent).toEqual([]);
     now("your_turn", 1);
-    wait(SETTLE_MS - 1);
+    await wait(SETTLE_MS - 1);
     expect(sent).toEqual([]);
-    wait(1);
+    await wait(1);
     expect(texts()).toEqual(["bir"]);
     now("running", 1);
     now("your_turn", 2);
-    wait();
+    await wait();
     expect(texts()).toEqual(["bir", "iki\nsatır ğ"]);
     expect(queue()).toBeUndefined();
   });
 
-  it("durum titremesi aynı tur bitişiyle ikinci istemi göndermez", () => {
+  it("durum titremesi aynı tur bitişiyle ikinci istemi göndermez", async () => {
     enqueuePrompt("t1", "bir");
     enqueuePrompt("t1", "iki");
     now("your_turn", 1);
-    wait();
+    await wait();
     for (let i = 0; i < 20; i++) {
       now(i % 2 ? "your_turn" : "starting", 1, { updated_at: 10 + i });
-      wait(i % 3 ? 10 : SETTLE_MS * 2);
+      await wait(i % 3 ? 10 : SETTLE_MS * 2);
     }
     now("your_turn", 1);
-    wait(60_000);
+    await wait(60_000);
     expect(texts()).toEqual(["bir"]);
   });
 
-  it("bekleme süresinde durum değişirse gönderim iptal olur", () => {
+  it("bekleme süresinde durum değişirse gönderim iptal olur", async () => {
     enqueuePrompt("t1", "bir");
     now("your_turn", 1);
-    wait(SETTLE_MS / 2);
+    await wait(SETTLE_MS / 2);
     now("running", 1);
-    wait(60_000);
+    await wait(60_000);
     expect(sent).toEqual([]);
     now("your_turn", 2);
-    wait();
+    await wait();
     expect(texts()).toEqual(["bir"]);
   });
 
-  it("tur bitmeden gelen 'sıra sende' (diyalog, Esc) göndermez", () => {
+  it("tur bitmeden gelen 'sıra sende' (diyalog, Esc) göndermez", async () => {
     enqueuePrompt("t1", "bir");
     now("your_turn", 0);
-    wait(60_000);
+    await wait(60_000);
     expect(sent).toEqual([]);
     expect(queue().held).toBe("stopped");
   });
 
-  it("izin beklerken gönderilmez; izinden sonra tur bitince gider", () => {
+  it("izin beklerken gönderilmez; izinden sonra tur bitince gider", async () => {
     enqueuePrompt("t1", "bir");
     now("permission", 1);
-    wait(60_000);
-    expect(sendQueuedNow("t1", queue().items[0].id)).toBe(false);
+    await wait(60_000);
+    expect(await sendQueuedNow("t1", queue().items[0].id)).toBe(false);
     expect(sent).toEqual([]);
     now("running", 0);
     now("your_turn", 1);
-    wait();
+    await wait();
     expect(texts()).toEqual(["bir"]);
   });
 
@@ -105,153 +115,174 @@ describe("istem kuyruğu", () => {
     ["terminal kapanışı", "terminal", () => useStore.setState({ terminals: [] })],
     ["terminal çıkışı", "ended", () => useStore.setState({ terminals: [term({ status: "exited" })] })],
     ["limit", "limit", () => useStore.setState({ terminals: [term({ limit_reached: true })] })],
-  ])("%s kuyruğu tutar; istem kaybolmaz, sonradan düzelse de kendiliğinden gitmez", (_ad, neden, olay) => {
+  ])("%s kuyruğu tutar; istem kaybolmaz, sonradan düzelse de kendiliğinden gitmez", async (_ad, neden, olay) => {
     enqueuePrompt("t1", "bir");
     olay();
     expect(queue().held).toBe(neden);
     useStore.setState({ terminals: [term()] });
     now("your_turn", 9);
-    wait(60_000);
+    await wait(60_000);
     expect(sent).toEqual([]);
     expect(queue().items.map((x) => x.text)).toEqual(["bir"]);
   });
 
-  it("Durdur tutar; Devam et ile sıra sendeyken gider", () => {
+  it("Durdur tutar; Devam et ile sıra sendeyken gider", async () => {
     enqueuePrompt("t1", "bir");
     holdQueue("t1", "stopped");
     now("your_turn", 1);
-    wait(60_000);
+    await wait(60_000);
     expect(sent).toEqual([]);
     resumeQueue("t1");
-    wait();
+    await wait();
     expect(texts()).toEqual(["bir"]);
   });
 
-  it("bağlantı kopukken ve mühürlemede bekler", () => {
+  it("bağlantı kopukken ve mühürlemede bekler", async () => {
     enqueuePrompt("t1", "bir");
     useStore.setState({ loaded: false, terminals: [] });
-    wait(60_000);
+    await wait(60_000);
     expect(queue().held).toBeNull();
     useStore.setState({ loaded: true, terminals: [term({ seal: "waiting" })] });
     now("your_turn", 1);
-    wait(60_000);
+    await wait(60_000);
     expect(sent).toEqual([]);
   });
 
-  it("soket yazamazsa istem sırada kalır ve sonra bir kez gider", () => {
+  it("soket yazamazsa istem sırada kalır ve sonra bir kez gider", async () => {
     online = false;
     enqueuePrompt("t1", "bir");
     enqueuePrompt("t1", "iki");
     now("your_turn", 1);
-    wait();
+    await wait();
     expect(queue().items.map((x) => x.text)).toEqual(["bir", "iki"]);
     online = true;
-    wait(60_000);
+    await wait(60_000);
     expect(texts()).toEqual(["bir"]);
   });
 
-  it("düzenlerken gitmez; kaydedilen metin gider, silinen gitmez, boş kayıt eskiyi korur", () => {
+  it("düzenlerken gitmez; kaydedilen metin gider, silinen gitmez, boş kayıt eskiyi korur", async () => {
     enqueuePrompt("t1", "bir");
     enqueuePrompt("t1", "iki");
     const [a, b] = queue().items;
     setEditing("t1", a.id);
     now("your_turn", 1);
-    wait(60_000);
+    await wait(60_000);
     expect(sent).toEqual([]);
     saveQueued("t1", b.id, "   ");
     removeQueued("t1", b.id);
     saveQueued("t1", a.id, "bir (düzeltildi)");
-    wait();
+    await wait();
     expect(texts()).toEqual(["bir (düzeltildi)"]);
     expect(queue()).toBeUndefined();
   });
 
-  it("şimdi gönder ve kutudan doğrudan gönderim sıradakini bir sonraki tur sonuna erteler", () => {
+  it("şimdi gönder ve kutudan doğrudan gönderim sıradakini bir sonraki tur sonuna erteler", async () => {
     enqueuePrompt("t1", "bir");
     enqueuePrompt("t1", "iki");
     enqueuePrompt("t1", "üç");
-    expect(sendQueuedNow("t1", queue().items[1].id)).toBe(true);
+    expect(await sendQueuedNow("t1", queue().items[1].id)).toBe(true);
     expect(texts()).toEqual(["iki"]);
     now("your_turn", 1);
     noteDirectSend("t1");
-    wait(60_000);
+    await wait(60_000);
     expect(texts()).toEqual(["iki"]);
     now("your_turn", 2);
-    wait();
+    await wait();
     expect(texts()).toEqual(["iki", "bir"]);
   });
 
-  it("kapanan terminalin istemleri taşınır ve Devam et'e kadar tutulur", () => {
+  it("kapanan terminalin istemleri taşınır ve Devam et'e kadar tutulur", async () => {
     enqueuePrompt("t1", "bir");
     useStore.setState({ terminals: [term({ id: "t2" })], agents: [agent("your_turn", 4, { terminal_id: "t2", session_id: "s2" })] });
     adoptQueue("t1", "t2");
-    wait(60_000);
+    await wait(60_000);
     expect(sent).toEqual([]);
     expect(queue()).toBeUndefined();
     resumeQueue("t2");
-    wait();
+    await wait();
     expect(sent).toEqual([["t2", "bir"]]);
   });
 
-  it.each(["\x1b", "\x03"])("terminalde Esc / Ctrl+C (%j) duraklatır; sonraki tur sonu da göndermez", (tus) => {
+  it.each(["\x1b", "\x03"])("terminalde Esc / Ctrl+C (%j) duraklatır; sonraki tur sonu da göndermez", async (tus) => {
     enqueuePrompt("t1", "bir");
     noteTerminalInput("t1", tus);
     expect(queue().held).toBe("stopped");
     now("running", 0);
     now("your_turn", 1);
-    wait(60_000);
+    await wait(60_000);
     expect(sent).toEqual([]);
     resumeQueue("t1");
-    wait();
+    await wait();
     expect(texts()).toEqual(["bir"]);
   });
 
-  it("terminalde gönderilmemiş girdi varken duraklar; Enter ile gönderilmişse ve otomatik yanıtta duraklamaz", () => {
+  it("terminalde gönderilmemiş girdi varken duraklar; Enter ile gönderilmişse ve otomatik yanıtta duraklamaz", async () => {
     enqueuePrompt("t1", "bir");
     enqueuePrompt("t1", "iki");
     noteTerminalInput("t1", "yarım");
     now("your_turn", 1);
-    wait(60_000);
+    await wait(60_000);
     expect(sent).toEqual([]);
     expect(queue().held).toBe("input");
     resumeQueue("t1");
-    wait();
+    await wait();
     expect(texts()).toEqual(["bir"]);
     now("running", 1);
     noteTerminalInput("t1", "tamam");
     noteTerminalInput("t1", "\r");
     noteTerminalInput("t1", "\x1b[I\x1b[12;3R");
     now("your_turn", 2);
-    wait();
+    await wait();
     expect(texts()).toEqual(["bir", "iki"]);
   });
 
-  it("bekleme süresinde yazmaya başlanırsa gönderilmez; izin tuşu girdi sayılmaz", () => {
+  it("bekleme süresinde yazmaya başlanırsa gönderilmez; izin tuşu girdi sayılmaz", async () => {
     enqueuePrompt("t1", "bir");
     now("permission", 0);
     noteTerminalInput("t1", "1");
     now("running", 0);
     now("your_turn", 1);
-    wait(SETTLE_MS / 2);
+    await wait(SETTLE_MS / 2);
     noteTerminalInput("t1", "d");
-    wait(60_000);
+    await wait(60_000);
     expect(sent).toEqual([]);
     expect(queue().held).toBe("input");
   });
 
-  it("istem metni hiçbir tarayıcı deposuna yazılmaz", () => {
+  it("istem metni hiçbir tarayıcı deposuna yazılmaz", async () => {
     const setItem = vi.fn();
     vi.stubGlobal("localStorage", { setItem, getItem: () => null, removeItem: () => undefined });
     vi.stubGlobal("sessionStorage", { setItem, getItem: () => null, removeItem: () => undefined });
     enqueuePrompt("t1", "gizli istem");
     now("your_turn", 1);
-    wait();
+    await wait();
     expect(texts()).toEqual(["gizli istem"]);
     expect(JSON.stringify(setItem.mock.calls)).not.toContain("gizli istem");
     vi.unstubAllGlobals();
   });
 
-  it("boş istem ve sınır üstü reddedilir", () => {
+  it("kuyruk doluyken terminal budanmaz, boşalınca bırakılır", async () => {
+    enqueuePrompt("t1", "bir");
+    expect(pins.get("t1")).toBe(true);
+    now("your_turn", 1);
+    await wait();
+    expect(pins.get("t1")).toBe(false);
+  });
+
+  it("Enter gitmezse istem kuyrukta kalır, duraklar ve kendiliğinden yinelenmez", async () => {
+    noEnter = true;
+    enqueuePrompt("t1", "bir");
+    enqueuePrompt("t1", "iki");
+    now("your_turn", 1);
+    await wait();
+    expect(queue().held).toBe("enter");
+    expect(queue().items.map((x) => x.text)).toEqual(["bir", "iki"]);
+    noEnter = false;
+    await wait(60_000);
+    expect(sent).toEqual([]);
+  });
+
+  it("boş istem ve sınır üstü reddedilir", async () => {
     expect(enqueuePrompt("t1", "  \n ")).toBe(false);
     expect(enqueuePrompt("yok", "x")).toBe(false);
     for (let i = 0; i < QUEUE_LIMIT; i++) expect(enqueuePrompt("t1", `i${i}`)).toBe(true);

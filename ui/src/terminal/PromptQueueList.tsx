@@ -17,6 +17,7 @@ const HOLD: Record<HoldReason, () => string> = {
   ended: () => t("Oturum bitti", "The session ended"),
   stopped: () => t("Tur durduruldu ya da yarıda kaldı", "The turn was interrupted or did not finish"),
   input: () => t("Terminalde gönderilmemiş girdi var", "The terminal has unsent input"),
+  enter: () => t("Metin terminalde kaldı, Enter gitmedi; terminali kontrol et", "The text is still in the terminal, Enter was not sent; check the terminal"),
 };
 
 function Row({ terminalId, item, editing, canSend, onFail }: {
@@ -46,7 +47,7 @@ function Row({ terminalId, item, editing, canSend, onFail }: {
     <li className="chat-queue-item">
       <span className="chat-queue-text" title={item.text}>{item.text}</span>
       <button type="button" className="btn" data-variant="ghost" disabled={!canSend} aria-label={t("Şimdi gönder", "Send now")} title={t("Şimdi gönder", "Send now")}
-        onClick={() => { if (!sendQueuedNow(terminalId, item.id)) onFail(); }}><Icon as={ArrowUp} size={13} /></button>
+        onClick={() => void sendQueuedNow(terminalId, item.id).then((ok) => { if (!ok) onFail(); })}><Icon as={ArrowUp} size={13} /></button>
       <button type="button" className="btn" data-variant="ghost" aria-label={t("Düzenle", "Edit")} title={t("Düzenle", "Edit")}
         onClick={() => { setText(item.text); setEditing(terminalId, item.id); }}><Icon as={Pencil} size={13} /></button>
       <button type="button" className="btn" data-variant="ghost" aria-label={t("Sil", "Delete")} title={t("Sil", "Delete")}

@@ -10,10 +10,12 @@ interface FakeSocket {
   writes: string[];
   writeResult: boolean;
   disposed: boolean;
+  connection: number;
   handlers: { onState?: (s: string, d?: string) => void };
 }
 
 const sockets: FakeSocket[] = [];
+let typed: (d: string) => void = () => undefined;
 
 vi.mock("@xterm/xterm", () => ({
   Terminal: class {
@@ -26,7 +28,7 @@ vi.mock("@xterm/xterm", () => ({
     open() {}
     refresh() {}
     dispose() {}
-    onData() {}
+    onData(fn: (d: string) => void) { typed = fn; }
     onBinary() {}
     onResize() {}
     attachCustomKeyEventHandler() {}
@@ -46,6 +48,7 @@ vi.mock("./termSocket", () => ({
     writes: string[] = [];
     writeResult = true;
     disposed = false;
+    connection = 1;
     constructor(public id: string, _getInfo: unknown, public handlers: FakeSocket["handlers"]) {
       sockets.push(this);
     }
@@ -58,7 +61,10 @@ vi.mock("./termSocket", () => ({
   },
 }));
 
-const { acquireTermInstance, disposeTermInstance, pruneTermPool, releaseTermInstance, sendPromptToTerminal } = await import("./termPool");
+const {
+  acquireTermInstance, disposeTermInstance, ENTER_DELAY_MS, interruptTerminal, pinTermInstance, pruneTermPool, releaseTermInstance,
+  sendPromptToTerminal,
+} = await import("./termPool");
 
 const term = (id: string): Terminal => ({
   id, launch_id: "l", project_id: null, profile: "pwsh", title: id, cwd: "C:/x",
@@ -102,17 +108,65 @@ describe("termPool temizliği", () => {
     expect(openChatPanes.has("t9")).toBe(false);
   });
 
-  it("sohbet istemi gövdeyi ve Enter'ı tek yazmada gönderir; yazılamazsa false döner", () => {
+  const hazirla = (id: string) => {
     const host = document.createElement("div");
     document.body.appendChild(host);
-    const inst = acquireTermInstance("t2", host, false);
-    inst.state = "online";
-    expect(sendPromptToTerminal("t2", "merhaba")).toBe(true);
-    expect(sockets[0].writes).toEqual(["merhaba\r"]);
-    expect(sendPromptToTerminal("t2", "satır 1\nsatır 2")).toBe(true);
-    expect(sockets[0].writes.at(-1)).toBe("\x1b[200~satır 1\nsatır 2\x1b[201~\r");
-    sockets[0].writeResult = false;
-    expect(sendPromptToTerminal("t2", "kopuk")).toBe(false);
+    acquireTermInstance(id, host, false).state = "online";
+    return host;
+  };
+
+  it("sohbet istemi: Enter gövdeden ayrı ve gecikmeli yazılır; arada ikinci gönderim ve yazma giremez", async () => {
+    vi.useFakeTimers();
+    hazirla("t2");
+    const uzun = "a".repeat(3000);
+    const ilk = sendPromptToTerminal("t2", uzun);
+    expect(sockets[0].writes).toEqual([uzun]);
+    await expect(sendPromptToTerminal("t2", "ikinci")).resolves.toBe("failed");
+    typed("d");
+    interruptTerminal("t2");
+    expect(sockets[0].writes).toEqual([uzun]);
+    await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+    await expect(ilk).resolves.toBe("sent");
+    expect(sockets[0].writes).toEqual([uzun, "\r", "d", "\x1b"]);
+    void sendPromptToTerminal("t2", "satır 1\nsatır 2");
+    expect(sockets[0].writes.at(-1)).toBe("\x1b[200~satır 1\nsatır 2\x1b[201~");
+    await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
     disposeTermInstance("t2");
+    vi.useRealTimers();
+  });
+
+  it("gövde yazılamazsa failed; Enter yazılamaz, soket yenilenir ya da terminal kapanırsa no-enter", async () => {
+    vi.useFakeTimers();
+    hazirla("t3");
+    sockets[0].writeResult = false;
+    await expect(sendPromptToTerminal("t3", "kopuk")).resolves.toBe("failed");
+    for (const boz of [() => { sockets[0].writeResult = false; }, () => { sockets[0].connection++; }, () => disposeTermInstance("t3")]) {
+      sockets[0].writeResult = true;
+      sockets[0].writes.length = 0;
+      const sonuc = sendPromptToTerminal("t3", "istem");
+      boz();
+      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+      await expect(sonuc).resolves.toBe("no-enter");
+      expect(sockets[0].writes.filter((w) => w === "\r").length).toBeLessThanOrEqual(boz.toString().includes("writeResult") ? 1 : 0);
+    }
+    vi.useRealTimers();
+  });
+
+  it("kuyruğu olan ya da gönderimi süren terminal budanmaz", async () => {
+    vi.useFakeTimers();
+    const host = hazirla("t4");
+    releaseTermInstance("t4", host);
+    pinTermInstance("t4", true);
+    pruneTermPool(new Set());
+    expect(sockets[0].disposed).toBe(false);
+    pinTermInstance("t4", false);
+    const sonuc = sendPromptToTerminal("t4", "istem");
+    pruneTermPool(new Set());
+    expect(sockets[0].disposed).toBe(false);
+    await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+    await expect(sonuc).resolves.toBe("sent");
+    pruneTermPool(new Set());
+    expect(sockets[0].disposed).toBe(true);
+    vi.useRealTimers();
   });
 });

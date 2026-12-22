@@ -7,7 +7,8 @@ import { create } from "zustand";
 import type { Agent } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
 import { agentForTerminal, rememberPrompt } from "./chatView";
-import { sendPromptToTerminal } from "./termPool";
+import { pinTermInstance, sendPromptToTerminal } from "./termPool";
+import type { SendResult } from "./termPool";
 import { clearUnsentInput, hasUnsentInput, onTerminalInput } from "./terminalInput";
 
 export const QUEUE_LIMIT = 50;
@@ -15,7 +16,7 @@ export const QUEUE_LIMIT = 50;
 export const SETTLE_MS = 1500;
 const RETRY_MS = 3000;
 
-export type HoldReason = "error" | "limit" | "session" | "terminal" | "ended" | "stopped" | "input";
+export type HoldReason = "error" | "limit" | "session" | "terminal" | "ended" | "stopped" | "input" | "enter";
 
 export interface QueuedPrompt { id: number; text: string }
 
@@ -45,6 +46,8 @@ function write(tid: string, q: PromptQueue | null): void {
     if (q && q.items.length > 0) queues[tid] = q; else delete queues[tid];
     return { queues };
   });
+  // Terminal ekranda değilken de gönderilebilsin diye soketi budanmaz.
+  pinTermInstance(tid, !!q && q.items.length > 0);
 }
 
 const agentOf = (tid: string): Agent | null => agentForTerminal(useStore.getState().agents, tid);
@@ -85,14 +88,22 @@ function arm(tid: string, ms: number): void {
     const [head, ...rest] = q.items;
     // Önce kuyruk güncellenir: gönderim sırasında gelen olaylar aynı istemi ikinci kez uygun görmesin.
     write(tid, { ...q, items: rest, turns: agentOf(tid)?.turns_done ?? 0 });
-    if (sendPromptToTerminal(tid, head.text)) rememberPrompt(tid, head.text);
-    else {
-      const now = read(tid);
-      write(tid, { ...q, items: [head, ...(now?.items ?? rest)] });
-      cancel(tid);
-      arm(tid, RETRY_MS);
-    }
+    void sendPromptToTerminal(tid, head.text).then((result) => {
+      if (result === "sent") { rememberPrompt(tid, head.text); return; }
+      putBack(tid, q, head, result);
+      if (result === "failed") { cancel(tid); arm(tid, RETRY_MS); }
+    });
   }, ms));
+}
+
+/** Gönderilemeyen istem sıranın başına döner. Enter gitmediyse metin terminalde durur: kendiliğinden yinelenmez. */
+function putBack(tid: string, before: PromptQueue, item: QueuedPrompt, result: SendResult): void {
+  const now = read(tid);
+  const rest = (now ?? { items: before.items.filter((x) => x.id !== item.id) }).items;
+  write(tid, {
+    ...(now ?? before), items: [item, ...rest.filter((x) => x.id !== item.id)], turns: before.turns,
+    held: result === "no-enter" ? "enter" : (now ?? before).held,
+  });
 }
 
 /** Meşgul ajan tur bitirmeden (sayaç artmadan) "sıra sende"ye döndü: Esc ile kesme algısı ya da yanıt bekleyen
@@ -142,7 +153,6 @@ export function enqueuePrompt(tid: string, text: string): boolean {
 
 /** Kutudan doğrudan gönderim yapıldı: kuyruk bu yeni turun bitmesini bekler. */
 export function noteDirectSend(tid: string): void {
-  clearUnsentInput(tid);
   const q = read(tid);
   if (q) write(tid, { ...q, turns: agentOf(tid)?.turns_done ?? 0 });
 }
@@ -171,7 +181,7 @@ export function holdQueue(tid: string, reason: HoldReason): void {
 }
 
 /** Kullanıcının "Şimdi gönder"i: izin beklerken, bitmiş oturumda ve mühürleme sırasında yine gönderilmez. */
-export function sendQueuedNow(tid: string, id: number): boolean {
+export async function sendQueuedNow(tid: string, id: number): Promise<boolean> {
   const q = read(tid);
   const item = q?.items.find((x) => x.id === id);
   const agent = agentOf(tid);
@@ -180,8 +190,9 @@ export function sendQueuedNow(tid: string, id: number): boolean {
   if (agent.state === "permission" || agent.state === "ended" || agent.state === "interrupted") return false;
   cancel(tid);
   write(tid, { ...q, items: q.items.filter((x) => x.id !== id), turns: agent.turns_done ?? 0, editing: null });
-  if (sendPromptToTerminal(tid, item.text)) { clearUnsentInput(tid); rememberPrompt(tid, item.text); return true; }
-  write(tid, q);
+  const result = await sendPromptToTerminal(tid, item.text);
+  if (result === "sent") { rememberPrompt(tid, item.text); return true; }
+  putBack(tid, q, item, result);
   return false;
 }
 

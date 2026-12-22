@@ -51,6 +51,9 @@ export class TermSocket {
 
   get current(): TermState { return this.state; }
 
+  /** Her bağlanışta artar: gecikmeli ikinci yazım aynı bağlantıda mı diye bakılır. */
+  get connection(): number { return this.gen; }
+
   start(): void {
     void this.connect();
   }

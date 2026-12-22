@@ -13,7 +13,7 @@ import { THEME_EVENT } from "../lib/theme";
 import { forgetTerminal } from "./chatView";
 import { isElementVisible } from "./fitController";
 import { terminalKey } from "./keys";
-import { noteTerminalInput } from "./terminalInput";
+import { clearUnsentInput, noteTerminalInput } from "./terminalInput";
 import { TermSocket } from "./termSocket";
 import type { InputTrouble, TermState } from "./termSocket";
 import {
@@ -66,6 +66,8 @@ export interface PooledTerm {
   listener: ((snap: TermSnapshot) => void) | null;
   /** P32: Ctrl+F (görünüm bağlar). */
   onFind: (() => void) | null;
+  /** Sohbet istemi gönderiliyor: Enter'a kadar gelen yazımlar burada bekler; null = gönderim yok. */
+  pending: (() => void)[] | null;
 }
 
 const INPUT_NOTE_MS = 6000;
@@ -209,7 +211,7 @@ export function acquireTermInstance(id: string, hostEl: HTMLElement, visible: bo
     sock: null as unknown as TermSocket,
     queue: null as unknown as WriteQueue,
     state: "connecting", detail: "", exitCode: null, inputTrouble: null, inputTimer: null,
-    visible, mounted: true, scroll: null, listener: null, onFind: null,
+    visible, mounted: true, scroll: null, listener: null, onFind: null, pending: null,
   };
   pool.set(id, inst);
   webglPool.touch(id, visible);
@@ -255,8 +257,9 @@ export function acquireTermInstance(id: string, hostEl: HTMLElement, visible: bo
   inst.sock = sock;
   inst.queue = queue;
 
-  term.onData((d) => { noteTerminalInput(id, d); sock.write(d); });
-  term.onBinary((d) => sock.writeBinary(d));
+  const inOrder = (write: () => void) => { if (inst.pending) inst.pending.push(write); else write(); };
+  term.onData((d) => inOrder(() => { noteTerminalInput(id, d); sock.write(d); }));
+  term.onBinary((d) => inOrder(() => sock.writeBinary(d)));
   term.onResize(({ cols, rows }) => {
     if (inst.visible) sock.resize(cols, rows);
   });
@@ -315,9 +318,15 @@ export function disposeTermInstance(id: string): void {
   inst.stageEl.remove();
 }
 
+/** Ekranda olmasa da budanmayacak terminaller (istem kuyruğu olanlar: soket kapanırsa kuyruk ilerleyemez). */
+const pinned = new Set<string>();
+export function pinTermInstance(id: string, on: boolean): void {
+  if (on) pinned.add(id); else pinned.delete(id);
+}
+
 export function pruneTermPool(keepIds: ReadonlySet<string>): void {
   for (const [id, inst] of pool) {
-    if (!keepIds.has(id) && !inst.mounted) {
+    if (!keepIds.has(id) && !inst.mounted && !inst.pending && !pinned.has(id)) {
       disposeTermInstance(id);
     }
   }
@@ -334,18 +343,32 @@ useStore.subscribe((state, prev) => {
   }
 });
 
-/** Deneysel sohbet görünümü: metni terminale yazar ve gönderir. Çok satırlı metin köşeli yapıştırma (bracketed
- *  paste) ile gider ki ajan satırları tek istem sayar. Terminal havuzda değilse ya da bağlı değilse false. */
-export function sendPromptToTerminal(id: string, text: string): boolean {
+/** sent: gövde ve Enter yazıldı · failed: hiçbir şey yazılmadı · no-enter: gövde yazıldı, Enter gitmedi. */
+export type SendResult = "sent" | "failed" | "no-enter";
+/** Gövdeyle Enter arası. Tek okumada gelen uzun metin + Enter'ı ajan yapıştırma sayıp göndermiyor (manager.py ile aynı). */
+export const ENTER_DELAY_MS = 150;
+
+/** Deneysel sohbet görünümü: metni terminale yazar, ayrı ve gecikmeli Enter ile gönderir. Çok satırlı metin köşeli
+ *  yapıştırma (bracketed paste) ile gider ki ajan satırları tek istem sayar. Arada başka yazım ya da ikinci gönderim
+ *  giremez; terminal ya da soket bağlantısı değiştiyse Enter yazılmaz. */
+export function sendPromptToTerminal(id: string, text: string): Promise<SendResult> {
   const inst = pool.get(id);
-  if (!inst || inst.state !== "online") return false;
+  if (!inst || inst.state !== "online" || inst.pending) return Promise.resolve("failed");
   // eslint-disable-next-line no-control-regex
   const body = text.replace(/\r\n?/g, "\n").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "").trim();
-  if (!body) return false;
+  if (!body) return Promise.resolve("failed");
   // Sekme karakteri de yapıştırma olarak gider: tek başına Tab tuşu sayılır (tamamlama, kip değiştirme).
-  // Gövde ve Enter tek yazmada gider: soket arada koparsa istem yarım kalmaz, başarı false döner ki taslak silinmesin.
-  const payload = /[\n\t]/.test(body) ? `\x1b[200~${body}\x1b[201~` : body;
-  return inst.sock.write(`${payload}\r`);
+  const connection = inst.sock.connection;
+  if (!inst.sock.write(/[\n\t]/.test(body) ? `\x1b[200~${body}\x1b[201~` : body)) return Promise.resolve("failed");
+  const held: (() => void)[] = [];
+  inst.pending = held;
+  return new Promise((resolve) => setTimeout(() => {
+    inst.pending = null;
+    const ok = pool.get(id) === inst && inst.sock.connection === connection && inst.exitCode === null && inst.sock.write("\r");
+    if (ok) clearUnsentInput(id);
+    for (const write of held) write();
+    resolve(ok ? "sent" : "no-enter");
+  }, ENTER_DELAY_MS));
 }
 
 /** Sohbet görünümündeki "Durdur": ajanın kendi kesme tuşu Esc terminale yazılır (Claude Code ve Codex çalışan turu
@@ -353,5 +376,7 @@ export function sendPromptToTerminal(id: string, text: string): boolean {
 export function interruptTerminal(id: string): boolean {
   const inst = pool.get(id);
   if (!inst || inst.state !== "online") return false;
-  return inst.sock.write("\x1b");
+  if (!inst.pending) return inst.sock.write("\x1b");
+  inst.pending.push(() => { inst.sock.write("\x1b"); });
+  return true;
 }

@@ -105,6 +105,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
   const setDraft = useCallback((v: string) => { setDraftState(v); saveDraft(terminalId, v); }, [terminalId]);
   const [slashPick, setSlashPick] = useState(0);
   const histPos = useRef(-1);
+  const sending = useRef(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   // loadNote: dökümün yüklenme durumu (her yoklamada yenilenir). note: kullanıcının yaptığı işin sonucu; yoklama silmez.
   const [loadNote, setLoadNote] = useState("");
@@ -243,8 +244,19 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
       else setNote(t(`Kuyruk dolu (en çok ${QUEUE_LIMIT}).`, `The queue is full (at most ${QUEUE_LIMIT}).`));
       return;
     }
-    if (sendPromptToTerminal(terminalId, draft)) { noteDirectSend(terminalId); rememberPrompt(terminalId, draft); histPos.current = -1; setDraft(""); setNote(""); atBottom.current = true; }
-    else setNote(t("Terminal bağlı değil; istem gönderilemedi.", "The terminal is not connected; the prompt was not sent."));
+    if (sending.current) return;
+    sending.current = true;
+    const text = draft;
+    // Kutu yalnız Enter de yazılınca boşalır; o arada yazılan yeni metne dokunulmaz.
+    void sendPromptToTerminal(terminalId, text).then((result) => {
+      sending.current = false;
+      if (result === "sent") {
+        noteDirectSend(terminalId); rememberPrompt(terminalId, text); histPos.current = -1; setNote(""); atBottom.current = true;
+        setDraftState((cur) => (cur === text ? "" : cur));
+        if (readDraft(terminalId) === text) saveDraft(terminalId, "");
+      } else if (result === "no-enter") setNote(t("Metin terminale yazıldı ama Enter gönderilemedi; terminali kontrol et. İstem kutuda duruyor.", "The text reached the terminal but Enter was not sent; check the terminal. The prompt is still in the box."));
+      else setNote(t("Terminal bağlı değil; istem gönderilemedi.", "The terminal is not connected; the prompt was not sent."));
+    });
   };
 
   return (
