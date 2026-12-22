@@ -1146,9 +1146,11 @@ TemplateRole = Literal["plan", "uygula", "incele"]  # 0.5.0: rol etiketi (plan s
 class LaunchTemplate(M):
     id: Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")]
     label: Annotated[str, Field(min_length=1, max_length=60)]
+    label_en: Annotated[str, Field(max_length=60)] | None = None  # yerleşik şablonun İngilizce adı
     profile: Id
     where: TemplateWhere  # project: seçili projenin klasöründe; chief: şef klasöründe
     prompt: Annotated[str, Field(max_length=1500)] = ""  # ilk mesaj; {proje} {klasor} {yonetim} yer tutucuları
+    prompt_en: Annotated[str, Field(max_length=1500)] | None = None  # yerleşik şablonun İngilizce istemi
     role: TemplateRole | None = None  # isteğe bağlı rol etiketi; eski istemciler alanı yok saymaz, göndermez
     builtin: bool = False  # masa.toml'dan gelir; silinemez
 
@@ -1174,6 +1176,7 @@ class TemplateLaunchParams(M):
     template_id: Id
     project_id: Id | None = None  # where=project için zorunlu, chief için verilmez
     account_id: Id | None = None
+    lang: Literal["tr", "en"] = "tr"  # yerleşik şablonun istemi (varsa) bu dilde gönderilir
 
 
 # --- P32: kalıcı terminal kaydı (yalnız yazma kapsamlı token; read_token komutu yok) ---

@@ -44,10 +44,15 @@ def parse_builtin(raw: Any) -> list[p.LaunchTemplate]:
     out: list[p.LaunchTemplate] = []
     for rec in raw or ():
         try:
+            label_en = rec.get("label_en")
+            prompt_en = rec.get("prompt_en")
             out.append(p.LaunchTemplate(
                 id=str(rec.get("id", "")), label=clean_text(str(rec.get("label", ""))),
+                label_en=clean_text(str(label_en)) or None if label_en is not None else None,
                 profile=str(rec.get("profile", "")), where=rec.get("where", "project"),
-                prompt=clean_text(str(rec.get("prompt", ""))), role=rec.get("role"), builtin=True))
+                prompt=clean_text(str(rec.get("prompt", ""))),
+                prompt_en=clean_text(str(prompt_en)) or None if prompt_en is not None else None,
+                role=rec.get("role"), builtin=True))
         except ValidationError:
             LOG.warning("masa.toml şablonu geçersiz, atlandı")
     seen: set[str] = set()
@@ -166,10 +171,10 @@ class TemplateService:
         self._persist(rest)
         return p.TemplateList(items=self.items())
 
-    def render(self, tpl: p.LaunchTemplate, root: Path | None) -> str:
+    def render(self, tpl: p.LaunchTemplate, root: Path | None, lang: str = "tr") -> str:
         vals = {"{proje}": root.name if root else "", "{klasor}": str(root) if root else "",
                 "{yonetim}": str(self.cfg.chef_cwd)}
-        text = tpl.prompt
+        text = tpl.prompt_en if lang == "en" and tpl.prompt_en else tpl.prompt
         for k, v in vals.items():
             text = text.replace(k, clean_text(v))
         return clean_text(text)
@@ -191,7 +196,7 @@ class TemplateService:
         if spec is None:
             raise ControlError("forbidden_profile", "profil izinli değil")
         self._check_role(tpl.role, tpl.profile, spec)
-        prompt = self.render(tpl, Path(root) if root else None)
+        prompt = self.render(tpl, Path(root) if root else None, params.lang)
         if prompt and not supports_prompt(spec):
             raise ControlError("bad_request", "bu profil ilk mesajı desteklemiyor")
         if prompt.startswith("-"):  # yer tutucu (ör. '-x' adlı proje klasörü) sonrası da bayrak olamaz

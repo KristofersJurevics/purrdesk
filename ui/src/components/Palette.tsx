@@ -24,7 +24,7 @@ import { useStore } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import type { LaunchTarget } from "../lib/store";
 import { ARAMA_TABS, aramaCopy, type AramaTab } from "../metin/arama";
-import { sablonPaletHint, sablonProfilEngeli, sablonRolEtiket, sablonSefKlasoru } from "../metin/sablon";
+import { sablonEtiket, sablonPaletHint, sablonProfilEngeli, sablonRolEtiket, sablonSefKlasoru } from "../metin/sablon";
 import { ProviderBadge, Snippet } from "./History";
 import { loadTemplates, templateAccountFor, useTemplateStore } from "./Templates";
 import { Dialog, Icon, Kbd } from "./ui";
@@ -109,7 +109,7 @@ function useCommands(): Command[] {
           return p ? launchBlockReason(p) : null;
         })() : null);
       return {
-        id: `tp.${tpl.where}.${tpl.id}`, label: `${role}${tpl.label} — ${whereText}`, hint: sablonPaletHint(lang),
+        id: `tp.${tpl.where}.${tpl.id}`, label: `${role}${sablonEtiket(tpl, lang)} — ${whereText}`, hint: sablonPaletHint(lang),
         disabled: blocked ?? undefined, run: () => launchTpl(tpl, target, acc.accountId),
       };
     };

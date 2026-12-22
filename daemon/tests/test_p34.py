@@ -486,6 +486,28 @@ def test_baslatma_proje_klasoru_ve_yer_tutucular(tmp_path):
     assert "\n" not in text and "{" not in text
 
 
+def test_yerlesik_sablonlar_iki_dilli_kullanici_sablonu_degismez(tmp_path):
+    from masa_daemon.config import load_config
+
+    cfg = load_config(Path(__file__).resolve().parents[2], 8770)
+    items = {t.id: t for t in parse_builtin(cfg.templates)}
+    assert items["sef-ac"].label_en == "Open chief in this project"
+    assert items["projeyi-planla"].prompt_en and "{proje}" in items["projeyi-planla"].prompt_en
+
+    opened = []
+    tr_tpl = {**SEF, "label_en": "Open chief", "prompt_en": "{proje} chief. Read {yonetim}/CLAUDE.md."}
+    svc = make_templates(tmp_path, [tr_tpl], opened)
+    user = run(svc.save(p.TemplateSaveParams(label="Benim şablonum", profile="claude-ilk", where="project",
+                                              prompt="kendi istemim"))).items[-1]
+    assert user.label_en is None and user.prompt_en is None
+    run(svc.launch(p.TemplateLaunchParams(template_id="sef-ac", project_id="alfa", lang="en")))
+    assert opened[-1][1]["MASA_FIRST_PROMPT"].startswith("alfa chief.")
+    run(svc.launch(p.TemplateLaunchParams(template_id=user.id, project_id="alfa", lang="en")))
+    assert opened[-1][1]["MASA_FIRST_PROMPT"] == "kendi istemim"
+    run(svc.launch(p.TemplateLaunchParams(template_id="sef-ac", project_id="alfa", lang="tr")))
+    assert opened[-1][1]["MASA_FIRST_PROMPT"].startswith("alfa şefi ol.")
+
+
 def test_baslatma_yanlis_klasorde_acmaz(tmp_path):
     opened = []
     svc = make_templates(tmp_path, [SEF], opened)

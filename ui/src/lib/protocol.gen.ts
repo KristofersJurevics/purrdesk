@@ -1551,9 +1551,11 @@ export interface KasaUnlockRequest {
 export interface LaunchTemplate {
   id: string;
   label: string;
+  label_en?: string | null;
   profile: string;
   where: "project" | "chief";
   prompt?: string;
+  prompt_en?: string | null;
   role?: "plan" | "uygula" | "incele" | null;
   builtin?: boolean;
 }
@@ -2727,6 +2729,7 @@ export interface TemplateLaunchParams {
   template_id: string;
   project_id?: string | null;
   account_id?: string | null;
+  lang?: "tr" | "en";
 }
 
 export interface TemplateLaunchRequest {

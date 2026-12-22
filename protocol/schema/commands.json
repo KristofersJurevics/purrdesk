@@ -9609,6 +9609,19 @@
           "title": "Label",
           "type": "string"
         },
+        "label_en": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label En"
+        },
         "profile": {
           "minLength": 1,
           "title": "Profile",
@@ -9627,6 +9640,19 @@
           "maxLength": 1500,
           "title": "Prompt",
           "type": "string"
+        },
+        "prompt_en": {
+          "anyOf": [
+            {
+              "maxLength": 1500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prompt En"
         },
         "role": {
           "anyOf": [
@@ -16372,6 +16398,15 @@
           ],
           "default": null,
           "title": "Account Id"
+        },
+        "lang": {
+          "default": "tr",
+          "enum": [
+            "tr",
+            "en"
+          ],
+          "title": "Lang",
+          "type": "string"
         }
       },
       "required": [

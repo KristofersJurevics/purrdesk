@@ -7037,6 +7037,15 @@
           ],
           "default": null,
           "title": "Account Id"
+        },
+        "lang": {
+          "default": "tr",
+          "enum": [
+            "tr",
+            "en"
+          ],
+          "title": "Lang",
+          "type": "string"
         }
       },
       "required": [

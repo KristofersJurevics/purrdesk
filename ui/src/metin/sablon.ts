@@ -93,9 +93,20 @@ export function sablonProfilEngeli(
   return null;
 }
 
+/** Yerleşik şablonun seçili dildeki adı; kullanıcı şablonlarında kendi metni olduğu gibi kalır. */
+export function sablonEtiket(tpl: Pick<LaunchTemplate, "label" | "label_en">, lang: Lang = kasaLang()): string {
+  return lang === "en" && tpl.label_en ? tpl.label_en : tpl.label;
+}
+
+/** Yerleşik şablonun seçili dildeki istemi; kullanıcı şablonlarında kendi metni olduğu gibi kalır. */
+export function sablonIstem(tpl: Pick<LaunchTemplate, "prompt" | "prompt_en">, lang: Lang = kasaLang()): string {
+  return lang === "en" && tpl.prompt_en ? tpl.prompt_en : tpl.prompt;
+}
+
 /** Ekran okuyucu ve başlık için şablonun tam etiketi: "[Plan] Projeyi planla… — ipucu". */
 export function sablonBaslik(tpl: LaunchTemplate, blocked: string | null, lang: Lang = kasaLang()): string {
   const role = tpl.role ? `[${sablonRolEtiket(tpl.role, lang)}] ` : "";
-  const hint = blocked ?? (tpl.prompt || "");
-  return hint ? `${role}${tpl.label} — ${hint}` : `${role}${tpl.label}`;
+  const label = sablonEtiket(tpl, lang);
+  const hint = blocked ?? (sablonIstem(tpl, lang) || "");
+  return hint ? `${role}${label} — ${hint}` : `${role}${label}`;
 }
