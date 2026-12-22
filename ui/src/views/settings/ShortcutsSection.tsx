@@ -3,12 +3,45 @@ import { useEffect, useRef, useState } from "react";
 import { setSetting } from "../../app/actions";
 import { Button, Kbd } from "../../components/ui";
 import { t } from "../../lib/dil";
+import { insideTauri } from "../../lib/daemon";
+import { applyGlobalHotkey, GLOBAL_HOTKEY_KEY, globalHotkey, GLOBAL_HOTKEYS, globalHotkeyText } from "../../lib/globalHotkey";
 import { comboProblem, comboText, eventCombo, FIXED_SHORTCUTS, SHORTCUTS, SHORTCUTS_KEY, shortcuts } from "../../lib/shortcuts";
 import { useStore } from "../../lib/store";
 
 function readRaw(value: unknown): Record<string, string> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
   return Object.fromEntries(Object.entries(value).filter((e): e is [string, string] => typeof e[1] === "string"));
+}
+
+/** Purrdesk arkadayken de çalışan tuş. Önce Windows'a kaydedilir; alınamazsa ayar değişmez. */
+function GlobalHotkeyRow({ onError }: { onError(text: string): void }) {
+  const value = useStore((s) => globalHotkey(s.settings[GLOBAL_HOTKEY_KEY]));
+  const [busy, setBusy] = useState(false);
+  const choose = async (next: string) => {
+    onError("");
+    setBusy(true);
+    try {
+      await applyGlobalHotkey(next);
+      await setSetting(GLOBAL_HOTKEY_KEY, next);
+    } catch (e) {
+      onError((e as Error).message || t("Ayar kaydedilemedi", "Could not save the setting"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="setting-row" data-testid="genel-kisayol">
+      <div className="setting-copy">
+        <span className="launch-name">{t("Purrdesk'i öne getir (her yerden)", "Bring Purrdesk to the front (from anywhere)")}</span>
+        <span className="meta faint">{t("Başka bir programdayken de çalışır. Purrdesk öndeyse simge durumuna küçültür.", "Works while you are in another program. If Purrdesk is already in front, it minimizes.")}</span>
+      </div>
+      <select className="select" aria-label={t("Genel kısayol", "Global shortcut")} value={value} disabled={busy}
+        onChange={(e) => void choose(e.target.value)}>
+        <option value="">{t("Kapalı", "Off")}</option>
+        {GLOBAL_HOTKEYS.map((c) => <option key={c} value={c}>{globalHotkeyText(c)}</option>)}
+      </select>
+    </div>
+  );
 }
 
 export function ShortcutsSection() {
@@ -68,6 +101,7 @@ export function ShortcutsSection() {
       <h2 className="section-label">{t("Kısayollar", "Shortcuts")}</h2>
       <p className="meta faint">{t("Dahili tarayıcı sayfası odaktayken varsayılan tuşlar geçerli kalır.", "While a page in the built-in browser has focus, the default keys still apply.")}</p>
       {error && <p className="meta error-text" role="alert">{error}</p>}
+      {insideTauri() && <GlobalHotkeyRow onError={setError} />}
       {list.map((s) => {
         const fixed = FIXED_SHORTCUTS.has(s.id);
         const wait = waiting === s.id;

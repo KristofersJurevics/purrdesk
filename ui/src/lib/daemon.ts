@@ -72,6 +72,11 @@ export async function quitApp(): Promise<void> {
   }
 }
 
+/** Kabuk komutu; hata kodu çağırana geçer. Tauri dışında yapacak bir şey yok. */
+export async function invokeShell(cmd: string, args: unknown): Promise<void> {
+  await tauri()?.invoke(cmd, args);
+}
+
 /** Tepsi menüsü ve kabuk iletişim kutuları arayüz diline uysun (`kabuk_dili`); Tauri dışında güvenli no-op. */
 export async function syncShellLang(lang: "tr" | "en"): Promise<void> {
   try {

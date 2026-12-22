@@ -12,7 +12,8 @@ import { App } from "./app/App";
 import "./design/ince.css";
 import { startSpotlight } from "./lib/spotlight";
 import { applyDocumentLang } from "./lib/dil";
-import { syncShellLang } from "./lib/daemon";
+import { insideTauri, syncShellLang } from "./lib/daemon";
+import { startGlobalHotkey } from "./lib/globalHotkey";
 
 void syncShellLang(applyDocumentLang());
 
@@ -23,3 +24,4 @@ createRoot(document.getElementById("root")!).render(
 );
 
 startSpotlight();
+if (insideTauri()) startGlobalHotkey();

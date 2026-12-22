@@ -6,6 +6,7 @@ mod daemon;
 mod debounce;
 mod dil;
 mod kasa;
+mod kisayol;
 mod obsidian;
 mod tray;
 mod updater;
@@ -152,6 +153,7 @@ pub fn run() {
             updater::updater_install,
             kasa::kasa_onay,
             dil::kabuk_dili,
+            kisayol::genel_kisayol,
             browser::browser_mount,
             browser::browser_navigate,
             browser::browser_go_back,
