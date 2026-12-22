@@ -323,6 +323,7 @@
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-3) 0; border-top: var(--hairline) solid var(--edge); min-width: 0; }
 .setting-row:first-child { border-top: 0; padding-top: 0; }
 .setting-row:last-child { padding-bottom: 0; }
+.shortcut-edit { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--sp-2); }
 .setting-copy { display: grid; gap: var(--sp-1); min-width: 0; flex: 1 1 14rem; overflow-wrap: anywhere; }
 .version-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); margin: 0; font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-2); }
 .version-list dt { color: var(--text-3); }

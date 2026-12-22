@@ -1,7 +1,8 @@
-// Ayarlar görünümü (v0.3): sekmeli düzen (tarayıcı ayarları Genel sekmesinde). Genel · Görünüm · Ajanlar ve hesaplar · Kasa · Araçlar · Gelişmiş ve günlükler.
+// Ayarlar görünümü (v0.3): sekmeli düzen (tarayıcı ayarları Genel sekmesinde). Genel · Görünüm · Kısayollar · Ajanlar ve hesaplar · Kasa · Araçlar · Gelişmiş ve günlükler.
 // Sekme adresi #/ayarlar/<sekme> olarak replaceState ile yazılır (geri düğmesi geçmişi kirletmez).
 import { useEffect, useState } from "react";
 import { TabBar } from "../../components/ui";
+import { t } from "../../lib/dil";
 import { useStore } from "../../lib/store";
 import { TR } from "../../metin/tr";
 import { AccountsSection } from "./AccountsSection";
@@ -10,6 +11,7 @@ import { BrowserSection } from "./BrowserSection";
 import { DiagnosticsSection } from "./DiagnosticsSection";
 import { KasaSection } from "./KasaSection";
 import { PreferencesSection } from "./PreferencesSection";
+import { ShortcutsSection } from "./ShortcutsSection";
 import { SwitchSection } from "./SwitchSection";
 import { SystemSection } from "./SystemSection";
 import { ToolsSection } from "./ToolsSection";
@@ -19,6 +21,7 @@ export { confirmQuitApplication, VersionRow, VersionRowView };
 export const SETTINGS_TABS = [
   { id: "genel", label: TR.ayarlar.genel },
   { id: "gorunum", label: TR.ayarlar.gorunum },
+  { id: "kisayollar", label: t("Kısayollar", "Shortcuts") },
   { id: "hesaplar", label: TR.ayarlar.ajanlar },
   { id: "kasa", label: TR.ayarlar.kasa },
   { id: "araclar", label: TR.ayarlar.araclar },
@@ -28,7 +31,7 @@ export const SETTINGS_TABS = [
 export type SettingsTabId = (typeof SETTINGS_TABS)[number]["id"];
 
 export function parseSettingsTab(v: unknown): SettingsTabId {
-  return SETTINGS_TABS.some((t) => t.id === v) ? (v as SettingsTabId) : "genel";
+  return SETTINGS_TABS.some((x) => x.id === v) ? (v as SettingsTabId) : "genel";
 }
 
 function initialTab(): SettingsTabId {
@@ -74,7 +77,7 @@ export function Settings({ tab: first }: { tab?: SettingsTabId }) {
 
       <TabBar tabs={[...SETTINGS_TABS]} active={tab} onSelect={select} label={TR.ayarlar.sekmeler} />
 
-      <div className="settings-body" role="tabpanel" aria-label={SETTINGS_TABS.find((t) => t.id === tab)?.label}>
+      <div className="settings-body" role="tabpanel" aria-label={SETTINGS_TABS.find((x) => x.id === tab)?.label}>
         {tab === "genel" && (
           <>
             <PreferencesSection part="genel" />
@@ -82,6 +85,7 @@ export function Settings({ tab: first }: { tab?: SettingsTabId }) {
           </>
         )}
         {tab === "gorunum" && <PreferencesSection part="gorunum" />}
+        {tab === "kisayollar" && <ShortcutsSection />}
         {tab === "hesaplar" && (
           <>
             <AccountsSection />

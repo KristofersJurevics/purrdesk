@@ -12,7 +12,7 @@ import {
 } from "../lib/accounts";
 import type { AccountSummary, ProfileSummary, Terminal } from "../lib/protocol.gen";
 import { fuzzyFilter } from "../lib/fuzzy";
-import { comboOf } from "../lib/shortcuts";
+import { comboHint, comboOf } from "../lib/shortcuts";
 import { useStore } from "../lib/store";
 import type { LaunchTarget } from "../lib/store";
 import { TR } from "../metin/tr";
@@ -376,7 +376,7 @@ export function NewMenu() {
   return (
     <div className="new-menu" ref={wrap}>
       <button type="button" className="btn new-btn" data-variant="default" aria-haspopup="dialog" aria-expanded={open}
-        title={`${L("Yeni terminal", "New terminal")} (${comboOf("terminal.new")})`} onClick={() => (open ? close() : set({ launchOpen: true }))}>
+        title={`${L("Yeni terminal", "New terminal")}${comboHint("terminal.new")}`} onClick={() => (open ? close() : set({ launchOpen: true }))}>
         <Icon as={Plus} size={14} />{t("Yeni", "New")}<Icon as={ChevronDown} size={12} />
       </button>
       {open && (
@@ -447,7 +447,7 @@ export function NewMenu() {
           <div className="new-section new-section-templates">
             <TemplateChips target={target} compact manage={false} heading={t("Şablon", "Templates")} onOpened={() => close()} />
           </div>
-          <div className="new-foot meta faint"><Kbd>{comboOf("terminal.new")}</Kbd> {t("açar · Esc kapatır", "opens · Esc closes")}</div>
+          <div className="new-foot meta faint">{comboOf("terminal.new") && <><Kbd>{comboOf("terminal.new")}</Kbd> {t("açar ·", "opens ·")} </>}{t("Esc kapatır", "Esc closes")}</div>
           {launcher.error && <span className="meta error-text" role="alert">{launcher.error}</span>}
         </div>
       )}
@@ -459,7 +459,7 @@ export function NewMenu() {
 export function SideNewButton() {
   const set = useStore((s) => s.set);
   return (
-    <button type="button" className="side-btn side-new" data-tour="nav-new" title={`${L("Yeni terminal", "New terminal")} (${comboOf("terminal.new")})`} aria-label={t("Yeni terminal", "New terminal")}
+    <button type="button" className="side-btn side-new" data-tour="nav-new" title={`${L("Yeni terminal", "New terminal")}${comboHint("terminal.new")}`} aria-label={t("Yeni terminal", "New terminal")}
       onClick={() => set({ launchOpen: true })}>
       <Icon as={Plus} size={18} /><span className="side-label">{t("Yeni terminal", "New terminal")}</span>
     </button>

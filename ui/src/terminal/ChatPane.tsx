@@ -16,7 +16,7 @@ import { interruptTerminal, sendPromptToTerminal } from "./termPool";
 import { enqueuePrompt, holdQueue, noteDirectSend, QUEUE_LIMIT } from "./promptQueue";
 import { PromptQueueList } from "./PromptQueueList";
 import { copyText } from "../lib/buildInfo";
-import { comboOf } from "../lib/shortcuts";
+import { comboHint } from "../lib/shortcuts";
 import { ContextBadge } from "../components/ContextBadge";
 import { contextLevel } from "../lib/p27";
 import { formatToolName } from "../lib/agents";
@@ -432,7 +432,7 @@ export function ChatToggle({ terminalId, onOpen }: { terminalId: string; onOpen:
   });
   const label = `${waiting
     ? t("Sohbet görünümü (deneysel) · ajan seni bekliyor", "Chat view (experimental) · the agent is waiting for you")
-    : t("Sohbet görünümü (deneysel)", "Chat view (experimental)")} (${comboOf("chat.toggle")})`;
+    : t("Sohbet görünümü (deneysel)", "Chat view (experimental)")}${comboHint("chat.toggle")}`;
   return (
     <button type="button" className="pane-chat-toggle" data-waiting={waiting || undefined} aria-label={label} title={label} onClick={onOpen}>
       <Icon as={MessageSquareText} size={12} />

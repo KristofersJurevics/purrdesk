@@ -154,7 +154,7 @@ export function TopBar() {
       <LimitPill />
       <Button className="palette-trigger" onClick={() => set({ paletteOpen: true })} aria-label={t("Komut paletini aç", "Open command palette")}>
         <span className="row"><Icon as={Search} size={15} /><span className="palette-trigger-text">{t("Ara ya da komut", "Search or run a command")}</span></span>
-        <Kbd>{comboOf("palette")}</Kbd>
+        {comboOf("palette") && <Kbd>{comboOf("palette")}</Kbd>}
       </Button>
     </header>
   );

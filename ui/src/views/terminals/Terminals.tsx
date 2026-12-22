@@ -20,7 +20,7 @@ import { Button, Icon, TabBar } from "../../components/ui";
 import { isTerminalRateLimited, nextAccountForTerminal } from "../../lib/accounts";
 import { terminalAgentDot } from "../../lib/agents";
 import { AGENT_LABEL, ago } from "../../lib/format";
-import { comboOf, eventCombo, resolveShortcut } from "../../lib/shortcuts";
+import { comboHint, comboOf, eventCombo, resolveShortcut } from "../../lib/shortcuts";
 import { isAnyOverlayOpen, useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
 import { branchBadge, useWorktreeDetails } from "../../lib/worktreeBadge";
@@ -362,7 +362,7 @@ export function Terminals() {
           {tab && (
             <>
               <button type="button" className="btn" data-variant="ghost" disabled={tab.panes.length >= MAX_PANES} onClick={() => split("cols")}
-                title={`${L("Yan yana böl", "Split right")} (${comboOf("split")})`} aria-label={L("Yan yana böl", "Split right")}><Icon as={Columns2} size={14} /></button>
+                title={`${L("Yan yana böl", "Split right")}${comboHint("split")}`} aria-label={L("Yan yana böl", "Split right")}><Icon as={Columns2} size={14} /></button>
               <button type="button" className="btn" data-variant="ghost" disabled={tab.panes.length >= MAX_PANES} onClick={() => split("rows")}
                 title={L("Alt alta böl", "Split down")} aria-label={L("Alt alta böl", "Split down")}><Icon as={Rows2} size={14} /></button>
             </>
@@ -467,7 +467,8 @@ export function Terminals() {
         ) : (
           <div className="term-hold">
             <h1 className="card-title">{L("Henüz açık terminal yok", "No open terminals yet")}</h1>
-            <span className="meta">{L(`Bir ajan seç; terminal burada tam yükseklikte açılır. Sonra ${comboOf("terminal.new")} ile yenisini ekle.`, `Pick an agent; the terminal opens here at full height. Then add another with ${comboOf("terminal.new")}.`)}</span>
+            <span className="meta">{L("Bir ajan seç; terminal burada tam yükseklikte açılır.", "Pick an agent; the terminal opens here at full height.")}
+              {comboOf("terminal.new") && L(` Sonra ${comboOf("terminal.new")} ile yenisini ekle.`, ` Then add another with ${comboOf("terminal.new")}.`)}</span>
             <LaunchPanel />
           </div>
         )}
