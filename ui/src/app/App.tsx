@@ -1,6 +1,6 @@
 import { Component, Suspense, useEffect, useRef, useState } from "react";
 import type { ErrorInfo, ReactNode } from "react";
-import { lazyWithRetry } from "../lib/lazyWithRetry";
+import { lazyWithRetry, resetLazyRetries } from "../lib/lazyWithRetry";
 import { ConnectingScreen, MismatchScreen, OfflineScreen } from "../components/ConnectionScreens";
 import { BrowserHistoryDialog } from "../browser/BrowserHistoryDialog";
 import { useBrowserBridge } from "../browser/useBrowserBridge";
@@ -43,6 +43,11 @@ const Terminals = lazyWithRetry(() => import("../views/terminals/Terminals").the
 const TanismaDialog = lazyWithRetry(() => import("../components/tanisma/TanismaWizard").then((m) => ({ default: m.TanismaDialog })));
 const ImportGuideDialog = lazyWithRetry(() => import("../components/importer/ImportGuideDialog").then((m) => ({ default: m.ImportGuideDialog })));
 
+/** Görünüm hata sınırı anahtarı: aynı görünüm içinde proje ya da panel değişimi de sınırı sıfırlar. */
+export function viewResetKey(view: string, projectId: string | null, panelId: string | null): string {
+  return `${view}:${projectId ?? ""}:${panelId ?? ""}`;
+}
+
 /** Beklenmeyen bir görünüm hatası pencereyi boşaltmasın: hata loglanır, gösterilir, yeniden denenebilir. */
 export class ViewBoundary extends Component<
   { children: ReactNode; resetKey: string; compact?: string; label?: string },
@@ -57,19 +62,23 @@ export class ViewBoundary extends Component<
   componentDidUpdate(prev: { resetKey: string }) {
     if (this.state.failed && prev.resetKey !== this.props.resetKey) this.setState({ failed: false });
   }
+  private retry = () => {
+    resetLazyRetries();
+    this.setState({ failed: false });
+  };
   render() {
     if (!this.state.failed) return this.props.children;
     if (this.props.compact) {
       return (
         <div className={`boundary-compact ${this.props.compact}`} role="alert">
-          <button type="button" className="btn" onClick={() => this.setState({ failed: false })}>{t("Hata · yeniden dene", "Error · try again")}</button>
+          <button type="button" className="btn" onClick={this.retry}>{t("Hata · yeniden dene", "Error · try again")}</button>
         </div>
       );
     }
     return (
       <div className="view-pad" role="alert">
         <EmptyState title={t("Bu görünüm açılamadı", "This view could not open")} hint={t("Beklenmeyen veri geldi. Başka bir görünüme geçip dönebilirsin.", "Unexpected data arrived. You can switch to another view and come back.")} />
-        <button type="button" className="btn" onClick={() => this.setState({ failed: false })}>{t("Yeniden dene", "Try again")}</button>
+        <button type="button" className="btn" onClick={this.retry}>{t("Yeniden dene", "Try again")}</button>
       </div>
     );
   }
@@ -235,7 +244,7 @@ export function App() {
   else if (!everOnline && conn === "connecting") body = <ConnectingScreen />;
   else if (!everOnline) body = <OfflineScreen />;
   else if (!loaded) body = <ConnectingScreen />;
-  else body = <ViewBoundary resetKey={view} label={t("Görünüm", "View")}><View /></ViewBoundary>;
+  else body = <ViewBoundary resetKey={viewResetKey(view, projectId, panelId)} label={t("Görünüm", "View")}><View /></ViewBoundary>;
 
   const setUi = useStore.getState().set;
 

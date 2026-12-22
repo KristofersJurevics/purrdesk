@@ -15,7 +15,7 @@ import { Chiefs } from "../views/chiefs/Chiefs";
 vi.mock("./connection", () => ({ client: { request: vi.fn(() => Promise.resolve({})), start: vi.fn(), stop: vi.fn() } }));
 vi.mock("../terminal/TerminalView", () => ({ TerminalView: () => null }));
 
-const { DialogBoundary, ViewBoundary } = await import("./App");
+const { DialogBoundary, ViewBoundary, viewResetKey } = await import("./App");
 const { LaunchDialog, NewMenu } = await import("../components/Launch");
 const { Palette } = await import("../components/Palette");
 const { TermLogViewer } = await import("../components/TermLogViewer");
@@ -94,6 +94,12 @@ describe("Paket 2: ViewBoundary ve DialogBoundary hata yakalama + sıfırlama", 
     vb.componentDidUpdate({ resetKey: "projects" });
     expect(setStateSpy).toHaveBeenCalledWith({ failed: false });
     expect(vb.state.failed).toBe(false);
+  });
+
+  it("ViewBoundary resetKey'si proje ve panel değişiminde değişir", () => {
+    expect(viewResetKey("project", "proje-a", null)).not.toBe(viewResetKey("project", "proje-b", null));
+    expect(viewResetKey("panel", "p1", "limit")).not.toBe(viewResetKey("panel", "p1", "tasks"));
+    expect(viewResetKey("home", null, null)).toBe("home::");
   });
 
   it("DialogBoundary hatayı yakalar, Kapat aksiyonuyla hem kendini sıfırlar hem onClose çağırır", () => {
