@@ -48,6 +48,9 @@ def test_sablon_bloklar_cikarilinca_tauri_ozgunuyle_birebir_ayni():
 def test_yapilandirma_sablonu_ve_kancalari_kullanir():
     nsis = json.loads((TAURI / "tauri.conf.json").read_text(encoding="utf-8"))["bundle"]["windows"]["nsis"]
     assert nsis["template"] == "windows/installer.nsi" and nsis["installerHooks"] == "windows/hooks.nsh"
+    assert nsis["displayLanguageSelector"] is True
+    conf = json.loads((TAURI / "tauri.conf.json").read_text(encoding="utf-8"))
+    assert conf["bundle"]["shortDescription"] == "Purrdesk local agent desk"
 
 
 def test_yeni_setup_eski_kaldiriciyi_cagirmaz():

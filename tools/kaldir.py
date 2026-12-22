@@ -44,7 +44,7 @@ MOVEFILE_DELAY_UNTIL_REBOOT = 4
 REPARSE = 0x400
 # NSIS'in kendi dosyalarını silmesiyle çakışmaz: silinmiş olanlar sessizce atlanır. masa.exe ve uninstall.exe NSIS'in.
 SIL_DIZIN = (".venv", "runtime", "daemon", "migrations", "protocol", "tools", "panels", "kurulum")
-SIL_DOSYA = ("BENIOKU.txt", "kur.cmd", "durum.json")
+SIL_DOSYA = ("BENIOKU.txt", "README.en.txt", "kur.cmd", "durum.json")
 # Ayar ve işaret dosyaları EN SON silinir (kilitler bunlara bakar); uyarı varsa kalır, kaldırma yeniden çalıştırılabilir.
 SON_DOSYA = ("masa.toml", "masa.local.toml", ISARET)
 SUREC_AD = ("masa.exe", "python.exe", "pythonw.exe")

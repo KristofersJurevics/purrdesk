@@ -246,7 +246,7 @@ function Copy-MasaFiles {
         return
     }
 
-    $ogeler = @("masa.exe", "masa.toml", "BENIOKU.txt", "daemon", "migrations", "protocol", "tools", "kurulum")
+    $ogeler = @("masa.exe", "masa.toml", "BENIOKU.txt", "README.en.txt", "daemon", "migrations", "protocol", "tools", "kurulum")
     foreach ($oge in $ogeler) {
         $src = Join-Path $kaynakNorm $oge
         if (-not (Test-Path $src)) { continue }

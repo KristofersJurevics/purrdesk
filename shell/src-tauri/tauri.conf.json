@@ -36,7 +36,7 @@
       "icons/icon.png"
     ],
     "publisher": "Purrdesk",
-    "shortDescription": "Purrdesk yerel ajan masası",
+    "shortDescription": "Purrdesk local agent desk",
     "windows": {
       "nsis": {
         "installMode": "currentUser",
@@ -46,7 +46,7 @@
           "English",
           "Turkish"
         ],
-        "displayLanguageSelector": false,
+        "displayLanguageSelector": true,
         "installerIcon": "icons/icon.ico",
         "compression": "lzma"
       }
