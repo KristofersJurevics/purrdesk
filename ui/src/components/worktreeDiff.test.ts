@@ -5,10 +5,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorktreeInfo } from "../lib/protocol.gen";
 
-const m = vi.hoisted(() => ({ files: vi.fn(), diff: vi.fn(), overview: vi.fn(), merge: vi.fn() }));
+const m = vi.hoisted(() => ({ files: vi.fn(), diff: vi.fn(), overview: vi.fn(), merge: vi.fn(), commit: vi.fn() }));
 vi.mock("../app/actions", async (importOriginal) => ({
   ...await importOriginal<typeof import("../app/actions")>(),
-  worktreeFiles: m.files, worktreeDiff: m.diff, worktreeOverview: m.overview, mergeWorktree: m.merge,
+  worktreeFiles: m.files, worktreeDiff: m.diff, worktreeOverview: m.overview, mergeWorktree: m.merge, commitWorktree: m.commit,
 }));
 
 import { WorktreeDiffDialog } from "./WorktreeDiff";
@@ -159,6 +159,49 @@ describe("WorktreeDiffDialog", () => {
     expect(await screen.findByText(/Kopyalandı/)).toBeTruthy();
     expect(writeText.mock.calls[0][0]).toMatch(/git merge master.*a\.txt/);
     vi.unstubAllGlobals();
+  });
+
+  it("commit: mesaj ister, görünen listeyi yollar, liste değiştiyse yeniler, sonucu söyler", async () => {
+    const onMerged = vi.fn();
+    render(createElement(WorktreeDiffDialog, { projectId: "p1", w: wt(), onClose: () => undefined, onMerged }));
+    const button = (await screen.findByText("3 dosyayı commit'le")).closest("button") as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Commit mesajı"), { target: { value: "  Kısayol ekranı " } });
+    m.commit.mockResolvedValueOnce({ state: "refused", reason: "changed" });
+    const read = m.files.mock.calls.length;
+    fireEvent.click(button);
+    expect((await screen.findByRole("alert")).textContent).toContain("Dosyalar bu arada değişti");
+    await waitFor(() => expect(m.files.mock.calls.length).toBe(read + 1));
+    expect((screen.getByLabelText("Commit mesajı") as HTMLInputElement).value).toBe("  Kısayol ekranı "); // yazılan mesaj kaybolmaz
+    m.commit.mockResolvedValueOnce({ state: "done", files: 3 });
+    m.files.mockResolvedValue({ project_id: "p1", worktree_id: "w1", scope: "work", files: [], truncated: false });
+    fireEvent.click(screen.getByText("3 dosyayı commit'le"));
+    expect(await screen.findByText(/3 dosya .* dalına commit'lendi/)).toBeTruthy();
+    expect(m.commit).toHaveBeenLastCalledWith("p1", "w1", "Kısayol ekranı", F.map((f) => f.path));
+    expect(onMerged).toHaveBeenCalledOnce();
+    await waitFor(() => expect(screen.queryByLabelText("Commit mesajı")).toBeNull());
+  });
+
+  it("commit: sır taşıyabilecek dosyada uyarır, çakışmada kapalı, kesik listede ve ayrık HEAD'de yok", async () => {
+    const files = (list: object[], truncated = false) => m.files.mockResolvedValue({ project_id: "p1", worktree_id: "w1", scope: "work", files: list, truncated });
+    files([{ ...F[0], path: "api/.env" }, { ...F[0], path: ".env.example" }]);
+    show();
+    expect((await screen.findByRole("note")).textContent).toBe("Şifre ya da anahtar içerebilir: api/.env");
+    cleanup();
+    files([{ ...F[0], status: "U" }]);
+    show();
+    fireEvent.change(await screen.findByLabelText("Commit mesajı"), { target: { value: "x" } });
+    expect((screen.getByText("1 dosyayı commit'le").closest("button") as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+    files(F, true);
+    show();
+    await screen.findAllByRole("option");
+    expect(screen.queryByLabelText("Commit mesajı")).toBeNull();
+    cleanup();
+    files(F);
+    show(wt({ branch: null, detached: true }));
+    await screen.findAllByRole("option");
+    expect(screen.queryByLabelText("Commit mesajı")).toBeNull();
   });
 
   it("değişiklik yoksa boş durum, diff istenmez", async () => {

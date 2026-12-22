@@ -1110,6 +1110,26 @@ class WorktreeMergeResult(M):
     files: list[str] = Field(default_factory=list)  # çakışan dosyalar
 
 
+class WorktreeCommitParams(M):
+    """`files`: kullanıcının onayladığı listedeki yollar; daemon'un gördüğü listeyle aynı değilse commit yapılmaz."""
+    project_id: Id
+    worktree_id: Id
+    message: Annotated[str, Field(min_length=1, max_length=2000, pattern=r"^[^\x00]*[^\s\x00][^\x00]*$")]
+    files: Annotated[list[Annotated[str, Field(min_length=1, max_length=4096)]], Field(min_length=1, max_length=500)]
+
+
+WorktreeCommitReason = Literal[
+    "changed", "nothing", "too_many", "unmerged", "busy", "detached", "identity", "timeout", "failed",
+]
+
+
+class WorktreeCommitResult(M):
+    state: Literal["done", "running", "refused"]  # running: aynı isteği yineleyerek sonucu al
+    reason: WorktreeCommitReason | None = None
+    detail: str | None = None  # git'in (ya da kancanın) son satırı (gösterim için)
+    files: Annotated[int, Field(ge=0)] = 0  # commit'lenen dosya sayısı
+
+
 # --- W2-W: worktree dal görünümü (salt okunur: ahead/behind, değişen dosyalar, diff) ---
 
 WorktreeScope = Literal["work", "branch"]  # work: çalışma klasörü (HEAD'e göre); branch: tabandan bu yana commit'ler
@@ -1352,6 +1372,7 @@ COMMANDS: dict[str, tuple[type[M], type[M]]] = {
     "worktree.create": (WorktreeCreateParams, WorktreeCreateResult),
     "worktree.prune": (WorktreePruneParams, WorktreePruneResult),
     "worktree.merge": (WorktreeMergeParams, WorktreeMergeResult),
+    "worktree.commit": (WorktreeCommitParams, WorktreeCommitResult),
     "worktree.overview": (WorktreeOverviewParams, WorktreeOverview),
     "worktree.files": (WorktreeFilesParams, WorktreeFiles),
     "worktree.diff": (WorktreeDiffParams, WorktreeDiff),

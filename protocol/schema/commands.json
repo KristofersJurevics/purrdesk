@@ -401,6 +401,14 @@
         "$ref": "#/$defs/WorktreeMergeResult"
       }
     },
+    "worktree.commit": {
+      "params": {
+        "$ref": "#/$defs/WorktreeCommitParams"
+      },
+      "result": {
+        "$ref": "#/$defs/WorktreeCommitResult"
+      }
+    },
     "worktree.overview": {
       "params": {
         "$ref": "#/$defs/WorktreeOverviewParams"
@@ -18791,6 +18799,139 @@
         "ts"
       ],
       "title": "WorktreeCommit",
+      "type": "object"
+    },
+    "WorktreeCommitParams": {
+      "additionalProperties": false,
+      "description": "`files`: kullanıcının onayladığı listedeki yollar; daemon'un gördüğü listeyle aynı değilse commit yapılmaz.",
+      "properties": {
+        "project_id": {
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        },
+        "worktree_id": {
+          "minLength": 1,
+          "title": "Worktree Id",
+          "type": "string"
+        },
+        "message": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "pattern": "^[^\\x00]*[^\\s\\x00][^\\x00]*$",
+          "title": "Message",
+          "type": "string"
+        },
+        "files": {
+          "items": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "title": "Files",
+          "type": "array"
+        }
+      },
+      "required": [
+        "project_id",
+        "worktree_id",
+        "message",
+        "files"
+      ],
+      "title": "WorktreeCommitParams",
+      "type": "object"
+    },
+    "WorktreeCommitRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "worktree.commit",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/WorktreeCommitParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "WorktreeCommitRequest",
+      "type": "object"
+    },
+    "WorktreeCommitResult": {
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "enum": [
+            "done",
+            "running",
+            "refused"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "changed",
+                "nothing",
+                "too_many",
+                "unmerged",
+                "busy",
+                "detached",
+                "identity",
+                "timeout",
+                "failed"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detail"
+        },
+        "files": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Files",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "title": "WorktreeCommitResult",
       "type": "object"
     },
     "WorktreeCreateParams": {

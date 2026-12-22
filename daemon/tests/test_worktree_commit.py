@@ -1,0 +1,129 @@
+"""`worktree.commit`: gerçek geçici git depolarıyla. Yalnız kullanıcının gördüğü liste commit'lenir; ret içeriği değiştirmez."""
+
+import asyncio
+import shutil
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from masa_daemon import auth
+from masa_daemon import protocol as p
+from masa_daemon.git import worktree_view as wv
+from masa_daemon.ws_control import ControlError
+from test_worktree_merge import commit, dal, git, head, repo, svc_for  # noqa: F401 - fixture'lar
+
+pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git yok")
+
+
+def kaydet(repo: Path, files=None, message="Kısayol ekranı", branch="is/bir", svc=None) -> p.WorktreeCommitResult:
+    svc = svc or svc_for(repo)
+
+    async def go():
+        items = (await svc.list(p.WorktreeListParams(project_id="alfa"))).items
+        item = next(i for i in items if i.branch == branch or (branch is None and i.detached))
+        seen = [f.path for f in wv.work_files(item.path).files] if files is None else files
+        prm = p.WorktreeCommitParams(project_id="alfa", worktree_id=item.id, message=message, files=seen or ["yok"])
+        while (r := await svc.commit(prm)).state == "running":
+            await asyncio.sleep(0.05)
+        return r
+    return asyncio.run(go())
+
+
+def durum(path: Path) -> str:
+    return git(path, "status", "--porcelain").stdout
+
+
+def test_degisen_silinen_yeni_ve_hazirlanmis_dosyalar_tek_committe(repo, dal):  # noqa: F811
+    for ad in ("sil.txt", "hazir-sil.txt", "tut.txt"):
+        commit(dal, ad)
+    once = head(repo)
+    (dal / "tut.txt").write_text("yeni\n", "utf-8")
+    (dal / "sil.txt").unlink()
+    git(dal, "rm", "-q", "hazir-sil.txt")
+    (dal / "klasör").mkdir()
+    (dal / "klasör" / "çok [özel] ad.txt").write_text("a", "utf-8")
+    (dal / "*.txt").write_text("b", "utf-8") if shutil.os.name != "nt" else None
+    n = len(wv.work_files(str(dal)).files)
+    r = kaydet(repo, message="  Kısayol ekranı\n\nAyrıntı: # sayı\n")
+    assert (r.state, r.files) == ("done", n) and durum(dal) == ""
+    assert git(dal, "log", "-1", "--format=%B").stdout.strip() == "Kısayol ekranı\n\nAyrıntı: # sayı"
+    assert head(repo) == once  # ana dal değişmedi
+    assert kaydet(repo).reason == "nothing"
+
+
+def test_liste_degistiyse_hicbir_sey_hazirlanmaz(repo, dal):  # noqa: F811
+    (dal / "a.txt").write_text("a", "utf-8")
+    (dal / "gizli.env").write_text("sonradan geldi", "utf-8")
+    once = head(dal)
+    r = kaydet(repo, files=["a.txt"])
+    assert (r.state, r.reason) == ("refused", "changed")
+    assert head(dal) == once and durum(dal).splitlines() == ["?? a.txt", "?? gizli.env"]
+
+
+def test_sinir_asilirsa_reddeder(repo, dal, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(wv, "MAX_FILES", 1)
+    for ad in ("a", "b"):
+        (dal / ad).write_text(ad, "utf-8")
+    assert kaydet(repo, files=["a"]).reason == "too_many"
+
+
+def test_cakisma_ve_yarim_islem(repo, dal):  # noqa: F811
+    commit(repo, "f.txt", "ana\n", "ana")
+    commit(dal, "f.txt", "dal\n", "dal")
+    git(dal, "merge", "master", check=False)
+    assert kaydet(repo).reason == "unmerged"
+    (dal / "f.txt").write_text("çözüldü\n", "utf-8")
+    git(dal, "add", "f.txt")
+    assert kaydet(repo).reason == "busy"
+    assert (repo / ".git" / "worktrees" / "is" / "MERGE_HEAD").exists()
+
+
+def test_kanca_reddi_satiriyla_doner_icerik_kalir(repo, dal):  # noqa: F811
+    kanca = repo / ".git" / "hooks" / "commit-msg"
+    kanca.parent.mkdir(exist_ok=True)
+    kanca.write_text("#!/bin/sh\necho kural disi >&2\nexit 1\n", "utf-8", newline="\n")
+    kanca.chmod(0o755)
+    (dal / "a.txt").write_text("a", "utf-8")
+    once = head(dal)
+    r = kaydet(repo)
+    assert (r.reason, r.detail) == ("failed", "kural disi")
+    assert head(dal) == once and (dal / "a.txt").read_text("utf-8") == "a"
+    kanca.unlink()
+    assert kaydet(repo).state == "done"  # hazırlanmış kalan dosya sonraki denemede commit'lenir
+
+
+def test_kimlik_yoksa_ayri_neden(repo, dal, monkeypatch, tmp_path):  # noqa: F811
+    git(repo, "config", "--unset", "user.email")
+    git(repo, "config", "user.useConfigOnly", "true")
+    monkeypatch.setitem(wv.gs._ENV, "GIT_CONFIG_GLOBAL", str(tmp_path / "yok"))
+    for k in ("GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL", "EMAIL"):
+        monkeypatch.delitem(wv.gs._ENV, k, raising=False)
+    (dal / "a.txt").write_text("a", "utf-8")
+    assert kaydet(repo).reason == "identity"
+
+
+def test_ayrik_head_reddi_ana_klasor_kabul(repo, dal):  # noqa: F811
+    (repo / "f.txt").write_text("ana klasör\n", "utf-8")
+    assert kaydet(repo, branch="master").state == "done"
+    git(dal, "checkout", "-q", "--detach")
+    (dal / "a.txt").write_text("a", "utf-8")
+    assert kaydet(repo, branch=None).reason == "detached"
+
+
+def test_kod_koku_disi_ve_okuma_tokeni(repo, dal, tmp_path):  # noqa: F811
+    (dal / "a.txt").write_text("a", "utf-8")
+    baska = tmp_path / "baska"
+    baska.mkdir()
+    svc = svc_for(repo, baska)
+    prm = p.WorktreeCommitParams(project_id="alfa", worktree_id="x" * 12, message="m", files=["a.txt"])
+    with pytest.raises(ControlError) as e:
+        asyncio.run(svc.commit(prm))
+    assert e.value.code == "forbidden_cwd"
+    assert "worktree.commit" not in auth.READ_COMMANDS
+
+
+@pytest.mark.parametrize("message", ["", " \n\t", "a\x00b"])
+def test_bos_ya_da_bozuk_mesaj(message):
+    with pytest.raises(ValidationError):
+        p.WorktreeCommitParams(project_id="alfa", worktree_id="a1b2c3d4e5f6", message=message, files=["a"])

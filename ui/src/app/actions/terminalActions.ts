@@ -1,6 +1,6 @@
 // Terminal yaşam döngüsü, sekme/bölme düzeni, mühürleme, şablon ve worktree eylemleri.
 import { client } from "../connection";
-import type { JsonValue, LaunchTemplate, Terminal, WorktreeCreateResult, WorktreeMergeResult, WorktreeFilesParams } from "../../lib/protocol.gen";
+import type { JsonValue, LaunchTemplate, Terminal, WorktreeCommitResult, WorktreeCreateResult, WorktreeMergeResult, WorktreeFilesParams } from "../../lib/protocol.gen";
 import { PROJECT_ACCOUNTS_KEY, profileTool, readProjectAccounts, rememberedAccountId, splitProfile } from "../../lib/accounts";
 import { setSetting } from "./sessionActions";
 import type { ControlError } from "../../lib/socket";
@@ -336,6 +336,17 @@ export async function mergeWorktree(projectId: string, worktreeId: string, base:
     const res = await client.request("worktree.merge", { project_id: projectId, worktree_id: worktreeId, base });
     if (res.state !== "running") return res;
     if (Date.now() > until) throw new Error(t("Hâlâ sürüyor. Birazdan listeyi yenile.", "Still running. Refresh the list in a moment."));
+    await new Promise((r) => setTimeout(r, CREATE_POLL_MS));
+  }
+}
+
+/** Worktree'deki (ya da ana klasördeki) değişiklikleri commit'ler. `files`: kullanıcının gördüğü liste; daemon'unkiyle aynı olmalı. */
+export async function commitWorktree(projectId: string, worktreeId: string, message: string, files: string[]): Promise<WorktreeCommitResult> {
+  const until = Date.now() + CREATE_GIVE_UP_MS;
+  for (;;) {
+    const res = await client.request("worktree.commit", { project_id: projectId, worktree_id: worktreeId, message, files });
+    if (res.state !== "running") return res;
+    if (Date.now() > until) throw new Error(t("Hâlâ sürüyor. Birazdan yenile.", "Still running. Refresh in a moment."));
     await new Promise((r) => setTimeout(r, CREATE_POLL_MS));
   }
 }

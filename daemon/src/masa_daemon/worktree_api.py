@@ -1,10 +1,12 @@
-"""P34: `worktree.list`, `worktree.remove`, `worktree.branches`, `worktree.create`, `worktree.prune`, `worktree.merge`.
+"""P34: `worktree.list`, `worktree.remove`, `worktree.branches`, `worktree.create`, `worktree.prune`, `worktree.merge`,
+`worktree.commit`.
 Okuma/silme mantığı `git/worktrees.py`'de, oluşturma `git/worktree_create.py`'de, eksik kayıt temizliği
-`git/worktree_prune.py`'de, ana dala birleştirme `git/worktree_merge.py`'de.
+`git/worktree_prune.py`'de, ana dala birleştirme `git/worktree_merge.py`'de,
+commit `git/worktree_commit.py`'de.
 
 Kurallar: yalnız görünür projenin (vault.folders) ve kod kökü içindeki klasörün worktree'leri; istemci yol yollamaz,
 kimlik git listesinden bulunur; hiçbiri okuma token'ına açık değildir (auth.READ_COMMANDS'ta yok).
-Oluşturma ve birleştirme uzun sürebilir ama kontrol soketi komutları sırayla işler: iş arka planda koşar, komut kısa bekleyip
+Oluşturma, birleştirme ve commit uzun sürebilir ama kontrol soketi komutları sırayla işler: iş arka planda koşar, komut kısa bekleyip
 "running" döner, aynı istek yinelenince sonuç alınır (bağlantı kopup geri gelse de).
 """
 
@@ -17,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from . import paths, protocol as p
+from .git import worktree_commit as wco
 from .git import worktree_create as wc
 from .git import worktree_link as wl
 from .git import worktree_merge as wm
@@ -39,8 +42,8 @@ class WorktreeService:
         self._remove_lock = asyncio.Lock()
         # (proje, dal, taban, bağla) -> (iş, bitiş anı); yalnız sonucu henüz alınmamış oluşturmalar
         self._creates: dict[tuple[str, str, str | None, bool], tuple[asyncio.Task[p.WorktreeCreateResult], list[float]]] = {}
-        # (proje, worktree, ana dal) -> (iş, bitiş anı); aynı kural
-        self._merges: dict[tuple[str, str, str], tuple[asyncio.Task[p.WorktreeMergeResult], list[float]]] = {}
+        # (komut, istek) -> (iş, bitiş anı); birleştirme ve commit için aynı kural
+        self._merges: dict[tuple[str, str], tuple[asyncio.Task[Any], list[float]]] = {}
 
     def _root(self, project_id: str) -> Path:
         root = self.roots().get(project_id)
@@ -85,7 +88,7 @@ class WorktreeService:
         return p.WorktreeList(project_id=params.project_id, available=True, items=col.items, truncated=col.truncated)
 
     def _not_creating(self) -> None:
-        """Oluşturma ve birleştirme kilidi 60 sn tutabilir; soketi o kadar bekletmek yerine hemen söyle."""
+        """Oluşturma, birleştirme ve commit kilidi 60 sn tutabilir; soketi o kadar bekletmek yerine hemen söyle."""
         if any(not t.done() for t, _ in self._merges.values()):
             raise ControlError("busy", "Başka bir worktree işlemi sürüyor, bitince tekrar dene",
                                message_code="worktree_busy")
@@ -213,13 +216,12 @@ class WorktreeService:
             removed=out.removed, still_locked=out.still_locked,
             kept=[p.WorktreePruneKept(worktree_id=k.id, branch=k.branch, reason=k.reason) for k in out.kept])
 
-
-    async def merge(self, params: p.WorktreeMergeParams) -> p.WorktreeMergeResult:
-        root = self._root(params.project_id)
+    async def _shared(self, cmd: str, params: Any, start: Any) -> Any:
+        """İşi arka planda başlatır ya da süren aynı isteğin işine bağlanır. None: hâlâ sürüyor."""
         now = time.monotonic()
         for k in [k for k, (t, end) in self._merges.items() if t.done() and end and now - end[0] > JOB_KEEP_S]:
             del self._merges[k]
-        key = (params.project_id, params.worktree_id, params.base)
+        key = (cmd, params.model_dump_json())
         job = self._merges.get(key)
         wait = POLL_WAIT_S
         if job is None:
@@ -228,14 +230,41 @@ class WorktreeService:
                 raise ControlError("busy", "Başka bir worktree işlemi sürüyor, bitince tekrar dene",
                                    message_code="worktree_busy")
             wait = CREATE_WAIT_S
-            job = (asyncio.create_task(self._merge(root, params)), [])
+            job = (asyncio.create_task(start()), [])
             job[0].add_done_callback(lambda _t, end=job[1]: end.append(time.monotonic()))
             self._merges[key] = job
         done, _ = await asyncio.wait({job[0]}, timeout=wait)
         if not done:
-            return p.WorktreeMergeResult(state="running")
+            return None
         self._merges.pop(key, None)
         return job[0].result()
+
+    async def merge(self, params: p.WorktreeMergeParams) -> p.WorktreeMergeResult:
+        root = self._root(params.project_id)
+        return await self._shared("merge", params, lambda: self._merge(root, params)) or p.WorktreeMergeResult(state="running")
+
+    async def commit(self, params: p.WorktreeCommitParams) -> p.WorktreeCommitResult:
+        root = self._root(params.project_id)
+        return await self._shared("commit", params, lambda: self._commit(root, params)) or p.WorktreeCommitResult(state="running")
+
+    async def _commit(self, root: Path, params: p.WorktreeCommitParams) -> p.WorktreeCommitResult:
+        async with self._remove_lock:
+            col = await self._collect(root)
+            item = next((i for i in col.items if i.id == params.worktree_id), None) if col else None
+            if item is None or item.missing or item.prunable:
+                raise ControlError("not_found", "worktree yok", message_code="worktree_missing")
+            if not paths.under(item.path, self.cfg.code_root):
+                raise ControlError("forbidden_cwd", "proje klasörü kod kökünün dışında",
+                                   message_code="project_outside_code_root")
+            if item.branch is None:  # ayrık HEAD'deki commit hiçbir dalda kalmaz
+                return p.WorktreeCommitResult(state="refused", reason="detached")
+            try:
+                n = await asyncio.to_thread(wco.commit_all, item.path, params.files, params.message.strip())
+            except wc.Refused as e:
+                LOG.info("worktree commit'lenmedi (%s)", e.reason)
+                return p.WorktreeCommitResult(state="refused", reason=e.reason, detail=e.detail)
+        LOG.info("worktree commit'lendi (%d dosya)", n)
+        return p.WorktreeCommitResult(state="done", files=n)
 
     async def _merge(self, root: Path, params: p.WorktreeMergeParams) -> p.WorktreeMergeResult:
         def refused(reason: p.WorktreeMergeReason, detail: str | None = None, files: list[str] | None = None) -> p.WorktreeMergeResult:
@@ -275,4 +304,5 @@ def setup_worktrees(app: Any) -> WorktreeService:
     st.hub.register("worktree.create", svc.create)
     st.hub.register("worktree.prune", svc.prune)
     st.hub.register("worktree.merge", svc.merge)
+    st.hub.register("worktree.commit", svc.commit)
     return svc

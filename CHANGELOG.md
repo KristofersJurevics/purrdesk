@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Worktrees: uncommitted changes can be committed from the changes window with a message. Only the files you see are committed (if the list changed meanwhile, nothing happens), files that look like they hold a password or key are pointed out, and nothing is pushed.
 - Command palette: Codex can be started like the other tools, and typing finds each settings tab.
 - Terminals: when a process ends, the pane offers "Open again" with the same tool, folder and account, and "Resume session" for a Claude or Codex session.
 - Codex: sessions can be continued in a terminal from the chat history and are restored after a restart, like Claude sessions.

@@ -18,6 +18,7 @@ export {
   openTerminal,
   pruneWorktrees,
   rememberProjectAccount,
+  commitWorktree,
   mergeWorktree,
   removeWorktree,
   renameTabAction,

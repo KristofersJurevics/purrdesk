@@ -1,14 +1,14 @@
-// Worktree değişiklikleri: dosya listesi + diff, istenirse ana dala birleştirme. Yol yalnız daemon'un listesinden gelir; diff metni HTML
+// Worktree değişiklikleri: dosya listesi + diff, istenirse commit ve ana dala birleştirme. Yol yalnız daemon'un listesinden gelir; diff metni HTML
 // olarak yorumlanmaz. Ekleme/silme yalnız renkle değil "+" / "-" işaretiyle de belli olur.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { mergeWorktree, worktreeDiff, worktreeFiles, worktreeOverview } from "../app/actions";
+import { commitWorktree, mergeWorktree, worktreeDiff, worktreeFiles, worktreeOverview } from "../app/actions";
 import type { WorktreeScope } from "../app/actions";
 import { parseDiff } from "../lib/diff";
 import type { DiffRow } from "../lib/diff";
 import { t } from "../lib/dil";
 import type { WorktreeDiff as DiffData, WorktreeFile, WorktreeFiles, WorktreeInfo } from "../lib/protocol.gen";
 import { copyText } from "../lib/buildInfo";
-import { conflictPrompt, fileStatusText, mergeBlock, mergePreview, mergeRefusal, wtTitle } from "../lib/worktrees";
+import { commitRefusal, conflictPrompt, fileStatusText, mergeBlock, mergePreview, mergeRefusal, secretLooking, wtTitle } from "../lib/worktrees";
 import type { MergePreview } from "../lib/worktrees";
 import { Button, Dialog, Segmented } from "./ui";
 import "../design/worktree.css";
@@ -127,6 +127,57 @@ function MergeAction({ projectId, w, base, ahead, why, onDone }: {
   );
 }
 
+const MESSAGE_MAX = 2000;
+
+/** Listede görünen dosyaların hepsini tek commit yapar. Liste daemon'da değiştiyse commit olmaz, liste yenilenir. */
+function CommitAction({ projectId, w, files, onDone, onStale }: {
+  projectId: string; w: WorktreeInfo; files: WorktreeFile[]; onDone(n: number): void; onStale(): void;
+}) {
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const secrets = secretLooking(files.filter((f) => f.status !== "D").map((f) => f.path));
+  const conflicted = files.some((f) => f.status === "U");
+  const run = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy || conflicted || !message.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      const res = await commitWorktree(projectId, w.id, message.trim(), files.map((f) => f.path));
+      if (res.state === "done") {
+        if (alive.current) setMessage("");
+        onDone(res.files ?? files.length);
+      } else if (alive.current) {
+        setError(commitRefusal(res));
+        if (res.reason === "changed" || res.reason === "nothing") onStale();
+      }
+    } catch (err) {
+      if (alive.current) setError((err as Error).message || t("Commit yapılamadı.", "Could not commit."));
+    }
+    if (alive.current) setBusy(false);
+  };
+  return (
+    <form className="wtd-act wtd-commit" onSubmit={(e) => void run(e)}>
+      <input type="text" className="input" value={message} maxLength={MESSAGE_MAX} disabled={busy} autoComplete="off"
+        aria-label={t("Commit mesajı", "Commit message")} placeholder={t("Commit mesajı: ne değişti?", "Commit message: what changed?")}
+        onChange={(e) => setMessage(e.target.value)} />
+      <Button type="submit" disabled={busy || conflicted || !message.trim()}>
+        {busy ? t("Commit'leniyor", "Committing") : t(`${files.length} dosyayı commit'le`, files.length === 1 ? "Commit 1 file" : `Commit ${files.length} files`)}
+      </Button>
+      {conflicted && <span className="meta">{t("Önce çakışmayı çöz.", "Resolve the conflicts first.")}</span>}
+      {secrets.length > 0 && (
+        <span className="meta" role="note">
+          {t("Şifre ya da anahtar içerebilir:", "May contain a password or key:")} <span className="mono">{secrets.slice(0, 3).join(", ")}{secrets.length > 3 ? " …" : ""}</span>
+        </span>
+      )}
+      {error && <span className="meta error-text" role="alert">{error}</span>}
+    </form>
+  );
+}
+
 export function WorktreeDiffDialog({ projectId, w, onClose, onMerged }: { projectId: string; w: WorktreeInfo; onClose(): void; onMerged?(): void }) {
   // Temiz ama commit'li worktree'de çalışma klasörü boş olurdu: doğrudan dalın değişiklikleriyle açılır.
   const [scope, setScope] = useState<WorktreeScope>(!w.is_main && w.changed === 0 ? "branch" : "work");
@@ -232,6 +283,14 @@ export function WorktreeDiffDialog({ projectId, w, onClose, onMerged }: { projec
             setMerged(t(`${n} commit ${act.base} dalına birleştirildi. Worktree artık gerekmiyorsa listeden silebilirsin.`,
               `${n === 1 ? "1 commit" : `${n} commits`} merged into ${act.base}. If you no longer need this worktree, you can remove it from the list.`));
             setAct(null);
+            onMerged?.();
+            refresh();
+          }} />
+      )}
+      {files?.scope === "work" && scope === "work" && list.length > 0 && w.branch && !files.data?.truncated && (
+        <CommitAction projectId={projectId} w={w} files={list} onStale={refresh}
+          onDone={(n) => {
+            setMerged(t(`${n} dosya ${w.branch} dalına commit'lendi. Uzak depoya gönderilmedi.`, `${n === 1 ? "1 file" : `${n} files`} committed to ${w.branch}. Nothing was pushed.`));
             onMerged?.();
             refresh();
           }} />

@@ -1,0 +1,16 @@
+{
+  "expect": "string_pattern_mismatch",
+  "message": {
+    "v": 1,
+    "id": "815",
+    "cmd": "worktree.commit",
+    "data": {
+      "project_id": "projeler-masa",
+      "worktree_id": "a1b2c3d4e5f6",
+      "message": "  \n",
+      "files": [
+        "ui/src/a.ts"
+      ]
+    }
+  }
+}

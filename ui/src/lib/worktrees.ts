@@ -2,7 +2,7 @@
 import { ago } from "./format";
 import { t } from "./dil";
 import { gitNedenText, worktreeEngelText } from "../metin/daemon";
-import type { LaunchTemplate, WorktreeCreateResult, WorktreeInfo, WorktreeMergeResult, WorktreePruneResult, WorktreeRemoveResult, WorktreeViewItem } from "./protocol.gen";
+import type { LaunchTemplate, WorktreeCommitResult, WorktreeCreateResult, WorktreeInfo, WorktreeMergeResult, WorktreePruneResult, WorktreeRemoveResult, WorktreeViewItem } from "./protocol.gen";
 import type { LaunchTarget } from "./store";
 
 /** Satır başlığı: dal adı ya da ayrık HEAD (kısa commit ile). */
@@ -161,6 +161,33 @@ export function mergeRefusal(r: WorktreeMergeResult, base: string): string {
       case "timeout_partial": return t("Git 60 saniyede bitirmedi.", "Git did not finish in 60 seconds.") + kept;
       case "failed_partial": return t("Birleştirilemedi.", "Could not merge.") + kept;
       default: return t("Birleştirilemedi, hiçbir şey değişmedi.", "Could not merge, nothing was changed.");
+    }
+  })();
+  return r.detail ? `${text} (git: ${r.detail})` : text;
+}
+
+/** Adından sır taşıdığı anlaşılan dosyalar (yalnız uyarı; karar kullanıcının). `.env.example` gibi örnekler sayılmaz. */
+export function secretLooking(paths: readonly string[]): string[] {
+  return paths.filter((p) => {
+    const name = (p.split("/").pop() ?? "").toLowerCase();
+    if (/\.(example|sample|template|dist)$/.test(name)) return false;
+    return /^\.env($|\.)|\.(pem|key|pfx|p12|kdbx)$|^id_(rsa|ed25519|ecdsa)$|^(credentials|secrets?)(\.|$)/.test(name);
+  });
+}
+
+/** Commit reddinin açıklaması; git'in ya da kancanın son satırı varsa sona eklenir. */
+export function commitRefusal(r: WorktreeCommitResult): string {
+  const text = (() => {
+    switch (r.reason) {
+      case "changed": return t("Dosyalar bu arada değişti, commit yapılmadı. Yenilenen listeye bak ve yeniden dene.", "The files changed in the meantime, nothing was committed. Check the refreshed list and try again.");
+      case "nothing": return t("Commit'lenecek değişiklik kalmamış.", "There is nothing left to commit.");
+      case "too_many": return t("Bu kadar çok dosya buradan commit'lenemez. Terminalde git add ve git commit kullan.", "There are too many files to commit from here. Use git add and git commit in a terminal.");
+      case "unmerged": return t("Çözülmemiş çakışma var. Önce onu çöz.", "There are unresolved conflicts. Resolve them first.");
+      case "busy": return t("Bu klasörde yarım kalmış bir git işlemi var (birleştirme, rebase vb.). Onu terminalde bitir.", "This folder has an unfinished git operation (merge, rebase and so on). Finish it in a terminal.");
+      case "detached": return t("Bu worktree bir dalda değil (ayrık HEAD).", "This worktree is not on a branch (detached HEAD).");
+      case "identity": return t("Git'te ad ve e-posta ayarlı değil. Terminalde git config --global user.name ve user.email ile ayarla.", "Git has no name and e-mail set. Set them in a terminal with git config --global user.name and user.email.");
+      case "timeout": return t("Git 60 saniyede bitirmedi. Dosyalar yerinde; terminalde git status ile bak.", "Git did not finish in 60 seconds. Your files are untouched; check with git status in a terminal.");
+      default: return t("Commit yapılamadı. Dosyalar yerinde.", "Could not commit. Your files are untouched.");
     }
   })();
   return r.detail ? `${text} (git: ${r.detail})` : text;
