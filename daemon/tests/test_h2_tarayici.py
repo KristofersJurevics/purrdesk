@@ -209,7 +209,7 @@ def test_read_token_yetki_siniri_ve_paylasim_korumasi(tmp_path):
 
 def test_mcp_masa_kasa_doldur_sifre_sizdirmaz(monkeypatch):
     mcp = _load_mcp()
-    monkeypatch.setattr(mcp, "daemon_call", lambda cmd, params=None: {
+    monkeypatch.setattr(mcp, "daemon_call", lambda cmd, params=None, timeout=5.0: {
         "status": "pending_user_confirm", "page_id": "p1", "site": "ornek.com", "entry_name": "Ornek",
     })
     out = json.loads(mcp.tool_kasa_doldur({"sayfa_id": "p1", "kayit_adi": "Ornek"}))
@@ -236,7 +236,7 @@ def test_sifre_degeri_sayfa_metni_ajan_ozeti_ve_mcp_ciktisinda_gorunmez(monkeypa
     assert "document.body.innerHTML" not in extract
 
     mcp = _load_mcp()
-    monkeypatch.setattr(mcp, "daemon_call", lambda cmd, params=None: {
+    monkeypatch.setattr(mcp, "daemon_call", lambda cmd, params=None, timeout=5.0: {
         "ok": True, "page_id": "p1", "url": "https://kimlik.ege.edu.tr/", "host": "kimlik.ege.edu.tr",
         "title": "Ege Giriş", "message": "özet alındı",
         # Kabuk gerçekte password alanını "" ile maskeler; en kötü durumda değer gelse bile MCP maskeler.
@@ -304,7 +304,7 @@ def test_sifre_degeri_sayfa_metni_ajan_ozeti_ve_mcp_ciktisinda_gorunmez(monkeypa
         assert mcp._mask_password_values(legit) == legit, legit
 
     # Paylaşılan SSO giriş sayfası metni de MCP'de şifre değerini taşımaz; maske vardır
-    monkeypatch.setattr(mcp, "daemon_call", lambda cmd, params=None: {
+    monkeypatch.setattr(mcp, "daemon_call", lambda cmd, params=None, timeout=5.0: {
         "pages": [{
             "page_id": "p1", "url": "https://kimlik.ege.edu.tr/login", "host": "kimlik.ege.edu.tr",
             "text": f'Kullanıcı adı\n[ref=e2] password "{secret}" (yazma yasak)\nGiriş yap',

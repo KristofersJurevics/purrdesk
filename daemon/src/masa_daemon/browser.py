@@ -197,14 +197,18 @@ def _norm_vault_root(vault_root: Path | str | None) -> str:
     return ""
 
 
-def has_local_or_vault_path(*values: str | None, vault_root: Path | str | None = None) -> bool:
-    """G11: file:, C:\\, UNC (\\\\), ters bölü veya vault kök yolu içeriyor mu."""
+def has_local_or_vault_path(*values: str | None, vault_root: Path | str | None = None, body: bool = False) -> bool:
+    """G11: file:, C:\\, UNC (\\\\), ters bölü veya vault kök yolu içeriyor mu.
+
+    `body=True` sayfa gövdesi ve yazılan metin içindir: adreste anlamı olmayan tek ters bölü düz metinde
+    (`\\n`, düzenli ifade, LaTeX) sıradandır, yol sayılmaz; sürücü yolu, file:, UNC ve vault kökü yine yakalanır.
+    """
     vault_norm = _norm_vault_root(vault_root)
     for text in _iter_decoded_candidates(values):
         low = text.lstrip().lower()
         if low.startswith(("file:", "c:\\", "c:/", "\\\\")):
             return True
-        if "\\" in text or _FILE_SCHEME_RE.search(text) or _DRIVE_PATH_RE.search(text):
+        if ("\\\\" if body else "\\") in text or _FILE_SCHEME_RE.search(text) or _DRIVE_PATH_RE.search(text):
             return True
         folded = fold(unicodedata.normalize("NFKC", text).replace("\\", "/"))
         if vault_norm and len(vault_norm) > 2 and vault_norm in folded:
@@ -212,9 +216,9 @@ def has_local_or_vault_path(*values: str | None, vault_root: Path | str | None =
     return False
 
 
-def has_e4_or_local_path(*values: str | None, vault_root: Path | str | None = None) -> bool:
+def has_e4_or_local_path(*values: str | None, vault_root: Path | str | None = None, body: bool = False) -> bool:
     """G11: URL, başlık veya metin içinde file:, C:\\, UNC (\\\\), vault kökü, ozel/, özel/ veya .depolar/ var mı."""
-    if has_local_or_vault_path(*values, vault_root=vault_root):
+    if has_local_or_vault_path(*values, vault_root=vault_root, body=body):
         return True
     for text in _iter_decoded_candidates(values):
         text = _BIDI_AND_ZW_RE.sub("", text).replace("­", "")  # görünmez karakterle bölünmüş "ö​zel/" kaçışı
@@ -229,8 +233,8 @@ def has_e4_or_local_path(*values: str | None, vault_root: Path | str | None = No
     return False
 
 
-def ensure_no_e4_or_local_path(*values: str | None, vault_root: Path | str | None = None) -> None:
-    if has_e4_or_local_path(*values, vault_root=vault_root):
+def ensure_no_e4_or_local_path(*values: str | None, vault_root: Path | str | None = None, body: bool = False) -> None:
+    if has_e4_or_local_path(*values, vault_root=vault_root, body=body):
         raise BrowserError(
             "forbidden_path",
             "forbidden_url: yerel dosya yolu veya özel/E4 yolu reddedildi",
@@ -909,7 +913,8 @@ class BrowserService:
         return exclusions
 
     def page_share(self, params: p.BrowserPageShareParams) -> p.Empty:
-        ensure_no_e4_or_local_path(params.url, params.title, params.text, vault_root=self.vault_root)
+        ensure_no_e4_or_local_path(params.url, params.title, vault_root=self.vault_root)
+        ensure_no_e4_or_local_path(params.text, vault_root=self.vault_root, body=True)
 
         if params.incognito:
             with self._lock:
@@ -1176,7 +1181,7 @@ class BrowserService:
             if params.action in ("click", "type") and not params.ref:
                 raise BrowserError("bad_request", f"'{params.action}' için öğe ref numarası (ör. e1) gerekli")
             if params.action == "type":
-                ensure_no_e4_or_local_path(params.text, vault_root=self.vault_root)
+                ensure_no_e4_or_local_path(params.text, vault_root=self.vault_root, body=True)
             tab = self.get_open_tab(params.page_id)
             if tab is None:
                 msg = "hedef sekme açık değil veya kayıtsız sekme" if params.page_id else "açık normal tarayıcı sekmesi yok"
@@ -1255,7 +1260,7 @@ class BrowserService:
                 if self._host_blocked_for_agent(out_host, exclusions):
                     raise BrowserError("forbidden_path", "hedef sayfa hariç tutulan alan adında")
         clean_snap = clean_shared_text(reply.snapshot)
-        if clean_snap and has_e4_or_local_path(clean_snap, vault_root=self.vault_root):
+        if clean_snap and has_e4_or_local_path(clean_snap, vault_root=self.vault_root, body=True):
             raise BrowserError("forbidden_path", "sayfa özetinde yasaklı yerel/E4 yol tespit edildi")
         img = reply.image_b64.strip()
         if img and not img.startswith(PNG_B64_PREFIX):

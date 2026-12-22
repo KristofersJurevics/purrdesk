@@ -495,6 +495,16 @@ def test_e4_vault_root_detected():
     assert has_e4_or_local_path("D:/veri/Vault/n.md", vault_root="D:\\veri\\vault")
 
 
+def test_govdede_tek_ters_bolu_yol_sayilmaz():
+    """Kod, LaTeX ya da düzenli ifade içeren sayfa paylaşılabilir; yollar gövdede de yakalanır."""
+    for v in (r'print("a\n")', r"\frac{a}{b}", r"^\d+$"):
+        assert not has_e4_or_local_path(v, body=True), v
+        assert has_e4_or_local_path(v), v  # adres ve başlıkta kural değişmedi
+    for v in (r"bak C:\Users\x", r"\\srv\paylasim", "file:///x", r"a ozel\y", ".depolar/x"):
+        assert has_e4_or_local_path(v, body=True), v
+    assert has_e4_or_local_path(r"D:\veri\vault\n.md", vault_root="D:/veri/vault", body=True)
+
+
 def test_e4_no_false_positive_for_normal_text():
     for v in ("https://ornek.com/ozellikler", "https://ornek.com/a/ozelsayfa", "special offer", "kozel/x"):
         assert not has_e4_or_local_path(v), v

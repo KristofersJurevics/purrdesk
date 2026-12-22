@@ -24,7 +24,7 @@ import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 LOG = logging.getLogger("masa.mcp")
 
@@ -37,6 +37,7 @@ MAX_TEXT = 20_000  # araç yanıtı üst sınırı (karakter)
 MAX_LINE = 1_000_000  # bundan uzun JSON-RPC satırı ayrıştırılmaz
 DEVIR_MAX = 6_000
 WS_TIMEOUT = 5.0
+AGENT_EXEC_TIMEOUT = 15.0  # daemon'daki AGENT_EXEC_TIMEOUT_S ile aynı
 GIT_TIMEOUT = 10
 
 PARSE_ERROR, INVALID_REQUEST, METHOD_NOT_FOUND, INVALID_PARAMS = -32700, -32600, -32601, -32602
@@ -44,6 +45,13 @@ PARSE_ERROR, INVALID_REQUEST, METHOD_NOT_FOUND, INVALID_PARAMS = -32700, -32600,
 
 class ToolError(Exception):
     """Kullanıcıya anlamlı hata metni olarak dönen araç hatası (isError: true)."""
+
+
+class ImageResult(NamedTuple):
+    """Metnin yanında görüntü döndüren araç yanıtı (MCP `image` içeriği; metin sınırına girmez, kesilmez)."""
+
+    text: str
+    png_base64: str
 
 
 # --- Daemon bağlantısı ---
@@ -523,12 +531,17 @@ def handle(msg: Any) -> dict[str, Any] | None:
         if not isinstance(args, dict):
             return _error(rid, INVALID_PARAMS, "arguments nesne olmalı")
         try:
-            text, is_err = truncate(TOOLS[name][0](args)), False
+            out = TOOLS[name][0](args)
+            image = out.png_base64 if isinstance(out, ImageResult) else ""
+            text, is_err = truncate(out.text if isinstance(out, ImageResult) else out), False
         except ToolError as e:
-            text, is_err = str(e), True
+            text, is_err, image = str(e), True, ""
         except Exception:  # iç hata ayrıntısı (yol, içerik) sızmasın
-            text, is_err = "iç hata", True
-        return _resp(rid, {"content": [{"type": "text", "text": text}], "isError": is_err})
+            text, is_err, image = "iç hata", True, ""
+        content: list[dict[str, Any]] = [{"type": "text", "text": text}]
+        if image:
+            content.append({"type": "image", "data": image, "mimeType": "image/png"})
+        return _resp(rid, {"content": content, "isError": is_err})
     return _error(rid, METHOD_NOT_FOUND, f"yöntem yok: {method[:80]}")
 
 
@@ -967,7 +980,10 @@ TOOLS["masa_kasa_doldur"] = (
 # --- v0.3 (6): Ajan tarayıcı kontrolü (Ayarlar > Tarayıcı'dan açık olmalı; varsayılan KAPALI) ---
 
 def _agent_browser_call(payload: dict[str, Any]) -> dict[str, Any]:
-    return daemon_call("browser.agent.exec", payload)
+    # Daemon işlemi arayüzün yanıtına kadar bekletir (15 sn ya da bekleme süresi + 5 sn). Varsayılan 5 sn ile
+    # yavaş sayfada "daemon'a bağlanılamadı" denirdi; işlem ise arkada sürerdi.
+    wait_s = float(payload.get("wait_ms") or 0) / 1000.0
+    return daemon_call("browser.agent.exec", payload, timeout=max(AGENT_EXEC_TIMEOUT, wait_s + 5.0) + WS_TIMEOUT)
 
 
 def _opt_page_id(args: dict[str, Any]) -> dict[str, Any]:
@@ -979,7 +995,7 @@ def _opt_page_id(args: dict[str, Any]) -> dict[str, Any]:
     return {"page_id": pid.strip()[:64]}
 
 
-def _format_agent_result(data: dict[str, Any], *, include_image: bool = False) -> str:
+def _format_agent_result(data: dict[str, Any]) -> str:
     url = str(data.get("url") or "")
     host = str(data.get("host") or "")
     title = str(data.get("title") or "")
@@ -995,9 +1011,7 @@ def _format_agent_result(data: dict[str, Any], *, include_image: bool = False) -
         body = snap or f"{title}\n{url}".strip()
         out["warning"] = _UNTRUSTED_WARNING
         out["untrusted_web_data"] = format_untrusted_web_data(url or "masa://browser/page", host or "masa-browser", body)
-    if include_image and data.get("image_b64"):
-        out["image_png_base64"] = str(data["image_b64"])
-    return truncate(json.dumps(out, ensure_ascii=False, indent=1), limit=MAX_TEXT if not include_image else 3_000_000)
+    return truncate(json.dumps(out, ensure_ascii=False, indent=1))
 
 
 def tool_tarayici_sekmeler(_args: dict[str, Any]) -> str:
@@ -1067,11 +1081,12 @@ def tool_tarayici_bekle(args: dict[str, Any]) -> str:
     return _format_agent_result(_agent_browser_call({"action": "wait", "wait_ms": ms, **_opt_page_id(args)}))
 
 
-def tool_tarayici_ekran_goruntusu(args: dict[str, Any]) -> str:
-    return _format_agent_result(
-        _agent_browser_call({"action": "screenshot", **_opt_page_id(args)}),
-        include_image=True,
-    )
+def tool_tarayici_ekran_goruntusu(args: dict[str, Any]) -> ImageResult:
+    data = _agent_browser_call({"action": "screenshot", **_opt_page_id(args)})
+    image = str(data.get("image_b64") or "")
+    if not image:
+        raise ToolError("ekran görüntüsü alınamadı (boş yanıt).")
+    return ImageResult(_format_agent_result(data), image)
 
 
 TOOLS.update({
@@ -1082,7 +1097,8 @@ TOOLS.update({
     ),
     "masa_tarayici_git": (
         tool_tarayici_git,
-        "Dahili tarayıcıda bir http(s) adresine gider veya yeni sekme açar (izin açık olmalı).",
+        "Dahili tarayıcıda bir http(s) adresine gider veya yeni sekme açar (izin açık olmalı). "
+        "Güvenlik için adresin ?sorgu ve #parça bölümü atılır; arama için sayfadaki arama alanına yazın.",
         {
             "type": "object",
             "properties": {
@@ -1124,7 +1140,7 @@ TOOLS.update({
     ),
     "masa_tarayici_ekran_goruntusu": (
         tool_tarayici_ekran_goruntusu,
-        "Açık tarayıcı sekmesinin PNG ekran görüntüsünü (base64) alır (CDP portu açmaz).",
+        "Açık tarayıcı sekmesinin ekran görüntüsünü (PNG) alır (CDP portu açmaz).",
         {"type": "object", "properties": {"sayfa_id": {"type": "string"}}},
     ),
 })
