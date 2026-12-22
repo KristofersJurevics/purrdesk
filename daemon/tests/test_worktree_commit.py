@@ -11,7 +11,7 @@ from masa_daemon import auth
 from masa_daemon import protocol as p
 from masa_daemon.git import worktree_view as wv
 from masa_daemon.ws_control import ControlError
-from test_worktree_merge import commit, dal, git, head, repo, svc_for  # noqa: F401 - fixture'lar
+from test_worktree_merge import commit, dal, git, head, merge, repo, svc_for  # noqa: F401 - fixture'lar
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git yok")
 
@@ -91,6 +91,17 @@ def test_kanca_reddi_satiriyla_doner_icerik_kalir(repo, dal):  # noqa: F811
     assert head(dal) == once and (dal / "a.txt").read_text("utf-8") == "a"
     kanca.unlink()
     assert kaydet(repo).state == "done"  # hazırlanmış kalan dosya sonraki denemede commit'lenir
+
+
+def test_kilitliyken_kilidi_silmeyi_onermez(repo, dal):  # noqa: F811
+    commit(repo, "ana.txt", msg="ana")
+    kilit = repo / ".git" / "worktrees" / "is" / "index.lock"
+    kilit.write_text("", "utf-8")
+    r = merge(repo, direction="from_base")
+    assert r.reason == "failed" and "remove" not in r.detail
+    (dal / "a.txt").write_text("a", "utf-8")
+    r = kaydet(repo)
+    assert (r.reason, r.detail) == ("locked", None) and kilit.exists()
 
 
 def test_kimlik_yoksa_ayri_neden(repo, dal, monkeypatch, tmp_path):  # noqa: F811

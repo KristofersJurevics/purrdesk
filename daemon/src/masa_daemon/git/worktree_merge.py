@@ -52,6 +52,8 @@ def _git(folder: str, *args: str, timeout: float) -> str:
         raise GitError(f"git çalıştırılamadı: {type(e).__name__}") from e
     if r.returncode != 0:
         text = (r.stderr.strip() or r.stdout.strip()).decode("utf-8", errors="replace")
+        if "index.lock" in text:  # son satır kilidi elle silmeyi önerir; o an başka bir git (ör. ajan) çalışıyor olabilir
+            raise GitError("index.lock: another git process is running, try again")
         raise GitError(text.splitlines()[-1][:300] if text else f"git çıkış kodu {r.returncode}")
     return r.stdout.decode("utf-8", errors="replace")
 

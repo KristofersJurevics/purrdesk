@@ -206,6 +206,7 @@ export function commitRefusal(r: WorktreeCommitResult): string {
       case "too_many": return t("Bu kadar çok dosya buradan commit'lenemez. Terminalde git add ve git commit kullan.", "There are too many files to commit from here. Use git add and git commit in a terminal.");
       case "unmerged": return t("Çözülmemiş çakışma var. Önce onu çöz.", "There are unresolved conflicts. Resolve them first.");
       case "busy": return t("Bu klasörde yarım kalmış bir git işlemi var (birleştirme, rebase vb.). Onu terminalde bitir.", "This folder has an unfinished git operation (merge, rebase and so on). Finish it in a terminal.");
+      case "locked": return t("Bu klasörde şu an başka bir git işlemi çalışıyor (belki ajan). Birazdan yeniden dene.", "Another git operation is running in this folder right now (maybe the agent). Try again in a moment.");
       case "detached": return t("Bu worktree bir dalda değil (ayrık HEAD).", "This worktree is not on a branch (detached HEAD).");
       case "identity": return t("Git'te ad ve e-posta ayarlı değil. Terminalde git config --global user.name ve user.email ile ayarla.", "Git has no name and e-mail set. Set them in a terminal with git config --global user.name and user.email.");
       case "timeout": return t("Git 60 saniyede bitirmedi. Dosyalar yerinde; terminalde git status ile bak.", "Git did not finish in 60 seconds. Your files are untouched; check with git status in a terminal.");

@@ -38,9 +38,11 @@ def _run(path: str, *args: str) -> tuple[int, str]:
     return r.returncode, (r.stderr.strip() or r.stdout.strip()).decode("utf-8", errors="replace")
 
 
-def _last(text: str) -> str | None:
+def _failed(text: str) -> Refused:
+    if "index.lock" in text:  # git'in son satırı kilidi elle silmeyi önerir: ajan o an commit yapıyor olabilir
+        return Refused("locked")
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
-    return lines[-1][:300] if lines else None
+    return Refused("failed", lines[-1][:300] if lines else None)
 
 
 def commit_all(path: str, seen: list[str], message: str) -> int:
@@ -67,8 +69,8 @@ def commit_all(path: str, seen: list[str], message: str) -> int:
         finally:
             os.unlink(spec)
         if code != 0:
-            raise Refused("failed", _last(text))
+            raise _failed(text)
     code, text = _run(path, "commit", "-q", "-m", message)
     if code != 0:
-        raise Refused("identity") if "tell me who you are" in text else Refused("failed", _last(text))
+        raise Refused("identity") if "tell me who you are" in text else _failed(text)
     return len(found)

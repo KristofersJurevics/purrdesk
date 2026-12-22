@@ -18987,6 +18987,7 @@
                 "busy",
                 "detached",
                 "identity",
+                "locked",
                 "timeout",
                 "failed"
               ],

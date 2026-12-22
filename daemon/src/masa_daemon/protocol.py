@@ -1137,7 +1137,7 @@ class WorktreeCommitParams(M):
 
 
 WorktreeCommitReason = Literal[
-    "changed", "nothing", "too_many", "unmerged", "busy", "detached", "identity", "timeout", "failed",
+    "changed", "nothing", "too_many", "unmerged", "busy", "detached", "identity", "locked", "timeout", "failed",
 ]
 
 

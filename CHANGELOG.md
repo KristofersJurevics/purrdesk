@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Worktrees: when the main branch has moved on, its new commits can be brought into a worktree with one button (after you confirm). It does not start if there are uncommitted changes or conflicts.
+- Terminals: the status bar has a "Changes" button that shows what changed in the folder the terminal works in, with commit and merge in the same window.
 - Worktrees: uncommitted changes can be committed from the changes window with a message. Only the files you see are committed (if the list changed meanwhile, nothing happens), files that look like they hold a password or key are pointed out, and nothing is pushed.
 - Command palette: Codex can be started like the other tools, and typing finds each settings tab.
 - Terminals: when a process ends, the pane offers "Open again" with the same tool, folder and account, and "Resume session" for a Claude or Codex session; a half-written prompt moves to the new terminal. In the chat view, a session that ended can be resumed in the same terminal.

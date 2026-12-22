@@ -3190,7 +3190,7 @@ export interface WorktreeCommitRequest {
 
 export interface WorktreeCommitResult {
   state: "done" | "running" | "refused";
-  reason?: "changed" | "nothing" | "too_many" | "unmerged" | "busy" | "detached" | "identity" | "timeout" | "failed" | null;
+  reason?: "changed" | "nothing" | "too_many" | "unmerged" | "busy" | "detached" | "identity" | "locked" | "timeout" | "failed" | null;
   detail?: string | null;
   files?: number;
 }

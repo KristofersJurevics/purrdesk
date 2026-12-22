@@ -29,6 +29,7 @@ import {
 } from "../../terminal/layout";
 import type { SplitDir } from "../../terminal/layout";
 import { isCloseConfirmOpen, requestTerminalClose } from "../../terminal/closeGuard";
+import { TerminalChanges } from "../../components/TerminalChanges";
 import { TabContextMenu } from "../../terminal/TabContextMenu";
 import type { TabMenuState } from "../../terminal/TabContextMenu";
 import { TerminalCloseDialog } from "../../terminal/TerminalCloseDialog";
@@ -485,6 +486,7 @@ export function Terminals() {
             <ContextBadge agent={agent} />
             <SealControls term={current} />
             <HiddenToggle term={current} />
+            <TerminalChanges term={current} />
             {(!agent || current.status === "exited") && <span>{current.status === "running" ? L("Çalışıyor", "Running") : `${L("Bitti", "Done")}${current.exit_code != null ? ` · ${L("çıkış", "exit")} ${current.exit_code}` : ""}`}</span>}
             <span className="mono term-path" title={current.cwd}><bdi dir="ltr">{current.cwd}</bdi></span>
             <span>{L("Son etkinlik", "Last activity")} {ago(current.last_activity_at, now)}</span>
