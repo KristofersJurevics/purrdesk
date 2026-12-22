@@ -60,6 +60,8 @@ def test_proje_klasoru_baska_yazilisla_gelse_de_eslenir(kod, tmp_path):
     assert match(str(kod.ana / "ui")) == "alfa" and match(str(kod.dal)) == "alfa" and match(str(kod.baska)) == "alfa"
     assert match(str(kisa / "alfa")) == "alfa" and match(str(kod.kok)) is None
     assert project_matcher(lambda: {"alfa": kod.ana})(str(kisa / "alfa" / "ui")) == "alfa"
+    shutil.rmtree(kod.dal)  # worktree silindi: geçmişteki oturumu projesiz kalmaz
+    assert match(str(kod.dal)) == "alfa" and match(str(kisa / ".worktrees" / "alfa" / "is-bir")) == "alfa"
 
 
 def test_alt_modul_ve_bozuk_git_dosyasi(tmp_path):

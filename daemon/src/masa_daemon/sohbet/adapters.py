@@ -94,6 +94,7 @@ class ParsedSession:
     provider: str
     account: str | None = None
     title: str | None = None
+    title_guess: bool = False  # başlık okunan parçanın ilk isteminden: oturumun kayıtlı başlığını ezmez
     cwd: str | None = None
     started: int | None = None
     ended: int | None = None
@@ -196,7 +197,7 @@ class Parser:
         meta = dict(self.meta)
         for m in extra_meta:
             meta.update(m)
-        title = self.title
+        title, guess = self.title, self.title_pri <= 0
         if not title:
             for m in self.messages:
                 if m.role == "user" and m.kind == "text" and m.text.strip():
@@ -204,7 +205,7 @@ class Parser:
                     if title:
                         break
         return ParsedSession(
-            sid=sid, provider=provider, account=self.account, title=title, cwd=self.cwd,
+            sid=sid, provider=provider, account=self.account, title=title, title_guess=guess, cwd=self.cwd,
             started=self.started, ended=self.ended, messages=self.messages,
             tokens_in_add=self.tokens_in_add, tokens_out_add=self.tokens_out_add,
             tokens_in_max=self.tokens_in_max, tokens_out_max=self.tokens_out_max,

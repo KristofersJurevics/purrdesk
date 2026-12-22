@@ -17,6 +17,7 @@ const BRANCH = "ozellik/arama";
 let proc: ChildProcess | null = null;
 let root = "";
 let repo = "";
+let session = "";
 let info: { port: number; token: string } = { port: 0, token: "" };
 const problems: string[] = [];
 
@@ -185,6 +186,7 @@ test("sohbet görünümü: istem gider, yanıt baloncuk olur, meşgulken yazıla
   await page.getByRole("group", { name: "main içinde açılacak araç" }).getByRole("button", { name: /Claude/ }).first().click();
   await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("HAZIR");
   const sid = /HAZIR ([0-9a-f-]{36})/.exec(await screenText(page))![1];
+  session = sid;
   await page.evaluate(() => { location.hash = "#/ayarlar/genel"; });
   await page.getByRole("switch", { name: /Sohbet görünümü/ }).or(page.getByRole("checkbox", { name: /Sohbet görünümü/ })).first().click();
   await page.evaluate(() => { location.hash = "#/terminaller"; });
@@ -209,4 +211,86 @@ test("sohbet görünümü: istem gider, yanıt baloncuk olur, meşgulken yazıla
   const card = page.getByRole("button", { name: /geri yükle/ });
   await card.first().click({ timeout: 30_000 });
   await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain(`SURDU ${sid}`);
+});
+
+test("sohbet geçmişi: oturum listelenir, aranır, açıkken ikinci kez açılmaz, bitince terminalde sürer", async ({ page }) => {
+  test.setTimeout(150_000);
+  await open(page, "#/sohbet");
+  await page.getByRole("button", { name: "Şimdi tara" }).click({ timeout: 30_000 });
+  await expect(page.locator(".sohbet-row", { hasText: "yavas ilk istem" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".sohbet-row", { hasText: "birinci satır" })).toContainText("alfa");  // silinen worktree'nin oturumu
+  await page.getByRole("textbox", { name: "Sohbetlerde ara" }).or(page.getByRole("searchbox", { name: "Sohbetlerde ara" })).fill("sıradaki istem");
+  await page.locator(".sohbet-row", { hasText: "sıradaki istem" }).first().click({ timeout: 30_000 });
+  await expect(page.locator(".sohbet-messages")).toContainText("Yanıt: sıradaki istem", { timeout: 30_000 });
+  const resume = page.getByRole("button", { name: "Terminalde sürdür" });
+  await resume.click();
+  await expect(page.getByText("bu oturum açık bir terminalde sürüyor")).toBeVisible();
+  await page.evaluate(() => { location.hash = "#/terminaller"; });
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain(`SURDU ${session}`);
+  await focusTerm(page);
+  await page.keyboard.type("/exit\r");
+  await expect(page.getByRole("button", { name: /Yeniden aç/ }).first()).toBeVisible({ timeout: 30_000 });
+  await page.evaluate(() => { location.hash = "#/sohbet"; });
+  await page.locator(".sohbet-row", { hasText: "yavas ilk istem" }).first().click({ timeout: 30_000 });
+  await resume.click({ timeout: 30_000 });
+  await expect(page).toHaveURL(/#\/terminaller/);
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain(`SURDU ${session}`);
+});
+
+test("izin sorusu ana ekranda görünür, terminalde yanıtlanınca kalkar", async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page, "#/terminaller");
+  await page.getByRole("tab", { name: /#2/ }).click({ timeout: 30_000 });
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain(`SURDU ${session}`);
+  await focusTerm(page);
+  await page.keyboard.type("izin iste\r");
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("IZIN?");
+  await page.evaluate(() => { location.hash = "#/"; });
+  const row = page.getByRole("button", { name: /izin/i }).first();
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  console.log("IZIN EKRANI:", (await page.locator("main, #root").first().innerText()).slice(0, 1500));
+  await row.click();
+  await expect(page).toHaveURL(/#\/terminaller/);
+  await focusTerm(page);
+  await page.keyboard.type("1");
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("YANIT 'izin iste'");
+  await expect(page.getByText("İzin bekliyor")).toHaveCount(0);
+});
+
+test("rutin: komut elle çalıştırılır, çıktısı geçmişte görünür", async ({ page }) => {
+  test.setTimeout(90_000);
+  await open(page, "#/rutinler");
+  await page.getByRole("button", { name: "Yeni rutin" }).first().click({ timeout: 30_000 });
+  const form = page.getByRole("form", { name: "Yeni rutin" });
+  await form.getByRole("textbox", { name: "Ad", exact: true }).fill("Durum");
+  await form.getByRole("combobox", { name: "Tür" }).selectOption("command");
+  await form.getByRole("textbox", { name: "Komut", exact: true }).fill("git");
+  await form.getByRole("textbox", { name: /Argümanlar/ }).fill("log\n--oneline");
+  await form.getByRole("textbox", { name: "Çalışma dizini" }).fill(repo);
+  await form.getByRole("button", { name: "Kaydet" }).click();
+  await expect(form).toHaveCount(0);
+  await page.getByRole("button", { name: "Şimdi Çalıştır: Durum" }).click();
+  const runs = page.getByRole("list", { name: "Geçmiş" });
+  await expect(page.getByText(/Son çalışma: .*Başarılı/)).toBeVisible({ timeout: 30_000 });
+  const history = page.getByRole("button", { name: "Geçmiş: Durum" });
+  if (await history.getAttribute("aria-expanded") !== "true") await history.click();
+  await expect(runs).toContainText("Başarılı", { timeout: 30_000 });
+  await expect(runs).toContainText("ilk");
+});
+
+test("bölme: yan yana ikinci terminal açılır, kapatılınca ilki kalır; palet oturumu bulur", async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page, "#/terminaller");
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain(session);
+  const before = await page.locator(".xterm-box:not([hidden])").count();
+  await page.getByRole("button", { name: "Yan yana böl" }).click();
+  await expect(page.locator(".xterm-box:not([hidden])")).toHaveCount(before + 1, { timeout: 30_000 });
+  await page.keyboard.type("bolme istemi\r");  // yeni bölme açılır açılmaz yazılır: ilk harfler kaybolmamalı
+  await expect(page.getByText(/· bolme istemi/).first()).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Bölmeyi kapat" }).last().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Kapat", exact: true }).click();
+  await expect(page.locator(".xterm-box:not([hidden])")).toHaveCount(before, { timeout: 30_000 });
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("yavas ilk");
+  await expect(page.getByRole("option", { name: /yavas ilk istem/ }).first()).toBeVisible({ timeout: 15_000 });
 });

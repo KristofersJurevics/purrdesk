@@ -12,10 +12,12 @@
 - Images: Ctrl+V with a screenshot in the clipboard adds it to Claude Code, in the terminal and in the chat box.
 - Drag and drop: dropping files on a terminal or the chat box writes their paths there (nothing is sent until you press Enter).
 - Chat view: typing "/" also suggests your own commands and skills from the project and account folders (Claude), and your saved prompts (Codex).
+- Chat history: a session keeps its first title; before, it changed to your latest prompt at every scan.
 - Chat history: sessions that ran in a worktree now belong to their project, and continuing one opens it in that worktree. Before, they had no project and continued in the wrong folder. Worktree sessions of a hidden project are hidden too.
 - Codex: sessions can be continued in a terminal from the chat history, and open Codex sessions continue after Purrdesk restarts, like Claude sessions. Sessions of every Codex account show their state (before, only the default account), and a session that was quiet for 30 minutes is linked to its terminal again when you continue it.
 - Terminals: Shift+Enter starts a new line in an agent's prompt instead of sending it half-written.
 - Terminals: resuming a session that ran in a worktree could open it in the vault folder when Windows writes the project's path in two ways (short names, junctions) or the session had just ended. It now opens where it ran.
+- Terminals: keys pressed while a new terminal or pane is still opening are no longer lost.
 - Terminals: switching tabs with the keyboard skips a tab that is being closed.
 - Chat view: the first prompt in a newly opened session waited in the queue and was never sent. Sessions of other Claude accounts no longer stay at "Starting", or at "Working" after you interrupt them.
 - Chat view: Enter on a fully typed "/" command sends that command, not a longer suggestion that starts the same.

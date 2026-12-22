@@ -85,11 +85,15 @@ def project_matcher(folders: Callable[[], dict[str, Path]]) -> Callable[[str], s
             by_real = {pid: real_of[f] if f in real_of else real_of.setdefault(f, real(f)) for pid, f in table.items()}
             if (hit := inside(real(main or cwd), by_real)) is not None:
                 return hit
-            if (own := container_parts(cwd)) is None:
-                return None
-            root, name = _norm(own[0]), own[1]
-            return next((pid for pid, f in table.items()
-                         if _within(f, root) and name in (s := slug(pid), f"{s}-{_tag(pid)}")), None)
+            for path, dirs in ((cwd, table), (os.path.realpath(cwd) if _is_local(cwd) else cwd, by_real)):  # klasör silinmiş
+                if (own := container_parts(path)) is None:
+                    continue
+                root, name = _norm(own[0]), own[1]
+                hit = next((pid for pid, f in dirs.items()
+                            if _within(f, root) and name in (s := slug(pid), f"{s}-{_tag(pid)}")), None)
+                if hit is not None:
+                    return hit
+            return None
         except (OSError, ValueError):
             return None
     return match

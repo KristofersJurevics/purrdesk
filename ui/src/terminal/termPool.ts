@@ -291,7 +291,7 @@ export function acquireTermInstance(id: string, hostEl: HTMLElement, visible: bo
   const send = (d: string) => inOrder(() => {
     if (d === "\r" || d === "\x03") stuckPrompts.delete(id); // kullanıcı kalan metni kendisi gönderdi ya da sildi
     noteTerminalInput(id, d);
-    sock.write(d);
+    sock.type(d);
   });
   // Panoda yalnız görsel varsa yapıştırılacak metin yoktur: Claude Code görseli panodan kendi tuşuyla (Alt+V) okur.
   stageEl.addEventListener("paste", (e) => {

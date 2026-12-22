@@ -22,6 +22,9 @@ export interface TermHandlers {
 
 const FINAL: ReadonlySet<TermState> = new Set(["exited", "not_found"]);
 const encoder = new TextEncoder();
+/** Bağlantı kurulurken yazılan tuşlar bu kadar bekler; daha eskisi beklenmedik anda çalışmasın diye atılır. */
+const HOLD_MS = 5_000;
+const HOLD_BYTES = 16_384;
 
 /** onBinary dizgesi: her karakter bir bayt (xterm sözleşmesi). */
 export function binaryStringBytes(s: string): Uint8Array {
@@ -42,6 +45,7 @@ export class TermSocket {
   private expectReplay = true;
   private state: TermState = "connecting";
   private size: { cols: number; rows: number };
+  private held: { bytes: Uint8Array; at: number }[] = [];
 
   constructor(
     private readonly id: string,
@@ -64,6 +68,7 @@ export class TermSocket {
   /** Sekme kapanınca: soket kapanır, zamanlayıcılar silinir, bir daha bağlanmaz. */
   dispose(): void {
     this.disposed = true;
+    this.held = [];
     this.clearTimers();
     const ws = this.ws;
     this.ws = null;
@@ -85,8 +90,22 @@ export class TermSocket {
     return this.sendBytes(encoder.encode(text));
   }
 
-  writeBinary(s: string): void {
-    this.sendBytes(binaryStringBytes(s));
+  /** Kullanıcının tuşları: terminal açılırken (ya da ekran yeniden kurulurken) yazılan ilk harfler kaybolmaz. */
+  type(text: string): void { this.typeBytes(encoder.encode(text)); }
+
+  writeBinary(s: string): void { this.typeBytes(binaryStringBytes(s)); }
+
+  private typeBytes(b: Uint8Array): void {
+    if (!this.held.length && this.sendBytes(b)) return;
+    // Yalnız kısa açılışta bekletilir; bağlantı koptuğunda yazılan, sonradan kendiliğinden çalışmaz.
+    if (this.disposed || (this.state !== "connecting" && this.state !== "online")) return;
+    if (this.held.reduce((n, h) => n + h.bytes.length, b.length) <= HOLD_BYTES) this.held.push({ bytes: b, at: Date.now() });
+  }
+
+  private flushHeld(): void {
+    const held = this.held;
+    this.held = [];
+    for (const h of held) if (Date.now() - h.at <= HOLD_MS) this.sendBytes(h.bytes);
   }
 
   resize(cols: number, rows: number): void {
@@ -108,6 +127,7 @@ export class TermSocket {
 
   private setState(s: TermState, detail?: string): void {
     this.state = s;
+    if (s !== "connecting" && s !== "online") this.held = [];
     this.handlers.onState(s, detail);
   }
 
@@ -145,6 +165,7 @@ export class TermSocket {
       }
       const replay = this.expectReplay;
       this.expectReplay = false;
+      if (this.held.length) this.flushHeld();
       this.handlers.onData(new Uint8Array(data), replay);
       return;
     }

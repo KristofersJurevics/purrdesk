@@ -52,10 +52,23 @@ def read() -> str:
     return buf[:n.value]
 
 
+def ask() -> None:
+    """Claude Code'un izin sorusu: tek tuşla (1) yanıtlanır."""
+    hook("PreToolUse", tool_name="Bash", tool_input={"command": "git status"}, tool_use_id="arac-1")
+    hook("PermissionRequest", tool_name="Bash", tool_input={"command": "git status"})
+    say("IZIN?")
+    while "1" not in read():
+        pass
+    hook("PostToolUse", tool_name="Bash", tool_input={"command": "git status"}, tool_use_id="arac-1")
+    say("IZINLI")
+
+
 def turn(prompt: str) -> None:
     write("user", prompt)
     hook("UserPromptSubmit", prompt=prompt)
     say("ISTEM " + ascii(prompt))
+    if "izin" in prompt:
+        ask()
     time.sleep(3 if "yavas" in prompt else 0.5)
     write("assistant", [{"type": "text", "text": f"Yanıt: {prompt}"}], id=str(uuid.uuid4()), model="claude-sahte", type="message",
           stop_reason="end_turn", usage={"input_tokens": 10, "output_tokens": 5})

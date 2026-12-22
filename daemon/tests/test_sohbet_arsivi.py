@@ -250,6 +250,7 @@ def test_artimli_yarim_bozuk_ve_tekrar_yok(env):
         assert st.bad == 1
         d = store.get(archive_id("claude", SID), 0, 100)
         assert d.total == 7 and d.messages[-1].text == "ikinci istem"
+        assert d.session.title == "Zemin testi"  # sonradan okunan istem başlığı ezmez
         # yarım satır tamamlanınca alınır, duplike yok
         with open(cf, "a", encoding="utf-8", newline="\n") as f:
             f.write(' kaldı"}]}}\n')

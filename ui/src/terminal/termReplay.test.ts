@@ -20,6 +20,7 @@ vi.mock("./termSocket", () => ({
     reattach() { this.reattached++; }
     resize() {}
     write(text: string) { this.writes.push(text); return true; }
+    type(text: string) { this.write(text); }
     writeBinary() {}
   },
 }));

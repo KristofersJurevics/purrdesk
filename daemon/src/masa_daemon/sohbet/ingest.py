@@ -419,7 +419,8 @@ class ArchiveIndexer:
         cwd = parsed.cwd or prev_meta.get("cwd")
         if cwd:
             meta["cwd"] = cwd
-        title = parsed.title or (prev[0] if prev else None)
+        old_title = prev[0] if prev else None
+        title = (old_title or parsed.title) if parsed.title_guess else (parsed.title or old_title)
         if title:
             title = mask_secrets(title)
         started = min(x for x in (parsed.started, prev[1] if prev else None) if x is not None) \
