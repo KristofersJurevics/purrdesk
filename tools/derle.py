@@ -31,10 +31,12 @@ import surum as surum_mod  # noqa: E402
 import skill_disa_aktar  # noqa: E402
 
 # Kuruluma giren uygulama dosyaları (depo köküne göre); klasörler paketle.py hariç tutma kurallarıyla kopyalanır.
-KURULUM_KLASORLERI: tuple[str, ...] = ("daemon/src", "migrations", "protocol/schema", "kurulum/vault-sablon", "kurulum/ajan-sablon")
+KURULUM_KLASORLERI: tuple[str, ...] = ("daemon/src", "migrations", "protocol/schema", "kurulum/vault-sablon", "kurulum/ajan-sablon",
+                                      "kurulum/sef-sablon")
 KURULUM_ARACLARI: tuple[str, ...] = (
     "masa_hook.py",
     "daily_brief.py",
+    "install_daily_brief_task.ps1",  # GELISTIRME.md: isteğe bağlı günlük bakış görevi elle kurulur
     "masa_statusline.py",
     "kurulum_adim.py",
     "kaldir.py",

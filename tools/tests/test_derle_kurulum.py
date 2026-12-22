@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -125,3 +126,16 @@ def test_pyyaml_sabit_surumle_daemon_bagimliliklarinda():
     deps = rh.daemon_bagimliliklari(rh.ROOT)
     pyyaml = [d for d in deps if d.lower().startswith("pyyaml")]
     assert pyyaml == ["PyYAML==6.0.4"]
+
+
+def test_gercek_depoda_sef_masasi_sablonu_ve_gorev_betigi_pakete_girer(tmp_path: Path, monkeypatch):
+    """Temiz kurulumda sihirbaz `kurulum/sef-sablon`u okur (vault_init), belge install_daily_brief_task.ps1'i çalıştırır."""
+    monkeypatch.setattr(derle.skill_disa_aktar, "kaynak_coz", lambda *a, **k: None)
+    uyg = derle.kurulum_kaynagi_hazirla(derle.ROOT, tmp_path / "kaynak", kimlik=SAHTE)
+    dosyalar = set(json.loads((uyg / "manifest.json").read_text(encoding="utf-8"))["files"])
+    for rel in ("kurulum/sef-sablon/CLAUDE.md.sablon", "kurulum/sef-sablon/AGENTS.md.sablon",
+                "tools/install_daily_brief_task.ps1"):
+        assert (uyg / rel).is_file(), f"pakette eksik: {rel}"
+        assert rel in dosyalar, f"manifestte eksik: {rel}"
+    eksik = [ad for ad in derle.KURULUM_ARACLARI if not (uyg / "tools" / ad).is_file()]
+    assert eksik == []
